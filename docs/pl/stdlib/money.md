@@ -3,10 +3,10 @@ sidebar_position: 18
 title: "Money — wartości pieniężne świadome waluty"
 description: "Deskryptory walut ISO 4217 Currency oraz wartości Money oparte na BigDecimal z arytmetyką sprawdzającą walutę, jawnym zaokrąglaniem i podziałem zachowującym resztę."
 status: partial
-status_detail: "core-tests/money/currency ma częściowe pokrycie, a core-tests/money/money ma pokrycie wyłącznie regresyjne w interpreterze dla MoneyError; arytmetyka Money oparta na BigDecimal pozostaje zablokowana przez text/numeric."
+status_detail: "core-tests/money/currency i core-tests/money/money mają częściowe pokrycie w interpreterze dla deskryptorów walut ISO 4217 Currency oraz typu ADT MoneyError; arytmetyka Money oparta na BigDecimal pozostaje zablokowana przez text/numeric."
 locale: "pl"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 slug: "/pl/docs/stdlib/money"
 ---
 
@@ -248,8 +248,8 @@ fn reject_mixed_currencies() {
 | Plik | Status | Uwagi |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Wyłącznie reeksporty z korzenia modułu. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — pokrycie predefiniowanych fabryk, `Currency.new` i `Currency.eq`; pełny zestaw wykazuje obecnie błędy kompilatora w interpreterze. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — pokrywa typ ADT `MoneyError`; pokrycie arytmetyki `Money` zależy od stabilizacji `BigDecimal`. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — predefiniowane fabryki ISO 4217, `Currency.new`, `Currency.eq` oraz prawa właściwości przechodzą w interpreterze. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — pokrywa typ ADT `MoneyError`; pokrycie arytmetyki `Money` zależy od stabilizacji `BigDecimal`. |
 
 ## Zobacz także {#see-also}
 

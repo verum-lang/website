@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "증명 (proof)"
 description: "증명 수반 코드(Proof-Carrying Code) 번들, 정제 반영(refinement reflection), 사전 상태 계약 스냅샷, 표준 전술 라이브러리 및 커널 브리지 선언."
 status: partial
-status_detail: "core.proof.pcc는 인터프리터에서 안정적입니다. core.proof.reflection은 적합성 인벤토리에서 아직 미검증 상태이며, contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
+status_detail: "인터프리터에서 core.proof.pcc는 안정적(stable)이며 core.proof.reflection은 부분(partial) 커버리지를 갖추고 있습니다. contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/ko/docs/stdlib/proof"
 ---
 
@@ -550,7 +550,7 @@ theorem sum_positive(a: Int, b: Int)
 | 하위 모듈 | 상태 | 적합성 스위트 및 비고 |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` add/lookup/remove/clear/idempotence |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` 및 `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` 및 `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | 사전 상태 스냅샷 및 프레임 의무 분석 |
 | `core.proof.tactics` | **undocumented** | 8개 표준 전술 하위 모듈 |
 | `core.proof.kernel_bridge` | **undocumented** | K-Refine 별칭 및 `@framework` 커널 브리지 공리 |

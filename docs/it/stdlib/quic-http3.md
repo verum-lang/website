@@ -3,10 +3,10 @@ sidebar_position: 38
 title: Stack QUIC, HTTP/3 e TLS 1.3
 description: "Panoramica dello stack di trasporto in Verum puro QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) e HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
-status_detail: "I codec su filo e le macchine a stati in Verum puro per TLS 1.3, QUIC v1 e HTTP/3/QPACK sono implementati in core.net.{tls13, quic, h3, http3}; la conformità spazia da sottomoduli stable per costanti/codec su filo fino a copertura di runtime regression-only e partial."
+status_detail: "I codec su filo e le macchine a stati in Verum puro per TLS 1.3, QUIC v1 e HTTP/3/QPACK sono implementati in core.net.{tls13, quic, h3, http3}; la conformità copre sottomoduli stable per costanti/codec su filo e copertura di runtime partial."
 locale: "it"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "e30f883e9e421aa1"
+canonicalSha256: "5d20be0749ca08d5"
 slug: "/it/docs/stdlib/quic-http3"
 ---
 
@@ -112,7 +112,7 @@ Scegliere le API di runtime ad alto livello quando si scrivono applicazioni di r
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
-| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |

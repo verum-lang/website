@@ -3,10 +3,10 @@ sidebar_position: 35
 title: "core.compress — kodek kompresi"
 description: "Kodek Gzip, DEFLATE mentah, zlib, Brotli, Zstd (dengan kamus), dan LZ4 dalam Verum murni dengan pendekodean terbatas, perlindungan bom dekompresi, dan penyaluran algoritme saat runtime."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus untuk mod_gzip, mod_lz4, mod_brotli, dan mod_zstd (stable) serta mencakup permukaan dispatch Algorithm dan CompressError tingkat atas dalam core-tests/compress/mod (regression-only); paritas AOT natif penuh tetap dilacak."
+status_detail: "Pengujian kesesuaian interpreter lulus untuk mod_gzip, mod_lz4, mod_brotli, dan mod_zstd (stable) serta mencakup permukaan dispatch Algorithm dan CompressError tingkat atas dalam core-tests/compress/mod (partial); paritas AOT natif penuh tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/compress"
-canonicalSha256: "a561ab09d4972e20"
+canonicalSha256: "3e45f3bb93d86697"
 slug: "/id/docs/stdlib/compress"
 ---
 
@@ -201,7 +201,7 @@ Karena pendekode menampung keluaran terdekode sebelum menambahkannya ke `out`, m
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — token `Algorithm`, penguraian tak peka huruf besar/kecil, dan cakupan `CompressError`. |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — token `Algorithm`, penguraian tak peka huruf besar/kecil, dan cakupan `CompressError`. |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — DEFLATE mentah, gzip multi-anggota, kegagalan CRC/ISIZE, dan zlib di bawah interpreter. |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — blok mentah, aliran berbingkai, batas, offset rusak, dan checksum XXH32 di bawah interpreter. |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — transformasi kamus statis, konteks blok, batas pendekodean, dan aliran cacat di bawah interpreter. |

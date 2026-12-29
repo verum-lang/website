@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — кодек дротового формату Protocol Buffers"
 description: "Низькорівневий кодер дротового формату Protocol Buffers і потоковий декодер ProtobufCursor із примітивами varint, ZigZag, фіксованої ширини та обмеженими полями з префіксом довжини."
 status: partial
-status_detail: "core-tests/protobuf/wire має статус stable в інтерпретаторі, а core-tests/protobuf/error має покриття regression-only; повний паритет із нативним AOT відстежується окремо."
+status_detail: "core-tests/protobuf/wire має статус stable, а core-tests/protobuf/error — часткове покриття (partial) в інтерпретаторі; повний паритет із нативним AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/uk/docs/stdlib/protobuf"
 ---
 
@@ -239,7 +239,7 @@ public type ProtobufError is
 | Файл | Статус | Примітки |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Лише кореневі реекспорти. |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — варіанти `ProtobufError`, матриця рівності, `Display` і `Debug`. |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — варіанти `ProtobufError`, матриця рівності, `Display` і `Debug`. |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — `WireType`, канонічні 10-байтові varint, ZigZag, фіксована ширина, `ProtobufCursor`, `MAX_LENGTH_DELIM` та `skip` в інтерпретаторі. |
 
 ## Див. також {#see-also}

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Pacotes de código portador de prova, reflexão de refinamentos, instantâneos de contrato pré-estado, biblioteca padrão de táticas e declarações de ponte com o núcleo."
 status: partial
-status_detail: "core.proof.pcc é estável sob o interpretador; core.proof.reflection não está verificado no inventário de conformidade; contracts_old, tactics e kernel_bridge não foram auditados. Contêineres de prova em tempo de execução retêm artefatos e não estabelecem por si sós aceitação lógica."
+status_detail: "core.proof.pcc é estável e core.proof.reflection possui cobertura parcial sob o interpretador; contracts_old, tactics e kernel_bridge não foram auditados. Contêineres de prova em tempo de execução retêm artefatos e não estabelecem por si sós aceitação lógica."
 locale: "pt-br"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/pt-br/docs/stdlib/proof"
 ---
 
@@ -565,7 +565,7 @@ de alcançar o despachante:
 | Submódulo | Status | Suíte de conformidade e notas |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — adição/busca/remoção/limpeza/idempotência de `GoalHash`, `ProofCertificate`, `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` e `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` e `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Instantâneo pré-estado e análise de obrigações de quadro |
 | `core.proof.tactics` | **undocumented** | Oito submódulos padrão de táticas |
 | `core.proof.kernel_bridge` | **undocumented** | Apelidos K-Refine e axiomas `@framework` de ponte com o núcleo |

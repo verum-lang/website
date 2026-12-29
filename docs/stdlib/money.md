@@ -3,7 +3,7 @@ sidebar_position: 18
 title: "Money — currency-aware monetary value"
 description: "ISO 4217 Currency descriptors and BigDecimal-backed Money values with currency-checked arithmetic, explicit rounding, and remainder-preserving splitting."
 status: partial
-status_detail: "core-tests/money/currency carries partial coverage and core-tests/money/money carries regression-only interpreter coverage over MoneyError; BigDecimal-backed Money arithmetic remains gated on text/numeric."
+status_detail: "core-tests/money/currency and core-tests/money/money carry partial interpreter coverage over ISO 4217 Currency descriptors and the MoneyError ADT; BigDecimal-backed Money arithmetic remains gated on text/numeric."
 slug: /docs/stdlib/money
 ---
 
@@ -211,8 +211,8 @@ fn reject_mixed_currencies() {
 | File | Status | Notes |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Root re-exports only. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — predefined factories, `Currency.new`, and `Currency.eq` coverage; full suite currently carries compiler errors under the interpreter. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — covers the `MoneyError` ADT; `Money` arithmetic coverage depends on `BigDecimal` stabilization. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — predefined ISO 4217 factories, `Currency.new`, `Currency.eq`, and property laws pass under the interpreter. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — covers the `MoneyError` ADT; `Money` arithmetic coverage depends on `BigDecimal` stabilization. |
 
 ## See also
 

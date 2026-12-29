@@ -3,10 +3,10 @@ sidebar_position: 35
 title: "core.compress — 圧縮コーデック"
 description: "有界デコード、伸長爆弾対策、および実行時アルゴリズムディスパッチを備えた純粋 Verum 製の Gzip、生 DEFLATE、zlib、Brotli、Zstd（辞書対応）、および LZ4 コーデック。"
 status: partial
-status_detail: "インタープリタ適合性テストが mod_gzip、mod_lz4、mod_brotli、および mod_zstd（stable）で通過し、core-tests/compress/mod（regression-only）におけるトップレベルの Algorithm および CompressError ディスパッチサーフェスをカバーしています。完全なネイティブ AOT パリティは引き続き追跡されています。"
+status_detail: "インタープリタ適合性テストが mod_gzip、mod_lz4、mod_brotli、および mod_zstd（stable）で通過し、core-tests/compress/mod（partial）におけるトップレベルの Algorithm および CompressError ディスパッチサーフェスをカバーしています。完全なネイティブ AOT パリティは引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/compress"
-canonicalSha256: "a561ab09d4972e20"
+canonicalSha256: "3e45f3bb93d86697"
 slug: "/ja/docs/stdlib/compress"
 ---
 
@@ -201,7 +201,7 @@ public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &m
 
 | ファイル | ステータス | 注記 |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` トークン、大文字・小文字を区別しないパース、および `CompressError` カバレッジ。 |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` トークン、大文字・小文字を区別しないパース、および `CompressError` カバレッジ。 |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — インタプリタ下での生 DEFLATE、マルチメンバー gzip、CRC/ISIZE 失敗、および zlib。 |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — インタプリタ下での生ブロック、フレーム付きストリーム、上限、破損オフセット、および XXH32 チェックサム。 |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — インタプリタ下での静的辞書変換、ブロックコンテキスト、デコード上限、および不正ストリーム。 |

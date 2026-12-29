@@ -3,10 +3,10 @@ sidebar_position: 38
 title: "QUIC, HTTP/3 & TLS 1.3 스택"
 description: "순수 Verum으로 구현된 QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) 및 HTTP/3 (RFC 9114) + QPACK (RFC 9204) 전송 스택 개요."
 status: partial
-status_detail: "순수 Verum TLS 1.3, QUIC v1 및 HTTP/3/QPACK 와이어 코덱과 상태 머신이 core.net.{tls13, quic, h3, http3} 전반에 구현되어 있으며, 적합성은 stable 와이어 상수/코덱 하위 모듈부터 regression-only 및 partial 런타임 커버리지까지 걸쳐 있습니다."
+status_detail: "순수 Verum TLS 1.3, QUIC v1 및 HTTP/3/QPACK 와이어 코덱과 상태 머신이 core.net.{tls13, quic, h3, http3} 전반에 구현되어 있으며, 적합성은 stable 와이어 상수/코덱 하위 모듈과 partial 런타임 커버리지에 걸쳐 있습니다."
 locale: "ko"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "e30f883e9e421aa1"
+canonicalSha256: "5d20be0749ca08d5"
 slug: "/ko/docs/stdlib/quic-http3"
 ---
 
@@ -123,7 +123,7 @@ fn main() {
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
-| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |

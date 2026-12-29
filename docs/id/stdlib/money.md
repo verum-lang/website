@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — nilai moneter sadar mata uang"
 description: "Deskriptor Currency ISO 4217 dan nilai Money berbasis BigDecimal dengan aritmetika terperiksa mata uang, pembulatan eksplisit, dan pembagian yang mempertahankan sisa."
 status: partial
-status_detail: "core-tests/money/currency memiliki cakupan parsial dan core-tests/money/money memiliki cakupan interpreter khusus regresi atas MoneyError; aritmetika Money berbasis BigDecimal masih bergantung pada text/numeric."
+status_detail: "core-tests/money/currency dan core-tests/money/money memiliki cakupan interpreter parsial atas deskriptor Currency ISO 4217 dan ADT MoneyError; aritmetika Money berbasis BigDecimal masih bergantung pada text/numeric."
 slug: "/id/docs/stdlib/money"
 locale: "id"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — Nilai moneter sadar mata uang {#core-money-currency-aware-monetary-values}
@@ -214,8 +214,8 @@ fn reject_mixed_currencies() {
 | Berkas | Status | Catatan |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Hanya ekspor ulang akar. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — cakupan pabrik pra-definisi, `Currency.new`, dan `Currency.eq`; rangkaian lengkap saat ini membawa galat kompilator di bawah interpreter. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — mencakup ADT `MoneyError`; cakupan aritmetika `Money` bergantung pada stabilisasi `BigDecimal`. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — pabrik pra-definisi ISO 4217, `Currency.new`, `Currency.eq`, dan hukum properti lulus di bawah interpreter. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — mencakup ADT `MoneyError`; cakupan aritmetika `Money` bergantung pada stabilisasi `BigDecimal`. |
 
 ## Lihat juga {#see-also}
 

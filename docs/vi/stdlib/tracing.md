@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — truy vết phân tán (tương thích OpenTelemetry)"
 description: "Định danh tương thích OpenTelemetry, ngữ cảnh span, span trực tiếp, bộ lấy mẫu, bộ xử lý, bộ xuất (noop, stdout, in-memory, file), truyền lan W3C Trace Context và nhà cung cấp ngữ cảnh TracingTracer."
 status: partial
-status_detail: "Bộ kiểm thử tuân thủ trên trình thông dịch đạt yêu cầu đối với định danh, thuộc tính, ngữ cảnh, tài nguyên, span, bộ lấy mẫu, bộ xuất, bộ xử lý và đường ống phân phối đầu-cuối. Các giai đoạn đối tượng giao thức tùy chỉnh, đường dẫn runtime của batch-worker và tương đương AOT mã gốc đầy đủ vẫn ở mức một phần."
+status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên tất cả 12 mô-đun con trong core-tests/tracing (stable đối với id, attribute, context, resource, span, sampler, exporter, processor và pipeline; partial đối với propagation, provider và tracer). Các giai đoạn đối tượng giao thức tùy chỉnh, đường dẫn runtime của batch-worker và tương đương AOT mã gốc đầy đủ vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/vi/docs/stdlib/tracing"
 ---
 
@@ -372,7 +372,9 @@ Mọi giới hạn đều âm thầm bỏ qua phần vượt ngưỡng mà khôn
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | Đường ống phân phối đầu-cuối | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | Chưa có thư mục bộ kiểm thử riêng |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## Xem thêm {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 35
 title: "core.compress — kodeki kompresji"
 description: "Kodeki Gzip, surowy DEFLATE, zlib, Brotli, Zstd (ze słownikami) oraz LZ4 w czystym Verum z ograniczonym dekodowaniem, ochroną przed bombami dekompresyjnymi i wyborem algorytmu w czasie wykonania."
 status: partial
-status_detail: "Testy zgodności w interpreterze przechodzą dla mod_gzip, mod_lz4, mod_brotli i mod_zstd (stable) oraz pokrywają warstwę najwyższego poziomu Algorithm i CompressError w core-tests/compress/mod (regression-only); pełny parytet natywnego AOT pozostaje śledzony."
+status_detail: "Testy zgodności w interpreterze przechodzą dla mod_gzip, mod_lz4, mod_brotli i mod_zstd (stable) oraz pokrywają warstwę najwyższego poziomu Algorithm i CompressError w core-tests/compress/mod (partial); pełny parytet natywnego AOT pozostaje śledzony."
 locale: "pl"
 canonicalId: "stdlib/compress"
-canonicalSha256: "a561ab09d4972e20"
+canonicalSha256: "3e45f3bb93d86697"
 slug: "/pl/docs/stdlib/compress"
 ---
 
@@ -223,7 +223,7 @@ Ponieważ dekodery buforują zdekodowane wyjście przed dopisaniem do `out`, szc
 
 | Plik | Status | Uwagi |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — pokrycie tokenów `Algorithm`, parsowania bez rozróżniania wielkości liter i `CompressError`. |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — pokrycie tokenów `Algorithm`, parsowania bez rozróżniania wielkości liter i `CompressError`. |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — surowy DEFLATE, wieloelementowy gzip, błędy CRC/ISIZE oraz zlib w interpreterze. |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — surowe bloki, strumienie ramkowane, limity, uszkodzone przesunięcia oraz sumy kontrolne XXH32 w interpreterze. |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — przekształcenia słownika statycznego, konteksty bloków, limity dekodowania i zniekształcone strumienie w interpreterze. |

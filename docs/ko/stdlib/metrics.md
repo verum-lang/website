@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — Prometheus 및 OTel 호환 계측"
 description: "잠금 없는(lock-free) Counter, UpDownCounter, Gauge, Histogram 프리미티브, 제한된 카디널리티의 Registry 스냅샷, AtomicF64, Prometheus 텍스트 형식(0.0.4) 인코딩, 플러그형 MetricsExporter 프로토콜 및 Dropwizard 스타일 EWMA 비율 미터."
 status: partial
-status_detail: "인터프리터 적합성 테스트는 core.metrics.ewma(stable)에서 통과하며, core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry 및 core.metrics.exporter(partial)와 core.metrics.label(regression-only)을 다룹니다. 네이티브 AOT 동등성은 별도 검증이 필요합니다."
+status_detail: "인터프리터 적합성 테스트는 8개 하위 모듈 전체에서 통과하며, core.metrics.ewma는 stable이고 instrument, prometheus, histogram, value, label, registry 및 exporter는 partial 커버리지를 가집니다. 네이티브 AOT 동등성은 별도 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "bb8907226837248d"
+canonicalSha256: "11ff8a3a9882b7fc"
 slug: "/ko/docs/stdlib/metrics"
 ---
 
@@ -341,7 +341,7 @@ fn sample_estimators(rtt_ms: Float) {
 | `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
-| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.label` | **partial** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
 | `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
 | `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 

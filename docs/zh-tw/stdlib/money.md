@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — 具幣別意識的貨幣值"
 description: "ISO 4217 幣別描述子與由 BigDecimal 支撐的 Money 值，具備幣別檢查算術、明確捨入與保留餘數的公平拆分。"
 status: partial
-status_detail: "core-tests/money/currency 具備部分涵蓋率，且 core-tests/money/money 在 MoneyError 上具備僅限迴歸的直譯器涵蓋率；由 BigDecimal 支撐的 Money 算術仍受限於 text/numeric。"
+status_detail: "core-tests/money/currency 與 core-tests/money/money 在 ISO 4217 Currency 描述子與 MoneyError ADT 上具備部分直譯器涵蓋率；由 BigDecimal 支撐的 Money 算術仍受限於 text/numeric。"
 slug: "/zh-tw/docs/stdlib/money"
 locale: "zh-tw"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — 具幣別意識的貨幣值 {#core-money-currency-aware-monetary-values}
@@ -214,8 +214,8 @@ fn reject_mixed_currencies() {
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 僅根層級重新匯出。 |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — 涵蓋預定義工廠函式、`Currency.new` 與 `Currency.eq`；完整測試套件目前在直譯器下仍有編譯器錯誤。 |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — 涵蓋 `MoneyError` ADT；`Money` 算術涵蓋仍仰賴 `BigDecimal` 穩定化。 |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — 預定義 ISO 4217 工廠函式、`Currency.new`、`Currency.eq` 與性質定律於直譯器下皆已通過。 |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — 涵蓋 `MoneyError` ADT；`Money` 算術涵蓋仍仰賴 `BigDecimal` 穩定化。 |
 
 ## 另請參閱 {#see-also}
 

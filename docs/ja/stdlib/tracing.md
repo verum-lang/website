@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — 分散トレーシング（OpenTelemetry 互換）"
 description: "OpenTelemetry 互換の識別子、スパンコンテキスト、ライブスパン、サンプラー、プロセッサ、エクスポーター（noop、stdout、in-memory、file）、W3C Trace Context 伝播、および TracingTracer コンテキストプロバイダ。"
 status: partial
-status_detail: "識別子、属性、コンテキスト、リソース、スパン、サンプラー、エクスポーター、プロセッサ、およびエンドツーエンド配信パイプラインについてインタプリタ適合性スイートがパスしています。カスタムプロトコルオブジェクトステージ、バッチワーカー実行時パス、および完全なネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "core-tests/tracing の全 12 サブモジュールでインタプリタ適合性スイートがパスしています（id、attribute、context、resource、span、sampler、exporter、processor、および pipeline は stable、propagation、provider、および tracer は partial）。カスタムプロトコルオブジェクトステージ、バッチワーカー実行時パス、および完全なネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/ja/docs/stdlib/tracing"
 ---
 
@@ -372,7 +372,9 @@ fn main() {
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | エンドツーエンド配信パイプライン | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | 独立したスイートディレクトリはまだありません |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## 関連項目 {#see-also}
 

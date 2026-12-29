@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — Protocol Buffers tel biçimi kodeği"
 description: "Varint, ZigZag, sabit genişlikli ve sınırlı uzunluk-ayırmalı ilkellerle düşük düzeyli Protocol Buffers tel biçimi kodlayıcısı ve akışlı ProtobufCursor çözücüsü."
 status: partial
-status_detail: "core-tests/protobuf/wire yorumlayıcı altında stable durumundadır ve core-tests/protobuf/error regression-only kapsama sahiptir; tam yerel AOT denkliği izlenmektedir."
+status_detail: "Yorumlayıcı altında core-tests/protobuf/wire stable durumundadır ve core-tests/protobuf/error partial kapsama sahiptir; tam yerel AOT denkliği izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/tr/docs/stdlib/protobuf"
 ---
 
@@ -260,7 +260,7 @@ public type ProtobufError is
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Yalnızca kök yeniden dışa aktarımları. |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` varyantları, eşitlik matrisi, `Display` ve `Debug`. |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` varyantları, eşitlik matrisi, `Display` ve `Debug`. |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — yorumlayıcı altında `WireType`, kanonik 10 baytlık varint'ler, ZigZag, sabit genişlik, `ProtobufCursor`, `MAX_LENGTH_DELIM` ve `skip`. |
 
 ## Ayrıca bkz. {#see-also}

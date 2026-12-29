@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — kodek format kawat Protocol Buffers"
 description: "Enkoder format kawat Protocol Buffers tingkat rendah dan dekoder ProtobufCursor streaming dengan primitif varint, ZigZag, lebar tetap, dan berbatas panjang."
 status: partial
-status_detail: "core-tests/protobuf/wire berstatus stable di bawah interpreter dan core-tests/protobuf/error memiliki cakupan regression-only; paritas AOT natif penuh tetap dilacak."
+status_detail: "core-tests/protobuf/wire berstatus stable dan core-tests/protobuf/error memiliki cakupan partial di bawah interpreter; paritas AOT natif penuh tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/id/docs/stdlib/protobuf"
 ---
 
@@ -260,7 +260,7 @@ public type ProtobufError is
 | Berkas | Status | Catatan |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Ekspor ulang root saja. |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — varian `ProtobufError`, matriks kesetaraan, `Display`, dan `Debug`. |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — varian `ProtobufError`, matriks kesetaraan, `Display`, dan `Debug`. |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — `WireType`, varint 10-byte kanonik, ZigZag, lebar tetap, `ProtobufCursor`, `MAX_LENGTH_DELIM`, dan `skip` di bawah interpreter. |
 
 ## Lihat juga {#see-also}

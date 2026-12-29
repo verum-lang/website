@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — pelacakan terdistribusi (kompatibel OpenTelemetry)"
 description: "Pengenal kompatibel OpenTelemetry, konteks span, span aktif, sampler, pemroses, pengekspor (noop, stdout, dalam-memori, berkas), propagasi W3C Trace Context, dan penyedia konteks TracingTracer."
 status: partial
-status_detail: "Rangkaian kesesuaian interpreter lulus untuk pengenal, atribut, konteks, sumber daya, span, sampler, pengekspor, pemroses, dan jalur pipa pengiriman ujung-ke-ujung. Tahap objek-protokol kustom, jalur runtime pekerja-batch, dan paritas AOT natif penuh masih bersifat parsial."
+status_detail: "Rangkaian kesesuaian interpreter lulus di seluruh 12 submodul dalam core-tests/tracing (stable pada id, attribute, context, resource, span, sampler, exporter, processor, dan pipeline; partial pada propagation, provider, dan tracer). Tahap objek-protokol kustom, jalur runtime pekerja-batch, dan paritas AOT natif penuh masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/id/docs/stdlib/tracing"
 ---
 
@@ -373,7 +373,9 @@ Semua penegakan batas menjatuhkan secara diam-diam tanpa melempar galat atau mem
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | Jalur pipa pengiriman ujung-ke-ujung | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | Belum ada direktori rangkaian tersendiri |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## Lihat juga {#see-also}
 

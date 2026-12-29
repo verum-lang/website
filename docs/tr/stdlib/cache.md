@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types paketi CacheValue, CacheTtl ve CacheError'u kapsar; core-tests/cache/memory paketi ise yorumlayıcı üzerinde MemoryCache'i (sekiz CacheBackend ilkelinin tamamı, LRU tahliyesi, monotonik TTL süresi dolumu ve türlenmiş asenkron yardımcılar) çalıştırır; RedisCacheAdapter canlı ağ gidiş-dönüşleri harici bir Redis sunucusu gerektirir."
 locale: "tr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/tr/docs/stdlib/cache"
 ---
 
@@ -279,7 +279,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Yalnızca kök yeniden dışa aktarmalar. |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError` ve `Display` kapsamı. |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError` ve `Display` kapsamı. |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — sekiz `CacheBackend` yönteminin tamamı, LRU tahliyesi, TTL süresi dolumu, türlenmiş asenkron yardımcılar, `Send`/`Sync` ve `CacheError: Clone` için yorumlayıcı kapsamı. |
 | `adapters/redis.vr` | **undocumented** | `core.redis` üzerine devreden ince bağdaştırıcı. |
 

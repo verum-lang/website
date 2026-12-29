@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — 통화 인식 화폐 값"
 description: "통화 검사 산술, 명시적 반올림 및 잔여액 보존 분할을 지원하는 ISO 4217 Currency 기술자와 BigDecimal 기반 Money 값입니다."
 status: partial
-status_detail: "core-tests/money/currency는 부분적인 커버리지를 갖추고 있으며 core-tests/money/money는 MoneyError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있습니다. BigDecimal 기반 Money 산술은 text/numeric에 게이트되어 있습니다."
+status_detail: "core-tests/money/currency와 core-tests/money/money는 ISO 4217 Currency 기술자 및 MoneyError ADT에 대한 부분적인 인터프리터 커버리지를 갖추고 있습니다. BigDecimal 기반 Money 산술은 text/numeric에 게이트되어 있습니다."
 slug: "/ko/docs/stdlib/money"
 locale: "ko"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — 통화 인식 화폐 값 {#core-money-currency-aware-monetary-values}
@@ -214,8 +214,8 @@ fn reject_mixed_currencies() {
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 루트 재내보내기 전용. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — 미리 정의된 팩토리, `Currency.new` 및 `Currency.eq` 커버리지; 전체 스위트는 현재 인터프리터에서 컴파일러 오류를 가짐. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — `MoneyError` ADT 커버; `Money` 산술 커버리지는 `BigDecimal` 안정화에 의존. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — 미리 정의된 ISO 4217 팩토리, `Currency.new`, `Currency.eq` 및 속성 법칙이 인터프리터에서 통과함. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — `MoneyError` ADT 커버; `Money` 산술 커버리지는 `BigDecimal` 안정화에 의존. |
 
 ## 함께 보기 {#see-also}
 

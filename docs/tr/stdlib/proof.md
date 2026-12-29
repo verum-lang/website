@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Kanıt taşıyan kod paketleri, iyileştirme yansıması, ön-durum sözleşme anlık görüntüleri, standart taktik kütüphanesi ve çekirdek-köprü bildirimleri."
 status: partial
-status_detail: "core.proof.pcc yorumlayıcı altında kararlıdır; core.proof.reflection uyumluluk envanterinde doğrulanmamıştır; contracts_old, tactics ve kernel_bridge denetlenmemiştir. Çalışma zamanı kanıt kapsayıcıları yapıtları tutar ve kendi başlarına mantıksal kabul sağlamaz."
+status_detail: "Yorumlayıcı altında core.proof.pcc kararlıdır ve core.proof.reflection kısmi kapsama sahiptir; contracts_old, tactics ve kernel_bridge denetlenmemiştir. Çalışma zamanı kanıt kapsayıcıları yapıtları tutar ve kendi başlarına mantıksal kabul sağlamaz."
 locale: "tr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/tr/docs/stdlib/proof"
 ---
 
@@ -566,7 +566,7 @@ argüman türlerine yükseltir; böylece geçersiz çağrılar dağıtıcıya ul
 | Alt modül | Durum | Uyumluluk paketi ve notlar |
 |---|---|---|
 | `core.proof.pcc` | **kararlı** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` add/lookup/remove/clear/eşgüçlülük |
-| `core.proof.reflection` | **doğrulanmamış** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` ve `is_reflectable` |
+| `core.proof.reflection` | **kısmi** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` ve `is_reflectable` |
 | `core.proof.contracts_old` | **belgelenmemiş** | Ön-durum anlık görüntüsü ve çerçeve yükümlülüğü analizi |
 | `core.proof.tactics` | **belgelenmemiş** | Sekiz standart taktik alt modülü |
 | `core.proof.kernel_bridge` | **belgelenmemiş** | K-Refine takma adları ve `@framework` çekirdek köprüsü aksiyomları |

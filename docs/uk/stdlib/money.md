@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — грошове значення з урахуванням валюти"
 description: "Дескриптори валют ISO 4217 Currency і значення Money на основі BigDecimal із перевіркою валюти в арифметиці, явним округленням і поділом зі збереженням залишку."
 status: partial
-status_detail: "core-tests/money/currency має часткове покриття, а core-tests/money/money має регресійне покриття в інтерпретаторі над MoneyError; арифметика Money на основі BigDecimal залишається обмеженою станом text/numeric."
+status_detail: "core-tests/money/currency та core-tests/money/money мають часткове покриття в інтерпретаторі для дескрипторів валют ISO 4217 Currency та алгебраїчного типу MoneyError; арифметика Money на основі BigDecimal залишається обмеженою станом text/numeric."
 slug: "/uk/docs/stdlib/money"
 locale: "uk"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — грошові значення з урахуванням валюти {#core-money-currency-aware-monetary-values}
@@ -214,8 +214,8 @@ fn reject_mixed_currencies() {
 | Файл | Статус | Примітки |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Лише кореневі реекспорти. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — покриття попередньо визначених фабрик, `Currency.new` і `Currency.eq`; повний набір наразі має помилки компілятора під інтерпретатором. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — покриває алгебраїчний тип `MoneyError`; покриття арифметики `Money` залежить від стабілізації `BigDecimal`. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — попередньо визначені фабрики ISO 4217, `Currency.new`, `Currency.eq` і закони властивостей проходять під інтерпретатором. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — покриває алгебраїчний тип `MoneyError`; покриття арифметики `Money` залежить від стабілізації `BigDecimal`. |
 
 ## Див. також {#see-also}
 

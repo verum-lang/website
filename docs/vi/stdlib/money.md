@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — giá trị tiền tệ nhận biết đơn vị tiền tệ"
 description: "Bộ mô tả Currency chuẩn ISO 4217 và giá trị Money được hậu thuẫn bởi BigDecimal với số học kiểm tra đơn vị tiền tệ, làm tròn tường minh và chia phần bảo toàn số dư."
 status: partial
-status_detail: "core-tests/money/currency có độ bao phủ một phần và core-tests/money/money có độ bao phủ trình thông dịch chỉ hồi quy trên MoneyError; phép toán Money hậu thuẫn bởi BigDecimal vẫn bị chặn phụ thuộc vào text/numeric."
+status_detail: "core-tests/money/currency và core-tests/money/money có độ bao phủ trình thông dịch một phần trên các bộ mô tả Currency chuẩn ISO 4217 và kiểu dữ liệu đại số MoneyError; phép toán Money hậu thuẫn bởi BigDecimal vẫn bị chặn phụ thuộc vào text/numeric."
 slug: "/vi/docs/stdlib/money"
 locale: "vi"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — Giá trị tiền tệ nhận biết đơn vị tiền tệ {#core-money-currency-aware-monetary-values}
@@ -214,8 +214,8 @@ fn reject_mixed_currencies() {
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Chỉ tái xuất ở gốc mô-đun. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — độ bao phủ cho các hàm tạo định sẵn, `Currency.new` và `Currency.eq`; bộ kiểm thử đầy đủ hiện còn lỗi biên dịch dưới trình thông dịch. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — bao phủ kiểu dữ liệu đại số `MoneyError`; độ bao phủ số học `Money` phụ thuộc vào việc ổn định `BigDecimal`. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — các hàm tạo định sẵn chuẩn ISO 4217, `Currency.new`, `Currency.eq` và các định luật thuộc tính đều vượt qua dưới trình thông dịch. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — bao phủ kiểu dữ liệu đại số `MoneyError`; độ bao phủ số học `Money` phụ thuộc vào việc ổn định `BigDecimal`. |
 
 ## Xem thêm {#see-also}
 

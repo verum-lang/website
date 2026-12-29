@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — dağıtık izleme (OpenTelemetry uyumlu)"
 description: "OpenTelemetry uyumlu tanımlayıcılar, span bağlamları, canlı span'ler, örnekleyiciler, işlemciler, dışa aktarıcılar (noop, stdout, in-memory, file), W3C Trace Context yayılımı ve TracingTracer bağlam sağlayıcısı."
 status: partial
-status_detail: "Tanımlayıcılar, öznitelikler, bağlam, kaynak, span, örnekleyici, dışa aktarıcı, işlemci ve uçtan uca teslimat iş hattı için yorumlayıcı uyumluluk paketleri geçmektedir. Özel protokol nesnesi aşamaları, toplu iş çalışanı çalışma zamanı yolları ve tam yerel AOT eşdeğerliği kısmi kalır."
+status_detail: "Yorumlayıcı uyumluluk paketleri core-tests/tracing içindeki 12 alt modülün tamamında geçmektedir (id, attribute, context, resource, span, sampler, exporter, processor ve pipeline için stable; propagation, provider ve tracer için partial). Özel protokol nesnesi aşamaları, toplu iş çalışanı çalışma zamanı yolları ve tam yerel AOT eşdeğerliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/tr/docs/stdlib/tracing"
 ---
 
@@ -372,7 +372,9 @@ Tüm sınır zorlamaları, izlenen isteği fırlatmadan veya engellemeden sessiz
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | Uçtan uca teslimat iş hattı | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | Henüz ayrı bir paket dizini yok |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## Ayrıca bkz. {#see-also}
 

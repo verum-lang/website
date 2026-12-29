@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — valor monetário com reconhecimento de moeda"
 description: "Descritores de Currency ISO 4217 e valores Money apoiados em BigDecimal com aritmética verificada por moeda, arredondamento explícito e divisão que preserva o resto."
 status: partial
-status_detail: "core-tests/money/currency possui cobertura parcial e core-tests/money/money possui cobertura apenas de regressão no interpretador sobre MoneyError; a aritmética de Money apoiada em BigDecimal permanece condicionada a text/numeric."
+status_detail: "core-tests/money/currency e core-tests/money/money possuem cobertura parcial no interpretador sobre descritores de Currency ISO 4217 e o ADT MoneyError; a aritmética de Money apoiada em BigDecimal permanece condicionada a text/numeric."
 slug: "/pt-br/docs/stdlib/money"
 locale: "pt-br"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — Valores monetários com reconhecimento de moeda {#core-money-currency-aware-monetary-values}
@@ -268,8 +268,8 @@ partir deles retorna `MoneyError.ScaleMismatch { expected: 2, actual: 4 }`.
 | Arquivo | Status | Notas |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Apenas reexportações na raiz. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — cobertura de fábricas predefinidas, `Currency.new` e `Currency.eq`; a suíte completa atualmente apresenta erros de compilador sob o interpretador. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — cobre o ADT `MoneyError`; a cobertura da aritmética de `Money` depende da estabilização de `BigDecimal`. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — fábricas ISO 4217 predefinidas, `Currency.new`, `Currency.eq` e leis de propriedade passam sob o interpretador. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — cobre o ADT `MoneyError`; a cobertura da aritmética de `Money` depende da estabilização de `BigDecimal`. |
 
 ## Veja também {#see-also}
 

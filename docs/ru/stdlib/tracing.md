@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — распределённая трассировка (совместимая с OpenTelemetry)"
 description: "Совместимые с OpenTelemetry идентификаторы, контексты спанов, живые спаны, сэмплеры, процессоры, экспортёры (noop, stdout, in-memory, file), передача W3C Trace Context и провайдер контекста TracingTracer."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят для идентификаторов, атрибутов, контекста, ресурса, спанов, сэмплеров, экспортёров, процессоров и сквозного конвейера доставки. Пользовательские этапы на объектах протоколов, пути среды выполнения для пакетного воркера и полный паритет с нативным AOT остаются частичными."
+status_detail: "Наборы тестов соответствия в интерпретаторе проходят для всех 12 подмодулей в core-tests/tracing (stable для id, attribute, context, resource, span, sampler, exporter, processor и pipeline; partial для propagation, provider и tracer). Пользовательские этапы на объектах протоколов, пути среды выполнения для пакетного воркера и полный паритет с нативным AOT остаются частичными."
 locale: "ru"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/ru/docs/stdlib/tracing"
 ---
 
@@ -503,7 +503,9 @@ copy-on-write в рамках указанных выше лимитов; дис
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | Сквозной конвейер доставки | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | Отдельный каталог набора тестов пока отсутствует |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## См. также {#see-also}
 

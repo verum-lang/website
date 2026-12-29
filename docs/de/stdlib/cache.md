@@ -2,7 +2,7 @@
 sidebar_position: 7
 locale: "de"
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/de/docs/stdlib/cache"
 title: "cache"
 description: "Backend-unabhängiges Cache-Subsystem — CacheBackend-Protokoll, CacheValue- und CacheTtl-Modelle, typisierte asynchrone Hilfsfunktionen, MemoryCache-In-Memory-LRU/TTL-Adapter und RedisCacheAdapter über core.redis."
@@ -322,7 +322,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | Datei | Status | Hinweise |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Nur Wurzel-Re-Exporte. |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — Abdeckung für `CacheValue`, `CacheTtl`, `CacheError` und `Display`. |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — Abdeckung für `CacheValue`, `CacheTtl`, `CacheError` und `Display`. |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — Interpreter-Abdeckung aller acht `CacheBackend`-Methoden, LRU-Verdrängung, TTL-Ablauf, typisierte asynchrone Hilfsfunktionen, `Send`/`Sync` und `CacheError: Clone`. |
 | `adapters/redis.vr` | **undocumented** | Dünner Adapter, der an `core.redis` delegiert. |
 

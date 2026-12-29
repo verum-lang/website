@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — кодек бинарного формата Protocol Buffers"
 description: "Низкоуровневый кодер и потоковый декодер ProtobufCursor для бинарного формата Protocol Buffers с примитивами varint, ZigZag, фиксированной ширины и ограниченными полями с префиксом длины."
 status: partial
-status_detail: "core-tests/protobuf/wire имеет статус stable в интерпретаторе, а core-tests/protobuf/error имеет покрытие regression-only; полный паритет нативного AOT продолжает отслеживаться."
+status_detail: "core-tests/protobuf/wire имеет статус stable, а core-tests/protobuf/error — частичное покрытие (partial) в интерпретаторе; полный паритет нативного AOT продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/ru/docs/stdlib/protobuf"
 ---
 
@@ -258,7 +258,7 @@ public type ProtobufError is
 | Файл | Статус | Примечания |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Только корневые реэкспорты. |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — варианты `ProtobufError`, матрица равенства, `Display` и `Debug`. |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — варианты `ProtobufError`, матрица равенства, `Display` и `Debug`. |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — `WireType`, канонические 10-байтовые varint, ZigZag, поля фиксированной ширины, `ProtobufCursor`, `MAX_LENGTH_DELIM` и `skip` в интерпретаторе. |
 
 ## См. также {#see-also}

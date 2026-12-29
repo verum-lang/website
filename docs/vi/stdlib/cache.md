@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types bao phủ CacheValue, CacheTtl và CacheError, và core-tests/cache/memory kiểm thử MemoryCache (tất cả tám nguyên thủy CacheBackend, loại bỏ theo LRU, hết hạn TTL đơn điệu và các hàm trợ giúp bất đồng bộ định kiểu) trên trình thông dịch; các lượt khứ hồi mạng trực tiếp của RedisCacheAdapter đòi hỏi một máy chủ Redis bên ngoài."
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/vi/docs/stdlib/cache"
 ---
 
@@ -279,7 +279,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Chỉ xuất lại tại gốc. |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — bao phủ `CacheValue`, `CacheTtl`, `CacheError` và `Display`. |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — bao phủ `CacheValue`, `CacheTtl`, `CacheError` và `Display`. |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — bao phủ trình thông dịch cho tất cả tám phương thức `CacheBackend`, loại bỏ theo LRU, hết hạn TTL, các hàm trợ giúp bất đồng bộ định kiểu, `Send`/`Sync` và `CacheError: Clone`. |
 | `adapters/redis.vr` | **undocumented** | Bộ điều hợp mỏng ủy quyền cho `core.redis`. |
 

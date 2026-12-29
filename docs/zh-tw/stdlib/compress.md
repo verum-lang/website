@@ -3,10 +3,10 @@ sidebar_position: 35
 title: "core.compress — 壓縮編解碼器"
 description: "純 Verum Gzip、原始 DEFLATE、zlib、Brotli、Zstd（支援字典）與 LZ4 編解碼器，具備受限解碼、解壓縮炸彈防護與執行時期演算法派送。"
 status: partial
-status_detail: "直譯器一致性測試在 mod_gzip、mod_lz4、mod_brotli 與 mod_zstd（stable）下通過，並於 core-tests/compress/mod（regression-only）涵蓋頂層 Algorithm 與 CompressError 分派介面；完整的原生 AOT 同等支援仍在追蹤中。"
+status_detail: "直譯器一致性測試在 mod_gzip、mod_lz4、mod_brotli 與 mod_zstd（stable）下通過，並於 core-tests/compress/mod（partial）涵蓋頂層 Algorithm 與 CompressError 分派介面；完整的原生 AOT 同等支援仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/compress"
-canonicalSha256: "a561ab09d4972e20"
+canonicalSha256: "3e45f3bb93d86697"
 slug: "/zh-tw/docs/stdlib/compress"
 ---
 
@@ -201,7 +201,7 @@ public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &m
 
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` 權杖、不區分大小寫剖析與 `CompressError` 涵蓋。 |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` 權杖、不區分大小寫剖析與 `CompressError` 涵蓋。 |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — 直譯器下的原始 DEFLATE、多成員 gzip、CRC/ISIZE 失敗與 zlib。 |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — 直譯器下的原始區塊、有幀串流、上限、損毀偏移量與 XXH32 核對和。 |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — 直譯器下的靜態字典轉換、區塊上下文、解碼上限與畸形串流。 |

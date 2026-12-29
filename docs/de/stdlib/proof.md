@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Proof-Carrying-Code-Bündel, Verfeinerungsreflektion, Pre-State-Kontrakt-Schnappschüsse, Standard-Taktikbibliothek und Kernel-Brücken-Deklarationen."
 status: partial
-status_detail: "core.proof.pcc ist unter dem Interpreter stabil; core.proof.reflection ist im Konformitätsinventar unverifiziert; contracts_old, tactics und kernel_bridge sind ungeprüft. Laufzeit-Beweiscontainer bewahren Artefakte auf und begründen selbst keine logische Akzeptanz."
+status_detail: "Unter dem Interpreter ist core.proof.pcc stabil und core.proof.reflection verfügt über eine partielle Abdeckung; contracts_old, tactics und kernel_bridge sind ungeprüft. Laufzeit-Beweiscontainer bewahren Artefakte auf und begründen selbst keine logische Akzeptanz."
 locale: "de"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/de/docs/stdlib/proof"
 ---
 
@@ -570,7 +570,7 @@ sie den Dispatcher erreichen:
 | Untermodul | Status | Konformitätssuite & Hinweise |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` Add/Lookup/Remove/Clear/Idempotenz |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` und `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` und `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Pre-State-Schnappschuss- und Rahmenverpflichtungsanalyse |
 | `core.proof.tactics` | **undocumented** | Acht Standard-Taktik-Untermodule |
 | `core.proof.kernel_bridge` | **undocumented** | K-Refine-Aliase und `@framework`-Kernel-Brückenaxiome |

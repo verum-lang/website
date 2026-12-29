@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — währungsbewusster Geldwert"
 description: "ISO-4217-Currency-Deskriptoren und BigDecimal-gestützte Money-Werte mit währungsgeprüfter Arithmetik, expliziter Rundung und restbewahrender Aufteilung."
 status: partial
-status_detail: "core-tests/money/currency verfügt über partielle Abdeckung und core-tests/money/money verfügt über reine Regressions-Interpreter-Abdeckung für MoneyError; BigDecimal-gestützte Money-Arithmetik hängt weiterhin von text/numeric ab."
+status_detail: "core-tests/money/currency und core-tests/money/money verfügen über eine partielle Interpreter-Abdeckung für ISO-4217-Currency-Deskriptoren und den MoneyError-ADT; BigDecimal-gestützte Money-Arithmetik hängt weiterhin von text/numeric ab."
 slug: "/de/docs/stdlib/money"
 locale: "de"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — Währungsbewusste Geldwerte {#core-money-currency-aware-monetary-values}
@@ -274,8 +274,8 @@ liefert `MoneyError.ScaleMismatch { expected: 2, actual: 4 }`.
 | Datei | Status | Hinweise |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Nur Wurzel-Reexporte. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — Abdeckung der vordefinierten Fabriken, `Currency.new` und `Currency.eq`; vollständige Suite weist unter dem Interpreter derzeit Compilerfehler auf. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — deckt den `MoneyError`-ADT ab; die Abdeckung der `Money`-Arithmetik hängt von der Stabilisierung von `BigDecimal` ab. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — vordefinierte ISO-4217-Fabriken, `Currency.new`, `Currency.eq` und Eigenschaftsgesetze bestehen unter dem Interpreter. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — deckt den `MoneyError`-ADT ab; die Abdeckung der `Money`-Arithmetik hängt von der Stabilisierung von `BigDecimal` ab. |
 
 ## Siehe auch {#see-also}
 

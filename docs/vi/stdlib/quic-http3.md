@@ -3,10 +3,10 @@ sidebar_position: 38
 title: "Ngăn xếp QUIC, HTTP/3 & TLS 1.3"
 description: "Tổng quan về ngăn xếp giao vận QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) và HTTP/3 (RFC 9114) + QPACK (RFC 9204) bằng Verum thuần túy."
 status: partial
-status_detail: "Các bộ giải mã/mã hóa đường truyền và máy trạng thái TLS 1.3, QUIC v1 và HTTP/3/QPACK bằng Verum thuần túy được hiện thực xuyên suốt core.net.{tls13, quic, h3, http3}; mức độ tuân thủ trải dài từ các mô-đun con hằng số/codec đường truyền ổn định qua trạng thái regression-only đến độ bao phủ runtime một phần."
+status_detail: "Các bộ giải mã/mã hóa đường truyền và máy trạng thái TLS 1.3, QUIC v1 và HTTP/3/QPACK bằng Verum thuần túy được hiện thực xuyên suốt core.net.{tls13, quic, h3, http3}; mức độ tuân thủ bao gồm các mô-đun con hằng số/codec đường truyền ổn định và độ bao phủ runtime một phần."
 locale: "vi"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "e30f883e9e421aa1"
+canonicalSha256: "5d20be0749ca08d5"
 slug: "/vi/docs/stdlib/quic-http3"
 ---
 
@@ -112,7 +112,7 @@ Chọn các API runtime cấp cao khi viết ứng dụng mạng. Dùng trực t
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
-| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |

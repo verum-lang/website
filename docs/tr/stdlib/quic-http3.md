@@ -3,10 +3,10 @@ sidebar_position: 38
 title: "QUIC, HTTP/3 ve TLS 1.3 Yığını"
 description: "Verum'un saf Verum QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) ve HTTP/3 (RFC 9114) + QPACK (RFC 9204) aktarım yığınına genel bakış."
 status: partial
-status_detail: "Saf Verum TLS 1.3, QUIC v1 ve HTTP/3/QPACK tel kodekleri ile durum makineleri core.net.{tls13, quic, h3, http3} genelinde uygulanmıştır; uyumluluk, kararlı tel-sabiti/kodek alt modüllerinden regression-only ve kısmi çalışma zamanı kapsamına kadar uzanmaktadır."
+status_detail: "Saf Verum TLS 1.3, QUIC v1 ve HTTP/3/QPACK tel kodekleri ile durum makineleri core.net.{tls13, quic, h3, http3} genelinde uygulanmıştır; uyumluluk, kararlı tel-sabiti/kodek alt modüllerini ve kısmi çalışma zamanı kapsamını içermektedir."
 locale: "tr"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "e30f883e9e421aa1"
+canonicalSha256: "5d20be0749ca08d5"
 slug: "/tr/docs/stdlib/quic-http3"
 ---
 
@@ -112,7 +112,7 @@ Ağ uygulamaları yazarken üst düzey çalışma zamanı API'lerini seçin. Öz
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
-| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |

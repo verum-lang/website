@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — денежные значения с учётом валюты"
 description: "Дескрипторы валют ISO 4217 Currency и значения Money на основе BigDecimal с проверяемой по валюте арифметикой, явным округлением и делением с сохранением остатка."
 status: partial
-status_detail: "Набор core-tests/money/currency имеет частичное покрытие, а core-tests/money/money имеет регрессионное покрытие в интерпретаторе для MoneyError; арифметика Money на базе BigDecimal по-прежнему зависит от text/numeric."
+status_detail: "Наборы core-tests/money/currency и core-tests/money/money имеют частичное покрытие в интерпретаторе для дескрипторов валют ISO 4217 Currency и АТД MoneyError; арифметика Money на базе BigDecimal по-прежнему зависит от text/numeric."
 slug: "/ru/docs/stdlib/money"
 locale: "ru"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — денежные значения с учётом валюты {#core-money-currency-aware-monetary-values}
@@ -275,8 +275,8 @@ fn reject_mixed_currencies() {
 | Файл | Статус | Примечания |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Только корневые реэкспорты. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — покрытие предопределённых фабрик, `Currency.new` и `Currency.eq`; полный набор в настоящее время содержит ошибки компиляции под интерпретатором. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — покрывает АТД `MoneyError`; покрытие арифметики `Money` зависит от стабилизации `BigDecimal`. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — предопределённые фабрики ISO 4217, `Currency.new`, `Currency.eq` и законы свойств проходят под интерпретатором. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — покрывает АТД `MoneyError`; покрытие арифметики `Money` зависит от стабилизации `BigDecimal`. |
 
 ## См. также {#see-also}
 

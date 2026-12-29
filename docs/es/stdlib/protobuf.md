@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — Códec del formato de cable de Protocol Buffers"
 description: "Codificador de bajo nivel del formato de cable de Protocol Buffers y decodificador en flujo ProtobufCursor con primitivas varint, ZigZag, ancho fijo y delimitadas por longitud acotadas."
 status: partial
-status_detail: "core-tests/protobuf/wire es stable bajo el intérprete y core-tests/protobuf/error cuenta con cobertura regression-only; la paridad nativa AOT completa sigue bajo seguimiento."
+status_detail: "core-tests/protobuf/wire es stable y core-tests/protobuf/error cuenta con cobertura partial bajo el intérprete; la paridad nativa AOT completa sigue bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/es/docs/stdlib/protobuf"
 ---
 
@@ -234,7 +234,7 @@ public type ProtobufError is
 | Archivo | Estado | Notas |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Solo reexportaciones raíz. |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — variantes de `ProtobufError`, matriz de igualdad, `Display` y `Debug`. |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — variantes de `ProtobufError`, matriz de igualdad, `Display` y `Debug`. |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — `WireType`, varints canónicos de 10 bytes, ZigZag, ancho fijo, `ProtobufCursor`, `MAX_LENGTH_DELIM` y `skip` en el intérprete. |
 
 ## Véase también {#see-also}

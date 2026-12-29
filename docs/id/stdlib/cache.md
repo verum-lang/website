@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types mencakup CacheValue, CacheTtl, dan CacheError, dan core-tests/cache/memory menguji MemoryCache (kedelapan primitif CacheBackend, penggusuran LRU, kedaluwarsa TTL monotonik, dan pembantu asinkron bertipe) di interpreter; round-trip jaringan langsung RedisCacheAdapter memerlukan server Redis eksternal."
 locale: "id"
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/id/docs/stdlib/cache"
 ---
 
@@ -283,7 +283,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | Berkas | Status | Catatan |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Hanya ekspor ulang akar. |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — cakupan `CacheValue`, `CacheTtl`, `CacheError`, dan `Display`. |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — cakupan `CacheValue`, `CacheTtl`, `CacheError`, dan `Display`. |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — cakupan interpreter atas kedelapan metode `CacheBackend`, penggusuran LRU, kedaluwarsa TTL, pembantu asinkron bertipe, `Send`/`Sync`, dan `CacheError: Clone`. |
 | `adapters/redis.vr` | **undocumented** | Adaptor tipis yang mendelegasikan ke `core.redis`. |
 

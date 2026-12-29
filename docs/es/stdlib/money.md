@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — valor monetario consciente de divisa"
 description: "Descriptores de divisa ISO 4217 Currency y valores Money respaldados por BigDecimal con aritmética verificada por divisa, redondeo explícito y reparto con preservación del resto."
 status: partial
-status_detail: "core-tests/money/currency cuenta con cobertura parcial y core-tests/money/money cuenta con cobertura de intérprete solo de regresión sobre MoneyError; la aritmética de Money respaldada por BigDecimal sigue condicionada por text/numeric."
+status_detail: "core-tests/money/currency y core-tests/money/money cuentan con cobertura parcial en el intérprete sobre los descriptores de divisa ISO 4217 Currency y el ADT MoneyError; la aritmética de Money respaldada por BigDecimal sigue condicionada por text/numeric."
 slug: "/es/docs/stdlib/money"
 locale: "es"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — Valores monetarios conscientes de divisa {#core-money-currency-aware-monetary-values}
@@ -248,8 +248,8 @@ descriptores personalizados como `Currency.new("USD", 2)` y
 | Archivo | Estado | Notas |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Solo reexportaciones en la raíz. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — cobertura de factorías predefinidas, `Currency.new` y `Currency.eq`; la suite completa presenta actualmente errores de compilación bajo el intérprete. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — cubre el ADT `MoneyError`; la cobertura aritmética de `Money` depende de la estabilización de `BigDecimal`. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — las factorías predefinidas ISO 4217, `Currency.new`, `Currency.eq` y las leyes de propiedades pasan bajo el intérprete. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — cubre el ADT `MoneyError`; la cobertura aritmética de `Money` depende de la estabilización de `BigDecimal`. |
 
 ## Véase también {#see-also}
 

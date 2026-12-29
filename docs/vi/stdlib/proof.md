@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Các gói mã mang chứng minh, phản chiếu tinh chỉnh, ảnh chụp hợp đồng tiền trạng thái, thư viện chiến thuật chuẩn và khai báo cầu nối nhân."
 status: partial
-status_detail: "core.proof.pcc ổn định dưới trình thông dịch; core.proof.reflection chưa được xác minh trong bảng kiểm kê tuân thủ; contracts_old, tactics và kernel_bridge chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
+status_detail: "core.proof.pcc ổn định và core.proof.reflection có độ bao phủ một phần dưới trình thông dịch; contracts_old, tactics và kernel_bridge chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
 locale: "vi"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/vi/docs/stdlib/proof"
 ---
 
@@ -562,7 +562,7 @@ khởi tạo kiểu theo quy tắc `K-Refine` của nhân trước khi chạm t�
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ & ghi chú |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, thêm/tra cứu/xóa/làm rỗng/tính lũy đẳng của `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` và `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` và `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Ảnh chụp tiền trạng thái và phân tích nghĩa vụ khung |
 | `core.proof.tactics` | **undocumented** | Tám mô-đun con chiến thuật chuẩn |
 | `core.proof.kernel_bridge` | **undocumented** | Các bí danh K-Refine và tiên đề cầu nối nhân `@framework` |

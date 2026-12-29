@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types 覆盖 CacheValue、CacheTtl 与 CacheError，core-tests/cache/memory 在解释器上验证了 MemoryCache（全部八个 CacheBackend 原语、LRU 驱逐、单调 TTL 过期及类型化异步辅助函数）；RedisCacheAdapter 的实时网络往返仍需外部 Redis 服务器。"
 locale: "zh"
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/zh/docs/stdlib/cache"
 ---
 
@@ -279,7 +279,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | 文件 | 状态 | 说明 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 仅根模块重导出。 |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError` 与 `Display` 覆盖。 |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError` 与 `Display` 覆盖。 |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — 针对全部八个 `CacheBackend` 方法、LRU 驱逐、TTL 过期、类型化异步辅助函数、`Send`/`Sync` 与 `CacheError: Clone` 的解释器覆盖。 |
 | `adapters/redis.vr` | **undocumented** | 委托给 `core.redis` 的薄适配器。 |
 

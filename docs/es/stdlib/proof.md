@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Paquetes de código portador de pruebas, reflexión de refinamientos, instantáneas de contrato previas al estado, biblioteca estándar de tácticas y declaraciones de puente con el núcleo."
 status: partial
-status_detail: "core.proof.pcc es estable bajo el intérprete; core.proof.reflection no está verificado en el inventario de conformidad; contracts_old, tactics y kernel_bridge no están auditados. Los contenedores de pruebas en tiempo de ejecución conservan artefactos y no establecen por sí mismos la aceptación lógica."
+status_detail: "core.proof.pcc es estable y core.proof.reflection cuenta con cobertura parcial bajo el intérprete; contracts_old, tactics y kernel_bridge no están auditados. Los contenedores de pruebas en tiempo de ejecución conservan artefactos y no establecen por sí mismos la aceptación lógica."
 locale: "es"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/es/docs/stdlib/proof"
 ---
 
@@ -568,7 +568,7 @@ núcleo antes de alcanzar el despachador:
 | Submódulo | Estado | Suite de conformidad y notas |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` añadir/buscar/eliminar/limpiar/idempotencia |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` e `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` e `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Instantánea previa al estado y análisis de obligaciones de marco |
 | `core.proof.tactics` | **undocumented** | Ocho submódulos estándar de tácticas |
 | `core.proof.kernel_bridge` | **undocumented** | Alias K-Refine y axiomas `@framework` de puente con el núcleo |

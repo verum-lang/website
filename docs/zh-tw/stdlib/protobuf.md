@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — Protocol Buffers 線路格式編解碼器"
 description: "低階 Protocol Buffers 線路格式編碼器與串流式 ProtobufCursor 解碼器，支援 varint、ZigZag、固定寬度與有界長度分界原語。"
 status: partial
-status_detail: "core-tests/protobuf/wire 在直譯器下為 stable，而 core-tests/protobuf/error 具 regression-only 涵蓋率；完整的原生 AOT 同等支援仍在追蹤中。"
+status_detail: "在直譯器下，core-tests/protobuf/wire 為 stable，而 core-tests/protobuf/error 具 partial 涵蓋率；完整的原生 AOT 同等支援仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/zh-tw/docs/stdlib/protobuf"
 ---
 
@@ -234,7 +234,7 @@ public type ProtobufError is
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 僅根目錄重新匯出。 |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` 變體、相等性矩陣、`Display` 與 `Debug`。 |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` 變體、相等性矩陣、`Display` 與 `Debug`。 |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — 直譯器下的 `WireType`、規範 10 位元組 varint、ZigZag、固定寬度、`ProtobufCursor`、`MAX_LENGTH_DELIM` 與 `skip`。 |
 
 ## 延伸閱讀 {#see-also}

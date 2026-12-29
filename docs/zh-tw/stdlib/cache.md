@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types 涵蓋 CacheValue、CacheTtl 與 CacheError，而 core-tests/cache/memory 在直譯器上測試 MemoryCache（全部八個 CacheBackend 原語、LRU 逐出、單調 TTL 過期與具型別非同步輔助函式）；RedisCacheAdapter 的即時網路來回測試需要外部 Redis 伺服器。"
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 
@@ -279,7 +279,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 僅根節點重新匯出。 |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError` 與 `Display` 涵蓋率。 |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError` 與 `Display` 涵蓋率。 |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — 全部八個 `CacheBackend` 方法、LRU 逐出、TTL 過期、具型別非同步輔助函式、`Send`／`Sync` 與 `CacheError: Clone` 的直譯器涵蓋率。 |
 | `adapters/redis.vr` | **undocumented** | 委派給 `core.redis` 的薄型配接器。 |
 

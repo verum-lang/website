@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — valeur monétaire sensible à la devise"
 description: "Descripteurs de devises ISO 4217 Currency et valeurs Money adossées à BigDecimal avec arithmétique contrôlée par devise, arrondi explicite et partage équitable préservant les restes."
 status: partial
-status_detail: "core-tests/money/currency dispose d'une couverture partielle et core-tests/money/money dispose d'une couverture de régression dans l'interpréteur sur MoneyError ; l'arithmétique Money adossée à BigDecimal reste conditionnée par text/numeric."
+status_detail: "core-tests/money/currency et core-tests/money/money disposent d'une couverture partielle dans l'interpréteur sur les descripteurs Currency ISO 4217 et l'ADT MoneyError ; l'arithmétique Money adossée à BigDecimal reste conditionnée par text/numeric."
 slug: "/fr/docs/stdlib/money"
 locale: "fr"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — Valeurs monétaires sensibles à la devise {#core-money-currency-aware-monetary-values}
@@ -278,8 +278,8 @@ additionner des valeurs `Money` construites à partir d’eux retourne
 | Fichier | Statut | Notes |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Réexportations racine uniquement. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — couverture des fabriques prédéfinies, `Currency.new` et `Currency.eq` ; la suite complète présente actuellement des erreurs de compilation sous l’interpréteur. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — couvre l’ADT `MoneyError` ; la couverture arithmétique de `Money` dépend de la stabilisation de `BigDecimal`. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — les fabriques ISO 4217 prédéfinies, `Currency.new`, `Currency.eq` et les lois de propriétés passent sous l’interpréteur. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — couvre l’ADT `MoneyError` ; la couverture arithmétique de `Money` dépend de la stabilisation de `BigDecimal`. |
 
 ## Voir aussi {#see-also}
 

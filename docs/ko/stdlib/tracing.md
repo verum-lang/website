@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — 분산 추적(OpenTelemetry 호환)"
 description: "OpenTelemetry 호환 식별자, 스팬 컨텍스트, 라이브 스팬, 샘플러, 프로세서, 익스포터(noop, stdout, in-memory, file), W3C Trace Context 전파 및 TracingTracer 컨텍스트 프로바이더입니다."
 status: partial
-status_detail: "식별자, 속성, 컨텍스트, 리소스, 스팬, 샘플러, 익스포터, 프로세서 및 종단 간 전달 파이프라인에 대한 인터프리터 적합성 스위트가 통과합니다. 사용자 정의 프로토콜 객체 단계, 배치 워커 런타임 경로 및 전체 네이티브 AOT 동등성은 부분적입니다."
+status_detail: "core-tests/tracing의 12개 하위 모듈 전체에서 인터프리터 적합성 스위트가 통과합니다(id, attribute, context, resource, span, sampler, exporter, processor 및 pipeline은 stable, propagation, provider 및 tracer는 partial). 사용자 정의 프로토콜 객체 단계, 배치 워커 런타임 경로 및 전체 네이티브 AOT 동등성은 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/ko/docs/stdlib/tracing"
 ---
 
@@ -372,7 +372,9 @@ fn main() {
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | 종단 간 전달 파이프라인 | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | 아직 독립적인 스위트 디렉터리 없음 |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## 함께 보기 {#see-also}
 

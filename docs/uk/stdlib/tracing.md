@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — розподілене трасування (сумісне з OpenTelemetry)"
 description: "Сумісні з OpenTelemetry ідентифікатори, контексти спанів, живі спани, семплери, процесори, експортери (noop, stdout, у пам’яті, файловий), поширення W3C Trace Context та контекстний постачальник TracingTracer."
 status: partial
-status_detail: "Набори тестів відповідності в інтерпретаторі проходять для ідентифікаторів, атрибутів, контексту, ресурсу, спана, семплера, експортера, процесора та наскрізного конвеєра доставки. Користувацькі етапи протокольних об’єктів, шляхи виконання пакетного робітника та повний нативний паритет AOT залишаються частковими."
+status_detail: "Набори тестів відповідності в інтерпретаторі проходять для всіх 12 підмодулів у core-tests/tracing (stable для id, attribute, context, resource, span, sampler, exporter, processor і pipeline; partial для propagation, provider і tracer). Користувацькі етапи протокольних об’єктів, шляхи виконання пакетного робітника та повний нативний паритет AOT залишаються частковими."
 locale: "uk"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/uk/docs/stdlib/tracing"
 ---
 
@@ -481,7 +481,9 @@ fn main() {
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | Наскрізний конвеєр доставки | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | Окремого каталогу тестів ще немає |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## Див. також {#see-also}
 

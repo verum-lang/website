@@ -3,10 +3,10 @@ sidebar_position: 35
 title: "core.compress — Các codec nén"
 description: "Các bộ giải mã/mã hóa Gzip, DEFLATE thô, zlib, Brotli, Zstd (kèm từ điển) và LZ4 thuần Verum với giải mã có giới hạn, bảo vệ chống bom giải nén và điều phối thuật toán lúc chạy."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho mod_gzip, mod_lz4, mod_brotli và mod_zstd (stable) và bao phủ bề mặt điều phối cấp cao nhất Algorithm và CompressError trong core-tests/compress/mod (regression-only); sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho mod_gzip, mod_lz4, mod_brotli và mod_zstd (stable) và bao phủ bề mặt điều phối cấp cao nhất Algorithm và CompressError trong core-tests/compress/mod (partial); sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/compress"
-canonicalSha256: "a561ab09d4972e20"
+canonicalSha256: "3e45f3bb93d86697"
 slug: "/vi/docs/stdlib/compress"
 ---
 
@@ -201,7 +201,7 @@ Vì bộ giải mã dàn dựng đầu ra đã giải mã trước khi nối và
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — độ bao phủ cho token `Algorithm`, phân tích không phân biệt hoa thường và `CompressError`. |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — độ bao phủ cho token `Algorithm`, phân tích không phân biệt hoa thường và `CompressError`. |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — DEFLATE thô, gzip đa thành viên, lỗi CRC/ISIZE và zlib dưới trình thông dịch. |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — khối thô, luồng đóng khung, giới hạn, độ lệch hỏng và checksum XXH32 dưới trình thông dịch. |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — biến đổi từ điển tĩnh, ngữ cảnh khối, giới hạn giải mã và luồng sai định dạng dưới trình thông dịch. |

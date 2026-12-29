@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — 兼容 Prometheus 与 OTel 的指标监控"
 description: "无锁 Counter、UpDownCounter、Gauge 与 Histogram 原语、有界基数 Registry 快照、AtomicF64、Prometheus 文本格式（0.0.4）编码、可插拔 MetricsExporter 协议以及 Dropwizard 风格的 EWMA 速率计。"
 status: partial
-status_detail: "解释器一致性测试已通过 core.metrics.ewma（stable），覆盖了 core.metrics.instrument、core.metrics.prometheus、core.metrics.histogram、core.metrics.value、core.metrics.registry 与 core.metrics.exporter（partial），以及 core.metrics.label（regression-only）；原生 AOT 一致性仍需单独验证。"
+status_detail: "解释器一致性测试已通过全部 8 个子模块：core.metrics.ewma 为 stable，而 instrument、prometheus、histogram、value、label、registry 与 exporter 具有 partial 覆盖；原生 AOT 一致性仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "bb8907226837248d"
+canonicalSha256: "11ff8a3a9882b7fc"
 slug: "/zh/docs/stdlib/metrics"
 ---
 
@@ -292,7 +292,7 @@ fn sample_estimators(rtt_ms: Float) {
 | `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
-| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.label` | **partial** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
 | `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
 | `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 

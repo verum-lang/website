@@ -3,10 +3,10 @@ sidebar_position: 38
 title: "QUIC、HTTP/3 与 TLS 1.3 协议栈"
 description: "Verum 纯 Verum 实现的 QUIC v1（RFC 9000/9001/9002）、TLS 1.3（RFC 8446）以及 HTTP/3（RFC 9114）+ QPACK（RFC 9204）传输协议栈概览。"
 status: partial
-status_detail: "纯 Verum 的 TLS 1.3、QUIC v1 与 HTTP/3/QPACK 线协议编解码器和状态机已实现于 core.net.{tls13, quic, h3, http3}；一致性覆盖范围从稳定的线协议常量/编解码器子模块延伸至仅回归测试及部分运行时覆盖。"
+status_detail: "纯 Verum 的 TLS 1.3、QUIC v1 与 HTTP/3/QPACK 线协议编解码器和状态机已实现于 core.net.{tls13, quic, h3, http3}；一致性覆盖范围涵盖稳定的线协议常量/编解码器子模块以及部分运行时覆盖。"
 locale: "zh"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "e30f883e9e421aa1"
+canonicalSha256: "5d20be0749ca08d5"
 slug: "/zh/docs/stdlib/quic-http3"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
-| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |

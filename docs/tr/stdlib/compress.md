@@ -3,10 +3,10 @@ sidebar_position: 35
 title: "core.compress — sıkıştırma kodekleri"
 description: "Sınırlı kod çözme, açma-bombası koruması ve çalışma zamanı algoritma dağıtımı ile saf Verum Gzip, ham DEFLATE, zlib, Brotli, Zstd (sözlüklerle) ve LZ4 kodekleri."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri mod_gzip, mod_lz4, mod_brotli ve mod_zstd (stable) için geçer ve core-tests/compress/mod içindeki üst düzey Algorithm ve CompressError dağıtım yüzeyini (regression-only) kapsar; tam yerel AOT denkliği izlenmektedir."
+status_detail: "Yorumlayıcı uyumluluk testleri mod_gzip, mod_lz4, mod_brotli ve mod_zstd (stable) için geçer ve core-tests/compress/mod içindeki üst düzey Algorithm ve CompressError dağıtım yüzeyini (partial) kapsar; tam yerel AOT denkliği izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/compress"
-canonicalSha256: "a561ab09d4972e20"
+canonicalSha256: "3e45f3bb93d86697"
 slug: "/tr/docs/stdlib/compress"
 ---
 
@@ -253,7 +253,7 @@ bozulmayı algılar; güvenilmeyen bir göndericinin kimliğini doğrulamaz.
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` belirteçleri, büyük/küçük harf duyarsız ayrıştırma ve `CompressError` kapsamı. |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` belirteçleri, büyük/küçük harf duyarsız ayrıştırma ve `CompressError` kapsamı. |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — yorumlayıcı altında ham DEFLATE, çok üyeli gzip, CRC/ISIZE hataları ve zlib. |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — yorumlayıcı altında ham bloklar, çerçeveli akışlar, sınırlar, bozuk ofsetler ve XXH32 sağlama toplamları. |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — yorumlayıcı altında statik sözlük dönüşümleri, blok bağlamları, kod çözme sınırları ve bozuk akışlar. |

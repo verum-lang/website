@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — Verteiltes Tracing (OpenTelemetry-kompatibel)"
 description: "OpenTelemetry-kompatible Identifikatoren, Span-Kontexte, Live-Spans, Sampler, Prozessoren, Exporter (noop, stdout, in-memory, file), W3C-Trace-Context-Propagierung und der Context-Provider TracingTracer."
 status: partial
-status_detail: "Interpreter-Konformitätssuites bestehen für Identifikatoren, Attribute, Kontext, Ressource, Span, Sampler, Exporter, Prozessor und die Ende-zu-Ende-Auslieferungspipeline. Benutzerdefinierte Protokollobjekt-Stufen, Laufzeitpfade des Batch-Workers und vollständige native AOT-Parität bleiben partiell."
+status_detail: "Interpreter-Konformitätssuites bestehen für alle 12 Submodule in core-tests/tracing (stabil für id, attribute, context, resource, span, sampler, exporter, processor und pipeline; partiell für propagation, provider und tracer). Benutzerdefinierte Protokollobjekt-Stufen, Laufzeitpfade des Batch-Workers und vollständige native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/de/docs/stdlib/tracing"
 ---
 
@@ -477,7 +477,9 @@ Handle-Verteilung kompiliert zu einem direkten Varianten-Match.
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | Ende-zu-Ende-Auslieferungspipeline | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | Noch kein eigenständiges Suite-Verzeichnis |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## Siehe auch {#see-also}
 

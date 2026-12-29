@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types는 CacheValue, CacheTtl 및 CacheError를 다루며, core-tests/cache/memory는 인터프리터에서 MemoryCache(여덟 가지 CacheBackend 프리미티브 전체, LRU 축출, 단조 TTL 만료 및 타입 지정 비동기 헬퍼)를 검증합니다. RedisCacheAdapter의 라이브 네트워크 왕복 테스트에는 외부 Redis 서버가 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/ko/docs/stdlib/cache"
 ---
 
@@ -287,7 +287,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 루트 재내보내기 전용. |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError` 및 `Display` 커버리지. |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError` 및 `Display` 커버리지. |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — 여덟 가지 `CacheBackend` 메서드 전체, LRU 축출, TTL 만료, 타입 지정 비동기 헬퍼, `Send`/`Sync` 및 `CacheError: Clone`에 대한 인터프리터 커버리지. |
 | `adapters/redis.vr` | **undocumented** | `core.redis`에 위임하는 얇은 어댑터. |
 

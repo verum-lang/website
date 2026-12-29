@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — Protocol Buffers ワイヤフォーマットコーデック"
 description: "varint、ZigZag、固定長、および有界の長さ区切りプリミティブを備えた、低レベル Protocol Buffers ワイヤフォーマットエンコーダとストリーミング ProtobufCursor デコーダ。"
 status: partial
-status_detail: "core-tests/protobuf/wire はインタープリタ下で stable であり、core-tests/protobuf/error は regression-only カバレッジを持ちます。完全なネイティブ AOT パリティは引き続き追跡されています。"
+status_detail: "インタープリタ下で core-tests/protobuf/wire は stable であり、core-tests/protobuf/error は部分的なカバレッジを持ちます。完全なネイティブ AOT パリティは引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/ja/docs/stdlib/protobuf"
 ---
 
@@ -234,7 +234,7 @@ public type ProtobufError is
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | ルート再エクスポートのみ。 |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` バリアント、等価性マトリクス、`Display`、および `Debug`。 |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` バリアント、等価性マトリクス、`Display`、および `Debug`。 |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — インタプリタ上での `WireType`、正規 10 バイト varint、ZigZag、固定幅、`ProtobufCursor`、`MAX_LENGTH_DELIM`、および `skip`。 |
 
 ## 関連項目 {#see-also}

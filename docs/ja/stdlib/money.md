@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — 通貨対応の金額型"
 description: "通貨チェック付き算術、明示的な丸め、および端数保持分割を備えた、ISO 4217 Currency 記述子と BigDecimal ベースの Money 値。"
 status: partial
-status_detail: "core-tests/money/currency は部分的なカバレッジを持ち、core-tests/money/money は MoneyError に対するリグレッション専用のインタプリタカバレッジを持ちます。BigDecimal ベースの Money 算術は引き続き text/numeric に依存しています。"
+status_detail: "core-tests/money/currency および core-tests/money/money は、ISO 4217 Currency 記述子と MoneyError ADT に対する部分的なインタプリタカバレッジを持ちます。BigDecimal ベースの Money 算術は引き続き text/numeric に依存しています。"
 slug: "/ja/docs/stdlib/money"
 locale: "ja"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — 通貨対応の金額値 {#core-money-currency-aware-monetary-values}
@@ -214,8 +214,8 @@ fn reject_mixed_currencies() {
 | ファイル | ステータス | 注記 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | ルートの再エクスポートのみ。 |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — 定義済みファクトリ、`Currency.new`、および `Currency.eq` のカバレッジ。フルスイートは現在インタプリタ下でコンパイラエラーを持ちます。 |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — `MoneyError` ADT をカバー。`Money` 算術カバレッジは `BigDecimal` の安定化に依存します。 |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — 定義済み ISO 4217 ファクトリ、`Currency.new`、`Currency.eq`、およびプロパティ則がインタプリタ下でパスします。 |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — `MoneyError` ADT をカバー。`Money` 算術カバレッジは `BigDecimal` の安定化に依存します。 |
 
 ## 関連項目 {#see-also}
 

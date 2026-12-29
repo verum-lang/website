@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — Prometheus / OTel 互換インストルメンテーション"
 description: "ロックフリーな Counter、UpDownCounter、Gauge、Histogram プリミティブ、カーディナリティ制限付き Registry スナップショット、AtomicF64、Prometheus テキスト形式（0.0.4）エンコーディング、差し替え可能な MetricsExporter プロトコル、および Dropwizard 形式の EWMA レートメーター。"
 status: partial
-status_detail: "インタープリタ適合性テストは core.metrics.ewma（stable）でパスし、core.metrics.instrument、core.metrics.prometheus、core.metrics.histogram、core.metrics.value、core.metrics.registry、および core.metrics.exporter（partial）、ならびに core.metrics.label（regression-only）をカバーしています。ネイティブ AOT との同等性には個別の検証が必要です。"
+status_detail: "インタープリタ適合性テストは全 8 サブモジュールでパスしています。core.metrics.ewma は stable であり、instrument、prometheus、histogram、value、label、registry、および exporter は部分的なカバレッジを持ちます。ネイティブ AOT との同等性には個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "bb8907226837248d"
+canonicalSha256: "11ff8a3a9882b7fc"
 slug: "/ja/docs/stdlib/metrics"
 ---
 
@@ -292,7 +292,7 @@ fn sample_estimators(rtt_ms: Float) {
 | `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
-| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.label` | **partial** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
 | `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
 | `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 

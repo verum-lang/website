@@ -3,7 +3,7 @@ sidebar_position: 2
 title: proof
 description: Proof-carrying code bundles, refinement reflection, pre-state contract snapshots, standard tactic library, and kernel-bridge declarations.
 status: partial
-status_detail: "core.proof.pcc is stable under the interpreter; core.proof.reflection is unverified in the conformance inventory; contracts_old, tactics, and kernel_bridge are unaudited. Runtime proof containers retain artifacts and do not themselves establish logical acceptance."
+status_detail: "core.proof.pcc is stable and core.proof.reflection carries partial coverage under the interpreter; contracts_old, tactics, and kernel_bridge are unaudited. Runtime proof containers retain artifacts and do not themselves establish logical acceptance."
 ---
 
 # `core.proof` — Proof infrastructure
@@ -549,7 +549,7 @@ argument types so invalid calls fail at type-construction time under the kernel'
 | Submodule | Status | Conformance suite & notes |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` add/lookup/remove/clear/idempotence |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` and `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` and `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Pre-state snapshot and frame-obligation analysis |
 | `core.proof.tactics` | **undocumented** | Eight standard tactic submodules |
 | `core.proof.kernel_bridge` | **undocumented** | K-Refine aliases and `@framework` kernel-bridge axioms |

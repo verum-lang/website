@@ -3,7 +3,7 @@ sidebar_position: 44
 title: core.tracing — distributed tracing (OpenTelemetry-compatible)
 description: OpenTelemetry-compatible identifiers, span contexts, live spans, samplers, processors, exporters (noop, stdout, in-memory, file), W3C Trace Context propagation, and the TracingTracer context provider.
 status: partial
-status_detail: "Interpreter conformance suites pass for identifiers, attributes, context, resource, span, sampler, exporter, processor, and end-to-end delivery pipeline. Custom protocol-object stages, batch-worker runtime paths, and full native AOT parity remain partial."
+status_detail: "Interpreter conformance suites pass across all 12 submodules in core-tests/tracing (stable on id, attribute, context, resource, span, sampler, exporter, processor, and pipeline; partial on propagation, provider, and tracer). Custom protocol-object stages, batch-worker runtime paths, and full native AOT parity remain partial."
 ---
 
 # `core.tracing` — distributed tracing
@@ -368,7 +368,9 @@ All limit enforcement drops silently without throwing or blocking the traced req
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | End-to-end delivery pipeline | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | No standalone suite directory yet |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## See also
 

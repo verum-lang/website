@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Bundle di proof-carrying code, riflessione dei raffinamenti, snapshot di contratto pre-stato, libreria standard di tattiche e dichiarazioni ponte verso il kernel."
 status: partial
-status_detail: "core.proof.pcc è stabile sotto l'interprete; core.proof.reflection non è verificato nell'inventario di conformità; contracts_old, tactics e kernel_bridge non sono stati sottoposti ad audit. I contenitori di prova a runtime conservano artefatti e non stabiliscono di per sé l'accettazione logica."
+status_detail: "core.proof.pcc è stabile e core.proof.reflection dispone di copertura parziale sotto l'interprete; contracts_old, tactics e kernel_bridge non sono stati sottoposti ad audit. I contenitori di prova a runtime conservano artefatti e non stabiliscono di per sé l'accettazione logica."
 locale: "it"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/it/docs/stdlib/proof"
 ---
 
@@ -566,7 +566,7 @@ kernel prima di raggiungere il dispatcher:
 | Sottomodulo | Stato | Suite di conformità e note |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — aggiunta/ricerca/rimozione/azzeramento/idempotenza di `GoalHash`, `ProofCertificate`, `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` e `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` e `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Snapshot pre-stato e analisi degli obblighi di frame |
 | `core.proof.tactics` | **undocumented** | Otto sottomoduli standard di tattiche |
 | `core.proof.kernel_bridge` | **undocumented** | Alias K-Refine e assiomi `@framework` di ponte verso il kernel |

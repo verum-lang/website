@@ -3,10 +3,10 @@ sidebar_position: 38
 title: "Tumpukan QUIC, HTTP/3 & TLS 1.3"
 description: "Ringkasan tumpukan transpor Verum murni untuk QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446), serta HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
-status_detail: "Kodek wire dan mesin status Verum murni untuk TLS 1.3, QUIC v1, dan HTTP/3/QPACK diimplementasikan di seluruh core.net.{tls13, quic, h3, http3}; kesesuaiannya membentang dari submodul konstanta/kodek wire berstatus stable hingga cakupan runtime regression-only dan partial."
+status_detail: "Kodek wire dan mesin status Verum murni untuk TLS 1.3, QUIC v1, dan HTTP/3/QPACK diimplementasikan di seluruh core.net.{tls13, quic, h3, http3}; kesesuaiannya mencakup submodul konstanta/kodek wire berstatus stable dan cakupan runtime partial."
 locale: "id"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "e30f883e9e421aa1"
+canonicalSha256: "5d20be0749ca08d5"
 slug: "/id/docs/stdlib/quic-http3"
 ---
 
@@ -112,7 +112,7 @@ Pilih API runtime tingkat tinggi saat menulis aplikasi jaringan. Gunakan mesin p
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
-| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |

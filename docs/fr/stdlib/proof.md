@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Paquets de code porteur de preuve (Proof-Carrying Code), réflexion de raffinement, instantanés de contrats pré-état, bibliothèque standard de tactiques et déclarations de pont avec le noyau."
 status: partial
-status_detail: "core.proof.pcc est stable sous l'interpréteur ; core.proof.reflection est non vérifié dans l'inventaire de conformité ; contracts_old, tactics et kernel_bridge ne sont pas audités. Les conteneurs de preuves à l'exécution conservent des artefacts et n'établissent pas eux-mêmes l'acceptation logique."
+status_detail: "core.proof.pcc est stable et core.proof.reflection dispose d'une couverture partielle sous l'interpréteur ; contracts_old, tactics et kernel_bridge ne sont pas audités. Les conteneurs de preuves à l'exécution conservent des artefacts et n'établissent pas eux-mêmes l'acceptation logique."
 locale: "fr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/fr/docs/stdlib/proof"
 ---
 
@@ -568,7 +568,7 @@ d'atteindre le répartiteur :
 | Sous-module | Statut | Suite de conformité et notes |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — ajout/consultation/suppression/vidage/idempotence sur `GoalHash`, `ProofCertificate`, `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` et `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` et `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Instantané pré-état et analyse des obligations de cadre |
 | `core.proof.tactics` | **undocumented** | Huit sous-modules standard de tactiques |
 | `core.proof.kernel_bridge` | **undocumented** | Alias K-Refine et axiomes `@framework` de pont avec le noyau |

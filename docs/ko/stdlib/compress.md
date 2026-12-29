@@ -3,10 +3,10 @@ sidebar_position: 35
 title: "core.compress — 압축 코덱"
 description: "상한이 지정된 디코딩, 압축 폭탄 방어 및 런타임 알고리즘 디스패치를 갖춘 순수 Verum Gzip, 원시 DEFLATE, zlib, Brotli, Zstd(사전 포함) 및 LZ4 코덱입니다."
 status: partial
-status_detail: "mod_gzip, mod_lz4, mod_brotli 및 mod_zstd에 대한 인터프리터 적합성 테스트가 통과(stable)했으며, core-tests/compress/mod에서 최상위 Algorithm 및 CompressError 디스패치 표면을 포괄합니다(regression-only). 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
+status_detail: "mod_gzip, mod_lz4, mod_brotli 및 mod_zstd에 대한 인터프리터 적합성 테스트가 통과(stable)했으며, core-tests/compress/mod에서 최상위 Algorithm 및 CompressError 디스패치 표면을 포괄합니다(partial). 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/compress"
-canonicalSha256: "a561ab09d4972e20"
+canonicalSha256: "3e45f3bb93d86697"
 slug: "/ko/docs/stdlib/compress"
 ---
 
@@ -201,7 +201,7 @@ public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &m
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` 토큰, 대소문자 구분 없는 파싱 및 `CompressError` 커버리지. |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` 토큰, 대소문자 구분 없는 파싱 및 `CompressError` 커버리지. |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — 인터프리터에서의 원시 DEFLATE, 다중 멤버 gzip, CRC/ISIZE 실패 및 zlib. |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — 인터프리터에서의 원시 블록, 프레임 스트림, 상한, 손상된 오프셋 및 XXH32 체크섬. |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — 인터프리터에서의 정적 사전 변환, 블록 컨텍스트, 디코딩 상한 및 잘못된 형식의 스트림. |

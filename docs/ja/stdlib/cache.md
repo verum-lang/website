@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types は CacheValue、CacheTtl、および CacheError をカバーし、core-tests/cache/memory はインタプリタ上で MemoryCache（8 つの CacheBackend プリミティブすべて、LRU 追い出し、単調増加クロックによる TTL 失効、および型付き非同期ヘルパー）を実行検証しています。RedisCacheAdapter のライブネットワーク往復処理には外部 Redis サーバーが必要です。"
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/ja/docs/stdlib/cache"
 ---
 
@@ -279,7 +279,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | ルート再エクスポートのみ。 |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError`、および `Display` のカバレッジ。 |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError`、および `Display` のカバレッジ。 |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — 8 つの `CacheBackend` メソッドすべて、LRU 追い出し、TTL 有効期限、型付き非同期ヘルパー、`Send`/`Sync`、および `CacheError: Clone` のインタプリタカバレッジ。 |
 | `adapters/redis.vr` | **undocumented** | `core.redis` へ委譲する薄いアダプタ。 |
 

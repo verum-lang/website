@@ -3,7 +3,7 @@ sidebar_position: 35
 title: core.compress — compression codecs
 description: Pure-Verum Gzip, raw DEFLATE, zlib, Brotli, Zstd (with dictionaries), and LZ4 codecs with bounded decoding, decompression-bomb protection, and runtime algorithm dispatch.
 status: partial
-status_detail: "Interpreter conformance tests pass for mod_gzip, mod_lz4, mod_brotli, and mod_zstd (stable) and cover the top-level Algorithm and CompressError dispatch surface in core-tests/compress/mod (regression-only); full native AOT parity remains tracked."
+status_detail: "Interpreter conformance tests pass for mod_gzip, mod_lz4, mod_brotli, and mod_zstd (stable) and cover the top-level Algorithm and CompressError dispatch surface in core-tests/compress/mod (partial); full native AOT parity remains tracked."
 ---
 
 # `core.compress` — Compression codecs
@@ -197,7 +197,7 @@ Because decoders stage decoded output before appending to `out`, peak memory dur
 
 | File | Status | Notes |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` tokens, case-insensitive parsing, and `CompressError` coverage. |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` tokens, case-insensitive parsing, and `CompressError` coverage. |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — raw DEFLATE, multi-member gzip, CRC/ISIZE failures, and zlib under the interpreter. |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — raw blocks, framed streams, limits, corrupt offsets, and XXH32 checksums under the interpreter. |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — static dictionary transforms, block contexts, decoding limits, and malformed streams under the interpreter. |

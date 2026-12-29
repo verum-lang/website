@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Pakiety kodu przenoszącego dowody (PCC), refleksja typów uściślających, migawki stanu początkowego kontraktów, standardowa biblioteka taktyk oraz deklaracje pomostu jądra."
 status: partial
-status_detail: "core.proof.pcc jest stabilne w interpreterze; core.proof.reflection jest niezweryfikowane w inwentarzu zgodności; contracts_old, tactics i kernel_bridge nie przeszły audytu. Kontenery dowodowe czasu wykonania przechowują artefakty i same w sobie nie ustanawiają akceptacji logicznej."
+status_detail: "core.proof.pcc jest stabilne, a core.proof.reflection ma częściowe pokrycie w interpreterze; contracts_old, tactics i kernel_bridge nie przeszły audytu. Kontenery dowodowe czasu wykonania przechowują artefakty i same w sobie nie ustanawiają akceptacji logicznej."
 locale: "pl"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/pl/docs/stdlib/proof"
 ---
 
@@ -569,7 +569,7 @@ zanim dotrą do dyspozytora:
 | Podmoduł | Status | Zestaw testów zgodności i uwagi |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle`: dodawanie/wyszukiwanie/usuwanie/czyszczenie/idempotentność |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` i `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` i `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Migawka stanu początkowego i analiza zobowiązań ramowych |
 | `core.proof.tactics` | **undocumented** | Osiem standardowych podmodułów taktyk |
 | `core.proof.kernel_bridge` | **undocumented** | Aliasy K-Refine i aksjomaty pomostu jądra `@framework` |

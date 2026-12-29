@@ -3,7 +3,7 @@ sidebar_position: 45
 title: core.metrics — Prometheus- and OTel-compatible instrumentation
 description: Lock-free Counter, UpDownCounter, Gauge, and Histogram primitives, bounded-cardinality Registry snapshots, AtomicF64, Prometheus text-format (0.0.4) encoding, pluggable MetricsExporter protocol, and Dropwizard-style EWMA rate meters.
 status: partial
-status_detail: "Interpreter conformance tests pass for core.metrics.ewma (stable), cover core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry, and core.metrics.exporter (partial), and core.metrics.label (regression-only); native AOT parity requires separate validation."
+status_detail: "Interpreter conformance tests pass across all 8 submodules: core.metrics.ewma is stable, while instrument, prometheus, histogram, value, label, registry, and exporter carry partial coverage; native AOT parity requires separate validation."
 ---
 
 # `core.metrics` — metrics registry
@@ -288,7 +288,7 @@ Each `MetricFamily` caps stored series at `MAX_LABEL_CARDINALITY_PER_FAMILY` (`4
 | `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
-| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.label` | **partial** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
 | `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
 | `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 

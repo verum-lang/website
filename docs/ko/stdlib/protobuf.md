@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — Protocol Buffers 와이어 포맷 코덱"
 description: "varint, ZigZag, 고정 너비 및 유계 길이 구분 프리미티브를 갖춘 저수준 Protocol Buffers 와이어 포맷 인코더 및 스트리밍 ProtobufCursor 디코더."
 status: partial
-status_detail: "core-tests/protobuf/wire는 인터프리터에서 stable 상태이며 core-tests/protobuf/error는 regression-only 커버리지를 가집니다. 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
+status_detail: "인터프리터에서 core-tests/protobuf/wire는 stable 상태이며 core-tests/protobuf/error는 partial 커버리지를 가집니다. 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/ko/docs/stdlib/protobuf"
 ---
 
@@ -251,7 +251,7 @@ public type ProtobufError is
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 루트 재내보내기 전용. |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` 배리언트, 동등성 행렬, `Display` 및 `Debug`. |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` 배리언트, 동등성 행렬, `Display` 및 `Debug`. |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — 인터프리터에서의 `WireType`, 표준 10바이트 varint, ZigZag, 고정 너비, `ProtobufCursor`, `MAX_LENGTH_DELIM` 및 `skip`. |
 
 ## 함께 보기 {#see-also}

@@ -3,10 +3,10 @@ sidebar_position: 38
 title: "Stos QUIC, HTTP/3 i TLS 1.3"
 description: "Przegląd stosu transportowego w czystym Verum: QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) oraz HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
-status_detail: "Kodeki sieciowe i maszyny stanowe TLS 1.3, QUIC v1 oraz HTTP/3/QPACK w czystym Verum są zaimplementowane w core.net.{tls13, quic, h3, http3}; zgodność obejmuje od stabilnych podmodułów stałych sieciowych/kodeków po pokrycie regression-only i częściowe w czasie wykonania."
+status_detail: "Kodeki sieciowe i maszyny stanowe TLS 1.3, QUIC v1 oraz HTTP/3/QPACK w czystym Verum są zaimplementowane w core.net.{tls13, quic, h3, http3}; zgodność obejmuje stabilne podmoduły stałych sieciowych/kodeków oraz częściowe pokrycie w czasie wykonania."
 locale: "pl"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "e30f883e9e421aa1"
+canonicalSha256: "5d20be0749ca08d5"
 slug: "/pl/docs/stdlib/quic-http3"
 ---
 
@@ -128,7 +128,7 @@ symulacyjnych lub budowania serwerów proxy i analizatorów protokołów.
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
-| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |

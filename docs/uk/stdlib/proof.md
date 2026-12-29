@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Пакети proof-carrying code, рефлексія уточнень, знімки передстану контрактів, стандартна бібліотека тактик та оголошення моста до ядра."
 status: partial
-status_detail: "core.proof.pcc стабільний в інтерпретаторі; core.proof.reflection залишається неверифікованим в інвентарі відповідності; contracts_old, tactics і kernel_bridge не пройшли аудит. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
+status_detail: "core.proof.pcc стабільний, а core.proof.reflection має часткове покриття в інтерпретаторі; contracts_old, tactics і kernel_bridge не пройшли аудит. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "6ccbc3d1cdca4d63"
+canonicalSha256: "c6c934884f0fa6f4"
 slug: "/uk/docs/stdlib/proof"
 ---
 
@@ -557,7 +557,7 @@ theorem sum_positive(a: Int, b: Int)
 | Підмодуль | Статус | Набір тестів відповідності та примітки |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, додавання/пошук/видалення/очищення/ідемпотентність `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` та `is_reflectable` |
+| `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` та `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Знімки передстану та аналіз зобов’язань фрейму |
 | `core.proof.tactics` | **undocumented** | Вісім стандартних підмодулів тактик |
 | `core.proof.kernel_bridge` | **undocumented** | Псевдоніми K-Refine та аксіоми моста до ядра `@framework` |

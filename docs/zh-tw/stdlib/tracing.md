@@ -3,10 +3,10 @@ sidebar_position: 44
 title: "core.tracing — 分散式追蹤（相容於 OpenTelemetry）"
 description: "相容於 OpenTelemetry 的識別碼、span 上下文、作用中 span、取樣器、處理器、匯出器（noop、stdout、記憶體內、檔案）、W3C Trace Context 傳播，以及 TracingTracer 上下文提供者。"
 status: partial
-status_detail: "識別碼、屬性、上下文、資源、span、取樣器、匯出器、處理器與端對端傳遞管線的直譯器一致性測試套件均已通過。自訂協定物件階段、批次背景工作執行期路徑與完整原生 AOT 對等性仍為部分涵蓋。"
+status_detail: "core-tests/tracing 中全部 12 個子模組的直譯器一致性測試套件均已通過（id、attribute、context、resource、span、sampler、exporter、processor 與 pipeline 為 stable；propagation、provider 與 tracer 為 partial）。自訂協定物件階段、批次背景工作執行期路徑與完整原生 AOT 對等性仍為部分涵蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "5c39348b051a4c20"
+canonicalSha256: "9ad6e005b486b25f"
 slug: "/zh-tw/docs/stdlib/tracing"
 ---
 
@@ -372,7 +372,9 @@ fn main() {
 | `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
 | `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
 | 端對端傳遞管線 | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
-| `core.tracing.provider`、`core.tracing.propagation`、`core.tracing.tracer` | **unverified** | 尚無獨立測試套件目錄 |
+| `core.tracing.propagation` | **partial** | [core-tests/tracing/propagation](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/propagation) |
+| `core.tracing.provider` | **partial** | [core-tests/tracing/provider](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/provider) |
+| `core.tracing.tracer` | **partial** | [core-tests/tracing/tracer](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/tracer) |
 
 ## 另請參閱 {#see-also}
 

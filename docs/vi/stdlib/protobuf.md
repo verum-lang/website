@@ -3,10 +3,10 @@ sidebar_position: 36
 title: "core.protobuf — Bộ mã hóa/giải mã định dạng dây Protocol Buffers"
 description: "Bộ mã hóa định dạng dây Protocol Buffers cấp thấp và bộ giải mã luồng ProtobufCursor với các nguyên thủy varint, ZigZag, độ rộng cố định và phân định độ dài có giới hạn."
 status: partial
-status_detail: "core-tests/protobuf/wire ở trạng thái stable dưới trình thông dịch và core-tests/protobuf/error có độ bao phủ regression-only; sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
+status_detail: "core-tests/protobuf/wire ở trạng thái stable và core-tests/protobuf/error có độ bao phủ partial dưới trình thông dịch; sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8d2552dbc4edf2b3"
+canonicalSha256: "dbdd2dca2c38acd9"
 slug: "/vi/docs/stdlib/protobuf"
 ---
 
@@ -234,7 +234,7 @@ public type ProtobufError is
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Chỉ tái xuất ở gốc. |
-| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — các biến thể `ProtobufError`, ma trận bằng nhau, `Display`, và `Debug`. |
+| `error.vr` | **partial** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — các biến thể `ProtobufError`, ma trận bằng nhau, `Display`, và `Debug`. |
 | `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — `WireType`, varint 10-byte chuẩn tắc, ZigZag, độ rộng cố định, `ProtobufCursor`, `MAX_LENGTH_DELIM`, và `skip` dưới trình thông dịch. |
 
 ## Xem thêm {#see-also}

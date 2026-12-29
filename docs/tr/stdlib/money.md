@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — para birimi farkındalıklı parasal değer"
 description: "Para birimi denetimli aritmetik, açık yuvarlama ve kalan koruyucu bölme ile ISO 4217 Currency tanımlayıcıları ve BigDecimal destekli Money değerleri."
 status: partial
-status_detail: "core-tests/money/currency kısmi kapsama, core-tests/money/money ise MoneyError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; BigDecimal destekli Money aritmetiği text/numeric üzerinde kapılı kalmaya devam etmektedir."
+status_detail: "core-tests/money/currency ve core-tests/money/money, ISO 4217 Currency tanımlayıcıları ve MoneyError ADT'si üzerinde kısmi yorumlayıcı kapsamına sahiptir; BigDecimal destekli Money aritmetiği text/numeric üzerinde kapılı kalmaya devam etmektedir."
 slug: "/tr/docs/stdlib/money"
 locale: "tr"
 canonicalId: "stdlib/money"
-canonicalSha256: "03099e86065aee22"
+canonicalSha256: "de0975fa4e380d4b"
 ---
 
 # `core.money` — Para birimi farkındalıklı parasal değerler {#core-money-currency-aware-monetary-values}
@@ -272,8 +272,8 @@ döndürür.
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Yalnızca kök yeniden dışa aktarımlar. |
-| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — önceden tanımlanmış üreticiler, `Currency.new` ve `Currency.eq` kapsamı; tam paket şu anda yorumlayıcı altında derleyici hataları taşır. |
-| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — `MoneyError` ADT'sini kapsar; `Money` aritmetik kapsamı `BigDecimal` kararlılığına bağlıdır. |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — önceden tanımlanmış ISO 4217 üreticileri, `Currency.new`, `Currency.eq` ve özellik yasaları yorumlayıcı altında geçer. |
+| `money.vr` | **partial** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — `MoneyError` ADT'sini kapsar; `Money` aritmetik kapsamı `BigDecimal` kararlılığına bağlıdır. |
 
 ## Ayrıca bkz. {#see-also}
 

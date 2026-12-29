@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — інструментування, сумісне з Prometheus та OTel"
 description: "Неблокуючі примітиви Counter, UpDownCounter, Gauge і Histogram, знімки Registry з обмеженою кардинальністю, AtomicF64, кодування текстового формату Prometheus (0.0.4), підключуваний протокол MetricsExporter та вимірювачі інтенсивності EWMA у стилі Dropwizard."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі проходять для core.metrics.ewma (stable), охоплюють core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry та core.metrics.exporter (partial) і core.metrics.label (regression-only); нативна відповідність AOT потребує окремої валідації."
+status_detail: "Тести відповідності в інтерпретаторі проходять у всіх 8 підмодулях: core.metrics.ewma має статус stable, тоді як instrument, prometheus, histogram, value, label, registry та exporter мають часткове покриття (partial); нативна відповідність AOT потребує окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "bb8907226837248d"
+canonicalSha256: "11ff8a3a9882b7fc"
 slug: "/uk/docs/stdlib/metrics"
 ---
 
@@ -292,7 +292,7 @@ fn sample_estimators(rtt_ms: Float) {
 | `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
-| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.label` | **partial** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
 | `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
 | `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 

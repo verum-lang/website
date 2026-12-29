@@ -3,10 +3,10 @@ sidebar_position: 35
 title: "core.compress — кодеки сжатия"
 description: "Кодеки Gzip, чистый DEFLATE, zlib, Brotli, Zstd (со словарями) и LZ4 на чистом Verum с ограниченным декодированием, защитой от декомпрессионных бомб и диспетчеризацией алгоритмов во время выполнения."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят для mod_gzip, mod_lz4, mod_brotli и mod_zstd (stable) и покрывают интерфейс диспетчеризации верхнего уровня Algorithm и CompressError в core-tests/compress/mod (regression-only); полный паритет нативного AOT продолжает отслеживаться."
+status_detail: "Тесты соответствия в интерпретаторе проходят для mod_gzip, mod_lz4, mod_brotli и mod_zstd (stable) и покрывают интерфейс диспетчеризации верхнего уровня Algorithm и CompressError в core-tests/compress/mod (partial); полный паритет нативного AOT продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/compress"
-canonicalSha256: "a561ab09d4972e20"
+canonicalSha256: "3e45f3bb93d86697"
 slug: "/ru/docs/stdlib/compress"
 ---
 
@@ -254,7 +254,7 @@ XXH64) обнаруживают лишь искажение данных; они
 
 | Файл | Статус | Примечания |
 | --- | --- | --- |
-| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — покрытие токенов `Algorithm`, разбора без учёта регистра и `CompressError`. |
+| `mod.vr` | **partial** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — покрытие токенов `Algorithm`, разбора без учёта регистра и `CompressError`. |
 | `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — чистый DEFLATE, многочленный gzip, отказы CRC/ISIZE и zlib под интерпретатором. |
 | `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — сырые блоки, фреймированные потоки, лимиты, искажённые смещения и контрольные суммы XXH32 под интерпретатором. |
 | `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — преобразования статического словаря, контексты блоков, лимиты декодирования и искажённые потоки под интерпретатором. |

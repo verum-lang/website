@@ -6,7 +6,7 @@ description: "Независимая от бэкенда подсистема к
 status: partial
 status_detail: "Набор core-tests/cache/types покрывает CacheValue, CacheTtl и CacheError, а core-tests/cache/memory проверяет MemoryCache (все восемь примитивов CacheBackend, вытеснение LRU, истечение срока действия по монотонному TTL и типизированные асинхронные помощники) в интерпретаторе; реальные сетевые обращения RedisCacheAdapter требуют внешнего сервера Redis."
 canonicalId: "stdlib/cache"
-canonicalSha256: "a203147ff03fd49e"
+canonicalSha256: "960fb0bffd25c9ae"
 slug: "/ru/docs/stdlib/cache"
 ---
 
@@ -279,7 +279,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | Файл | Статус | Примечания |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Только корневые реэкспорты. |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — покрытие `CacheValue`, `CacheTtl`, `CacheError` и `Display`. |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — покрытие `CacheValue`, `CacheTtl`, `CacheError` и `Display`. |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — покрытие в интерпретаторе всех восьми методов `CacheBackend`, вытеснения LRU, истечения TTL, типизированных асинхронных помощников, `Send`/`Sync` и `CacheError: Clone`. |
 | `adapters/redis.vr` | **undocumented** | Тонкий адаптер, делегирующий в `core.redis`. |
 

@@ -275,7 +275,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | File | Status | Notes |
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Root re-exports only. |
-| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError`, and `Display` coverage. |
+| `types.vr` | **partial** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError`, and `Display` coverage. |
 | `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — interpreter coverage of all eight `CacheBackend` methods, LRU eviction, TTL expiration, typed async helpers, `Send`/`Sync`, and `CacheError: Clone`. |
 | `adapters/redis.vr` | **undocumented** | Thin adapter delegating to `core.redis`. |
 
