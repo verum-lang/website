@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "동시성 (concurrency)"
 description: "π-계산 프로세스와 세션 타입 — 동시성의 형식적 기초를 다룹니다."
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session}은 pi-계산 항, 치환, 알파 동치, 세션 Protocol 쌍대성 및 교착 상태 자유성 검사에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있습니다."
+status: partial
+status_detail: "인터프리터 적합성 테스트가 core-tests/concurrency/{process,session} 전반에서 통과하며, π-계산 항, 자유 이름, 포획 회피 치환, α-동치, Clone/Eq, 세션 Protocol 쌍대성, 호환성 및 구조적 동등성을 다룹니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/ko/docs/stdlib/concurrency"
 ---
 
@@ -59,7 +59,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — 무한 복제
 ```
 
-`Process`는 `PartialEq`, `Eq`, `Display` 및 `Debug`를 구현합니다. `PartialEq` / `Eq`는 **구조적(구문적) 동등성**을 검사한다는 점에 유의하십시오. `(νx) P`와 `(νy) P[x:=y]`는 `==` 연산자에서 같지 않은 것으로 비교됩니다. α-동치 비교에는 `alpha_eq`를 사용하시기 바랍니다.
+`Process`는 `PartialEq`, `Eq`, `Clone`, `Display` 및 `Debug`를 구현합니다. `PartialEq` / `Eq`는 **구조적(구문적) 동등성**을 검사한다는 점에 유의하십시오. `(νx) P`와 `(νy) P[x:=y]`는 `==` 연산자에서 같지 않은 것으로 비교됩니다. α-동치 비교에는 `alpha_eq`를 사용하시기 바랍니다.
 
 ### 스마트 생성자 {#smart-constructors}
 
@@ -246,6 +246,14 @@ P | Q ≡ Q | P                            (교환 법칙)
 ### 이진 세션 타입 대 다자간 세션 타입 {#binary-vs-multi-party-session-types}
 
 `core.concurrency.session`은 단일 당사자 쌍대성(`dual`)으로 호환성을 결정하는 **이진**(양자간) 세션 타입을 모델링합니다. 다자간(N자간) 프로토콜은 전역 프로토콜 명세를 역할별 지역 세션 타입으로 투영(projecting)하여 처리합니다.
+
+## 상태 {#status}
+
+| 파일 | 상태 | 적합성 스위트 |
+|---|---|---|
+| `mod.vr` | **partial** | — (엄브렐러 재내보내기) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## 상호 참조 {#cross-references}
 

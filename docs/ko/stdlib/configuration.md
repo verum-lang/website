@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "구성 (configuration)"
 description: "형식 비의존적 구성 하위 시스템 — ConfigValue 허브, FormatRegistry, TOML 1.0 및 JSON 어댑터, 기능 검사 기반 형식 간 변환, ConfigError 분류 체계를 다룹니다."
-status: regression-only
-status_detail: "core-tests/configuration/{error,format,merge}는 형식 ID, ConfigError 라우팅, ConfigFormatOptions, 재귀적 ConfigValue Clone/Debug 및 오버레이 병합에 대한 인터프리터 커버리지를 갖추고 있으며, 전체 value, json, toml, registry 및 convert 동등성은 계속 추적 중입니다."
+status: partial
+status_detail: "인터프리터 적합성 테스트가 core-tests/configuration/{error,format,value,merge,convert,toml,json} 전반에서 통과하며, 형식 ID, ConfigError 라우팅, ConfigValue Clone/Debug/Eq, 오버레이 병합, 기능 검사 기반 변환 및 TOML 1.0 / JSON 왕복을 다룹니다. 인터프리터 하에서의 FormatRegistry shared-dyn 정리 및 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "a9aa01036114d38f"
+canonicalSha256: "c773fb448537c26a"
 slug: "/ko/docs/stdlib/configuration"
 ---
 
@@ -58,12 +58,12 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let filename = "Verum.toml";
     let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let k_name = "name";
-    let k_port = "port";
-    let name_val = root.get(k_name).unwrap();
-    let port_val = root.get(k_port).unwrap();
-    let name = as_string(&name_val).unwrap();
-    let port = as_int(&port_val).unwrap();
+    let k_name = "name".to_text();
+    let k_port = "port".to_text();
+    let name_val = root.get_key_value(&k_name).unwrap().1;
+    let port_val = root.get_key_value(&k_port).unwrap().1;
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -375,12 +375,12 @@ fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text,
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` 및 `with_path`. |
-| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) 및 [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — 재귀적 `ConfigValue` `Clone`/`Debug` 및 `merge_values`/`merge_tables`가 인터프리터에서 커버됨; 전체 value 스위트 동등성 추적 중. |
-| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 및 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 프로토콜 옵션 및 기능이 인터프리터에서 커버됨; registry 스위트 추적 중. |
-| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 검증 및 강제 변환. |
-| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 파서, 라이터 및 매니페스트 픽스처. |
-| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON 어댑터 왕복 및 오류 변환. |
+| `error.vr` | **partial** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` 및 `with_path`. |
+| `value.vr` | **partial** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) 및 [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) — `ConfigValue` 술어, 접근자, 재귀적 `Clone`/`Debug`/`Eq` 및 `merge_values`/`merge_tables`. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 및 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 프로토콜 옵션 및 기능이 인터프리터에서 커버됨; `Shared<dyn ConfigFormat>` 정리는 별도로 추적됨. |
+| `convert.vr` | **partial** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 검증, 강제 변환 및 중첩 경로 진단. |
+| `toml.vr` | **partial** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 파서, 서식 라이터, 테이블 경로 및 매니페스트 픽스처. |
+| `json.vr` | **partial** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON 어댑터 왕복 및 오류 변환. |
 
 ## 참고 항목 {#see-also}
 

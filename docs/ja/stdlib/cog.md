@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "cog（Cog ツールサブシステム）"
 description: "Cog マニフェスト（verum.toml）、コンパイル済み .vbca アーカイブ検査、Ed25519 署名エンベロープ、および PubGrub 依存関係解決のための Verum ライブラリ API。"
-status: regression-only
-status_detail: "インタプリタ単体テストは core.cog.manifest の列挙型とエラーバリアントをカバーしています。アーカイブデコード、Ed25519 署名、および PubGrub 解決には未検証のスイートがあり、これらのライブラリ API はホスト CLI の Rust 実装とは独立したままです。"
+status: partial
+status_detail: "core.cog.{manifest,sign,resolve} 全体でインタプリタ適合性テストがパスしています（マニフェストのパースと TOML ラウンドトリップ、Ed25519 の署名／検証と CogSignature アクセサ、および Dependency を用いた PubGrub の VersionRange/Term/PartialSolution 代数）。インタプリタ上での完全な .vbca read_header デコードおよび非同期 resolve() ループは別途追跡されており、これらのライブラリ API はホスト CLI の Rust 実装とは独立したままです。"
 locale: "ja"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b5fdbb56f37e9638"
+canonicalSha256: "e7b45d41b4380fff"
 slug: "/ja/docs/stdlib/cog"
 ---
 
@@ -160,7 +160,7 @@ VBCA v1.0 アーカイブは、32 バイトのリトルエンディアンヘッ�
 | `ArchiveHeader` | `public magic: [Byte; 4]`、`public version_major: Int { >= 0, <= 65535 }`、`public version_minor: Int { >= 0, <= 65535 }`、`public flags: Int { >= 0, <= 4294967295 }`、`public module_count: Int { >= 0 }`、`public index_offset: Int { >= 0 }`、`public index_size: Int { >= 0 }`（`Debug`、`Eq`、`Clone`） |
 | `ModuleEntry` | `public name: Text`、`public data_offset: Int { >= 0 }`、`public data_size: Int { >= 0 }`、`public content_hash: UInt64`、`public dependencies: List<Int>`（`Debug`、`Eq`、`Clone`） |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`、`sha256(&self) -> &Text`（アーカイブ全体の 64 文字小文字 16 進 SHA-256）（`Debug`、`Clone`） |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`、`UnsupportedVersion { public major, public minor }`、`TruncatedHeader { public expected, public found }`、`TruncatedIndex { public offset, public size, public total }`、`TruncatedModule { public module, public offset, public size, public total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`） |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`、`UnsupportedVersion { public major, public minor }`、`TruncatedHeader { public expected, public found }`、`TruncatedIndex { public offset, public size, public total }`、`TruncatedModule { public module, public offset, public size, public total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`、メソッド `io_error_kind(&self) -> Maybe<IoErrorKind>`） |
 
 ### アーカイブ関数 {#archive-functions}
 
@@ -195,7 +195,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature` は `Clone` も実装しています。`CogSignatureError` は `Display` および `Debug` を実装しています。
+`CogSignature` は `Clone` も実装しており、読み取り専用アクセサ `public_key(&self) -> &Text`、`signature(&self) -> &Text`、`manifest_sha256(&self) -> &Text`、`source_sha256(&self) -> &Text`、および `signed_at(&self) -> &Rfc3339Time` を公開しています。`CogSignatureError` は `Display` および `Debug` を実装しています。
 
 | `CogSignatureError` バリアント | 意味 |
 | --- | --- |
@@ -217,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 入力バイト列を再ハッシュせずに呼び出し側が供給した 32 バイトダイジェストに対してエンベロープを検証 |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | `sign_cog` によって署名される正確な 64 バイト連結ダイジェストペイロードを返す |
 
-呼び出し側は発行者の信頼性を独立して確認する必要があります（`CogSignature` の 5 つのフィールドは現在プライベートであり公開フィールドゲッタを持たないため、シリアライズされたエンベロープを検査するか、信頼された公開鍵を `CogSignature` と並べて保持してください）。これらのライブラリエンベロープは [ソース公開プロトコル](../tooling/cog-packages.md#source-archive) とは別物です。
+呼び出し側は、暗号学的検証とあわせて `sig.public_key()` を固定済みまたは信頼済みの発行者鍵と比較することで、発行者の信頼性を独立して確認する必要があります。これらのライブラリエンベロープは [ソース公開プロトコル](../tooling/cog-packages.md#source-archive) とは別物です。
 
 ソース: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr)。
 
@@ -238,11 +238,11 @@ public type CogSignature is {
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *（プライベートフィールド）* | 競合節（同時に成立し得ない項の連言） |
 | `Assignment` | `Decision { package, version, level }`、`Derivation { term, level, cause: Heap<Incompatibility> }` *（プライベートバリアントフィールド）* | 部分解スタックのエントリ |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *（プライベートフィールド）* | ソルバの決定と単位伝播導出の実行時記録 |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *（プライベートフィールド）* | プロバイダが返す単一の依存関係エッジ |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }`（`Clone`、`Eq`、`Debug`、コンストラクタ `Dependency.new(package, constraint)`） | プロバイダが返す単一の依存関係エッジ |
 | `Dependencies` | `Available(List<Dependency>)`、`Unknown`、`Unavailable(Text)` | `package@version` に対するプロバイダの応答 |
 | `ProviderError` | `NetworkError(Text)`、`NotFound { package }`、`Internal(Text)`（`Display`、`Debug`） | `ResolveError.Provider` 内に現れるプロバイダ失敗 |
 | `DependencyProvider` | プロトコル：`async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`、`async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`、デフォルト `fn priority(&self, &PackageName, &VersionRange) -> Int`（`0`）、デフォルト `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>`（許可される最高バージョン） | 純粋なソルバロジックとパッケージインデックス／キャッシュとの境界 |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *（プライベートフィールド）* | 解決された推移的パッケージ対バージョンのマップ（ルートを除く） |
+| `Lockfile` | アクセサ `packages(&self) -> &Map<PackageName, SemVer>`、`version_of(&self, package: &PackageName) -> Maybe<SemVer>`、`len(&self) -> Int`、`is_empty(&self) -> Bool` | 解決された推移的パッケージ対バージョンのマップ（ルートを除く） |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`、`Provider(ProviderError)`（`Display`、`Debug`） | 充足不能な依存関係グラフまたはプロバイダ失敗 |
 
 ### 代数とソルバ関数 {#algebra-and-solver-functions}
@@ -274,7 +274,7 @@ fn check_version_range() {
 }
 ```
 
-なお、`core/cog/resolve.vr` における `Dependency.{package, constraint}` および `Lockfile.packages` は現在モジュールプライベートなフィールド（公開コンストラクタ／ゲッタが未実装）であるため、それらのフィールドまたはアクセサが公開されるまで、外部の `DependencyProvider` 実装は `Dependency` リテラルを構築したり `Lockfile.packages` を検査したりできません。`Dependency` はパッケージ名と `VersionRange` のみを保持するため、フィーチャーの単一化および dev-dependency のフィルタリングはエッジを生成する前に呼び出し側が適用する必要があり、`Lockfile` はアーカイブバイト列の取得や検証を行いません。
+`Dependency` はパッケージ名と `VersionRange` のみを保持するため、フィーチャーの単一化および dev-dependency のフィルタリングはエッジを生成する前に呼び出し側が適用する必要があり、`Lockfile` はアーカイブバイト列の取得や検証を行いません。
 
 ソース: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr)。
 
@@ -282,11 +282,11 @@ fn check_version_range() {
 
 | サブモジュール | ステータス | 適合性スイート |
 | --- | --- | --- |
-| `core.cog`（`mod.vr`） | **undocumented** | 再エクスポートのみ；独立したスイートなし |
-| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) および [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog`（`mod.vr`） | **partial** | —（検証済みサブモジュールのアンブレラ再エクスポート） |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) および [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — ワイヤ定数、フラグ、および `IoFailure`/`io_error_kind` をカバー；インタプリタ上での完全な `.vbca` `read_header` デコードは別途追跡 |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — `Bound`、`VersionRange`、`Term`、`Incompatibility`、`PartialSolution`、および `Dependency` をカバー；インタプリタ上での非同期 `resolve()` ループは別途追跡 |
 
 ## 統合境界 {#integration-boundaries}
 

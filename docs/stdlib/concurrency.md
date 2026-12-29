@@ -2,8 +2,8 @@
 sidebar_position: 5
 title: concurrency
 description: π-calculus processes and session types — formal concurrency foundations.
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} carry regression-only interpreter coverage over pi-calculus terms, substitution, alpha-equivalence, session Protocol duality, and deadlock-freedom checks."
+status: partial
+status_detail: "Interpreter conformance tests pass across core-tests/concurrency/{process,session} covering pi-calculus terms, free names, capture-avoiding substitution, alpha-equivalence, Clone/Eq, session Protocol duality, compatibility, and structural equality. Native AOT parity is tracked separately."
 ---
 
 # `core.concurrency` — Process algebra & session types
@@ -61,7 +61,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — infinite replication
 ```
 
-`Process` implements `PartialEq`, `Eq`, `Display`, and `Debug`. Note
+`Process` implements `PartialEq`, `Eq`, `Clone`, `Display`, and `Debug`. Note
 that `PartialEq` / `Eq` check **structural (syntactic)** equality:
 `(νx) P` and `(νy) P[x:=y]` compare unequal under `==`. Use `alpha_eq`
 for α-equivalence.
@@ -277,6 +277,14 @@ primitives by pattern matching on `Process`.
 where single-party duality (`dual`) determines compatibility. Multi-party
 (N-party) protocols are handled by projecting a global protocol
 specification into per-role local session types.
+
+## Status
+
+| File | Status | Conformance suite |
+|---|---|---|
+| `mod.vr` | **partial** | — (umbrella re-exports) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## Cross-references
 

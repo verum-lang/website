@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: concurrency
 description: "π計算のプロセスとセッション型 — 形式並行性の基盤。"
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} は π 計算の項、代入、α 同値性、セッション Protocol 双対性、およびデッドロックフリー性検査に対するリグレッション専用のインタプリタカバレッジを持ちます。"
+status: partial
+status_detail: "core-tests/concurrency/{process,session} 全体でインタプリタ適合性テストがパスしており、π 計算の項、自由名、変数捕獲を回避する代入、α 同値性、Clone/Eq、セッション Protocol 双対性、互換性、および構造的等価性をカバーしています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/ja/docs/stdlib/concurrency"
 ---
 
@@ -59,7 +59,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — 無限複製
 ```
 
-`Process` は `PartialEq`、`Eq`、`Display`、および `Debug` を実装しています。`PartialEq` / `Eq` は**構造的（構文的）**等価性を検査する点に注意してください。`(νx) P` と `(νy) P[x:=y]` は `==` では不等と判定されます。α同値性には `alpha_eq` を使用してください。
+`Process` は `PartialEq`、`Eq`、`Clone`、`Display`、および `Debug` を実装しています。`PartialEq` / `Eq` は**構造的（構文的）**等価性を検査する点に注意してください。`(νx) P` と `(νy) P[x:=y]` は `==` では不等と判定されます。α同値性には `alpha_eq` を使用してください。
 
 ### スマートコンストラクタ {#smart-constructors}
 
@@ -246,6 +246,14 @@ P | Q ≡ Q | P                            (交換則)
 ### 二者間セッション型とマルチパーティセッション型 {#binary-vs-multi-party-session-types}
 
 `core.concurrency.session` は、単一相手の双対性（`dual`）によって互換性を決定する**二者間（バイナリ）**セッション型をモデル化します。マルチパーティ（N 者間）プロトコルは、グローバルなプロトコル仕様をロールごとのローカルセッション型へ射影することで扱います。
+
+## ステータス {#status}
+
+| ファイル | ステータス | 適合性スイート |
+|---|---|---|
+| `mod.vr` | **partial** | —（アンブレラ再エクスポート） |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## 相互参照 {#cross-references}
 

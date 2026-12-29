@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: configuration
 description: "フォーマット非依存の設定サブシステム — ConfigValue ハブ、FormatRegistry、TOML 1.0 / JSON アダプタ、ケーパビリティ検査付きフォーマット間変換、および ConfigError 分類体系。"
-status: regression-only
-status_detail: "core-tests/configuration/{error,format,merge} はフォーマット ID、ConfigError ルーティング、ConfigFormatOptions、再帰的な ConfigValue の Clone/Debug、およびオーバーレイマージのインタプリタカバレッジを持ちます。value、json、toml、registry、および convert の完全パリティは引き続き追跡中です。"
+status: partial
+status_detail: "core-tests/configuration/{error,format,value,merge,convert,toml,json} 全体でインタプリタ適合性テストがパスしており、フォーマット ID、ConfigError ルーティング、ConfigValue の Clone/Debug/Eq、オーバーレイマージ、ケーパビリティ検査付き変換、および TOML 1.0 / JSON ラウンドトリップをカバーしています。インタプリタ下での FormatRegistry の shared-dyn クリーンアップおよびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "a9aa01036114d38f"
+canonicalSha256: "c773fb448537c26a"
 slug: "/ja/docs/stdlib/configuration"
 ---
 
@@ -54,12 +54,12 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let filename = "Verum.toml";
     let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let k_name = "name";
-    let k_port = "port";
-    let name_val = root.get(k_name).unwrap();
-    let port_val = root.get(k_port).unwrap();
-    let name = as_string(&name_val).unwrap();
-    let port = as_int(&port_val).unwrap();
+    let k_name = "name".to_text();
+    let k_port = "port".to_text();
+    let name_val = root.get_key_value(&k_name).unwrap().1;
+    let port_val = root.get_key_value(&k_port).unwrap().1;
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -342,12 +342,12 @@ fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text,
 
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
-| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err`、および `with_path`。 |
-| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) および [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — 再帰的な `ConfigValue` の `Clone`/`Debug` および `merge_values`/`merge_tables` をインタプリタ下でカバー。完全な value スイートのパリティは追跡中。 |
-| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) および [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — プロトコルオプションおよびケーパビリティをインタプリタ下でカバー。レジストリスイートは追跡中。 |
-| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 検証および強制変換。 |
-| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 パーサ、ライタ、およびマニフェストフィクスチャ。 |
-| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON アダプタのラウンドトリップおよびエラー変換。 |
+| `error.vr` | **partial** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err`、および `with_path`。 |
+| `value.vr` | **partial** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) および [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) — `ConfigValue` の述語、アクセサ、再帰的な `Clone`/`Debug`/`Eq`、および `merge_values`/`merge_tables`。 |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) および [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — プロトコルオプションおよびケーパビリティをインタプリタ下でカバー。`Shared<dyn ConfigFormat>` のクリーンアップは別途追跡中。 |
+| `convert.vr` | **partial** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 検証、強制変換、およびネストされたパス診断。 |
+| `toml.vr` | **partial** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 パーサ、整形ライタ、テーブルパス、およびマニフェストフィクスチャ。 |
+| `json.vr` | **partial** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON アダプタのラウンドトリップおよびエラー変換。 |
 
 ## 関連項目 {#see-also}
 

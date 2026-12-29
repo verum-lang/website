@@ -2,8 +2,8 @@
 sidebar_position: 9
 title: cog
 description: Verum library APIs for cog manifests (verum.toml), compiled .vbca archive inspection, Ed25519 signature envelopes, and PubGrub dependency resolution.
-status: regression-only
-status_detail: "Interpreter unit tests cover core.cog.manifest enums and error variants. Archive decoding, Ed25519 signing, and PubGrub resolution carry unverified suites, and these library APIs remain separate from the host CLI's Rust implementations."
+status: partial
+status_detail: "Interpreter conformance tests pass across core.cog.{manifest,sign,resolve} (manifest parsing and TOML round-trips, Ed25519 signing/verification and CogSignature accessors, and PubGrub VersionRange/Term/PartialSolution algebra with Dependency). Full .vbca read_header decoding and the async resolve() loop on the interpreter remain tracked separately, and these library APIs remain separate from the host CLI's Rust implementations."
 ---
 
 # `core.cog` — Cog tooling subsystem
@@ -156,7 +156,7 @@ A VBCA v1.0 archive consists of a 32-byte little-endian header, stored module pa
 | `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
 | `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (64-char lowercase hex SHA-256 of the entire archive) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`, method `io_error_kind(&self) -> Maybe<IoErrorKind>`) |
 
 ### Archive functions
 
@@ -191,7 +191,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature` also implements `Clone`. `CogSignatureError` implements `Display` and `Debug`.
+`CogSignature` also implements `Clone` and exposes read-only accessors `public_key(&self) -> &Text`, `signature(&self) -> &Text`, `manifest_sha256(&self) -> &Text`, `source_sha256(&self) -> &Text`, and `signed_at(&self) -> &Rfc3339Time`. `CogSignatureError` implements `Display` and `Debug`.
 
 | `CogSignatureError` variant | Meaning |
 | --- | --- |
@@ -213,7 +213,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Verifies envelope against caller-supplied 32-byte digests without re-hashing input bytes |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Returns the exact 64-byte concatenated digest payload signed by `sign_cog` |
 
-Callers must independently check publisher trust (the five fields of `CogSignature` are currently private with no public field getters; inspect the serialized envelope or retain the trusted public key alongside `CogSignature`). These library envelopes are distinct from the [source publication protocol](../tooling/cog-packages.md#source-archive).
+Callers must independently check publisher trust by comparing `sig.public_key()` against a pinned or trusted publisher key alongside cryptographic verification. These library envelopes are distinct from the [source publication protocol](../tooling/cog-packages.md#source-archive).
 
 Source: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -234,11 +234,11 @@ Source: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(private fields)* | Conflict clause (conjunction of terms that cannot simultaneously hold) |
 | `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(private variant fields)* | Entry in the partial solution stack |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(private fields)* | Running record of solver decisions and unit-propagated derivations |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(private fields)* | Single dependency edge returned by a provider |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }` (`Clone`, `Eq`, `Debug`, constructor `Dependency.new(package, constraint)`) | Single dependency edge returned by a provider |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Provider response for `package@version` |
 | `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | Provider failure surfaced inside `ResolveError.Provider` |
 | `DependencyProvider` | Protocol: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, default `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), default `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (highest allowed) | Boundary between pure solver logic and package indices/caches |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(private field)* | Resolved transitive package-to-version map (excluding root) |
+| `Lockfile` | Accessors `packages(&self) -> &Map<PackageName, SemVer>`, `version_of(&self, package: &PackageName) -> Maybe<SemVer>`, `len(&self) -> Int`, `is_empty(&self) -> Bool` | Resolved transitive package-to-version map (excluding root) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Unsatisfiable dependency graph or provider failure |
 
 ### Algebra and solver functions
@@ -270,7 +270,7 @@ fn check_version_range() {
 }
 ```
 
-Note that `Dependency.{package, constraint}` and `Lockfile.packages` currently have module-private fields in `core/cog/resolve.vr` (with no public constructor/getter yet), so external `DependencyProvider` implementations cannot construct `Dependency` literals or inspect `Lockfile.packages` until those fields or accessors are made public. `Dependency` carries only a package name and `VersionRange`: feature unification and dev-dependency filtering must be applied by the caller before generating edges, and `Lockfile` does not fetch or verify archive bytes.
+`Dependency` carries only a package name and `VersionRange`: feature unification and dev-dependency filtering must be applied by the caller before generating edges, and `Lockfile` does not fetch or verify archive bytes.
 
 Source: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
@@ -278,11 +278,11 @@ Source: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/co
 
 | Submodule | Status | Conformance suite |
 | --- | --- | --- |
-| `core.cog` (`mod.vr`) | **undocumented** | Re-exports only; no standalone suite |
-| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) and [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog` (`mod.vr`) | **partial** | — (umbrella re-exports of verified submodules) |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) and [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — wire constants, flags, and `IoFailure`/`io_error_kind` covered; full `.vbca` `read_header` decoding under the interpreter tracked separately |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — `Bound`, `VersionRange`, `Term`, `Incompatibility`, `PartialSolution`, and `Dependency` covered; async `resolve()` loop under the interpreter tracked separately |
 
 ## Integration boundaries
 

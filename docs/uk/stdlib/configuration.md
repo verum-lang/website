@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: configuration
 description: "Підсистема конфігурації, незалежна від формату — концентратор ConfigValue, FormatRegistry, адаптери TOML 1.0 та JSON, міжформатне перетворення з перевіркою можливостей і таксономія ConfigError."
-status: regression-only
-status_detail: "core-tests/configuration/{error,format,merge} забезпечують покриття в інтерпретаторі над ідентифікаторами форматів, маршрутизацією ConfigError, ConfigFormatOptions, рекурсивними Clone/Debug для ConfigValue та злиттям шарів; повний паритет наборів value, json, toml, registry та convert залишається у відстеженні."
+status: partial
+status_detail: "Тести відповідності інтерпретатора проходять для core-tests/configuration/{error,format,value,merge,convert,toml,json}, охоплюючи ідентифікатори форматів, маршрутизацію ConfigError, Clone/Debug/Eq для ConfigValue, злиття шарів, перетворення з перевіркою можливостей і кругові перетворення TOML 1.0 / JSON. Очищення Shared<dyn ConfigFormat> в інтерпретаторі та паритет нативного AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "a9aa01036114d38f"
+canonicalSha256: "c773fb448537c26a"
 slug: "/uk/docs/stdlib/configuration"
 ---
 
@@ -54,12 +54,12 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let filename = "Verum.toml";
     let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let k_name = "name";
-    let k_port = "port";
-    let name_val = root.get(k_name).unwrap();
-    let port_val = root.get(k_port).unwrap();
-    let name = as_string(&name_val).unwrap();
-    let port = as_int(&port_val).unwrap();
+    let k_name = "name".to_text();
+    let k_port = "port".to_text();
+    let name_val = root.get_key_value(&k_name).unwrap().1;
+    let port_val = root.get_key_value(&k_port).unwrap().1;
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -342,12 +342,12 @@ fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text,
 
 | Файл | Статус | Примітки |
 | --- | --- | --- |
-| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` та `with_path`. |
-| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) та [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — рекурсивні `Clone`/`Debug` для `ConfigValue` та `merge_values`/`merge_tables` покриті в інтерпретаторі; повний паритет набору value відстежується. |
-| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) та [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — параметри протоколу та можливості покриті в інтерпретаторі; набір registry відстежується. |
-| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — валідація та приведення `LossPolicy`. |
-| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — парсер TOML 1.0, записувач і фікстури маніфестів. |
-| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — повний цикл адаптера JSON і переклад помилок. |
+| `error.vr` | **partial** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` та `with_path`. |
+| `value.vr` | **partial** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) та [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) — предикати, отримувачі, рекурсивні `Clone`/`Debug`/`Eq` для `ConfigValue` та `merge_values`/`merge_tables`. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) та [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — параметри протоколу та можливості покриті в інтерпретаторі; очищення `Shared<dyn ConfigFormat>` відстежується окремо. |
+| `convert.vr` | **partial** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — валідація, приведення `LossPolicy` та діагностика вкладених шляхів. |
+| `toml.vr` | **partial** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — парсер TOML 1.0, форматувальний записувач, шляхи таблиць і фікстури маніфестів. |
+| `json.vr` | **partial** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — повний цикл адаптера JSON і переклад помилок. |
 
 ## Див. також {#see-also}
 

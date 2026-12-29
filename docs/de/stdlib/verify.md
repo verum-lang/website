@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: verify
 description: "Stufenweise Verifikationsgrade, Policy-Dispatch für Beweisversuche, Zertifikatsumschlag-Prüfung, AC/OC-Kohärenzzertifikate und Kernel-Korrektheitsinventare."
-status: regression-only
-status_detail: "Interpreter-Regressionstests decken core.verify.level ab (alle zwölf VerificationLevel-Varianten, kanonisches Parsing, Ordinalprojektion und Fähigkeitsprädikate). coherence, kernel_v0 und kernel_soundness sind im Konformitätsinventar unverifiziert; attempt, certificate, kernel_self_soundness, codegen_soundness und separation_soundness sind ungeprüft."
+status: partial
+status_detail: "Interpreter-Konformitätstests bestehen für core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} und decken alle zwölf VerificationLevel-Varianten, Policy-Dispatch für ProofAttempt, Validierung und Metadaten-Abfrage für CertificateSummary, AC/OC-Kohärenzzertifikate, das abstrakte 38-Regel-Kernel-Schema sowie die 10-Regel-Korrektheitsliste von kernel_v0 ab. Kernel-Entladungsaxiom-Module und native AOT-Parität werden gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/de/docs/stdlib/verify"
 ---
 
@@ -234,6 +234,8 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
   `FallbackWithWarning(_)` und `false` für `ElideCheck` und `HardFail(_)`.
 - `is_hard_failure` liefert nur für `HardFail(_)` `true`.
 - `is_warning` liefert nur für `FallbackWithWarning(_)` `true`.
+- Sowohl `ProofAttempt` als auch `VerificationOutcome` implementieren
+  `PartialEq`, `Eq`, `Clone` und `Debug`.
 
 ---
 
@@ -260,6 +262,7 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` liefert genau dann `true`, wenn
@@ -268,6 +271,9 @@ public fn metadata_count(cert: CertificateSummary) -> Int;
 - `get_metadata` durchsucht `cert.metadata` in Einfügereihenfolge; kommt ein
   Schlüssel mehrfach vor, gewinnt der erste passende Wert.
 - `metadata_count` liefert `cert.metadata.len()`.
+- `has_metadata` prüft die Schlüsselzugehörigkeit per Referenz, ohne `cert` zu
+  konsumieren.
+- `CertificateSummary` implementiert `PartialEq`, `Eq`, `Clone` und `Debug`.
 - Für inhaltsadressierte Bündelspeicherung von Beweisobjekten in VBC-Archiven
   siehe [`core.proof.pcc`](/de/docs/stdlib/proof#proof-carrying-code-pcc-vr).
 
@@ -416,9 +422,11 @@ mit 5 Konstruktoren und ein Ableitungsmodell mit 10 Regeln. Beachten Sie, dass
 die Dachdateien `mod.vr` unter `kernel_v0`, `kernel_v0/lemmas`,
 `kernel_self_soundness`, `codegen_soundness` und `separation_soundness` ihre
 Submodule nicht öffentlich re-exportieren; binden Sie die Blatt-Submodule direkt
-ein (zum Beispiel `core.verify.kernel_v0.soundness.soundness_roster`). Alle
-Record- und Variantenfelder in `kernel_v0` sind derzeit modulprivat (verwenden
-Sie die bereitgestellten Konstruktoren und Akzessoren):
+ein (zum Beispiel `core.verify.kernel_v0.soundness.soundness_roster`). Die
+Felder von `RuleSoundnessRecord` und `LemmaStatus` in `kernel_v0.soundness`
+sind für Audit-Inspektionen öffentlich, während Felder auf niedrigerer Ebene
+für Terme, Kontexte und Ableitungen modulprivat bleiben (verwenden Sie die
+bereitgestellten Konstruktoren und Akzessoren):
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
   `Lam`, `App`, mit den Konstruktoren `variable`, `universe`, `type_universe`,
@@ -471,13 +479,13 @@ können:
 
 | Submodul | Status | Konformitätssuite & Hinweise |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | Dach-Re-Exporte |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 Stufen, Parsing, Ordinalprojektionen, Fähigkeitsprädikate |
-| `core.verify.attempt` | **undocumented** | Policy-Dispatch (`evaluate_attempt`) und Ergebnisprädikate |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, Metadaten-Abfrage |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε-Kohärenzprotokoll und `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — abstraktes 38-Regel-Schema-Inventar |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — Bootstrap-CoC-Modell und Audit-Liste |
+| `core.verify` (`mod.vr`) | **partial** | Dach-Re-Exporte verifizierter Richtlinien- und Zertifikats-Submodule |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 Stufen, Parsing, Ordinalprojektionen, Fähigkeitsprädikate |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — Policy-Dispatch (`evaluate_attempt`), Ergebnisprädikate und `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, Metadaten-Abfrage, `has_metadata` und `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε-Kohärenzprotokoll und `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — abstraktes 38-Regel-Schema-Inventar |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — Bootstrap-CoC-Modell und 10-Regel-Audit-Liste |
 | `core.verify.kernel_self_soundness` | **undocumented** | `@kernel_discharge`-Axiome des Reflexionsturms |
 | `core.verify.codegen_soundness` | **undocumented** | `@kernel_discharge`-Axiome der Codegen-Pass-Simulation |
 | `core.verify.separation_soundness` | **undocumented** | `@kernel_discharge`-Axiom der Separationslogik-Angleichung |

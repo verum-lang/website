@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "cog — Cog 工具"
 description: "用於 cog 資訊清單（verum.toml）、已編譯 .vbca 封存檔檢視、Ed25519 簽章信封與 PubGrub 相依性解析的 Verum 程式庫 API。"
-status: regression-only
-status_detail: "直譯器單元測試涵蓋 core.cog.manifest 列舉與錯誤變體。封存檔解碼、Ed25519 簽章與 PubGrub 解析的測試套件皆為 unverified，且這些程式庫 API 與宿主 CLI 的 Rust 實作維持獨立。"
+status: partial
+status_detail: "直譯器一致性測試已於 core.cog.{manifest,sign,resolve} 通過（涵蓋資訊清單剖析與 TOML 往返、Ed25519 簽署／驗證與 CogSignature 存取子，以及配合 Dependency 的 PubGrub VersionRange/Term/PartialSolution 代數）。直譯器上完整的 .vbca read_header 解碼與非同步 resolve() 迴圈仍另行追蹤，且這些程式庫 API 與宿主 CLI 的 Rust 實作維持獨立。"
 locale: "zh-tw"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b5fdbb56f37e9638"
+canonicalSha256: "e7b45d41b4380fff"
 slug: "/zh-tw/docs/stdlib/cog"
 ---
 
@@ -160,7 +160,7 @@ VBCA v1.0 封存檔包含一個 32 位元組的小端序標頭、已儲存的模
 | `ArchiveHeader` | `public magic: [Byte; 4]`、`public version_major: Int { >= 0, <= 65535 }`、`public version_minor: Int { >= 0, <= 65535 }`、`public flags: Int { >= 0, <= 4294967295 }`、`public module_count: Int { >= 0 }`、`public index_offset: Int { >= 0 }`、`public index_size: Int { >= 0 }`（`Debug`、`Eq`、`Clone`） |
 | `ModuleEntry` | `public name: Text`、`public data_offset: Int { >= 0 }`、`public data_size: Int { >= 0 }`、`public content_hash: UInt64`、`public dependencies: List<Int>`（`Debug`、`Eq`、`Clone`） |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`、`sha256(&self) -> &Text`（整個封存檔的 64 字元小寫十六進位 SHA-256）（`Debug`、`Clone`） |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`、`UnsupportedVersion { public major, public minor }`、`TruncatedHeader { public expected, public found }`、`TruncatedIndex { public offset, public size, public total }`、`TruncatedModule { public module, public offset, public size, public total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`） |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`、`UnsupportedVersion { public major, public minor }`、`TruncatedHeader { public expected, public found }`、`TruncatedIndex { public offset, public size, public total }`、`TruncatedModule { public module, public offset, public size, public total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`、方法 `io_error_kind(&self) -> Maybe<IoErrorKind>`） |
 
 ### 封存檔函式 {#archive-functions}
 
@@ -195,7 +195,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature` 亦實作 `Clone`。`CogSignatureError` 實作 `Display` 與 `Debug`。
+`CogSignature` 亦實作 `Clone`，並公開唯讀存取子 `public_key(&self) -> &Text`、`signature(&self) -> &Text`、`manifest_sha256(&self) -> &Text`、`source_sha256(&self) -> &Text` 與 `signed_at(&self) -> &Rfc3339Time`。`CogSignatureError` 實作 `Display` 與 `Debug`。
 
 | `CogSignatureError` 變體 | 意義 |
 | --- | --- |
@@ -217,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 針對呼叫端提供的 32 位元組摘要驗證信封，無須重新雜湊輸入位元組 |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | 回傳 `sign_cog` 所簽署的精確 64 位元組串接摘要酬載 |
 
-呼叫端必須獨立檢查發布者信任度（`CogSignature` 的五個欄位目前皆為私有且沒有公開欄位存取子；請檢視序列化後的信封，或將受信任的公鑰與 `CogSignature` 一併保留）。這些程式庫信封與[原始碼發布協定](../tooling/cog-packages.md#source-archive)彼此獨立。
+呼叫端必須在進行密碼學驗證的同時，將 `sig.public_key()` 與固定或受信任的發布者公鑰比對，以獨立檢查發布者信任度。這些程式庫信封與[原始碼發布協定](../tooling/cog-packages.md#source-archive)彼此獨立。
 
 原始碼：[`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr)。
 
@@ -238,11 +238,11 @@ public type CogSignature is {
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *（私有欄位）* | 衝突子句（無法同時成立的項之合取） |
 | `Assignment` | `Decision { package, version, level }`、`Derivation { term, level, cause: Heap<Incompatibility> }` *（私有變體欄位）* | 部分解堆疊中的項目 |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *（私有欄位）* | 求解器決策與單元傳播推導的運行紀錄 |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *（私有欄位）* | 由提供者回傳的單一相依邊 |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }`（`Clone`、`Eq`、`Debug`、建構子 `Dependency.new(package, constraint)`） | 由提供者回傳的單一相依邊 |
 | `Dependencies` | `Available(List<Dependency>)`、`Unknown`、`Unavailable(Text)` | 針對 `package@version` 的提供者回應 |
 | `ProviderError` | `NetworkError(Text)`、`NotFound { package }`、`Internal(Text)`（`Display`、`Debug`） | 呈現於 `ResolveError.Provider` 內的提供者失敗 |
 | `DependencyProvider` | 協定：`async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`、`async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`、預設 `fn priority(&self, &PackageName, &VersionRange) -> Int`（`0`）、預設 `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>`（允許的最高版本） | 純求解器邏輯與套件索引／快取之間的邊界 |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *（私有欄位）* | 已解析的遞移套件至版本映射（不含根套件） |
+| `Lockfile` | 存取子 `packages(&self) -> &Map<PackageName, SemVer>`、`version_of(&self, package: &PackageName) -> Maybe<SemVer>`、`len(&self) -> Int`、`is_empty(&self) -> Bool` | 已解析的遞移套件至版本映射（不含根套件） |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`、`Provider(ProviderError)`（`Display`、`Debug`） | 不可滿足的相依圖或提供者失敗 |
 
 ### 代數與求解器函式 {#algebra-and-solver-functions}
@@ -274,7 +274,7 @@ fn check_version_range() {
 }
 ```
 
-請注意，`Dependency.{package, constraint}` 與 `Lockfile.packages` 在 `core/cog/resolve.vr` 中目前為模組私有欄位（且尚未提供公開建構子或存取子），因此在這些欄位或存取子公開之前，外部 `DependencyProvider` 實作尚無法建構 `Dependency` 字面值或檢視 `Lockfile.packages`。`Dependency` 僅攜帶套件名稱與 `VersionRange`：功能（feature）統一與 dev-dependency 過濾必須由呼叫端在產生邊之前先行套用，且 `Lockfile` 不會擷取或驗證封存檔位元組。
+`Dependency` 僅攜帶套件名稱與 `VersionRange`：功能（feature）統一與 dev-dependency 過濾必須由呼叫端在產生邊之前先行套用，且 `Lockfile` 不會擷取或驗證封存檔位元組。
 
 原始碼：[`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr)。
 
@@ -282,11 +282,11 @@ fn check_version_range() {
 
 | 子模組 | 狀態 | 一致性測試套件 |
 | --- | --- | --- |
-| `core.cog`（`mod.vr`） | **undocumented** | 僅重新匯出；無獨立測試套件 |
-| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) 與 [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog`（`mod.vr`） | **partial** | —（已驗證子模組的傘狀重新匯出） |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) 與 [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — 涵蓋線格式常數、旗標以及 `IoFailure`/`io_error_kind`；直譯器上完整的 `.vbca` `read_header` 解碼另行追蹤 |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — 涵蓋 `Bound`、`VersionRange`、`Term`、`Incompatibility`、`PartialSolution` 與 `Dependency`；直譯器上的非同步 `resolve()` 迴圈另行追蹤 |
 
 ## 整合邊界 {#integration-boundaries}
 

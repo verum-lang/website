@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: cog
 description: "Cog bildirimleri (verum.toml), derlenmiş .vbca arşivi incelemesi, Ed25519 imza zarfları ve PubGrub bağımlılık çözümlemesi için Verum kütüphane API'leri."
-status: regression-only
-status_detail: "Yorumlayıcı birim testleri core.cog.manifest numaralandırmalarını ve hata varyantlarını kapsar. Arşiv çözme, Ed25519 imzalama ve PubGrub çözümlemesi doğrulanmamış paketler taşır ve bu kütüphane API'leri konak CLI'ın Rust uygulamalarından ayrı kalmaktadır."
+status: partial
+status_detail: "Yorumlayıcı uyumluluk testleri core.cog.{manifest,sign,resolve} genelinde geçmektedir (bildirim ayrıştırma ve TOML gidiş-dönüşleri, Ed25519 imzalama/doğrulama ve CogSignature erişicileri ile Dependency içeren PubGrub VersionRange/Term/PartialSolution cebiri). Yorumlayıcıda tam .vbca read_header çözümü ve eşzamansız resolve() döngüsü ayrıca izlenmeye devam etmektedir ve bu kütüphane API'leri konak CLI'ın Rust uygulamalarından ayrı kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b5fdbb56f37e9638"
+canonicalSha256: "e7b45d41b4380fff"
 slug: "/tr/docs/stdlib/cog"
 ---
 
@@ -160,7 +160,7 @@ Bir VBCA v1.0 arşivi 32 baytlık little-endian bir başlık, saklanan modül y�
 | `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
 | `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (tüm arşivin 64 karakterlik küçük harf onaltılık SHA-256 özeti) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`, `io_error_kind(&self) -> Maybe<IoErrorKind>` yöntemi) |
 
 ### Arşiv işlevleri {#archive-functions}
 
@@ -195,7 +195,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature` ayrıca `Clone` uygular. `CogSignatureError` ise `Display` ve `Debug` uygular.
+`CogSignature` ayrıca `Clone` uygular ve salt okunur `public_key(&self) -> &Text`, `signature(&self) -> &Text`, `manifest_sha256(&self) -> &Text`, `source_sha256(&self) -> &Text` ile `signed_at(&self) -> &Rfc3339Time` erişicilerini dışa açar. `CogSignatureError` ise `Display` ve `Debug` uygular.
 
 | `CogSignatureError` varyantı | Anlamı |
 | --- | --- |
@@ -217,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Girdi baytlarını yeniden özetlemeden çağıran tarafından sağlanan 32 baytlık özetlere karşı zarfı doğrular |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | `sign_cog` tarafından imzalanan tam 64 baytlık birleştirilmiş özet yükünü döndürür |
 
-Çağıranlar yayıncı güvenini bağımsız olarak denetlemelidir (`CogSignature` türünün beş alanı şu anda özel olup genel alan erişicilerine sahip değildir; serileştirilmiş zarfı inceleyin veya güvenilen açık anahtarı `CogSignature` ile birlikte saklayın). Bu kütüphane zarfları [kaynak yayınlama protokolünden](../tooling/cog-packages.md#source-archive) ayrıdır.
+Çağıranlar, kriptografik doğrulamanın yanında `sig.public_key()` değerini sabitlenmiş veya güvenilen bir yayıncı anahtarıyla karşılaştırarak yayıncı güvenini bağımsız olarak denetlemelidir. Bu kütüphane zarfları [kaynak yayınlama protokolünden](../tooling/cog-packages.md#source-archive) ayrıdır.
 
 Kaynak: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -238,11 +238,11 @@ Kaynak: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(özel alanlar)* | Çakışma cümleciği (aynı anda doğru olamayan terimlerin tümel bağlacı) |
 | `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(özel varyant alanları)* | Kısmi çözüm yığınındaki girdi |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(özel alanlar)* | Çözücü kararlarının ve birim-yayılımlı türetmelerin çalışan kaydı |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(özel alanlar)* | Sağlayıcı tarafından döndürülen tek bağımlılık kenarı |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }` (`Clone`, `Eq`, `Debug`, `Dependency.new(package, constraint)` yapıcısı) | Sağlayıcı tarafından döndürülen tek bağımlılık kenarı |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | `package@version` için sağlayıcı yanıtı |
 | `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | `ResolveError.Provider` içinde yüzeye çıkan sağlayıcı hatası |
 | `DependencyProvider` | Protokol: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, varsayılan `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), varsayılan `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (izin verilen en yüksek) | Saf çözücü mantığı ile paket dizinleri/önbellekleri arasındaki sınır |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(özel alan)* | Çözümlenen geçişli paket-sürüm eşlemi (kök hariç) |
+| `Lockfile` | `packages(&self) -> &Map<PackageName, SemVer>`, `version_of(&self, package: &PackageName) -> Maybe<SemVer>`, `len(&self) -> Int`, `is_empty(&self) -> Bool` erişicileri | Çözümlenen geçişli paket-sürüm eşlemi (kök hariç) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Karşılanamayan bağımlılık çizgesi veya sağlayıcı hatası |
 
 ### Cebir ve çözücü işlevleri {#algebra-and-solver-functions}
@@ -274,7 +274,7 @@ fn check_version_range() {
 }
 ```
 
-`Dependency.{package, constraint}` ve `Lockfile.packages` alanlarının şu anda `core/cog/resolve.vr` içinde modüle özel olduğuna (henüz genel bir yapıcısı/erişicisi olmadığına) dikkat edin; bu nedenle harici `DependencyProvider` gerçeklenimleri, söz konusu alanlar veya erişiciler genel yapılıncaya kadar `Dependency` değişmezleri oluşturamaz veya `Lockfile.packages` alanını inceleyemez. `Dependency` yalnızca bir paket adı ve `VersionRange` taşır: özellik birleştirme ve geliştirme bağımlılığı süzme işlemleri kenarlar üretilmeden önce çağıran tarafından uygulanmalıdır ve `Lockfile` arşiv baytlarını getirmez veya doğrulamaz.
+`Dependency` yalnızca bir paket adı ve `VersionRange` taşır: özellik birleştirme ve geliştirme bağımlılığı süzme işlemleri kenarlar üretilmeden önce çağıran tarafından uygulanmalıdır ve `Lockfile` arşiv baytlarını getirmez veya doğrulamaz.
 
 Kaynak: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
@@ -282,11 +282,11 @@ Kaynak: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/co
 
 | Alt modül | Durum | Uyumluluk paketi |
 | --- | --- | --- |
-| `core.cog` (`mod.vr`) | **belgelenmemiş** | Yalnızca yeniden dışa aktarmalar; bağımsız paket yok |
-| `core.cog.manifest` | **yalnızca gerileme** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **doğrulanmamış** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) ve [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **doğrulanmamış** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **doğrulanmamış** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog` (`mod.vr`) | **partial** | — (doğrulanmış alt modüllerin şemsiye yeniden dışa aktarmaları) |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) ve [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — biçim sabitleri, bayraklar ve `IoFailure`/`io_error_kind` kapsanmaktadır; yorumlayıcı altında tam `.vbca` `read_header` çözümü ayrıca izlenmektedir |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — `Bound`, `VersionRange`, `Term`, `Incompatibility`, `PartialSolution` ve `Dependency` kapsanmaktadır; yorumlayıcı altında eşzamansız `resolve()` döngüsü ayrıca izlenmektedir |
 
 ## Entegrasyon sınırları {#integration-boundaries}
 

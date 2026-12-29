@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: konkurensi
 description: Proses kalkulus-π dan tipe sesi — fondasi konkurensi formal.
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} memiliki cakupan interpreter khusus regresi atas suku kalkulus-pi, substitusi, kesetaraan-alfa, dualitas Protocol sesi, dan pemeriksaan bebas-deadlock."
+status: partial
+status_detail: "Uji kesesuaian interpreter lulus di seluruh core-tests/concurrency/{process,session}, mencakup suku kalkulus-pi, nama bebas, substitusi penghindar-penangkapan, kesetaraan-alfa, Clone/Eq, dualitas Protocol sesi, kompatibilitas, dan kesamaan struktural. Paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/id/docs/stdlib/concurrency"
 ---
 
@@ -65,7 +65,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — replikasi tak hingga
 ```
 
-`Process` mengimplementasikan `PartialEq`, `Eq`, `Display`, dan `Debug`.
+`Process` mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Display`, dan `Debug`.
 Perhatikan bahwa `PartialEq` / `Eq` memeriksa kesamaan **struktural (sintaktis)**:
 `(νx) P` dan `(νy) P[x:=y]` dianggap tidak sama di bawah `==`. Gunakan
 `alpha_eq` untuk kesetaraan-α.
@@ -285,6 +285,14 @@ tersebut dengan pencocokan pola pada `Process`.
 dualitas pihak tunggal (`dual`) menentukan kompatibilitas. Protokol
 multi-pihak (N-pihak) ditangani dengan memproyeksikan spesifikasi protokol
 global ke dalam tipe sesi lokal per peran.
+
+## Status {#status}
+
+| Berkas | Status | Suite kesesuaian |
+|---|---|---|
+| `mod.vr` | **partial** | — (ekspor ulang payung) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## Referensi silang {#cross-references}
 

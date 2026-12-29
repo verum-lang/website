@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: concurrency
 description: Procesy rachunku π i typy sesyjne — formalne podstawy współbieżności.
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} mają pokrycie wyłącznie regresyjne w interpreterze dla termów rachunku pi, podstawiania, alfa-równoważności, dualności Protocol sesyjnych oraz sprawdzania braku zakleszczeń."
+status: partial
+status_detail: "Testy zgodności interpretera przechodzą dla core-tests/concurrency/{process,session}, obejmując termy rachunku pi, nazwy wolne, podstawianie unikające przechwytywania, alfa-równoważność, Clone/Eq, dualność Protocol sesyjnych, zgodność i równość strukturalną. Parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/pl/docs/stdlib/concurrency"
 ---
 
@@ -66,7 +66,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — nieskończona replikacja
 ```
 
-`Process` implementuje `PartialEq`, `Eq`, `Display` i `Debug`. Zwróć
+`Process` implementuje `PartialEq`, `Eq`, `Clone`, `Display` i `Debug`. Zwróć
 uwagę, że `PartialEq` / `Eq` sprawdzają równość **strukturalną
 (składniową)**: `(νx) P` oraz `(νy) P[x:=y]` są nierówne względem `==`.
 Do α-równoważności użyj `alpha_eq`.
@@ -291,6 +291,14 @@ sesyjne, w których dualność jednej ze stron (`dual`) wyznacza zgodność.
 Protokoły wielostronne (N-stronne) obsługuje się przez rzutowanie
 globalnej specyfikacji protokołu na lokalne typy sesyjne przypisane do
 poszczególnych ról.
+
+## Status {#status}
+
+| Plik | Status | Zestaw testów zgodności |
+|---|---|---|
+| `mod.vr` | **partial** | — (zbiorcze reeksporty) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## Powiązania {#cross-references}
 

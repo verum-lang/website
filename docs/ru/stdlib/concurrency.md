@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: concurrency
 description: "Процессы π-исчисления и сеансовые типы — формальные основы параллелизма."
-status: regression-only
-status_detail: "Наборы core-tests/concurrency/{process,session} имеют регрессионное покрытие в интерпретаторе для термов пи-исчисления, подстановки, альфа-эквивалентности, дуальности сеансового Protocol и проверок отсутствия взаимоблокировок."
+status: partial
+status_detail: "Тесты соответствия интерпретатора проходят для core-tests/concurrency/{process,session}, покрывая термы пи-исчисления, свободные имена, подстановку с предотвращением захвата, альфа-эквивалентность, Clone/Eq, дуальность сеансового Protocol, совместимость и структурное равенство. Паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/ru/docs/stdlib/concurrency"
 ---
 
@@ -59,7 +59,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — бесконечная репликация
 ```
 
-`Process` реализует `PartialEq`, `Eq`, `Display` и `Debug`. Обратите внимание, что `PartialEq` / `Eq` проверяют **структурное (синтаксическое)** равенство: `(νx) P` и `(νy) P[x:=y]` оказываются неравны при сравнении через `==`. Для α-эквивалентности используйте `alpha_eq`.
+`Process` реализует `PartialEq`, `Eq`, `Clone`, `Display` и `Debug`. Обратите внимание, что `PartialEq` / `Eq` проверяют **структурное (синтаксическое)** равенство: `(νx) P` и `(νy) P[x:=y]` оказываются неравны при сравнении через `==`. Для α-эквивалентности используйте `alpha_eq`.
 
 ### Умные конструкторы {#smart-constructors}
 
@@ -246,6 +246,14 @@ P | Q ≡ Q | P                            (коммутативность)
 ### Бинарные и многосторонние сеансовые типы {#binary-vs-multi-party-session-types}
 
 Модуль `core.concurrency.session` моделирует **бинарные** (двусторонние) сеансовые типы, где совместимость определяется двойственностью одной стороны (`dual`). Многосторонние (N-сторонние) протоколы описываются проецированием глобальной спецификации протокола в локальные сеансовые типы для каждой роли.
+
+## Статус {#status}
+
+| Файл | Статус | Набор тестов соответствия |
+|---|---|---|
+| `mod.vr` | **partial** | — (зонтичные реэкспорты) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## Перекрёстные ссылки {#cross-references}
 

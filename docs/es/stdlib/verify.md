@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: verify
 description: "Niveles de verificación gradual, despacho de políticas de intentos de prueba, inspección de envoltorios de certificados, certificados de coherencia AC/OC e inventarios de solidez del núcleo."
-status: regression-only
-status_detail: "La cobertura de regresión del intérprete ejercita core.verify.level (las doce variantes de VerificationLevel, análisis canónico, proyección ordinal y predicados de capacidad). coherence, kernel_v0 y kernel_soundness siguen sin verificarse en el inventario de conformidad; attempt, certificate, kernel_self_soundness, codegen_soundness y separation_soundness no están auditados."
+status: partial
+status_detail: "Las pruebas de conformidad del intérprete pasan en core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, cubriendo las doce variantes de VerificationLevel, el despacho de políticas de ProofAttempt, la validación de CertificateSummary y búsqueda de metadatos, los certificados de coherencia AC/OC, el esquema abstracto del núcleo de 38 reglas y la lista de solidez de 10 reglas de kernel_v0. Los módulos de axiomas de descarga del núcleo y la paridad con AOT nativo se siguen por separado."
 locale: "es"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/es/docs/stdlib/verify"
 ---
 
@@ -198,6 +198,7 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
 - `requires_runtime_check` devuelve `true` para `EmitRuntimeCheck` y `FallbackWithWarning(_)`, y `false` para `ElideCheck` y `HardFail(_)`.
 - `is_hard_failure` devuelve `true` únicamente para `HardFail(_)`.
 - `is_warning` devuelve `true` únicamente para `FallbackWithWarning(_)`.
+- Tanto `ProofAttempt` como `VerificationOutcome` implementan `PartialEq`, `Eq`, `Clone` y `Debug`.
 
 ---
 
@@ -221,11 +222,14 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` devuelve `true` si y solo si `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX` (se acepta la versión `0` para envoltorios heredados previos al versionado).
 - `get_metadata` recorre `cert.metadata` en orden de inserción; si una clave aparece más de una vez, prevalece el primer valor coincidente.
 - `metadata_count` devuelve `cert.metadata.len()`.
+- `has_metadata` comprueba la pertenencia de una clave por referencia sin consumir `cert`.
+- `CertificateSummary` implementa `PartialEq`, `Eq`, `Clone` y `Debug`.
 - Para almacenamiento en paquetes direccionado por contenido de objetos de prueba dentro de archivos VBC, consulta [`core.proof.pcc`](/es/docs/stdlib/proof#proof-carrying-code-pcc-vr).
 
 ```verum
@@ -355,7 +359,7 @@ El inventario distingue deliberadamente entre clasificación de esquema abstract
 
 ### Modelo CoC inicial (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
 
-`core.verify.kernel_v0` define un lenguaje de términos mínimo del Cálculo de Construcciones de Bruijn de 5 constructores y un modelo de derivación de 10 reglas. Ten en cuenta que los archivos paraguas `mod.vr` bajo `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness` y `separation_soundness` no reexportan públicamente sus submódulos; monta directamente los submódulos hoja (por ejemplo, `core.verify.kernel_v0.soundness.soundness_roster`). Todos los campos de registros y variantes en `kernel_v0` son actualmente privados al módulo (usa los constructores y descriptores de acceso proporcionados):
+`core.verify.kernel_v0` define un lenguaje de términos mínimo del Cálculo de Construcciones de Bruijn de 5 constructores y un modelo de derivación de 10 reglas. Ten en cuenta que los archivos paraguas `mod.vr` bajo `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness` y `separation_soundness` no reexportan públicamente sus submódulos; monta directamente los submódulos hoja (por ejemplo, `core.verify.kernel_v0.soundness.soundness_roster`). Los campos de `RuleSoundnessRecord` y `LemmaStatus` en `kernel_v0.soundness` son públicos para inspección de auditoría, mientras que los campos de términos, contextos y derivaciones de nivel inferior permanecen privados al módulo (usa los constructores y descriptores de acceso proporcionados):
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`, `Lam`, `App`, con constructores `variable`, `universe`, `type_universe`, `product`, `abstraction`, `application`, además de `same_term`, `substitute`, `is_strictly_positive` y `occurs_in`.
 - **`Context` y `Judgment`** (`core.verify.kernel_v0.{context, judgment}`): pila de tipos de Bruijn (`empty`, `depth`, `extend_context`, `lookup`, `lookup_shifted`), `ForwardAxiomWitness` y juicio de tipado `Judgment`.
@@ -382,13 +386,13 @@ Tres submódulos especializados declaran axiomas `@kernel_discharge(...)` empare
 
 | Submódulo | Estado | Suite de conformidad y notas |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | Reexportaciones paraguas |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 niveles, análisis, proyecciones ordinales, predicados de capacidad |
-| `core.verify.attempt` | **undocumented** | Despacho de políticas (`evaluate_attempt`) y predicados de resultado |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, búsqueda de metadatos |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — protocolo de coherencia α/ε e `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — inventario de esquema abstracto de 38 reglas |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — modelo CoC inicial y lista de auditoría |
+| `core.verify` (`mod.vr`) | **partial** | Reexportaciones paraguas de submódulos de política y certificados verificados |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 niveles, análisis, proyecciones ordinales, predicados de capacidad |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — despacho de políticas (`evaluate_attempt`), predicados de resultado y `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, búsqueda de metadatos, `has_metadata` y `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — protocolo de coherencia α/ε e `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — inventario de esquema abstracto de 38 reglas |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — modelo CoC inicial y lista de auditoría de 10 reglas |
 | `core.verify.kernel_self_soundness` | **undocumented** | Axiomas `@kernel_discharge` de la torre de reflexión |
 | `core.verify.codegen_soundness` | **undocumented** | Axiomas `@kernel_discharge` de simulación de pasadas de generación de código |
 | `core.verify.separation_soundness` | **undocumented** | Axioma `@kernel_discharge` de alineación de lógica de separación |

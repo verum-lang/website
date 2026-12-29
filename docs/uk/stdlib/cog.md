@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: cog
 description: "Бібліотечні API Verum для маніфестів когів (verum.toml), інспектування скомпільованих архівів .vbca, конвертів підписів Ed25519 та розв’язання залежностей за PubGrub."
-status: regression-only
-status_detail: "Модульні тести інтерпретатора покривають переліки та варіанти помилок core.cog.manifest. Декодування архівів, підписання Ed25519 і розв’язання PubGrub мають неверифіковані набори, і ці бібліотечні API залишаються відокремленими від Rust-реалізацій хостового CLI."
+status: partial
+status_detail: "Тести відповідності інтерпретатора проходять для core.cog.{manifest,sign,resolve} (розбір маніфестів і кругові перетворення TOML, підписання/перевірка Ed25519 та аксесори CogSignature, а також алгебра PubGrub VersionRange/Term/PartialSolution із Dependency). Повне декодування .vbca функцією read_header і асинхронний цикл resolve() в інтерпретаторі відстежуються окремо, а ці бібліотечні API залишаються відокремленими від Rust-реалізацій хостового CLI."
 locale: "uk"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b5fdbb56f37e9638"
+canonicalSha256: "e7b45d41b4380fff"
 slug: "/uk/docs/stdlib/cog"
 ---
 
@@ -160,7 +160,7 @@ public type CogManifest is {
 | `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
 | `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (64-символьний шістнадцятковий SHA-256 у нижньому регістрі всього архіву) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`, метод `io_error_kind(&self) -> Maybe<IoErrorKind>`) |
 
 ### Функції для роботи з архівами {#archive-functions}
 
@@ -195,7 +195,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature` також реалізує `Clone`. `CogSignatureError` реалізує `Display` і `Debug`.
+`CogSignature` також реалізує `Clone` і надає аксесори лише для читання `public_key(&self) -> &Text`, `signature(&self) -> &Text`, `manifest_sha256(&self) -> &Text`, `source_sha256(&self) -> &Text` і `signed_at(&self) -> &Rfc3339Time`. `CogSignatureError` реалізує `Display` і `Debug`.
 
 | Варіант `CogSignatureError` | Значення |
 | --- | --- |
@@ -217,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Перевіряє конверт за переданими викликачем 32-байтними дайджестами без повторного хешування вхідних байтів |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Повертає точне 64-байтне конкатеноване корисне навантаження дайджесту, яке підписує `sign_cog` |
 
-Викликачі повинні самостійно перевіряти довіру до видавця (п’ять полів `CogSignature` наразі є приватними й не мають публічних геттерів полів; інспектуйте серіалізований конверт або зберігайте довірений відкритий ключ поряд із `CogSignature`). Ці бібліотечні конверти відрізняються від [протоколу публікації вихідного коду](/uk/docs/tooling/cog-packages#source-archive).
+Викликачі повинні самостійно перевіряти довіру до видавця, порівнюючи `sig.public_key()` із закріпленим або довіреним ключем видавця поряд із криптографічною перевіркою. Ці бібліотечні конверти відрізняються від [протоколу публікації вихідного коду](/uk/docs/tooling/cog-packages#source-archive).
 
 Джерело: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -238,11 +238,11 @@ public type CogSignature is {
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(приватні поля)* | Клауза конфлікту (кон’юнкція термів, які не можуть виконуватися одночасно) |
 | `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(приватні поля варіантів)* | Запис у стеку часткового розв’язку |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(приватні поля)* | Поточний журнал рішень розв’язувача та виведень одиничного поширення |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(приватні поля)* | Одне ребро залежності, повернене постачальником |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }` (`Clone`, `Eq`, `Debug`, конструктор `Dependency.new(package, constraint)`) | Одне ребро залежності, повернене постачальником |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Відповідь постачальника для `package@version` |
 | `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | Помилка постачальника, що спливає всередині `ResolveError.Provider` |
 | `DependencyProvider` | Протокол: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, типова `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), типова `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (найбільша дозволена) | Межа між чистою логікою розв’язувача та індексами/кешами пакетів |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(приватне поле)* | Розв’язана транзитивна карта відповідності пакета до версії (без кореня) |
+| `Lockfile` | Аксесори `packages(&self) -> &Map<PackageName, SemVer>`, `version_of(&self, package: &PackageName) -> Maybe<SemVer>`, `len(&self) -> Int`, `is_empty(&self) -> Bool` | Розв’язана транзитивна карта відповідності пакета до версії (без кореня) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Невиконуваний граф залежностей або помилка постачальника |
 
 ### Функції алгебри та розв’язувача {#algebra-and-solver-functions}
@@ -274,7 +274,7 @@ fn check_version_range() {
 }
 ```
 
-Зверніть увагу, що `Dependency.{package, constraint}` і `Lockfile.packages` наразі мають приватні на рівні модуля поля в `core/cog/resolve.vr` (поки що без публічного конструктора чи геттера), тому зовнішні реалізації `DependencyProvider` не можуть конструювати літерали `Dependency` або інспектувати `Lockfile.packages`, доки ці поля чи засоби доступу не стануть публічними. `Dependency` переносить лише назву пакета та `VersionRange`: уніфікацію можливостей (`features`) і фільтрацію `dev-dependencies` викликач має виконати до генерації ребер, а `Lockfile` не завантажує і не перевіряє байти архівів.
+`Dependency` переносить лише назву пакета та `VersionRange`: уніфікацію можливостей (`features`) і фільтрацію `dev-dependencies` викликач має виконати до генерації ребер, а `Lockfile` не завантажує і не перевіряє байти архівів.
 
 Джерело: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
@@ -282,11 +282,11 @@ fn check_version_range() {
 
 | Підмодуль | Статус | Набір тестів відповідності |
 | --- | --- | --- |
-| `core.cog` (`mod.vr`) | **undocumented** | Лише реекспорти; окремого набору немає |
-| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) і [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog` (`mod.vr`) | **partial** | — (парасолькові реекспорти верифікованих підмодулів) |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) і [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — охоплено константи формату, прапорці та `IoFailure`/`io_error_kind`; повне декодування `.vbca` через `read_header` в інтерпретаторі відстежується окремо |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — охоплено `Bound`, `VersionRange`, `Term`, `Incompatibility`, `PartialSolution` і `Dependency`; асинхронний цикл `resolve()` в інтерпретаторі відстежується окремо |
 
 ## Межі інтеграції {#integration-boundaries}
 

@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: verify
 description: "Kademeli doğrulama düzeyleri, kanıt denemesi ilke dağıtımı, sertifika zarfı incelemesi, AC/OC tutarlılık sertifikaları ve çekirdek sağlamlık envanterleri."
-status: regression-only
-status_detail: "Yorumlayıcı gerileme kapsamı core.verify.level modülünü çalıştırır (on iki VerificationLevel varyantının tamamı, kurallı ayrıştırma, sıra izdüşümü ve yetenek yüklemleri). coherence, kernel_v0 ve kernel_soundness uyumluluk envanterinde doğrulanmamış (unverified) durumdadır; attempt, certificate, kernel_self_soundness, codegen_soundness ve separation_soundness ise denetlenmemiş (unaudited) durumdadır."
+status: partial
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} genelinde geçmektedir; on iki VerificationLevel varyantının tamamı, ProofAttempt ilke dağıtımı, CertificateSummary doğrulaması ve üstveri araması, AC/OC tutarlılık sertifikaları, 38 kurallı soyut çekirdek şeması ve 10 kurallı kernel_v0 sağlamlık listesi kapsanmaktadır. Çekirdek deşarj aksiyom modülleri ve yerel AOT eşdeğerliği ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/tr/docs/stdlib/verify"
 ---
 
@@ -233,6 +233,8 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
   için `true`; `ElideCheck` ve `HardFail(_)` için `false` döndürür.
 - `is_hard_failure` yalnızca `HardFail(_)` için `true` döndürür.
 - `is_warning` yalnızca `FallbackWithWarning(_)` için `true` döndürür.
+- Hem `ProofAttempt` hem de `VerificationOutcome` türleri `PartialEq`, `Eq`,
+  `Clone` ve `Debug` uygular.
 
 ---
 
@@ -260,6 +262,7 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` ancak ve ancak
@@ -269,6 +272,9 @@ public fn metadata_count(cert: CertificateSummary) -> Int;
 - `get_metadata`, `cert.metadata` listesini ekleme sırasıyla tarar; bir
   anahtar birden fazla kez geçiyorsa ilk eşleşen değer kazanır.
 - `metadata_count`, `cert.metadata.len()` değerini döndürür.
+- `has_metadata`, `cert` değerini tüketmeden başvuru üzerinden anahtar
+  üyeliğini denetler.
+- `CertificateSummary` türü `PartialEq`, `Eq`, `Clone` ve `Debug` uygular.
 - VBC arşivleri içinde kanıt nesnelerinin içerik adresli paket depolaması
   için [`core.proof.pcc`](/tr/docs/stdlib/proof#proof-carrying-code-pcc-vr)
   bölümüne bakın.
@@ -420,8 +426,10 @@ Constructions terim dili ve 10 kurallı bir türetim modeli tanımlar. `kernel_v
 `separation_soundness` altındaki şemsiye `mod.vr` dosyalarının alt modüllerini
 genel olarak yeniden dışa aktarmadığına dikkat edin; yaprak alt modülleri
 doğrudan bağlayın (örneğin `core.verify.kernel_v0.soundness.soundness_roster`).
-`kernel_v0` içindeki tüm kayıt ve varyant alanları şu anda modüle özeldir
-(sağlanan kurucuları ve erişimcileri kullanın):
+`kernel_v0.soundness` içindeki `RuleSoundnessRecord` ve `LemmaStatus` alanları
+denetim incelemesi için herkese açıktır; alt düzey terim/bağlam/türetim
+alanları ise modüle özel kalmaya devam eder (sağlanan kurucuları ve
+erişimcileri kullanın):
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
   `Lam`, `App`, kurucular `variable`, `universe`, `type_universe`, `product`,
@@ -475,13 +483,13 @@ aksiyomları bildirir:
 
 | Alt modül | Durum | Uyumluluk paketi ve notlar |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | Şemsiye yeniden dışa aktarımlar |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 düzey, ayrıştırma, sıra izdüşümleri, yetenek yüklemleri |
-| `core.verify.attempt` | **undocumented** | İlke dağıtımı (`evaluate_attempt`) ve sonuç yüklemleri |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, üstveri arama |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε tutarlılık protokolü ve `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 kurallı soyut şema envanteri |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — önyükleme CoC modeli ve denetim listesi |
+| `core.verify` (`mod.vr`) | **partial** | Doğrulanmış ilke ve sertifika alt modüllerinin şemsiye yeniden dışa aktarımları |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 düzey, ayrıştırma, sıra izdüşümleri, yetenek yüklemleri |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — ilke dağıtımı (`evaluate_attempt`), sonuç yüklemleri ve `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, üstveri arama, `has_metadata` ve `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε tutarlılık protokolü ve `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 kurallı soyut şema envanteri |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — önyükleme CoC modeli ve 10 kurallı denetim listesi |
 | `core.verify.kernel_self_soundness` | **undocumented** | Yansıma kulesi `@kernel_discharge` aksiyomları |
 | `core.verify.codegen_soundness` | **undocumented** | Kod üretimi geçişi benzetim `@kernel_discharge` aksiyomları |
 | `core.verify.separation_soundness` | **undocumented** | Ayrım mantığı hizalama `@kernel_discharge` aksiyomu |

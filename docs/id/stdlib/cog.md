@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: cog
 description: "API pustaka Verum untuk manifes cog (verum.toml), inspeksi arsip .vbca terkompilasi, amplop tanda tangan Ed25519, dan resolusi dependensi PubGrub."
-status: regression-only
-status_detail: "Uji unit interpreter mencakup enum dan varian galat core.cog.manifest. Dekode arsip, penandatanganan Ed25519, dan resolusi PubGrub memiliki suite yang belum terverifikasi, dan API pustaka ini tetap terpisah dari implementasi Rust milik CLI host."
+status: partial
+status_detail: "Uji kesesuaian interpreter lulus di seluruh core.cog.{manifest,sign,resolve} (penguraian manifes dan round-trip TOML, penandatanganan/verifikasi Ed25519 dan pengakses CogSignature, serta aljabar PubGrub VersionRange/Term/PartialSolution dengan Dependency). Pendekodean penuh .vbca read_header dan perulangan asinkron resolve() pada interpreter tetap dilacak secara terpisah, dan API pustaka ini tetap terpisah dari implementasi Rust milik CLI host."
 locale: "id"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b5fdbb56f37e9638"
+canonicalSha256: "e7b45d41b4380fff"
 slug: "/id/docs/stdlib/cog"
 ---
 
@@ -176,7 +176,7 @@ diikuti indeks modul 32-bit. Penulis v1.0 lama membiarkan `index_size` bernilai
 | `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
 | `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (heksadesimal huruf kecil 64-karakter SHA-256 dari seluruh arsip) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`, metode `io_error_kind(&self) -> Maybe<IoErrorKind>`) |
 
 ### Fungsi arsip {#archive-functions}
 
@@ -216,7 +216,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature` juga mengimplementasikan `Clone`. `CogSignatureError` mengimplementasikan `Display` dan `Debug`.
+`CogSignature` juga mengimplementasikan `Clone` dan menyediakan pengakses baca-saja `public_key(&self) -> &Text`, `signature(&self) -> &Text`, `manifest_sha256(&self) -> &Text`, `source_sha256(&self) -> &Text`, dan `signed_at(&self) -> &Rfc3339Time`. `CogSignatureError` mengimplementasikan `Display` dan `Debug`.
 
 | Varian `CogSignatureError` | Makna |
 | --- | --- |
@@ -238,10 +238,9 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Memverifikasi amplop terhadap digest 32-byte yang dipasok pemanggil tanpa meng-hash ulang byte masukan |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Mengembalikan muatan digest tergabung tepat 64-byte yang ditandatangani oleh `sign_cog` |
 
-Pemanggil harus memeriksa kepercayaan penerbit secara independen (kelima bidang
-`CogSignature` saat ini bersifat privat tanpa getter bidang publik; periksa
-amplop yang diserialisasikan atau simpan kunci publik tepercaya bersama
-`CogSignature`). Amplop pustaka ini berbeda dari
+Pemanggil harus memeriksa kepercayaan penerbit secara independen dengan
+membandingkan `sig.public_key()` terhadap kunci penerbit yang disematkan atau
+tepercaya bersama verifikasi kriptografis. Amplop pustaka ini berbeda dari
 [protokol publikasi sumber](../tooling/cog-packages.md#source-archive).
 
 Sumber: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
@@ -266,11 +265,11 @@ terstruktur.
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(bidang privat)* | Klausa konflik (konjungsi suku yang tidak dapat berlaku bersamaan) |
 | `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(bidang varian privat)* | Entri dalam tumpukan solusi parsial |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(bidang privat)* | Catatan berjalan atas keputusan pemecah dan derivasi propagasi unit |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(bidang privat)* | Satu sisi dependensi yang dikembalikan oleh penyedia |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }` (`Clone`, `Eq`, `Debug`, konstruktor `Dependency.new(package, constraint)`) | Satu sisi dependensi yang dikembalikan oleh penyedia |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Respons penyedia untuk `package@version` |
 | `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | Kegagalan penyedia yang dimunculkan di dalam `ResolveError.Provider` |
 | `DependencyProvider` | Protokol: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, bawaan `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), bawaan `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (tertinggi yang diizinkan) | Batas antara logika pemecah murni dan indeks/tembolok paket |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(bidang privat)* | Peta paket-ke-versi transitif yang terselesaikan (tidak termasuk akar) |
+| `Lockfile` | Pengakses `packages(&self) -> &Map<PackageName, SemVer>`, `version_of(&self, package: &PackageName) -> Maybe<SemVer>`, `len(&self) -> Int`, `is_empty(&self) -> Bool` | Peta paket-ke-versi transitif yang terselesaikan (tidak termasuk akar) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Graf dependensi tak terpenuhi atau kegagalan penyedia |
 
 ### Aljabar dan fungsi pemecah {#algebra-and-solver-functions}
@@ -305,11 +304,6 @@ fn check_version_range() {
 }
 ```
 
-Perhatikan bahwa `Dependency.{package, constraint}` dan `Lockfile.packages`
-saat ini memiliki bidang privat-modul di `core/cog/resolve.vr` (belum ada
-konstruktor/getter publik), sehingga implementasi `DependencyProvider` eksternal
-tidak dapat mengonstruksi literal `Dependency` maupun memeriksa
-`Lockfile.packages` hingga bidang atau pengakses tersebut dijadikan publik.
 `Dependency` hanya membawa nama paket dan `VersionRange`: penyatuan fitur dan
 penyaringan dev-dependensi harus diterapkan oleh pemanggil sebelum
 menghasilkan sisi, dan `Lockfile` tidak mengambil atau memverifikasi byte
@@ -321,11 +315,11 @@ Sumber: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/co
 
 | Submodul | Status | Suite kesesuaian |
 | --- | --- | --- |
-| `core.cog` (`mod.vr`) | **undocumented** | Ekspor ulang saja; tidak ada suite mandiri |
-| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) dan [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog` (`mod.vr`) | **partial** | — (ekspor ulang payung dari submodul terverifikasi) |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) dan [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — konstanta format biner, bendera, dan `IoFailure`/`io_error_kind` tercakup; pendekodean penuh `.vbca` `read_header` di bawah interpreter dilacak secara terpisah |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — `Bound`, `VersionRange`, `Term`, `Incompatibility`, `PartialSolution`, dan `Dependency` tercakup; perulangan asinkron `resolve()` di bawah interpreter dilacak secara terpisah |
 
 ## Batas integrasi {#integration-boundaries}
 

@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: cog
 description: "APIs de biblioteca de Verum para manifiestos de cog (verum.toml), inspección de archivos compilados .vbca, envolturas de firma Ed25519 y resolución de dependencias PubGrub."
-status: regression-only
-status_detail: "Las pruebas unitarias del intérprete cubren las enumeraciones y variantes de error de core.cog.manifest. La decodificación de archivos, la firma Ed25519 y la resolución PubGrub cuentan con suites sin verificar, y estas APIs de biblioteca permanecen separadas de las implementaciones en Rust de la CLI del anfitrión."
+status: partial
+status_detail: "Las pruebas de conformidad del intérprete pasan en core.cog.{manifest,sign,resolve} (análisis de manifiestos e ida y vuelta TOML, firma/verificación Ed25519 y descriptores de acceso de CogSignature, y álgebra PubGrub de VersionRange/Term/PartialSolution con Dependency). La decodificación completa de .vbca con read_header y el bucle asíncrono resolve() en el intérprete se siguen por separado, y estas APIs de biblioteca permanecen separadas de las implementaciones en Rust de la CLI del anfitrión."
 locale: "es"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b5fdbb56f37e9638"
+canonicalSha256: "e7b45d41b4380fff"
 slug: "/es/docs/stdlib/cog"
 ---
 
@@ -178,7 +178,7 @@ cuyo caso el índice se extiende hasta EOF.
 | `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
 | `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (SHA-256 hexadecimal en minúsculas de 64 caracteres de todo el archivo) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`, método `io_error_kind(&self) -> Maybe<IoErrorKind>`) |
 
 ### Funciones de archivo {#archive-functions}
 
@@ -218,7 +218,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature` también implementa `Clone`. `CogSignatureError` implementa `Display` y `Debug`.
+`CogSignature` también implementa `Clone` y expone descriptores de acceso de solo lectura `public_key(&self) -> &Text`, `signature(&self) -> &Text`, `manifest_sha256(&self) -> &Text`, `source_sha256(&self) -> &Text` y `signed_at(&self) -> &Rfc3339Time`. `CogSignatureError` implementa `Display` y `Debug`.
 
 | Variante de `CogSignatureError` | Significado |
 | --- | --- |
@@ -240,7 +240,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Verifica la envoltura frente a resúmenes de 32 bytes suministrados por el llamador sin volver a calcular el hash de los bytes de entrada |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Devuelve la carga útil exacta de resúmenes concatenados de 64 bytes firmada por `sign_cog` |
 
-Quien llama debe comprobar de forma independiente la confianza en el publicador (los cinco campos de `CogSignature` son actualmente privados y no tienen descriptores de acceso públicos; inspeccione la envoltura serializada o conserve la clave pública de confianza junto con `CogSignature`). Estas envolturas de biblioteca son distintas del [protocolo de publicación de código fuente](../tooling/cog-packages.md#source-archive).
+Quien llama debe comprobar de forma independiente la confianza en el publicador comparando `sig.public_key()` con una clave de publicador fijada o de confianza junto con la verificación criptográfica. Estas envolturas de biblioteca son distintas del [protocolo de publicación de código fuente](../tooling/cog-packages.md#source-archive).
 
 Fuente: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -264,11 +264,11 @@ derivación de incompatibilidades guiada por conflictos con salto hacia atrás
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(campos privados)* | Cláusula de conflicto (conjunción de términos que no pueden cumplirse simultáneamente) |
 | `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(campos de variante privados)* | Entrada en la pila de solución parcial |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(campos privados)* | Registro en curso de decisiones del solver y derivaciones por propagación unitaria |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(campos privados)* | Única arista de dependencia devuelta por un proveedor |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }` (`Clone`, `Eq`, `Debug`, constructor `Dependency.new(package, constraint)`) | Única arista de dependencia devuelta por un proveedor |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Respuesta del proveedor para `package@version` |
 | `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | Fallo del proveedor expuesto dentro de `ResolveError.Provider` |
 | `DependencyProvider` | Protocolo: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, predeterminado `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), predeterminado `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (mayor permitida) | Frontera entre la lógica pura del solver y los índices/cachés de paquetes |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(campo privado)* | Mapa transitivo resuelto de paquete a versión (excluyendo la raíz) |
+| `Lockfile` | Descriptores de acceso `packages(&self) -> &Map<PackageName, SemVer>`, `version_of(&self, package: &PackageName) -> Maybe<SemVer>`, `len(&self) -> Int`, `is_empty(&self) -> Bool` | Mapa transitivo resuelto de paquete a versión (excluyendo la raíz) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Grafo de dependencias insatisfacible o fallo del proveedor |
 
 ### Álgebra y funciones del solver {#algebra-and-solver-functions}
@@ -303,7 +303,7 @@ fn check_version_range() {
 }
 ```
 
-Tenga en cuenta que `Dependency.{package, constraint}` y `Lockfile.packages` tienen actualmente campos privados a nivel de módulo en `core/cog/resolve.vr` (sin constructor ni descriptor de acceso público aún), por lo que las implementaciones externas de `DependencyProvider` no pueden construir literales `Dependency` ni inspeccionar `Lockfile.packages` hasta que esos campos o descriptores de acceso se hagan públicos. `Dependency` transporta únicamente un nombre de paquete y un `VersionRange`: la unificación de características y el filtrado de dependencias de desarrollo deben ser aplicados por quien llama antes de generar aristas, y `Lockfile` no obtiene ni verifica bytes de archivos.
+`Dependency` transporta únicamente un nombre de paquete y un `VersionRange`: la unificación de características y el filtrado de dependencias de desarrollo deben ser aplicados por quien llama antes de generar aristas, y `Lockfile` no obtiene ni verifica bytes de archivos.
 
 Fuente: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
@@ -311,11 +311,11 @@ Fuente: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/co
 
 | Submódulo | Estado | Suite de conformidad |
 | --- | --- | --- |
-| `core.cog` (`mod.vr`) | **undocumented** | Solo reexportaciones; sin suite independiente |
-| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) y [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog` (`mod.vr`) | **partial** | — (reexportaciones paraguas de submódulos verificados) |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) y [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — constantes de formato binario, indicadores y `IoFailure`/`io_error_kind` cubiertos; la decodificación completa de `.vbca` con `read_header` en el intérprete se sigue por separado |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — `Bound`, `VersionRange`, `Term`, `Incompatibility`, `PartialSolution` y `Dependency` cubiertos; el bucle asíncrono `resolve()` en el intérprete se sigue por separado |
 
 ## Límites de integración {#integration-boundaries}
 

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "concurrency（並行模型）"
 description: "π-演算行程與會談型別——形式化並行基礎。"
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} 在 pi-演算項、代換、alpha-等價、會談 Protocol 對偶性與無死結檢查上具備僅限迴歸的直譯器涵蓋率。"
+status: partial
+status_detail: "直譯器一致性測試已於 core-tests/concurrency/{process,session} 全面通過，涵蓋 π-演算項、自由名稱、避免捕捉的代換、α-等價、Clone/Eq、會談 Protocol 對偶性、相容性與結構相等性。原生 AOT 一致性將另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/zh-tw/docs/stdlib/concurrency"
 ---
 
@@ -59,7 +59,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — 無限複製
 ```
 
-`Process` 實作了 `PartialEq`、`Eq`、`Display` 與 `Debug`。請注意，`PartialEq` / `Eq` 檢查的是**結構（語法）**相等性：`(νx) P` 與 `(νy) P[x:=y]` 在 `==` 下會比較為不相等。若需檢查 α-等價，請使用 `alpha_eq`。
+`Process` 實作了 `PartialEq`、`Eq`、`Clone`、`Display` 與 `Debug`。請注意，`PartialEq` / `Eq` 檢查的是**結構（語法）**相等性：`(νx) P` 與 `(νy) P[x:=y]` 在 `==` 下會比較為不相等。若需檢查 α-等價，請使用 `alpha_eq`。
 
 ### 智慧建構子 {#smart-constructors}
 
@@ -246,6 +246,14 @@ P | Q ≡ Q | P                            (交換律)
 ### 二方與多方會談型別 {#binary-vs-multi-party-session-types}
 
 `core.concurrency.session` 建模的是**二方（binary）**會談型別，其中單方對偶性（`dual`）決定了相容性。多方（N 方）協定則是透過將全域協定規格投影（project）至各角色的區域會談型別來處理。
+
+## 狀態 {#status}
+
+| 檔案 | 狀態 | 一致性測試套件 |
+|---|---|---|
+| `mod.vr` | **partial** | —（傘狀重新匯出） |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## 交叉參考 {#cross-references}
 

@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: "Kiểm chứng (verify)"
 description: "Các mức độ kiểm chứng tiệm tiến, điều phối chính sách thử nghiệm chứng minh, kiểm tra phong bì chứng chỉ, chứng chỉ nhất quán AC/OC và danh mục tính đúng đắn của nhân."
-status: regression-only
-status_detail: "Độ phủ hồi quy trên trình thông dịch thực thi core.verify.level (cả mười hai biến thể VerificationLevel, phân tích cú pháp chuẩn tắc, phép chiếu thứ tự và các vị từ năng lực). coherence, kernel_v0 và kernel_soundness chưa được xác minh trong danh mục tuân thủ; attempt, certificate, kernel_self_soundness, codegen_soundness và separation_soundness chưa được kiểm toán."
+status: partial
+status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, bao phủ cả mười hai biến thể VerificationLevel, điều phối chính sách ProofAttempt, thẩm định và tra cứu siêu dữ liệu CertificateSummary, chứng chỉ nhất quán AC/OC, lược đồ nhân trừu tượng 38 quy tắc và danh sách tính đúng đắn 10 quy tắc của kernel_v0. Các mô-đun tiên đề giải trừ nhân và độ tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/vi/docs/stdlib/verify"
 ---
 
@@ -229,6 +229,8 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
   `FallbackWithWarning(_)`, và `false` cho `ElideCheck` và `HardFail(_)`.
 - `is_hard_failure` chỉ trả về `true` cho `HardFail(_)`.
 - `is_warning` chỉ trả về `true` cho `FallbackWithWarning(_)`.
+- Cả `ProofAttempt` và `VerificationOutcome` đều triển khai `PartialEq`, `Eq`,
+  `Clone` và `Debug`.
 
 ---
 
@@ -255,6 +257,7 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` trả về `true` khi và chỉ khi
@@ -263,6 +266,9 @@ public fn metadata_count(cert: CertificateSummary) -> Int;
 - `get_metadata` quét `cert.metadata` theo thứ tự chèn; nếu một khóa xuất hiện
   nhiều hơn một lần, giá trị khớp đầu tiên sẽ được chọn.
 - `metadata_count` trả về `cert.metadata.len()`.
+- `has_metadata` kiểm tra sự tồn tại của khóa theo tham chiếu mà không tiêu thụ
+  `cert`.
+- `CertificateSummary` triển khai `PartialEq`, `Eq`, `Clone` và `Debug`.
 - Để lưu trữ bó đối tượng chứng minh định địa chỉ theo nội dung bên trong kho lưu
   trữ VBC, xem [`core.proof.pcc`](/vi/docs/stdlib/proof#proof-carrying-code-pcc-vr).
 
@@ -409,9 +415,11 @@ theo de Bruijn tối giản 5 hàm tạo và mô hình dẫn xuất 10 quy tắc
 các tệp bao `mod.vr` dưới `kernel_v0`, `kernel_v0/lemmas`,
 `kernel_self_soundness`, `codegen_soundness` và `separation_soundness` không tái
 xuất công khai các mô-đun con của chúng; hãy `mount` trực tiếp các mô-đun con
-lá (ví dụ `core.verify.kernel_v0.soundness.soundness_roster`). Tất cả các trường
-bản ghi và biến thể trong `kernel_v0` hiện là riêng tư theo mô-đun (hãy dùng
-các hàm tạo và hàm truy cập được cung cấp):
+lá (ví dụ `core.verify.kernel_v0.soundness.soundness_roster`). Các trường của
+`RuleSoundnessRecord` và `LemmaStatus` trong `kernel_v0.soundness` là công khai
+cho việc kiểm tra kiểm toán, trong khi các trường hạng từ/ngữ cảnh/dẫn xuất ở
+tầng thấp hơn vẫn giữ riêng tư theo mô-đun (hãy dùng các hàm tạo và hàm truy
+cập được cung cấp):
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
   `Lam`, `App`, với các hàm tạo `variable`, `universe`, `type_universe`,
@@ -462,13 +470,13 @@ tham chiếu tường minh tới các ranh giới siêu lý thuyết và trình 
 
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ & ghi chú |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | Các tái xuất gốc bao |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 mức, phân tích cú pháp, phép chiếu thứ tự, các vị từ năng lực |
-| `core.verify.attempt` | **undocumented** | Điều phối chính sách (`evaluate_attempt`) và các vị từ kết quả |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, tra cứu siêu dữ liệu |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — giao thức nhất quán $\alpha$/$\varepsilon$ và `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — danh mục lược đồ trừu tượng 38 quy tắc |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — mô hình CoC khởi thủy và bảng kiểm toán |
+| `core.verify` (`mod.vr`) | **partial** | Tái xuất gốc bao của các mô-đun con chính sách và chứng chỉ đã xác minh |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 mức, phân tích cú pháp, phép chiếu thứ tự, các vị từ năng lực |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — điều phối chính sách (`evaluate_attempt`), các vị từ kết quả và `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, tra cứu siêu dữ liệu, `has_metadata` và `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — giao thức nhất quán $\alpha$/$\varepsilon$ và `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — danh mục lược đồ trừu tượng 38 quy tắc |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — mô hình CoC khởi thủy và bảng kiểm toán 10 quy tắc |
 | `core.verify.kernel_self_soundness` | **undocumented** | Các tiên đề `@kernel_discharge` cho tháp phản chiếu |
 | `core.verify.codegen_soundness` | **undocumented** | Các tiên đề `@kernel_discharge` cho mô phỏng lượt sinh mã |
 | `core.verify.separation_soundness` | **undocumented** | Tiên đề `@kernel_discharge` cho căn chỉnh logic tách |

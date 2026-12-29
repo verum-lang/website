@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: concurrency
 description: "Processi del π-calcolo e tipi di sessione — fondamenti formali della concorrenza."
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} offrono una copertura per l'interprete di sola regressione su termini del pi-calcolo, sostituzione, alfa-equivalenza, dualità di Protocol di sessione e controlli di assenza di deadlock."
+status: partial
+status_detail: "I test di conformità dell'interprete superano core-tests/concurrency/{process,session}, coprendo i termini del pi-calcolo, i nomi liberi, la sostituzione che evita la cattura, l'alfa-equivalenza, Clone/Eq, la dualità di Protocol di sessione, la compatibilità e l'uguaglianza strutturale. La parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/it/docs/stdlib/concurrency"
 ---
 
@@ -65,7 +65,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — replicazione infinita
 ```
 
-`Process` implementa `PartialEq`, `Eq`, `Display` e `Debug`. Nota che
+`Process` implementa `PartialEq`, `Eq`, `Clone`, `Display` e `Debug`. Nota che
 `PartialEq` / `Eq` verificano l'uguaglianza **strutturale (sintattica)**:
 `(νx) P` e `(νy) P[x:=y]` risultano diversi sotto `==`. Usa `alpha_eq` per
 l'α-equivalenza.
@@ -286,6 +286,14 @@ mediante pattern matching su `Process`.
 in cui la dualità a parte singola (`dual`) determina la compatibilità. I
 protocolli multi-parte (a N parti) vengono gestiti proiettando una specifica di
 protocollo globale in tipi di sessione locali per singolo ruolo.
+
+## Stato {#status}
+
+| File | Stato | Suite di conformità |
+|---|---|---|
+| `mod.vr` | **partial** | — (riesportazioni di sintesi) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## Riferimenti incrociati {#cross-references}
 

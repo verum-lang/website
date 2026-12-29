@@ -2,8 +2,8 @@
 sidebar_position: 32
 title: verify
 description: Gradual verification levels, proof-attempt policy dispatch, certificate envelope inspection, AC/OC coherence certificates, and kernel soundness inventories.
-status: regression-only
-status_detail: "Interpreter regression coverage exercises core.verify.level (all twelve VerificationLevel variants, canonical parsing, ordinal projection, and capability predicates). coherence, kernel_v0, and kernel_soundness are unverified in the conformance inventory; attempt, certificate, kernel_self_soundness, codegen_soundness, and separation_soundness are unaudited."
+status: partial
+status_detail: "Interpreter conformance tests pass across core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} covering all twelve VerificationLevel variants, ProofAttempt policy dispatch, CertificateSummary validation and metadata lookup, AC/OC coherence certificates, the 38-rule abstract kernel schema, and the 10-rule kernel_v0 soundness roster. Kernel-discharge axiom modules and native AOT parity are tracked separately."
 ---
 
 # `core.verify` — Verification policy, certificates, and soundness inventories
@@ -225,6 +225,8 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
   `FallbackWithWarning(_)`, and `false` for `ElideCheck` and `HardFail(_)`.
 - `is_hard_failure` returns `true` only for `HardFail(_)`.
 - `is_warning` returns `true` only for `FallbackWithWarning(_)`.
+- Both `ProofAttempt` and `VerificationOutcome` implement `PartialEq`, `Eq`,
+  `Clone`, and `Debug`.
 
 ---
 
@@ -251,6 +253,7 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` returns `true` iff
@@ -259,6 +262,8 @@ public fn metadata_count(cert: CertificateSummary) -> Int;
 - `get_metadata` scans `cert.metadata` in insertion order; if a key appears more
   than once, the first matching value wins.
 - `metadata_count` returns `cert.metadata.len()`.
+- `has_metadata` checks key membership by reference without consuming `cert`.
+- `CertificateSummary` implements `PartialEq`, `Eq`, `Clone`, and `Debug`.
 - For content-addressed bundle storage of proof objects inside VBC archives, see
   [`core.proof.pcc`](/docs/stdlib/proof#proof-carrying-code-pcc-vr).
 
@@ -405,9 +410,10 @@ Constructions term language and 10-rule derivation model. Note that the umbrella
 `mod.vr` files under `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`,
 `codegen_soundness`, and `separation_soundness` do not publicly re-export their
 submodules; mount the leaf submodules directly (for example
-`core.verify.kernel_v0.soundness.soundness_roster`). All record and variant
-fields in `kernel_v0` are currently module-private (use the provided
-constructors and accessors):
+`core.verify.kernel_v0.soundness.soundness_roster`). `RuleSoundnessRecord` and
+`LemmaStatus` fields in `kernel_v0.soundness` are public for audit inspection,
+while lower-level term/context/derivation fields remain module-private (use the
+provided constructors and accessors):
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
   `Lam`, `App`, with constructors `variable`, `universe`, `type_universe`,
@@ -458,13 +464,13 @@ meta-theoretic and compiler boundaries explicitly:
 
 | Submodule | Status | Conformance suite & notes |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | Umbrella re-exports |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 levels, parsing, ordinal projections, capability predicates |
-| `core.verify.attempt` | **undocumented** | Policy dispatch (`evaluate_attempt`) and outcome predicates |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, metadata lookup |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε coherence protocol and `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38-rule abstract schema inventory |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — bootstrap CoC model and audit roster |
+| `core.verify` (`mod.vr`) | **partial** | Umbrella re-exports of verified policy and certificate submodules |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 levels, parsing, ordinal projections, capability predicates |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — policy dispatch (`evaluate_attempt`), outcome predicates, and `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, metadata lookup, `has_metadata`, and `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε coherence protocol and `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38-rule abstract schema inventory |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — bootstrap CoC model and 10-rule audit roster |
 | `core.verify.kernel_self_soundness` | **undocumented** | Reflection-tower `@kernel_discharge` axioms |
 | `core.verify.codegen_soundness` | **undocumented** | Codegen-pass simulation `@kernel_discharge` axioms |
 | `core.verify.separation_soundness` | **undocumented** | Separation-logic alignment `@kernel_discharge` axiom |

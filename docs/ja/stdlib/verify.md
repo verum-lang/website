@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: "verify（検証）"
 description: "段階的検証レベル、証明試行ポリシーディスパッチ、証明書エンベロープ検査、AC/OC 一貫性証明書、およびカーネル健全性インベントリ。"
-status: regression-only
-status_detail: "インタプリタのリグレッションカバレッジは core.verify.level（12 個すべての VerificationLevel バリアント、正規パース、順序数射影、およびケイパビリティ述語）をテストしています。coherence、kernel_v0、および kernel_soundness は適合性インベントリ上で未検証（unverified）であり、attempt、certificate、kernel_self_soundness、codegen_soundness、および separation_soundness は未監査（unaudited）です。"
+status: partial
+status_detail: "core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} 全体でインタプリタ適合性テストがパスしており、12 個すべての VerificationLevel バリアント、ProofAttempt ポリシーディスパッチ、CertificateSummary の検証とメタデータ検索、AC/OC 一貫性証明書、38 規則の抽象カーネルスキーマ、および 10 規則の kernel_v0 健全性名簿をカバーしています。カーネル解消公理モジュールおよびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/ja/docs/stdlib/verify"
 ---
 
@@ -198,6 +198,7 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
 - `requires_runtime_check` は `EmitRuntimeCheck` と `FallbackWithWarning(_)` に対して `true` を返し、`ElideCheck` と `HardFail(_)` に対して `false` を返します。
 - `is_hard_failure` は `HardFail(_)` に対してのみ `true` を返します。
 - `is_warning` は `FallbackWithWarning(_)` に対してのみ `true` を返します。
+- `ProofAttempt` と `VerificationOutcome` はどちらも `PartialEq`、`Eq`、`Clone`、および `Debug` を実装しています。
 
 ---
 
@@ -221,11 +222,14 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` は `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX` の場合にのみ `true` を返します（バージョニング導入前のレガシーエンベロープ向けにバージョン `0` が受理されます）。
 - `get_metadata` は `cert.metadata` を挿入順に走査します。同じキーが複数回出現する場合は最初に一致した値が優先されます。
 - `metadata_count` は `cert.metadata.len()` を返します。
+- `has_metadata` は `cert` を消費せずに参照によってキーの存在を検査します。
+- `CertificateSummary` は `PartialEq`、`Eq`、`Clone`、および `Debug` を実装しています。
 - VBC（Verum バイトコード）アーカイブ内の証明オブジェクトの内容アドレス指定バンドル格納については、[`core.proof.pcc`](/ja/docs/stdlib/proof#proof-carrying-code-pcc-vr) を参照してください。
 
 ```verum
@@ -355,7 +359,7 @@ public type LemmaStatus is
 
 ### ブートストラップ CoC モデル（`core.verify.kernel_v0`） {#bootstrap-coc-model-core-verify-kernelv0}
 
-`core.verify.kernel_v0` は、最小限の 5 コンストラクタ de Bruijn Calculus of Constructions 項言語と 10 規則の導出モデルを定義します。なお、`kernel_v0`、`kernel_v0/lemmas`、`kernel_self_soundness`、`codegen_soundness`、および `separation_soundness` 配下のアンブレラ `mod.vr` ファイルはサブモジュールを公開再エクスポートしないため、リーフのサブモジュールを直接マウントしてください（例：`core.verify.kernel_v0.soundness.soundness_roster`）。`kernel_v0` 内のすべてのレコードおよびバリアントのフィールドは現在モジュール非公開です（提供されているコンストラクタおよびアクセサを使用してください）。
+`core.verify.kernel_v0` は、最小限の 5 コンストラクタ de Bruijn Calculus of Constructions 項言語と 10 規則の導出モデルを定義します。なお、`kernel_v0`、`kernel_v0/lemmas`、`kernel_self_soundness`、`codegen_soundness`、および `separation_soundness` 配下のアンブレラ `mod.vr` ファイルはサブモジュールを公開再エクスポートしないため、リーフのサブモジュールを直接マウントしてください（例：`core.verify.kernel_v0.soundness.soundness_roster`）。`kernel_v0.soundness` 内の `RuleSoundnessRecord` および `LemmaStatus` のフィールドは監査検査のために公開されていますが、より低水準な項／コンテキスト／導出のフィールドはモジュール非公開のままです（提供されているコンストラクタおよびアクセサを使用してください）。
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`、`Universe`、`Pi`、`Lam`、`App`、およびコンストラクタ `variable`、`universe`、`type_universe`、`product`、`abstraction`、`application`、さらに `same_term`、`substitute`、`is_strictly_positive`、`occurs_in`。
 - **`Context` と `Judgment`** (`core.verify.kernel_v0.{context, judgment}`): de Bruijn 型スタック（`empty`、`depth`、`extend_context`、`lookup`、`lookup_shifted`）、`ForwardAxiomWitness`、および型付け判定 `Judgment`。
@@ -382,13 +386,13 @@ public type LemmaStatus is
 
 | サブモジュール | ステータス | 適合性スイートと備考 |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | アンブレラ再エクスポート |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 レベル、パース、順序数射影、ケイパビリティ述語 |
-| `core.verify.attempt` | **undocumented** | ポリシーディスパッチ（`evaluate_attempt`）および結果述語 |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`、`validate_schema`、メタデータ検索 |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 一貫性プロトコルおよび `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 規則の抽象スキーマインベントリ |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — ブートストラップ CoC モデルおよび監査名簿 |
+| `core.verify` (`mod.vr`) | **partial** | 検証済みポリシーおよび証明書サブモジュールのアンブレラ再エクスポート |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 レベル、パース、順序数射影、ケイパビリティ述語 |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — ポリシーディスパッチ（`evaluate_attempt`）、結果述語、および `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`、`validate_schema`、メタデータ検索、`has_metadata`、および `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 一貫性プロトコルおよび `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 規則の抽象スキーマインベントリ |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — ブートストラップ CoC モデルおよび 10 規則の監査名簿 |
 | `core.verify.kernel_self_soundness` | **undocumented** | リフレクションタワーの `@kernel_discharge` 公理 |
 | `core.verify.codegen_soundness` | **undocumented** | コード生成パスシミュレーションの `@kernel_discharge` 公理 |
 | `core.verify.separation_soundness` | **undocumented** | 分離論理整合性の `@kernel_discharge` 公理 |

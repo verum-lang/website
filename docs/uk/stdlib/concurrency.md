@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: concurrency
 description: "Процеси π-числення та сесійні типи — формальні засади паралелізму."
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} мають регресійне покриття в інтерпретаторі над термами пі-числення, підстановкою, альфа-еквівалентністю, дуальністю сесійного Protocol і перевірками відсутності взаємних блокувань."
+status: partial
+status_detail: "Тести відповідності інтерпретатора проходять для core-tests/concurrency/{process,session}, охоплюючи терми пі-числення, вільні імена, підстановку без захоплення змінних, альфа-еквівалентність, Clone/Eq, дуальність сесійного Protocol, сумісність і структурну рівність. Паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/uk/docs/stdlib/concurrency"
 ---
 
@@ -59,7 +59,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — нескінченна реплікація
 ```
 
-`Process` реалізує `PartialEq`, `Eq`, `Display` і `Debug`. Зверніть увагу, що `PartialEq` / `Eq` перевіряють **структурну (синтаксичну)** рівність: `(νx) P` і `(νy) P[x:=y]` вважаються нерівними за `==`. Для α-еквівалентності використовуйте `alpha_eq`.
+`Process` реалізує `PartialEq`, `Eq`, `Clone`, `Display` і `Debug`. Зверніть увагу, що `PartialEq` / `Eq` перевіряють **структурну (синтаксичну)** рівність: `(νx) P` і `(νy) P[x:=y]` вважаються нерівними за `==`. Для α-еквівалентності використовуйте `alpha_eq`.
 
 ### Розумні конструктори {#smart-constructors}
 
@@ -246,6 +246,14 @@ P | Q ≡ Q | P                            (комутативність)
 ### Бінарні та багатосторонні сесійні типи {#binary-vs-multi-party-session-types}
 
 `core.concurrency.session` моделює **бінарні** (двосторонні) сесійні типи, де дуальність однієї сторони (`dual`) визначає сумісність. Багатосторонні (N-сторонні) протоколи опрацьовуються шляхом проєктування глобальної специфікації протоколу на локальні сесійні типи для кожної ролі.
+
+## Статус {#status}
+
+| Файл | Статус | Набір тестів відповідності |
+|---|---|---|
+| `mod.vr` | **partial** | — (парасолькові реекспорти) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## Перехресні посилання {#cross-references}
 

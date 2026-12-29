@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "concurrency（并发形式模型）"
 description: "π-演算进程与会话类型——形式化并发基础。"
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} 针对 π-演算项、替换、α-等价、会话 Protocol 对偶性与死锁自由度检查具备 regression-only 解释器覆盖。"
+status: partial
+status_detail: "解释器一致性测试已在 core-tests/concurrency/{process,session} 全面通过，涵盖 π-演算项、自由名、避免变量捕获的替换、α-等价、Clone/Eq、会话 Protocol 对偶性、兼容性及结构相等性。原生 AOT 对等性将另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/zh/docs/stdlib/concurrency"
 ---
 
@@ -60,7 +60,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — 无限复制
 ```
 
-`Process` 实现了 `PartialEq`、`Eq`、`Display` 和 `Debug`。注意 `PartialEq` / `Eq` 检查的是**结构（语法）**相等性：在 `==` 下，`(νx) P` 与 `(νy) P[x:=y]` 会被判定为不相等。如需判定 α-等价，请使用 `alpha_eq`。
+`Process` 实现了 `PartialEq`、`Eq`、`Clone`、`Display` 和 `Debug`。注意 `PartialEq` / `Eq` 检查的是**结构（语法）**相等性：在 `==` 下，`(νx) P` 与 `(νy) P[x:=y]` 会被判定为不相等。如需判定 α-等价，请使用 `alpha_eq`。
 
 ### 智能构造器 {#smart-constructors}
 
@@ -248,6 +248,14 @@ P | Q ≡ Q | P                            (交换律)
 ### 二元会话类型与多方会话类型 {#binary-vs-multi-party-session-types}
 
 `core.concurrency.session` 建模的是**二元**（两方）会话类型，由单方对偶性（`dual`）决定兼容性。多方（N 方）协议则通过将全局协议规范投影为各角色的本地会话类型来处理。
+
+## 状态 {#status}
+
+| 文件 | 状态 | 一致性套件 |
+|---|---|---|
+| `mod.vr` | **partial** | —（伞形重导出） |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## 交叉引用 {#cross-references}
 

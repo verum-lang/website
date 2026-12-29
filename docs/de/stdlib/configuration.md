@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: configuration
 description: "Formatunabhängiges Konfigurations-Subsystem — ConfigValue-Drehscheibe, FormatRegistry, TOML-1.0- und JSON-Adapter, fähigkeitsgeprüfte formatübergreifende Konvertierung und ConfigError-Taxonomie."
-status: regression-only
-status_detail: "core-tests/configuration/{error,format,merge} bieten Interpreter-Abdeckung für Format-IDs, ConfigError-Routing, ConfigFormatOptions, rekursives Clone/Debug für ConfigValue und Overlay-Merging; vollständige Parität für value, json, toml, registry und convert bleibt nachverfolgt."
+status: partial
+status_detail: "Interpreter-Konformitätstests bestehen für core-tests/configuration/{error,format,value,merge,convert,toml,json} und decken Format-IDs, ConfigError-Routing, Clone/Debug/Eq für ConfigValue, Overlay-Merging, fähigkeitsgeprüfte Konvertierung sowie TOML-1.0-/JSON-Roundtrips ab. Die Bereinigung von Shared<dyn ConfigFormat> im Interpreter und native AOT-Parität werden gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "a9aa01036114d38f"
+canonicalSha256: "c773fb448537c26a"
 slug: "/de/docs/stdlib/configuration"
 ---
 
@@ -66,12 +66,12 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let filename = "Verum.toml";
     let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let k_name = "name";
-    let k_port = "port";
-    let name_val = root.get(k_name).unwrap();
-    let port_val = root.get(k_port).unwrap();
-    let name = as_string(&name_val).unwrap();
-    let port = as_int(&port_val).unwrap();
+    let k_name = "name".to_text();
+    let k_port = "port".to_text();
+    let name_val = root.get_key_value(&k_name).unwrap().1;
+    let port_val = root.get_key_value(&k_port).unwrap().1;
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -395,12 +395,12 @@ fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text,
 
 | Datei | Status | Hinweise |
 | --- | --- | --- |
-| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` und `with_path`. |
-| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) und [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — rekursives `Clone`/`Debug` für `ConfigValue` sowie `merge_values`/`merge_tables` unter dem Interpreter abgedeckt; vollständige Parität der value-Suite nachverfolgt. |
-| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) und [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — Protokolloptionen und Fähigkeiten unter dem Interpreter abgedeckt; registry-Suite nachverfolgt. |
-| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy`-Validierung und -Umwandlung. |
-| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML-1.0-Parser, Schreiber und Manifest-Fixtures. |
-| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON-Adapter-Roundtrip und Fehlerübersetzung. |
+| `error.vr` | **partial** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` und `with_path`. |
+| `value.vr` | **partial** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) und [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) — `ConfigValue`-Prädikate, Zugriffe, rekursives `Clone`/`Debug`/`Eq` sowie `merge_values`/`merge_tables`. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) und [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — Protokolloptionen und Fähigkeiten unter dem Interpreter abgedeckt; die Bereinigung von `Shared<dyn ConfigFormat>` wird gesondert verfolgt. |
+| `convert.vr` | **partial** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy`-Validierung, -Umwandlung und Diagnose verschachtelter Pfade. |
+| `toml.vr` | **partial** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML-1.0-Parser, Pretty-Writer, Tabellenpfade und Manifest-Fixtures. |
+| `json.vr` | **partial** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON-Adapter-Roundtrip und Fehlerübersetzung. |
 
 ## Siehe auch {#see-also}
 

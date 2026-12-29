@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: cog
 description: "Các API thư viện Verum cho tệp kê khai cog (verum.toml), kiểm tra kho lưu trữ .vbca đã biên dịch, phong bì chữ ký Ed25519 và phân giải phụ thuộc PubGrub."
-status: regression-only
-status_detail: "Các bài kiểm thử đơn vị trên trình thông dịch bao phủ các enum và biến thể lỗi của core.cog.manifest. Giải mã kho lưu trữ, ký Ed25519 và phân giải PubGrub có các bộ kiểm thử chưa được xác minh, và các API thư viện này vẫn tách biệt với phần cài đặt Rust của CLI máy chủ."
+status: partial
+status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core.cog.{manifest,sign,resolve} (phân tích tệp kê khai và khứ hồi TOML, ký/xác minh Ed25519 cùng các bộ truy xuất CogSignature, và đại số PubGrub VersionRange/Term/PartialSolution với Dependency). Việc giải mã đầy đủ .vbca read_header và vòng lặp bất đồng bộ resolve() trên trình thông dịch vẫn được theo dõi riêng, và các API thư viện này vẫn tách biệt với phần cài đặt Rust của CLI máy chủ."
 locale: "vi"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b5fdbb56f37e9638"
+canonicalSha256: "e7b45d41b4380fff"
 slug: "/vi/docs/stdlib/cog"
 ---
 
@@ -160,7 +160,7 @@ Một kho lưu trữ VBCA v1.0 bao gồm phần đầu 32-byte little-endian, c�
 | `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
 | `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (chuỗi hex chữ thường 64 ký tự SHA-256 của toàn bộ kho lưu trữ) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`, phương thức `io_error_kind(&self) -> Maybe<IoErrorKind>`) |
 
 ### Các hàm kho lưu trữ {#archive-functions}
 
@@ -195,7 +195,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature` cũng triển khai `Clone`. `CogSignatureError` triển khai `Display` và `Debug`.
+`CogSignature` cũng triển khai `Clone` và cung cấp các bộ truy xuất chỉ đọc `public_key(&self) -> &Text`, `signature(&self) -> &Text`, `manifest_sha256(&self) -> &Text`, `source_sha256(&self) -> &Text`, và `signed_at(&self) -> &Rfc3339Time`. `CogSignatureError` triển khai `Display` và `Debug`.
 
 | Biến thể `CogSignatureError` | Ý nghĩa |
 | --- | --- |
@@ -217,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Xác minh phong bì đối chiếu với các mã băm 32 byte do bên gọi cung cấp mà không cần băm lại các byte đầu vào |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Trả về chính xác tải trọng mã băm nối 64 byte được ký bởi `sign_cog` |
 
-Bên gọi phải tự kiểm tra độ tin cậy của nhà phát hành (năm trường của `CogSignature` hiện ở chế độ riêng tư và chưa có hàm truy xuất trường công khai; hãy kiểm tra phong bì đã tuần tự hóa hoặc lưu giữ khóa công khai đáng tin cậy bên cạnh `CogSignature`). Các phong bì thư viện này tách biệt với [giao thức xuất bản mã nguồn](../tooling/cog-packages.md#source-archive).
+Bên gọi phải tự kiểm tra độ tin cậy của nhà phát hành bằng cách so sánh `sig.public_key()` với khóa nhà phát hành được ghim hoặc đáng tin cậy song song với xác minh mật mã. Các phong bì thư viện này tách biệt với [giao thức xuất bản mã nguồn](../tooling/cog-packages.md#source-archive).
 
 Mã nguồn: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -238,11 +238,11 @@ Mã nguồn: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(các trường riêng tư)* | Mệnh đề xung đột (hội các hạng tử không thể đồng thời thỏa mãn) |
 | `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(các trường biến thể riêng tư)* | Một mục trong ngăn xếp nghiệm bộ phận |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(các trường riêng tư)* | Bản ghi vận hành các quyết định của bộ giải và các suy dẫn lan truyền đơn vị |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(các trường riêng tư)* | Một cạnh phụ thuộc đơn lẻ do nhà cung cấp trả về |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }` (`Clone`, `Eq`, `Debug`, hàm tạo `Dependency.new(package, constraint)`) | Một cạnh phụ thuộc đơn lẻ do nhà cung cấp trả về |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Phản hồi của nhà cung cấp cho `package@version` |
 | `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | Lỗi của nhà cung cấp nổi lên bên trong `ResolveError.Provider` |
 | `DependencyProvider` | Giao thức: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, mặc định `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), mặc định `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (phiên bản cao nhất được phép) | Ranh giới giữa logic bộ giải thuần túy và chỉ mục/bộ đệm gói |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(trường riêng tư)* | Ánh xạ gói sang phiên bản bắc cầu đã phân giải (loại trừ gốc) |
+| `Lockfile` | Các bộ truy xuất `packages(&self) -> &Map<PackageName, SemVer>`, `version_of(&self, package: &PackageName) -> Maybe<SemVer>`, `len(&self) -> Int`, `is_empty(&self) -> Bool` | Ánh xạ gói sang phiên bản bắc cầu đã phân giải (loại trừ gốc) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Đồ thị phụ thuộc không thỏa mãn được hoặc lỗi từ nhà cung cấp |
 
 ### Đại số và các hàm của bộ giải {#algebra-and-solver-functions}
@@ -274,7 +274,7 @@ fn check_version_range() {
 }
 ```
 
-Lưu ý rằng `Dependency.{package, constraint}` và `Lockfile.packages` hiện có các trường riêng tư trong mô-đun tại `core/cog/resolve.vr` (chưa có hàm tạo hoặc hàm truy xuất công khai), vì vậy các triển khai `DependencyProvider` bên ngoài chưa thể khởi tạo literal `Dependency` hay kiểm tra `Lockfile.packages` cho đến khi các trường hoặc bộ truy xuất đó được công khai. `Dependency` chỉ mang tên gói và `VersionRange`: việc hợp nhất tính năng (feature unification) và lọc phụ thuộc phát triển (`dev-dependencies`) phải được bên gọi áp dụng trước khi sinh các cạnh, và `Lockfile` không tự tải hay xác minh các byte kho lưu trữ.
+`Dependency` chỉ mang tên gói và `VersionRange`: việc hợp nhất tính năng (feature unification) và lọc phụ thuộc phát triển (`dev-dependencies`) phải được bên gọi áp dụng trước khi sinh các cạnh, và `Lockfile` không tự tải hay xác minh các byte kho lưu trữ.
 
 Mã nguồn: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
@@ -282,11 +282,11 @@ Mã nguồn: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/ma
 
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
 | --- | --- | --- |
-| `core.cog` (`mod.vr`) | **undocumented** | Chỉ tái xuất; không có bộ kiểm thử độc lập |
-| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) và [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog` (`mod.vr`) | **partial** | — (tái xuất tổng hợp các mô-đun con đã được xác minh) |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) và [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — đã bao phủ các hằng số định dạng nhị phân, cờ và `IoFailure`/`io_error_kind`; việc giải mã đầy đủ `.vbca` `read_header` trên trình thông dịch được theo dõi riêng |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — đã bao phủ `Bound`, `VersionRange`, `Term`, `Incompatibility`, `PartialSolution` và `Dependency`; vòng lặp bất đồng bộ `resolve()` trên trình thông dịch được theo dõi riêng |
 
 ## Ranh giới tích hợp {#integration-boundaries}
 

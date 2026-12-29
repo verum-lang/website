@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Tính đồng thời (concurrency)"
 description: "Tiến trình π-calculus và kiểu phiên — các nền tảng hình thức cho tính đồng thời."
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session} có độ bao phủ trình thông dịch chỉ hồi quy trên các hạng tử pi-calculus, phép thế, tương đương alpha, tính đối ngẫu Protocol phiên và các kiểm tra không bế tắc."
+status: partial
+status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core-tests/concurrency/{process,session}, bao phủ các hạng tử pi-calculus, tên tự do, phép thế tránh bắt giữ biến, tương đương alpha, Clone/Eq, tính đối ngẫu Protocol phiên, tính tương thích và tính bằng nhau cấu trúc. Độ tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/vi/docs/stdlib/concurrency"
 ---
 
@@ -65,7 +65,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — nhân bản vô hạn
 ```
 
-`Process` triển khai `PartialEq`, `Eq`, `Display` và `Debug`. Lưu ý
+`Process` triển khai `PartialEq`, `Eq`, `Clone`, `Display` và `Debug`. Lưu ý
 rằng `PartialEq` / `Eq` kiểm tra tính bằng nhau **cấu trúc (cú pháp)**:
 `(νx) P` và `(νy) P[x:=y]` so sánh là khác nhau dưới toán tử `==`. Hãy dùng `alpha_eq`
 cho tương đương α.
@@ -281,6 +281,14 @@ các thành phần gốc đó bằng cách khớp mẫu trên `Process`.
 nơi tính đối ngẫu một bên (`dual`) quyết định tính tương thích. Các giao thức
 đa bên (N bên) được xử lý bằng cách chiếu một đặc tả giao thức toàn cục
 thành các kiểu phiên cục bộ cho từng vai trò.
+
+## Trạng thái {#status}
+
+| Tệp | Trạng thái | Bộ kiểm thử tuân thủ |
+|---|---|---|
+| `mod.vr` | **partial** | — (tái xuất tổng hợp) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## Tham chiếu chéo {#cross-references}
 

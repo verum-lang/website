@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: verify
 description: "Уровни постепенной верификации, диспетчеризация политик попыток доказательства, инспекция конвертов сертификатов, сертификаты согласованности AC/OC и реестры корректности ядра."
-status: regression-only
-status_detail: "Регрессионные тесты интерпретатора покрывают core.verify.level (все двенадцать вариантов VerificationLevel, канонический разбор, проекцию на ординалы и предикаты возможностей). Модули coherence, kernel_v0 и kernel_soundness не подтверждены в инвентаре соответствия; attempt, certificate, kernel_self_soundness, codegen_soundness и separation_soundness не прошли аудит."
+status: partial
+status_detail: "Тесты соответствия интерпретатора проходят для core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, покрывая все двенадцать вариантов VerificationLevel, диспетчеризацию политик ProofAttempt, валидацию CertificateSummary и поиск метаданных, сертификаты согласованности AC/OC, абстрактную схему ядра из 38 правил и список аудита корректности kernel_v0 из 10 правил. Модули аксиом разгрузки ядра и паритет нативного AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/ru/docs/stdlib/verify"
 ---
 
@@ -234,6 +234,8 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
   `FallbackWithWarning(_)`, и `false` для `ElideCheck` и `HardFail(_)`.
 - `is_hard_failure` возвращает `true` только для `HardFail(_)`.
 - `is_warning` возвращает `true` только для `FallbackWithWarning(_)`.
+- И `ProofAttempt`, и `VerificationOutcome` реализуют `PartialEq`, `Eq`, `Clone`
+  и `Debug`.
 
 ---
 
@@ -261,6 +263,7 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` возвращает `true` тогда и только тогда, когда
@@ -269,6 +272,8 @@ public fn metadata_count(cert: CertificateSummary) -> Int;
 - `get_metadata` сканирует `cert.metadata` в порядке вставки; если ключ
   встречается более одного раза, побеждает первое совпавшее значение.
 - `metadata_count` возвращает `cert.metadata.len()`.
+- `has_metadata` проверяет наличие ключа по ссылке без поглощения `cert`.
+- `CertificateSummary` реализует `PartialEq`, `Eq`, `Clone` и `Debug`.
 - О контентно-адресуемом пакетном хранении объектов доказательств внутри
   архивов VBC см. [`core.proof.pcc`](/ru/docs/stdlib/proof#proof-carrying-code-pcc-vr).
 
@@ -418,9 +423,11 @@ public type LemmaStatus is
 `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness`
 и `separation_soundness` публично не реэкспортируют свои подмодули;
 подключайте листовые подмодули напрямую (например,
-`core.verify.kernel_v0.soundness.soundness_roster`). Все поля записей и
-вариантов в `kernel_v0` в настоящее время приватны для модуля (используйте
-предоставленные конструкторы и методы доступа):
+`core.verify.kernel_v0.soundness.soundness_roster`). Поля
+`RuleSoundnessRecord` и `LemmaStatus` в `kernel_v0.soundness` публичны для
+аудиторской инспекции, тогда как поля термов, контекстов и выводов более
+низкого уровня остаются приватными для модуля (используйте предоставленные
+конструкторы и методы доступа):
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
   `Lam`, `App`, с конструкторами `variable`, `universe`, `type_universe`,
@@ -471,13 +478,13 @@ public type LemmaStatus is
 
 | Подмодуль | Статус | Набор тестов соответствия и примечания |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | Зонтичный реэкспорт |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 уровней, разбор, проекции на ординалы, предикаты возможностей |
-| `core.verify.attempt` | **undocumented** | Диспетчеризация политик (`evaluate_attempt`) и предикаты исходов |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, поиск метаданных |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — протокол согласованности α/ε и `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — реестр абстрактной схемы из 38 правил |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — начальная модель CoC и список аудита |
+| `core.verify` (`mod.vr`) | **partial** | Зонтичный реэкспорт проверенных подмодулей политик и сертификатов |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 уровней, разбор, проекции на ординалы, предикаты возможностей |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — диспетчеризация политик (`evaluate_attempt`), предикаты исходов и `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, поиск метаданных, `has_metadata` и `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — протокол согласованности α/ε и `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — реестр абстрактной схемы из 38 правил |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — начальная модель CoC и список аудита из 10 правил |
 | `core.verify.kernel_self_soundness` | **undocumented** | Аксиомы `@kernel_discharge` башни отражения |
 | `core.verify.codegen_soundness` | **undocumented** | Аксиомы `@kernel_discharge` моделирования проходов кодогенерации |
 | `core.verify.separation_soundness` | **undocumented** | Аксиома `@kernel_discharge` согласования логики разделения |

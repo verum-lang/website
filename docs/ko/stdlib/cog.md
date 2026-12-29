@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "코그 (cog)"
 description: "코그 매니페스트(verum.toml), 컴파일된 .vbca 아카이브 검사, Ed25519 서명 봉투 및 PubGrub 의존성 해결을 위한 Verum 라이브러리 API."
-status: regression-only
-status_detail: "인터프리터 단위 테스트가 core.cog.manifest 열거형과 오류 배리언트를 다룹니다. 아카이브 디코딩, Ed25519 서명 및 PubGrub 해결은 미검증(unverified) 스위트를 보유하고 있으며, 이 라이브러리 API들은 호스트 CLI의 Rust 구현과는 별개입니다."
+status: partial
+status_detail: "인터프리터 적합성 테스트가 core.cog.{manifest,sign,resolve} 전반에서 통과합니다(매니페스트 파싱 및 TOML 왕복, Ed25519 서명/검증 및 CogSignature 접근자, Dependency와 함께하는 PubGrub VersionRange/Term/PartialSolution 대수). 인터프리터에서의 완전한 .vbca read_header 디코딩과 비동기 resolve() 루프는 별도로 추적되며, 이 라이브러리 API들은 호스트 CLI의 Rust 구현과는 별개로 유지됩니다."
 locale: "ko"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b5fdbb56f37e9638"
+canonicalSha256: "e7b45d41b4380fff"
 slug: "/ko/docs/stdlib/cog"
 ---
 
@@ -160,7 +160,7 @@ VBCA v1.0 아카이브는 32바이트 리틀 엔디안 헤더, 저장된 모듈 
 | `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
 | `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (전체 아카이브의 64자 소문자 16진수 SHA-256) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`, 메서드 `io_error_kind(&self) -> Maybe<IoErrorKind>`) |
 
 ### 아카이브 함수 {#archive-functions}
 
@@ -195,7 +195,7 @@ public type CogSignature is {
 };
 ```
 
-`CogSignature`는 `Clone`도 구현합니다. `CogSignatureError`는 `Display`와 `Debug`를 구현합니다.
+`CogSignature`는 `Clone`도 구현하며 읽기 전용 접근자 `public_key(&self) -> &Text`, `signature(&self) -> &Text`, `manifest_sha256(&self) -> &Text`, `source_sha256(&self) -> &Text`, `signed_at(&self) -> &Rfc3339Time`을 노출합니다. `CogSignatureError`는 `Display`와 `Debug`를 구현합니다.
 
 | `CogSignatureError` 배리언트 | 의미 |
 | --- | --- |
@@ -217,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 입력 바이트를 다시 해싱하지 않고 호출자가 제공한 32바이트 다이제스트와 봉투를 대조 검증합니다 |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | `sign_cog`가 서명하는 정확한 64바이트 연결 다이제스트 페이로드를 반환합니다 |
 
-호출자는 게시자 신뢰 여부를 독립적으로 확인해야 합니다(`CogSignature`의 다섯 필드는 현재 비공개이며 공개 필드 게터가 없으므로, 직렬화된 봉투를 검사하거나 신뢰할 수 있는 공개 키를 `CogSignature`와 함께 별도로 보관하십시오). 이러한 라이브러리 봉투는 [소스 게시 프로토콜](../tooling/cog-packages.md#source-archive)과는 별개입니다.
+호출자는 암호학적 검증과 함께 `sig.public_key()`를 고정되었거나 신뢰할 수 있는 게시자 키와 비교하여 게시자 신뢰 여부를 독립적으로 확인해야 합니다. 이러한 라이브러리 봉투는 [소스 게시 프로토콜](../tooling/cog-packages.md#source-archive)과는 별개입니다.
 
 소스: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -238,11 +238,11 @@ public type CogSignature is {
 | `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(비공개 필드)* | 충돌 절 (동시에 성립할 수 없는 항들의 연언) |
 | `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(비공개 배리언트 필드)* | 부분 해 스택의 항목 |
 | `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(비공개 필드)* | 솔버 결정 및 단위 전파된 도출의 실행 중 기록 |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(비공개 필드)* | 프로바이더가 반환하는 단일 의존성 간선 |
+| `Dependency` | `{ public package: PackageName, public constraint: VersionRange }` (`Clone`, `Eq`, `Debug`, 생성자 `Dependency.new(package, constraint)`) | 프로바이더가 반환하는 단일 의존성 간선 |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | `package@version`에 대한 프로바이더 응답 |
 | `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | `ResolveError.Provider` 내부에 표면화되는 프로바이더 실패 |
 | `DependencyProvider` | 프로토콜: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, 기본 구현 `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), 기본 구현 `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (허용된 최고 버전) | 순수 솔버 로직과 패키지 인덱스/캐시 간의 경계 |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(비공개 필드)* | 해결된 전이적 패키지-버전 맵 (루트 제외) |
+| `Lockfile` | 접근자 `packages(&self) -> &Map<PackageName, SemVer>`, `version_of(&self, package: &PackageName) -> Maybe<SemVer>`, `len(&self) -> Int`, `is_empty(&self) -> Bool` | 해결된 전이적 패키지-버전 맵 (루트 제외) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | 충족 불가능한 의존성 그래프 또는 프로바이더 실패 |
 
 ### 대수 및 솔버 함수 {#algebra-and-solver-functions}
@@ -274,7 +274,7 @@ fn check_version_range() {
 }
 ```
 
-`Dependency.{package, constraint}`와 `Lockfile.packages`는 현재 `core/cog/resolve.vr`에서 모듈 비공개 필드로 선언되어 있으므로(아직 공개 생성자나 게터가 없음), 해당 필드나 접근자가 공개되기 전까지는 외부 `DependencyProvider` 구현에서 `Dependency` 리터럴을 생성하거나 `Lockfile.packages`를 검사할 수 없습니다. `Dependency`는 패키지 이름과 `VersionRange`만 담고 있습니다. 기능(feature) 통합과 개발 의존성 필터링은 간선을 생성하기 전에 호출자가 적용해야 하며, `Lockfile`은 아카이브 바이트를 가져오거나 검증하지 않습니다.
+`Dependency`는 패키지 이름과 `VersionRange`만 담고 있습니다. 기능(feature) 통합과 개발 의존성 필터링은 간선을 생성하기 전에 호출자가 적용해야 하며, `Lockfile`은 아카이브 바이트를 가져오거나 검증하지 않습니다.
 
 소스: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
@@ -282,11 +282,11 @@ fn check_version_range() {
 
 | 하위 모듈 | 상태 | 적합성 스위트 |
 | --- | --- | --- |
-| `core.cog` (`mod.vr`) | **undocumented** | 재내보내기 전용; 독립 스위트 없음 |
-| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) 및 [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
-| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| `core.cog` (`mod.vr`) | **partial** | — (검증된 하위 모듈의 엄브렐러 재내보내기) |
+| `core.cog.manifest` | **partial** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **regression-only** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) 및 [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) — 와이어 상수, 플래그 및 `IoFailure`/`io_error_kind` 커버; 인터프리터에서의 완전한 `.vbca` `read_header` 디코딩은 별도 추적 |
+| `core.cog.sign` | **partial** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **partial** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) — `Bound`, `VersionRange`, `Term`, `Incompatibility`, `PartialSolution` 및 `Dependency` 커버; 인터프리터에서의 비동기 `resolve()` 루프는 별도 추적 |
 
 ## 통합 경계 {#integration-boundaries}
 

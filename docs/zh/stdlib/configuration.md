@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "configuration（配置子系统）"
 description: "格式无关的配置子系统 —— ConfigValue 模型中心、FormatRegistry、TOML 1.0 与 JSON 适配器、带能力校验的跨格式转换以及 ConfigError 错误分类体系。"
-status: regression-only
-status_detail: "core-tests/configuration/{error,format,merge} 已在格式 ID、ConfigError 路由、ConfigFormatOptions、递归 ConfigValue Clone/Debug 以及叠加合并方面具备解释器覆盖；完整的 value、json、toml、registry 与 convert 一致性仍在跟踪中。"
+status: partial
+status_detail: "解释器一致性测试已在 core-tests/configuration/{error,format,value,merge,convert,toml,json} 全面通过，涵盖格式 ID、ConfigError 路由、ConfigValue Clone/Debug/Eq、叠加合并、带能力校验的转换以及 TOML 1.0 / JSON 往返。解释器下 FormatRegistry 的 shared-dyn 清理与原生 AOT 对等性将另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "a9aa01036114d38f"
+canonicalSha256: "c773fb448537c26a"
 slug: "/zh/docs/stdlib/configuration"
 ---
 
@@ -54,12 +54,12 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let filename = "Verum.toml";
     let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let k_name = "name";
-    let k_port = "port";
-    let name_val = root.get(k_name).unwrap();
-    let port_val = root.get(k_port).unwrap();
-    let name = as_string(&name_val).unwrap();
-    let port = as_int(&port_val).unwrap();
+    let k_name = "name".to_text();
+    let k_port = "port".to_text();
+    let name_val = root.get_key_value(&k_name).unwrap().1;
+    let port_val = root.get_key_value(&k_port).unwrap().1;
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -342,12 +342,12 @@ fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text,
 
 | 文件 | 状态 | 说明 |
 | --- | --- | --- |
-| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err` 与 `with_path`。 |
-| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) 与 [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — 递归 `ConfigValue` `Clone`/`Debug` 与 `merge_values`/`merge_tables` 已在解释器下获得覆盖；完整的 value 测试套件一致性仍在跟踪中。 |
-| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 与 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 协议选项与能力已在解释器下获得覆盖；registry 测试套件仍在跟踪中。 |
-| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 校验与强制转换。 |
-| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 解析器、写入器与清单夹具。 |
-| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON 适配器往返与错误转换。 |
+| `error.vr` | **partial** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err` 与 `with_path`。 |
+| `value.vr` | **partial** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) 与 [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) — `ConfigValue` 谓词、访问器、递归 `Clone`/`Debug`/`Eq` 与 `merge_values`/`merge_tables`。 |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 与 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 协议选项与能力已在解释器下获得覆盖；`Shared<dyn ConfigFormat>` 清理将另行跟踪。 |
+| `convert.vr` | **partial** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 校验、强制转换与嵌套路径诊断。 |
+| `toml.vr` | **partial** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 解析器、美化写入器、表路径与清单夹具。 |
+| `json.vr` | **partial** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON 适配器往返与错误转换。 |
 
 ## 另见 {#see-also}
 

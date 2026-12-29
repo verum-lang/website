@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: verify
 description: "Tingkat verifikasi bertahap, pengiriman kebijakan percobaan bukti, inspeksi amplop sertifikat, sertifikat koherensi AC/OC, dan inventaris keandalan kernel."
-status: regression-only
-status_detail: "Cakupan regresi interpreter menguji core.verify.level (seluruh dua belas varian VerificationLevel, penguraian kanonik, proyeksi ordinal, dan predikat kapabilitas). coherence, kernel_v0, dan kernel_soundness belum terverifikasi dalam inventaris kesesuaian; attempt, certificate, kernel_self_soundness, codegen_soundness, dan separation_soundness belum diaudit."
+status: partial
+status_detail: "Uji kesesuaian interpreter lulus di seluruh core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, mencakup seluruh dua belas varian VerificationLevel, pengiriman kebijakan ProofAttempt, validasi dan pencarian metadata CertificateSummary, sertifikat koherensi AC/OC, skema kernel abstrak 38-aturan, serta daftar keandalan kernel_v0 10-aturan. Modul aksioma kernel-discharge dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/id/docs/stdlib/verify"
 ---
 
@@ -229,6 +229,8 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
   `FallbackWithWarning(_)`, serta `false` untuk `ElideCheck` dan `HardFail(_)`.
 - `is_hard_failure` mengembalikan `true` hanya untuk `HardFail(_)`.
 - `is_warning` mengembalikan `true` hanya untuk `FallbackWithWarning(_)`.
+- Baik `ProofAttempt` maupun `VerificationOutcome` mengimplementasikan
+  `PartialEq`, `Eq`, `Clone`, dan `Debug`.
 
 ---
 
@@ -255,6 +257,7 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` mengembalikan `true` jika dan hanya jika
@@ -263,6 +266,9 @@ public fn metadata_count(cert: CertificateSummary) -> Int;
 - `get_metadata` memindai `cert.metadata` sesuai urutan penyisipan; jika satu kunci
   muncul lebih dari sekali, nilai kecocokan pertama yang menang.
 - `metadata_count` mengembalikan `cert.metadata.len()`.
+- `has_metadata` memeriksa keanggotaan kunci melalui referensi tanpa mengonsumsi
+  `cert`.
+- `CertificateSummary` mengimplementasikan `PartialEq`, `Eq`, `Clone`, dan `Debug`.
 - Untuk penyimpanan bundel beralamat-isi bagi objek bukti di dalam arsip VBC, lihat
   [`core.proof.pcc`](/id/docs/stdlib/proof#proof-carrying-code-pcc-vr).
 
@@ -409,9 +415,10 @@ de Bruijn 5-konstruktor minimal dan model derivasi 10-aturan. Perhatikan bahwa
 berkas payung `mod.vr` di bawah `kernel_v0`, `kernel_v0/lemmas`,
 `kernel_self_soundness`, `codegen_soundness`, dan `separation_soundness` tidak
 mengekspor ulang submodulnya secara publik; mount submodul daun secara langsung
-(misalnya `core.verify.kernel_v0.soundness.soundness_roster`). Seluruh bidang
-rekaman dan varian dalam `kernel_v0` saat ini bersifat privat-modul (gunakan
-konstruktor dan pengakses yang disediakan):
+(misalnya `core.verify.kernel_v0.soundness.soundness_roster`). Bidang
+`RuleSoundnessRecord` dan `LemmaStatus` di `kernel_v0.soundness` bersifat publik
+untuk inspeksi audit, sementara bidang suku/konteks/derivasi tingkat lebih
+rendah tetap privat-modul (gunakan konstruktor dan pengakses yang disediakan):
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
   `Lam`, `App`, dengan konstruktor `variable`, `universe`, `type_universe`,
@@ -462,13 +469,13 @@ merujuk batas meta-teoretik dan kompiler secara eksplisit:
 
 | Submodul | Status | Rangkaian kesesuaian & catatan |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | Ekspor ulang payung |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 tingkat, penguraian, proyeksi ordinal, predikat kapabilitas |
-| `core.verify.attempt` | **undocumented** | Pengiriman kebijakan (`evaluate_attempt`) dan predikat hasil |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, pencarian metadata |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — protokol koherensi α/ε dan `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — inventaris skema abstrak 38-aturan |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — model CoC bootstrap dan daftar audit |
+| `core.verify` (`mod.vr`) | **partial** | Ekspor ulang payung dari submodul kebijakan dan sertifikat yang terverifikasi |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 tingkat, penguraian, proyeksi ordinal, predikat kapabilitas |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — pengiriman kebijakan (`evaluate_attempt`), predikat hasil, dan `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, pencarian metadata, `has_metadata`, dan `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — protokol koherensi α/ε dan `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — inventaris skema abstrak 38-aturan |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — model CoC bootstrap dan daftar audit 10-aturan |
 | `core.verify.kernel_self_soundness` | **undocumented** | Aksioma `@kernel_discharge` menara refleksi |
 | `core.verify.codegen_soundness` | **undocumented** | Aksioma `@kernel_discharge` simulasi lintasan codegen |
 | `core.verify.separation_soundness` | **undocumented** | Aksioma `@kernel_discharge` penyelarasan logika pemisahan |

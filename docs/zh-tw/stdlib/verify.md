@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: "verify（驗證）"
 description: "漸進式驗證層級、證明嘗試策略分派、憑證封套檢視、AC/OC 一致性憑證與核心健全性清單。"
-status: regression-only
-status_detail: "直譯器迴歸覆蓋測試涵蓋 core.verify.level（全部十二個 VerificationLevel 變體、標準剖析、序數投影與能力述詞）。coherence、kernel_v0 與 kernel_soundness 在一致性清單中仍未驗證；attempt、certificate、kernel_self_soundness、codegen_soundness 與 separation_soundness 尚未經稽核。"
+status: partial
+status_detail: "直譯器一致性測試已於 core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} 全面通過，涵蓋全部十二個 VerificationLevel 變體、ProofAttempt 策略分派、CertificateSummary 驗證與中繼資料查詢、AC/OC 一致性憑證、38 條規則抽象核心綱要以及 10 條規則 kernel_v0 健全性名冊。核心解除公理模組與原生 AOT 一致性將另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/zh-tw/docs/stdlib/verify"
 ---
 
@@ -198,6 +198,7 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
 - `requires_runtime_check` 對 `EmitRuntimeCheck` 與 `FallbackWithWarning(_)` 回傳 `true`，對 `ElideCheck` 與 `HardFail(_)` 回傳 `false`。
 - `is_hard_failure` 僅對 `HardFail(_)` 回傳 `true`。
 - `is_warning` 僅對 `FallbackWithWarning(_)` 回傳 `true`。
+- `ProofAttempt` 與 `VerificationOutcome` 皆實作了 `PartialEq`、`Eq`、`Clone` 與 `Debug`。
 
 ---
 
@@ -221,11 +222,14 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema` 若且唯若 `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX` 時回傳 `true`（為支援舊版未帶版本號的封套而接受版本 `0`）。
 - `get_metadata` 依插入順序掃描 `cert.metadata`；若某個鍵出現多次，則由第一個相符的值勝出。
 - `metadata_count` 回傳 `cert.metadata.len()`。
+- `has_metadata` 透過參考檢查鍵是否存在，而不會消耗 `cert`。
+- `CertificateSummary` 實作了 `PartialEq`、`Eq`、`Clone` 與 `Debug`。
 - 關於 VBC 封存檔內證明物件的內容定址套件儲存，請參閱 [`core.proof.pcc`](/zh-tw/docs/stdlib/proof#proof-carrying-code-pcc-vr)。
 
 ```verum
@@ -355,7 +359,7 @@ public type LemmaStatus is
 
 ### 引導式 CoC 模型（`core.verify.kernel_v0`） {#bootstrap-coc-model-core-verify-kernelv0}
 
-`core.verify.kernel_v0` 定義了一個極簡的 5 建構子 de Bruijn 建構演算（Calculus of Constructions）項語言與 10 規則推導模型。請注意，`kernel_v0`、`kernel_v0/lemmas`、`kernel_self_soundness`、`codegen_soundness` 與 `separation_soundness` 下的傘狀 `mod.vr` 檔案不會公開重新匯出其子模組；請直接掛載葉子子模組（例如 `core.verify.kernel_v0.soundness.soundness_roster`）。`kernel_v0` 中的所有記錄與變體欄位目前皆為模組私有（請使用提供的建構子與存取子）：
+`core.verify.kernel_v0` 定義了一個極簡的 5 建構子 de Bruijn 建構演算（Calculus of Constructions）項語言與 10 規則推導模型。請注意，`kernel_v0`、`kernel_v0/lemmas`、`kernel_self_soundness`、`codegen_soundness` 與 `separation_soundness` 下的傘狀 `mod.vr` 檔案不會公開重新匯出其子模組；請直接掛載葉子子模組（例如 `core.verify.kernel_v0.soundness.soundness_roster`）。`kernel_v0.soundness` 中的 `RuleSoundnessRecord` 與 `LemmaStatus` 欄位為便於稽核檢視而公開，而較底層的項／上下文／推導欄位仍維持模組私有（請使用提供的建構子與存取子）：
 
 - **`CoreTerm`**（`core.verify.kernel_v0.core_term`）：`Var`、`Universe`、`Pi`、`Lam`、`App`，搭配建構子 `variable`、`universe`、`type_universe`、`product`、`abstraction`、`application`，以及 `same_term`、`substitute`、`is_strictly_positive` 與 `occurs_in`。
 - **`Context` 與 `Judgment`**（`core.verify.kernel_v0.{context, judgment}`）：de Bruijn 型別堆疊（`empty`、`depth`、`extend_context`、`lookup`、`lookup_shifted`）、`ForwardAxiomWitness` 與型別判斷 `Judgment`。
@@ -382,13 +386,13 @@ public type LemmaStatus is
 
 | 子模組 | 狀態 | 一致性測試套件與備註 |
 |---|---|---|
-| `core.verify`（`mod.vr`） | **undocumented** | 傘狀重新匯出 |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 個層級、剖析、序數投影、能力述詞 |
-| `core.verify.attempt` | **undocumented** | 策略分派（`evaluate_attempt`）與結果述詞 |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`、`validate_schema`、中繼資料查詢 |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 一致性協定與 `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 條規則抽象綱要清單 |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — 引導式 CoC 模型與稽核名冊 |
+| `core.verify`（`mod.vr`） | **partial** | 已驗證策略與憑證子模組的傘狀重新匯出 |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 個層級、剖析、序數投影、能力述詞 |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — 策略分派（`evaluate_attempt`）、結果述詞與 `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`、`validate_schema`、中繼資料查詢、`has_metadata` 與 `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 一致性協定與 `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 條規則抽象綱要清單 |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — 引導式 CoC 模型與 10 條規則稽核名冊 |
 | `core.verify.kernel_self_soundness` | **undocumented** | 反射塔 `@kernel_discharge` 公理 |
 | `core.verify.codegen_soundness` | **undocumented** | 程式碼產生 pass 模擬 `@kernel_discharge` 公理 |
 | `core.verify.separation_soundness` | **undocumented** | 分離邏輯對齊 `@kernel_discharge` 公理 |

@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "Cấu hình (configuration)"
 description: "Hệ thống con cấu hình độc lập định dạng — trung tâm giá trị ConfigValue, FormatRegistry, bộ điều hợp TOML 1.0 và JSON, chuyển đổi chéo định dạng có kiểm tra năng lực và phân loại ConfigError."
-status: regression-only
-status_detail: "core-tests/configuration/{error,format,merge} mang độ bao phủ trình thông dịch trên các ID định dạng, định tuyến ConfigError, ConfigFormatOptions, Clone/Debug đệ quy cho ConfigValue và gộp lớp phủ; tính tương đương đầy đủ của value, json, toml, registry và convert vẫn đang được theo dõi."
+status: partial
+status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core-tests/configuration/{error,format,value,merge,convert,toml,json}, bao phủ các ID định dạng, định tuyến ConfigError, ConfigValue Clone/Debug/Eq, gộp lớp phủ, chuyển đổi có kiểm tra năng lực và khứ hồi TOML 1.0 / JSON. Việc dọn dẹp shared-dyn của FormatRegistry dưới trình thông dịch và độ tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "a9aa01036114d38f"
+canonicalSha256: "c773fb448537c26a"
 slug: "/vi/docs/stdlib/configuration"
 ---
 
@@ -54,12 +54,12 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let filename = "Verum.toml";
     let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let k_name = "name";
-    let k_port = "port";
-    let name_val = root.get(k_name).unwrap();
-    let port_val = root.get(k_port).unwrap();
-    let name = as_string(&name_val).unwrap();
-    let port = as_int(&port_val).unwrap();
+    let k_name = "name".to_text();
+    let k_port = "port".to_text();
+    let name_val = root.get_key_value(&k_name).unwrap().1;
+    let port_val = root.get_key_value(&k_port).unwrap().1;
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -342,12 +342,12 @@ fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text,
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` và `with_path`. |
-| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) và [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `Clone`/`Debug` đệ quy cho `ConfigValue` và `merge_values`/`merge_tables` được bao phủ dưới trình thông dịch; tính tương đương đầy đủ của bộ kiểm thử `value` đang được theo dõi. |
-| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) và [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — tùy chọn giao thức và năng lực được bao phủ dưới trình thông dịch; bộ kiểm thử `registry` đang được theo dõi. |
-| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — xác thực và ép kiểu `LossPolicy`. |
-| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — trình phân tích, trình ghi và dữ liệu mẫu bản kê khai TOML 1.0. |
-| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — khứ hồi bộ điều hợp JSON và chuyển đổi lỗi. |
+| `error.vr` | **partial** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` và `with_path`. |
+| `value.vr` | **partial** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) và [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) — vị từ, bộ truy cập `ConfigValue`, `Clone`/`Debug`/`Eq` đệ quy và `merge_values`/`merge_tables`. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) và [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — tùy chọn giao thức và năng lực được bao phủ dưới trình thông dịch; việc dọn dẹp `Shared<dyn ConfigFormat>` được theo dõi riêng. |
+| `convert.vr` | **partial** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — xác thực, ép kiểu `LossPolicy` và chẩn đoán đường dẫn lồng nhau. |
+| `toml.vr` | **partial** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — trình phân tích, trình ghi in đẹp, đường dẫn bảng và dữ liệu mẫu bản kê khai TOML 1.0. |
+| `json.vr` | **partial** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — khứ hồi bộ điều hợp JSON và chuyển đổi lỗi. |
 
 ## Xem thêm {#see-also}
 

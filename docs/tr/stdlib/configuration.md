@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: configuration
 description: "Biçimden bağımsız yapılandırma alt sistemi — ConfigValue merkezi, FormatRegistry, TOML 1.0 ve JSON bağdaştırıcıları, yetenek denetimli biçimler arası dönüştürme ve ConfigError taksonomisi."
-status: regression-only
-status_detail: "core-tests/configuration/{error,format,merge}, biçim kimlikleri, ConfigError yönlendirmesi, ConfigFormatOptions, özyinelemeli ConfigValue Clone/Debug ve katman birleştirme üzerinde yorumlayıcı kapsamı taşır; tam value, json, toml, registry ve convert denkliği izlenmeye devam etmektedir."
+status: partial
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/configuration/{error,format,value,merge,convert,toml,json} genelinde geçmektedir; biçim kimlikleri, ConfigError yönlendirmesi, ConfigValue Clone/Debug/Eq, katman birleştirme, yetenek denetimli dönüştürme ve TOML 1.0 / JSON gidiş-dönüşleri kapsanmaktadır. Yorumlayıcı altında FormatRegistry shared-dyn temizliği ve yerel AOT eşdeğerliği ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "a9aa01036114d38f"
+canonicalSha256: "c773fb448537c26a"
 slug: "/tr/docs/stdlib/configuration"
 ---
 
@@ -54,12 +54,12 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let filename = "Verum.toml";
     let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let k_name = "name";
-    let k_port = "port";
-    let name_val = root.get(k_name).unwrap();
-    let port_val = root.get(k_port).unwrap();
-    let name = as_string(&name_val).unwrap();
-    let port = as_int(&port_val).unwrap();
+    let k_name = "name".to_text();
+    let k_port = "port".to_text();
+    let name_val = root.get_key_value(&k_name).unwrap().1;
+    let port_val = root.get_key_value(&k_port).unwrap().1;
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -342,12 +342,12 @@ fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text,
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` ve `with_path`. |
-| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) ve [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — yorumlayıcı altında kapsanan özyinelemeli `ConfigValue` `Clone`/`Debug` ve `merge_values`/`merge_tables`; tam `value` paketi denkliği izlenmektedir. |
-| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) ve [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — yorumlayıcı altında kapsanan protokol seçenekleri ve yetenekler; `registry` paketi izlenmektedir. |
-| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` doğrulaması ve zorlaması. |
-| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 ayrıştırıcısı, yazıcısı ve bildirim fikstürleri. |
-| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON bağdaştırıcısı gidiş-dönüşü ve hata çevirisi. |
+| `error.vr` | **partial** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` ve `with_path`. |
+| `value.vr` | **partial** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) ve [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) — `ConfigValue` yüklemleri, erişicileri, özyinelemeli `Clone`/`Debug`/`Eq` ve `merge_values`/`merge_tables`. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) ve [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — yorumlayıcı altında kapsanan protokol seçenekleri ve yetenekler; `Shared<dyn ConfigFormat>` temizliği ayrıca izlenmektedir. |
+| `convert.vr` | **partial** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` doğrulaması, zorlaması ve iç içe yol tanılamaları. |
+| `toml.vr` | **partial** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 ayrıştırıcısı, okunaklı yazıcısı, tablo yolları ve bildirim fikstürleri. |
+| `json.vr` | **partial** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON bağdaştırıcısı gidiş-dönüşü ve hata çevirisi. |
 
 ## Ayrıca bakınız {#see-also}
 

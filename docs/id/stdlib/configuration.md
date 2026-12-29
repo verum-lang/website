@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: konfigurasi
 description: "Subsistem konfigurasi agnostik-format — pusat ConfigValue, FormatRegistry, adaptor TOML 1.0 dan JSON, konversi lintas format dengan pemeriksaan kapabilitas, serta taksonomi ConfigError."
-status: regression-only
-status_detail: "core-tests/configuration/{error,format,merge} menyediakan cakupan interpreter atas ID format, perutean ConfigError, ConfigFormatOptions, Clone/Debug rekursif untuk ConfigValue, dan penggabungan lapisan; paritas penuh untuk value, json, toml, registry, dan convert tetap dilacak."
+status: partial
+status_detail: "Uji kesesuaian interpreter lulus di seluruh core-tests/configuration/{error,format,value,merge,convert,toml,json}, mencakup ID format, perutean ConfigError, ConfigValue Clone/Debug/Eq, penggabungan lapisan, konversi dengan pemeriksaan kapabilitas, serta round-trip TOML 1.0 / JSON. Pembersihan shared-dyn FormatRegistry di bawah interpreter dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "a9aa01036114d38f"
+canonicalSha256: "c773fb448537c26a"
 slug: "/id/docs/stdlib/configuration"
 ---
 
@@ -54,12 +54,12 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let filename = "Verum.toml";
     let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let k_name = "name";
-    let k_port = "port";
-    let name_val = root.get(k_name).unwrap();
-    let port_val = root.get(k_port).unwrap();
-    let name = as_string(&name_val).unwrap();
-    let port = as_int(&port_val).unwrap();
+    let k_name = "name".to_text();
+    let k_port = "port".to_text();
+    let name_val = root.get_key_value(&k_name).unwrap().1;
+    let port_val = root.get_key_value(&k_port).unwrap().1;
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -342,12 +342,12 @@ fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text,
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err`, dan `with_path`. |
-| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) dan [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `Clone`/`Debug` rekursif `ConfigValue` serta `merge_values`/`merge_tables` tercakup di bawah interpreter; paritas rangkaian `value` penuh tetap dilacak. |
-| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) dan [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — opsi protokol dan kapabilitas tercakup di bawah interpreter; rangkaian `registry` tetap dilacak. |
-| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — validasi dan koersi `LossPolicy`. |
-| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — parser, penulis, dan fiksatur manifes TOML 1.0. |
-| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — round-trip adaptor JSON dan penerjemahan galat. |
+| `error.vr` | **partial** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err`, dan `with_path`. |
+| `value.vr` | **partial** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) dan [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) — predikat, pengakses `ConfigValue`, `Clone`/`Debug`/`Eq` rekursif, serta `merge_values`/`merge_tables`. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) dan [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — opsi protokol dan kapabilitas tercakup di bawah interpreter; pembersihan `Shared<dyn ConfigFormat>` dilacak secara terpisah. |
+| `convert.vr` | **partial** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — validasi, koersi `LossPolicy`, dan diagnostik jalur bersarang. |
+| `toml.vr` | **partial** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — parser, penulis cetak-rapi, jalur tabel, dan fiksatur manifes TOML 1.0. |
+| `json.vr` | **partial** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — round-trip adaptor JSON dan penerjemahan galat. |
 
 ## Lihat juga {#see-also}
 

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: concurrency
 description: "π-kalkülüs süreçleri ve oturum türleri — eşzamanlılığın biçimsel temelleri."
-status: regression-only
-status_detail: "core-tests/concurrency/{process,session}, pi-kalkülüs terimleri, yerine koyma, alfa-denklik, oturum Protocol ikiliği ve kilitlenmesizlik denetimleri üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir."
+status: partial
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/concurrency/{process,session} genelinde geçmektedir; pi-kalkülüs terimleri, serbest adlar, yakalamadan kaçınan yerine koyma, alfa-denklik, Clone/Eq, oturum Protocol ikiliği, uyumluluk ve yapısal eşitlik kapsanmaktadır. Yerel AOT eşdeğerliği ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "a5af3e8f28cd5912"
+canonicalSha256: "6d282279b46c007a"
 slug: "/tr/docs/stdlib/concurrency"
 ---
 
@@ -65,7 +65,7 @@ public type Process is
     | Replicate { inner: Heap<Process> };                                // !P      — sonsuz çoğaltma
 ```
 
-`Process`; `PartialEq`, `Eq`, `Display` ve `Debug` protokollerini gerçekler.
+`Process`; `PartialEq`, `Eq`, `Clone`, `Display` ve `Debug` protokollerini gerçekler.
 `PartialEq` / `Eq` **yapısal (sözdizimsel)** eşitliği denetler: `(νx) P` ve
 `(νy) P[x:=y]` `==` altında eşit değildir. α-denkliği için `alpha_eq` kullanın.
 
@@ -284,6 +284,14 @@ indirgeyiciler veya eşleşiklik denetimleri inşa edebilirsiniz.
 belirlediği **ikili** (iki taraflı) oturum türlerini modeller. Çok taraflı
 (N-taraflı) protokoller, küresel bir protokol belirtiminin rol başına yerel
 oturum türlerine izdüşürülmesiyle ele alınır.
+
+## Durum {#status}
+
+| Dosya | Durum | Uyumluluk paketi |
+|---|---|---|
+| `mod.vr` | **partial** | — (şemsiye yeniden dışa aktarmalar) |
+| `process.vr` | **partial** | [core-tests/concurrency/process](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/process) |
+| `session.vr` | **partial** | [core-tests/concurrency/session](https://github.com/verum-lang/verum/tree/main/core-tests/concurrency/session) |
 
 ## Çapraz başvurular {#cross-references}
 

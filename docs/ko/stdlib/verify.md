@@ -2,11 +2,11 @@
 sidebar_position: 32
 title: verify
 description: "점진적 검증 수준, 증명 시도 정책 디스패치, 인증서 봉투 검사, AC/OC 정합성 인증서 및 커널 건전성 인벤토리입니다."
-status: regression-only
-status_detail: "인터프리터 회귀 테스트는 core.verify.level(12개 VerificationLevel 배리언트 전체, 정식 파싱, 서수 투영 및 기능 술어)을 검증합니다. coherence, kernel_v0, kernel_soundness는 적합성 인벤토리에서 미검증 상태이며, attempt, certificate, kernel_self_soundness, codegen_soundness, separation_soundness는 미감사 상태입니다."
+status: partial
+status_detail: "인터프리터 적합성 테스트가 core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} 전반에서 통과하며, 12개 VerificationLevel 배리언트 전체, ProofAttempt 정책 디스패치, CertificateSummary 검증 및 메타데이터 조회, AC/OC 정합성 인증서, 38개 규칙 추상 커널 스키마, 그리고 10개 규칙 kernel_v0 건전성 명부를 다룹니다. 커널 해소 공리 모듈과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/verify"
-canonicalSha256: "30b68d7e167027e6"
+canonicalSha256: "93d28d6815034a0e"
 slug: "/ko/docs/stdlib/verify"
 ---
 
@@ -198,6 +198,7 @@ public fn is_warning(outcome: VerificationOutcome) -> Bool;
 - `requires_runtime_check`는 `EmitRuntimeCheck`와 `FallbackWithWarning(_)`에 대해 `true`를, `ElideCheck`와 `HardFail(_)`에 대해 `false`를 반환합니다.
 - `is_hard_failure`는 `HardFail(_)`에 대해서만 `true`를 반환합니다.
 - `is_warning`은 `FallbackWithWarning(_)`에 대해서만 `true`를 반환합니다.
+- `ProofAttempt`와 `VerificationOutcome`은 모두 `PartialEq`, `Eq`, `Clone` 및 `Debug`를 구현합니다.
 
 ---
 
@@ -221,11 +222,14 @@ public type CertificateSummary is {
 public fn validate_schema(cert: CertificateSummary) -> Bool;
 public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
 public fn metadata_count(cert: CertificateSummary) -> Int;
+public fn has_metadata(cert: &CertificateSummary, key: &Text) -> Bool;
 ```
 
 - `validate_schema`는 `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX`일 때만 `true`를 반환합니다(버전 `0`은 버전 지정 이전의 레거시 봉투를 위해 허용됩니다).
 - `get_metadata`는 `cert.metadata`를 삽입 순서대로 스캔하며, 동일한 키가 여러 번 나타나면 첫 번째로 일치하는 값이 선택됩니다.
 - `metadata_count`는 `cert.metadata.len()`을 반환합니다.
+- `has_metadata`는 `cert`를 소비하지 않고 참조로 키 포함 여부를 검사합니다.
+- `CertificateSummary`는 `PartialEq`, `Eq`, `Clone` 및 `Debug`를 구현합니다.
 - VBC 아카이브 내부의 증명 객체에 대한 내용 주소 지정(content-addressed) 번들 저장소는 [`core.proof.pcc`](/ko/docs/stdlib/proof#proof-carrying-code-pcc-vr)를 참고하십시오.
 
 ```verum
@@ -355,7 +359,7 @@ public type LemmaStatus is
 
 ### 부트스트랩 CoC 모델 (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
 
-`core.verify.kernel_v0`는 최소한의 5-생성자 드 브루인(de Bruijn) Calculus of Constructions 항 언어와 10-규칙 도출 모델을 정의합니다. `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness` 및 `separation_soundness` 아래의 엄브렐러 `mod.vr` 파일들은 하위 모듈을 공개적으로 재내보내지 않으므로, 리프(leaf) 하위 모듈을 직접 마운트하십시오(예: `core.verify.kernel_v0.soundness.soundness_roster`). `kernel_v0`의 모든 레코드 및 배리언트 필드는 현재 모듈 비공개입니다(제공된 생성자와 접근자를 사용하십시오):
+`core.verify.kernel_v0`는 최소한의 5-생성자 드 브루인(de Bruijn) Calculus of Constructions 항 언어와 10-규칙 도출 모델을 정의합니다. `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness` 및 `separation_soundness` 아래의 엄브렐러 `mod.vr` 파일들은 하위 모듈을 공개적으로 재내보내지 않으므로, 리프(leaf) 하위 모듈을 직접 마운트하십시오(예: `core.verify.kernel_v0.soundness.soundness_roster`). `kernel_v0.soundness`의 `RuleSoundnessRecord` 및 `LemmaStatus` 필드는 감사 검사를 위해 공개되어 있으며, 저수준 항/컨텍스트/도출 필드는 계속 모듈 비공개로 유지됩니다(제공된 생성자와 접근자를 사용하십시오):
 
 - **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`, `Lam`, `App`와 생성자 `variable`, `universe`, `type_universe`, `product`, `abstraction`, `application`, 그리고 `same_term`, `substitute`, `is_strictly_positive`, `occurs_in`.
 - **`Context` 및 `Judgment`** (`core.verify.kernel_v0.{context, judgment}`): 드 브루인 타입 스택(`empty`, `depth`, `extend_context`, `lookup`, `lookup_shifted`), `ForwardAxiomWitness` 및 타이핑 판단 `Judgment`.
@@ -382,13 +386,13 @@ public type LemmaStatus is
 
 | 하위 모듈 | 상태 | 적합성 스위트 및 비고 |
 |---|---|---|
-| `core.verify` (`mod.vr`) | **undocumented** | 우산 재내보내기 |
-| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12개 수준, 파싱, 서수 투영, 기능 술어 |
-| `core.verify.attempt` | **undocumented** | 정책 디스패치(`evaluate_attempt`) 및 결과 술어 |
-| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, 메타데이터 조회 |
-| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 정합성 프로토콜 및 `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38개 규칙 추상 스키마 인벤토리 |
-| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — 부트스트랩 CoC 모델 및 감사 명부 |
+| `core.verify` (`mod.vr`) | **partial** | 검증된 정책 및 인증서 하위 모듈의 우산 재내보내기 |
+| `core.verify.level` | **partial** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12개 수준, 파싱, 서수 투영, 기능 술어 |
+| `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — 정책 디스패치(`evaluate_attempt`), 결과 술어 및 `Clone`/`Eq`/`Debug` |
+| `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, 메타데이터 조회, `has_metadata` 및 `Clone`/`Eq`/`Debug` |
+| `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 정합성 프로토콜 및 `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38개 규칙 추상 스키마 인벤토리 |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — 부트스트랩 CoC 모델 및 10개 규칙 감사 명부 |
 | `core.verify.kernel_self_soundness` | **undocumented** | 반사 탑 `@kernel_discharge` 공리 |
 | `core.verify.codegen_soundness` | **undocumented** | 코드 생성 패스 시뮬레이션 `@kernel_discharge` 공리 |
 | `core.verify.separation_soundness` | **undocumented** | 분리 논리 정렬 `@kernel_discharge` 공리 |
