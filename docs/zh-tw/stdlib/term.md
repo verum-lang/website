@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term — 終端機與 TUI 框架"
 description: "七層式 TUI 框架 — 原始終端機 I/O、ANSI 事件、自適應色彩與樣式、雙緩衝區渲染、約束／彈性／網格版面配置、19 種小工具與 Elm 架構執行期。"
 status: partial
-status_detail: "core-tests/term/raw/capabilities 與 core-tests/term/app/accessibility 為 complete，core-tests/term/app/command 為 stable，core-tests/term/raw/escape 與 core-tests/term/layout/constraint 在直譯器下具備 partial 涵蓋率，core-tests/term/style/color 具備 regression-only 涵蓋率；其餘事件、渲染、小工具與應用程式迴圈測試套件仍為 unverified。"
+status_detail: "直譯器一致性測試已於 core-tests/term 的 22 個測試套件中通過 19 個：raw/capabilities 與 app/accessibility 為 complete，app/command 為 stable，raw/{escape,mod}、style/color、event/{keys,types}、layout/{constraint,rect}、render/viewport、app/prompt 以及 7 個小工具測試套件（block、dialog、list、notification、split、textarea、tree）具備 partial 涵蓋範圍；render/diff、render/graphics 與 widget/canvas 仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term"
-canonicalSha256: "bb4f7ed76e18d321"
+canonicalSha256: "9e3ac0bb966c8100"
 slug: "/zh-tw/docs/stdlib/term"
 ---
 
@@ -431,9 +431,15 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
+| `core.term.raw`（`mod`） | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
+| `core.term.event.{keys, types}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.style.color` | **partial** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
-| `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget}` 與其餘 `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
+| `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
+| `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
+| `core.term.widget.{block, dialog, list, notification, split, textarea, tree}` | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.render.{diff, graphics}` 與 `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## 另請參閱 {#see-also}
 

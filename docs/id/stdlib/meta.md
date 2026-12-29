@@ -3,10 +3,10 @@ sidebar_position: 1
 title: meta
 description: "Metaprogramming waktu kompilasi — konteks kapabilitas, aliran token, kuasi-kuotasi, refleksi, atribut, rentang, metaprogramming taktik, dan higienitas."
 status: partial
-status_detail: "Kesesuaian interpreter mencakup permukaan data murni di seluruh core.meta (parsial pada attribute, quote, span, token, dan contexts; hanya regresi pada mod, reflection, tactic, oracle, diakrisis_attrs, dan framework_hygiene). Dispatcher konteks yang disediakan kompilator dieksekusi di dalam evaluator meta waktu-kompilasi milik kompilator, bukan pustaka runtime mandiri."
+status_detail: "Kesesuaian interpreter mencakup permukaan data murni di seluruh core.meta: attribute, quote, span, token, contexts, diakrisis_attrs, framework_hygiene, dan oracle memiliki cakupan partial; mod, reflection, dan tactic tetap regression-only. Dispatcher konteks yang disediakan kompilator dieksekusi di dalam evaluator meta waktu-kompilasi milik kompilator, bukan pustaka runtime mandiri."
 locale: "id"
 canonicalId: "stdlib/meta"
-canonicalSha256: "ced619b67fdbe4a6"
+canonicalSha256: "e474742de503bf43"
 slug: "/id/docs/stdlib/meta"
 ---
 
@@ -701,10 +701,10 @@ lulus pemeriksa tipe Verum dan alur verifikasi SMT sebelum diterima.
 | `core.meta.token` | **partial** | [core-tests/meta/token](https://github.com/verum-lang/verum/tree/main/core-tests/meta/token) — `TokenStream`, `TokenTree`, `TokenGroup`, `Token`, `Keyword`, `Literal`, `LexError` |
 | `core.meta.contexts` | **partial** | [core-tests/meta/contexts](https://github.com/verum-lang/verum/tree/main/core-tests/meta/contexts) — tipe data dan enum diagnostik/pencarian (dispatcher konteks disediakan oleh kompilator) |
 | `core.meta.reflection` | **regression-only** | [core-tests/meta/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/meta/reflection) — enum data refleksi, `OwnershipInfo`, `FieldOffset` |
-| `core.meta.diakrisis_attrs` | **regression-only** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — kelima pengurai atribut anjuran dan jalur penolakan |
-| `core.meta.framework_hygiene` | **regression-only** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — aturan R1–R3 dan pelari batch |
+| `core.meta.diakrisis_attrs` | **partial** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — kelima pengurai atribut anjuran dan jalur penolakan |
+| `core.meta.framework_hygiene` | **partial** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — aturan R1–R3 dan pelari batch |
 | `core.meta.tactic` | **regression-only** | [core-tests/meta/tactic](https://github.com/verum-lang/verum/tree/main/core-tests/meta/tactic) — konstruktor `MetaTerm`, pembatalan-β, dan normalisasi |
-| `core.meta.oracle` | **regression-only** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome`, dan filter keyakinan |
+| `core.meta.oracle` | **partial** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome`, dan filter keyakinan |
 
 ## Lihat juga {#see-also}
 

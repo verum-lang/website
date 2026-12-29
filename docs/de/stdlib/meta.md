@@ -3,10 +3,10 @@ sidebar_position: 1
 title: meta
 description: "Metaprogrammierung zur Kompilierzeit — Fähigkeitskontexte, Token-Streams, Quasiquotation, Reflexion, Attribute, Spans, Taktik-Metaprogrammierung und Hygiene."
 status: partial
-status_detail: "Die Interpreter-Konformität deckt die reinen Datenoberflächen in core.meta ab (partial bei attribute, quote, span, token und contexts; regression-only bei mod, reflection, tactic, oracle, diakrisis_attrs und framework_hygiene). Compiler-bereitgestellte Kontext-Dispatcher werden im Kompilierzeit-Meta-Evaluator des Compilers statt in eigenständigen Laufzeitbibliotheken ausgeführt."
+status_detail: "Die Interpreter-Konformität deckt reine Datenoberflächen in core.meta ab: attribute, quote, span, token, contexts, diakrisis_attrs, framework_hygiene und oracle verfügen über partial-Abdeckung; mod, reflection und tactic bleiben regression-only. Compiler-bereitgestellte Kontext-Dispatcher werden im Kompilierzeit-Meta-Evaluator des Compilers statt in eigenständigen Laufzeitbibliotheken ausgeführt."
 locale: "de"
 canonicalId: "stdlib/meta"
-canonicalSha256: "ced619b67fdbe4a6"
+canonicalSha256: "e474742de503bf43"
 slug: "/de/docs/stdlib/meta"
 ---
 
@@ -703,10 +703,10 @@ bestehen.
 | `core.meta.token` | **partial** | [core-tests/meta/token](https://github.com/verum-lang/verum/tree/main/core-tests/meta/token) — `TokenStream`, `TokenTree`, `TokenGroup`, `Token`, `Keyword`, `Literal`, `LexError` |
 | `core.meta.contexts` | **partial** | [core-tests/meta/contexts](https://github.com/verum-lang/verum/tree/main/core-tests/meta/contexts) — Datentypen und Diagnose-/Such-Enums (Kontext-Dispatcher werden vom Compiler bereitgestellt) |
 | `core.meta.reflection` | **regression-only** | [core-tests/meta/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/meta/reflection) — Reflexionsdaten-Enums, `OwnershipInfo`, `FieldOffset` |
-| `core.meta.diakrisis_attrs` | **regression-only** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — alle fünf hinweisenden Attribut-Parser und Ablehnungspfade |
-| `core.meta.framework_hygiene` | **regression-only** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — Regeln R1–R3 und Stapel-Runner |
+| `core.meta.diakrisis_attrs` | **partial** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — alle fünf hinweisenden Attribut-Parser und Ablehnungspfade |
+| `core.meta.framework_hygiene` | **partial** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — Regeln R1–R3 und Stapel-Runner |
 | `core.meta.tactic` | **regression-only** | [core-tests/meta/tactic](https://github.com/verum-lang/verum/tree/main/core-tests/meta/tactic) — `MetaTerm`-Konstruktoren, β-Kürzung und Normalisierung |
-| `core.meta.oracle` | **regression-only** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` und Konfidenzfilter |
+| `core.meta.oracle` | **partial** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` und Konfidenzfilter |
 
 ## Siehe auch {#see-also}
 

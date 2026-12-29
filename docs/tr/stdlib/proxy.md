@@ -3,10 +3,10 @@ sidebar_position: 39
 title: "core.net.proxy — L7 ters vekil sunucu araç takımı"
 description: "Yukarı akış bağlantı havuzları, etkin sağlık denetimleri, yük dengeleyiciler (round-robin, rastgele, ağırlıklı en az bağlantı), Hystrix tarzı devre kesiciler, bütçeli yeniden deneme katmanları ve jetonlu/sızdıran/kayan pencereli hız sınırlayıcılar."
 status: partial
-status_detail: "Şemsiye, yük dengeleyici, hız sınırlayıcı ve yukarı akış havuzu paketleri yorumlayıcı altında regression-only durumundadır; devre kesici, sağlık denetimi ve yeniden deneme paketleri canlı saat ve yukarı akış aktarım fikstürlerini bekleyen kısmi kapsama sahiptir."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/net/proxy içindeki 7 paketten 6'sında geçer (şemsiye, upstream_pool, loadbalancer, circuit_breaker, health_check ve retry); rate_limit regresyon paketinden geçerken birim paketi KeyedRateLimiter.from_fn içindeki genel Hash kısıtına takılı kalmaya devam eder. Canlı saat ve yukarı akış aktarım fikstürleri ile yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "fb05e24a798c9380"
+canonicalSha256: "8932ca30490b0321"
 slug: "/tr/docs/stdlib/proxy"
 ---
 
@@ -409,10 +409,10 @@ Katmanları birleştirirken temel mimari sınırlar:
 
 | Alt modül | Durum | Uyumluluk paketi |
 | --- | --- | --- |
-| `core.net.proxy` (şemsiye) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy` (şemsiye) | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) (regresyon paketi geçer; `KeyedRateLimiter.from_fn` birim testleri genel `Hash` çıkarımına takılı kalmaktadır) |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

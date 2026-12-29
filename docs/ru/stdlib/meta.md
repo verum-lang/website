@@ -3,10 +3,10 @@ sidebar_position: 1
 title: meta
 description: "Метапрограммирование на этапе компиляции — контексты возможностей, потоки токенов, квазицитирование, рефлексия, атрибуты, диапазоны исходного кода, метапрограммирование тактик и гигиена."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе покрывают чистые структуры данных во всех модулях core.meta (частичное покрытие для attribute, quote, span, token и contexts; только регрессионные тесты для mod, reflection, tactic, oracle, diakrisis_attrs и framework_hygiene). Контекстные диспетчеры, предоставляемые компилятором, выполняются внутри метавычислителя компилятора на этапе компиляции, а не в автономных библиотеках времени выполнения."
+status_detail: "Тесты соответствия в интерпретаторе покрывают чистые структуры данных в core.meta: attribute, quote, span, token, contexts, diakrisis_attrs, framework_hygiene и oracle имеют частичное покрытие; mod, reflection и tactic остаются только с регрессионными тестами. Контекстные диспетчеры, предоставляемые компилятором, выполняются внутри метавычислителя компилятора на этапе компиляции, а не в автономных библиотеках времени выполнения."
 locale: "ru"
 canonicalId: "stdlib/meta"
-canonicalSha256: "ced619b67fdbe4a6"
+canonicalSha256: "e474742de503bf43"
 slug: "/ru/docs/stdlib/meta"
 ---
 
@@ -700,10 +700,10 @@ public type MetaTerm is
 | `core.meta.token` | **partial** | [core-tests/meta/token](https://github.com/verum-lang/verum/tree/main/core-tests/meta/token) — `TokenStream`, `TokenTree`, `TokenGroup`, `Token`, `Keyword`, `Literal`, `LexError` |
 | `core.meta.contexts` | **partial** | [core-tests/meta/contexts](https://github.com/verum-lang/verum/tree/main/core-tests/meta/contexts) — типы данных и перечисления диагностики/поиска (реализации контекстов предоставляются компилятором) |
 | `core.meta.reflection` | **regression-only** | [core-tests/meta/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/meta/reflection) — перечисления данных рефлексии, `OwnershipInfo`, `FieldOffset` |
-| `core.meta.diakrisis_attrs` | **regression-only** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — все пять парсеров рекомендательных атрибутов и пути отклонения |
-| `core.meta.framework_hygiene` | **regression-only** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — правила R1–R3 и пакетный запуск |
+| `core.meta.diakrisis_attrs` | **partial** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — все пять парсеров рекомендательных атрибутов и пути отклонения |
+| `core.meta.framework_hygiene` | **partial** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — правила R1–R3 и пакетный запуск |
 | `core.meta.tactic` | **regression-only** | [core-tests/meta/tactic](https://github.com/verum-lang/verum/tree/main/core-tests/meta/tactic) — конструкторы `MetaTerm`, β-сокращение и нормализация |
-| `core.meta.oracle` | **regression-only** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` и фильтры по уверенности |
+| `core.meta.oracle` | **partial** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` и фильтры по уверенности |
 
 ## См. также {#see-also}
 

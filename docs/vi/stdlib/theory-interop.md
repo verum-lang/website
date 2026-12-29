@@ -3,10 +3,10 @@ sidebar_position: 3
 title: liên thông lý thuyết
 description: "Sổ đăng ký lý thuyết, dịch mở rộng Kan, kiểm toán tính nhất quán hạ tầng, giao thức trao đổi JSON-RPC, tọa độ MSFS, bao đóng tương đẳng Nieuwenhuis-Oliveras và các cầu nối Morita liên khung."
 status: partial
-status_detail: "core-tests/theory_interop/bridges ở trạng thái complete dưới trình thông dịch; coord và coord_ordinal mang các bộ kiểm thử unverified, còn core/protocol/congruence_closure đang chờ các bộ kiểm thử độc lập."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 5 mô-đun con trong core-tests/theory_interop: bridges ở trạng thái complete, còn core, protocol, congruence_closure, coord và coord_ordinal mang độ bao phủ partial; tính tương đương AOT gốc và các bộ kiểm thử MsfsCoord/MsfsTheoremCoord được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "8aa25a5a393818ca"
+canonicalSha256: "d9764abf32ce1295"
 slug: "/vi/docs/stdlib/theory-interop"
 ---
 
@@ -357,10 +357,10 @@ fn main() {
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `core.vr` | **unverified** | Sổ đăng ký, chuyển dịch, điều phối oracle, tính nhất quán hạ tầng và kiểm toán — chưa có bộ kiểm thử `core-tests/` |
-| `protocol.vr` | **unverified** | Sáu phương thức JSON-RPC và bộ phân tích tham số định kiểu — chưa có bộ kiểm thử `core-tests/` |
-| `congruence_closure.vr` | **unverified** | Bao đóng tương đẳng bảng chữ ký — chưa có bộ kiểm thử `core-tests/` |
-| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) và `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); các bộ kiểm thử `MsfsCoord` / `MsfsTheoremCoord` chưa được định tuyến |
+| `core.vr` | **partial** | [core-tests/theory_interop/core](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/core) bao phủ `TheoryRegistry`, `load_theory`, `translate`, `check_coherence`, `audit_theory`, `audit_meta`, và các hàm trợ giúp phán quyết |
+| `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol) bao phủ các bộ phân tích tham số JSON-RPC 2.0, cả sáu phương thức máy chủ, và các nhánh lỗi `-32601`/`-32602`/`1001`/`1002` |
+| `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure) bao phủ các hàm tạo `Term`, tính bằng nhau cú pháp, lan truyền tương đẳng Nieuwenhuis–Oliveras, và hội tụ điểm bất động |
+| `coord.vr` | **partial** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) và `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)) vượt qua dưới trình thông dịch; các bộ kiểm thử `MsfsCoord` / `MsfsTheoremCoord` được theo dõi riêng |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) bao phủ `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, và `registered_morita_pairs()`; `htt_to_owl2` trung thực trên phân mảnh DL khả quyết với 31 dấu hiệu nghịch đảo tham số hóa theo nhân chứng ghép cặp 1-1 với `owl2_to_htt` |
 
 ## Xem thêm {#see-also}

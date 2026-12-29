@@ -3,7 +3,7 @@ sidebar_position: 39
 title: core.net.proxy — L7 reverse-proxy toolkit
 description: Upstream connection pools, active health checks, load balancers (round-robin, random, weighted least-conn), Hystrix-style circuit breakers, retry layers with budgets, and token/leaky/sliding-window rate limiters.
 status: partial
-status_detail: "Umbrella, load-balancer, rate-limiter, and upstream-pool suites are regression-only under the interpreter; circuit-breaker, health-check, and retry suites carry partial coverage pending live clock and upstream transport fixtures."
+status_detail: "Interpreter conformance tests pass across 6 of 7 suites in core-tests/net/proxy (umbrella, upstream_pool, loadbalancer, circuit_breaker, health_check, and retry); rate_limit passes its regression suite while its unit suite remains blocked on a generic Hash bound in KeyedRateLimiter.from_fn. Live clock/upstream transport fixtures and native AOT parity are tracked separately."
 ---
 
 # `core.net.proxy` — L7 Reverse-Proxy Toolkit
@@ -328,10 +328,10 @@ Key architectural boundaries when composing layers:
 
 | Submodule | Status | Conformance suite |
 | --- | --- | --- |
-| `core.net.proxy` (umbrella) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy` (umbrella) | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) (regression suite passes; `KeyedRateLimiter.from_fn` unit tests remain blocked on generic `Hash` inference) |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

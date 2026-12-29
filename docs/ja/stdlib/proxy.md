@@ -3,10 +3,10 @@ sidebar_position: 39
 title: core.net.proxy — L7 リバースプロキシツールキット
 description: 上流コネクションプール、アクティブヘルスチェック、ロードバランサ（ラウンドロビン、ランダム、重み付き最小接続）、Hystrix スタイルのサーキットブレーカ、バジェット付きリトライ層、およびトークンバケット／リーキーバケット／スライディングウィンドウ方式のレートリミッタ。
 status: partial
-status_detail: "アンブレラ、ロードバランサ、レートリミッタ、および上流プールの各スイートはインタプリタ下で regression-only です。サーキットブレーカ、ヘルスチェック、およびリトライの各スイートは、ライブクロックおよび上流トランスポートのフィクスチャ待ちのため部分的なカバレッジ（partial）となっています。"
+status_detail: "core-tests/net/proxy の 7 スイートのうち 6 スイート（アンブレラ、upstream_pool、loadbalancer、circuit_breaker、health_check、および retry）でインタプリタ適合性テストが通過しています。rate_limit はリグレッションスイートを通過している一方、ユニットスイートは KeyedRateLimiter.from_fn のジェネリック Hash 境界により引き続きブロックされています。ライブクロックおよび上流トランスポートのフィクスチャとネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "fb05e24a798c9380"
+canonicalSha256: "8932ca30490b0321"
 slug: "/ja/docs/stdlib/proxy"
 ---
 
@@ -332,10 +332,10 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 
 | サブモジュール | ステータス | 適合性スイート |
 | --- | --- | --- |
-| `core.net.proxy`（アンブレラ） | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy`（アンブレラ） | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit)（リグレッションスイートは通過；`KeyedRateLimiter.from_fn` ユニットテストはジェネリック `Hash` 推論で引き続きブロック中） |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

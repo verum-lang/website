@@ -3,10 +3,10 @@ sidebar_position: 39
 title: "core.net.proxy — L7 反向代理工具包"
 description: "上游连接池、主动健康检查、负载均衡器（轮询、随机、加权最少连接）、Hystrix 风格熔断器、带预算的重试层，以及令牌桶/漏桶/滑动窗口限流器。"
 status: partial
-status_detail: "在解释器下，伞状模块、负载均衡器、限流器与上游连接池套件为 regression-only；熔断器、健康检查与重试套件具有部分覆盖，尚待实时时钟与上游传输测试夹具。"
+status_detail: "解释器一致性测试已通过 core-tests/net/proxy 全部 7 个套件中的 6 个（伞状模块、upstream_pool、loadbalancer、circuit_breaker、health_check 与 retry）；rate_limit 通过了回归套件，而其单元测试套件仍受阻于 KeyedRateLimiter.from_fn 中的泛型 Hash 约束。实时时钟与上游传输测试夹具及原生 AOT 对等性单独追踪。"
 locale: "zh"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "fb05e24a798c9380"
+canonicalSha256: "8932ca30490b0321"
 slug: "/zh/docs/stdlib/proxy"
 ---
 
@@ -332,10 +332,10 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 
 | 子模块 | 状态 | 一致性测试套件 |
 | --- | --- | --- |
-| `core.net.proxy`（伞状模块） | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy`（伞状模块） | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit)（回归套件已通过；`KeyedRateLimiter.from_fn` 单元测试仍受阻于泛型 `Hash` 推导） |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

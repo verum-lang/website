@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Siedmiowarstwowy framework TUI — surowe we/wy terminala, zdarzenia ANSI, adaptacyjne kolory i style, renderowanie z podwójnym buforowaniem, układ oparty na ograniczeniach, flexbox i siatce, 19 widżetów oraz środowisko wykonawcze w architekturze Elm."
 status: partial
-status_detail: "core-tests/term/raw/capabilities i core-tests/term/app/accessibility mają status complete, core-tests/term/app/command ma status stable, core-tests/term/raw/escape i core-tests/term/layout/constraint mają częściowe pokrycie, a core-tests/term/style/color ma pokrycie regression-only w interpreterze; pozostałe zestawy zdarzeń, renderowania, widżetów i pętli aplikacji pozostają niezweryfikowane."
+status_detail: "Testy zgodności w interpreterze przechodzą w 19 z 22 zestawów w core-tests/term: raw/capabilities i app/accessibility mają status complete, app/command ma status stable, a raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt oraz 7 zestawów widżetów (block, dialog, list, notification, split, textarea, tree) mają pokrycie częściowe (partial); render/diff, render/graphics i widget/canvas pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/term"
-canonicalSha256: "bb4f7ed76e18d321"
+canonicalSha256: "9e3ac0bb966c8100"
 slug: "/pl/docs/stdlib/term"
 ---
 
@@ -452,9 +452,15 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
+| `core.term.raw` (`mod`) | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
+| `core.term.event.{keys, types}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.style.color` | **partial** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
-| `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget}` oraz pozostałe `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
+| `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
+| `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
+| `core.term.widget.{block, dialog, list, notification, split, textarea, tree}` | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.render.{diff, graphics}` oraz `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Zobacz także {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 39
 title: "core.net.proxy — L7 리버스 프록시 툴킷"
 description: "업스트림 연결 풀, 능동 헬스 체크, 로드 밸런서(라운드 로빈, 랜덤, 가중 최소 연결), Hystrix 스타일 서킷 브레이커, 예산 기반 재시도 계층 및 토큰/리키/슬라이딩 윈도우 속도 제한기입니다."
 status: partial
-status_detail: "우산 모듈, 로드 밸런서, 속도 제한기 및 업스트림 풀 스위트는 인터프리터에서 회귀 전용(regression-only)으로 실행되며, 서킷 브레이커, 헬스 체크 및 재시도 스위트는 실시간 시계 및 업스트림 전송 픽스처 대기 중으로 부분(partial) 커버리지를 가집니다."
+status_detail: "core-tests/net/proxy의 7개 스위트 중 6개(우산 모듈, upstream_pool, loadbalancer, circuit_breaker, health_check 및 retry)에서 인터프리터 적합성 테스트가 통과합니다. rate_limit은 회귀 스위트를 통과했으나, 단위 테스트 스위트는 KeyedRateLimiter.from_fn의 제네릭 Hash 제약으로 인해 계속 차단되어 있습니다. 실시간 시계/업스트림 전송 픽스처 및 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "fb05e24a798c9380"
+canonicalSha256: "8932ca30490b0321"
 slug: "/ko/docs/stdlib/proxy"
 ---
 
@@ -332,10 +332,10 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 
 | 하위 모듈 | 상태 | 적합성 스위트 |
 | --- | --- | --- |
-| `core.net.proxy` (우산 모듈) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy` (우산 모듈) | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) (회귀 스위트 통과; `KeyedRateLimiter.from_fn` 단위 테스트는 제네릭 `Hash` 추론으로 인해 차단 중) |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

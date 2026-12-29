@@ -3,10 +3,10 @@ sidebar_position: 1
 title: meta
 description: "編譯期元程式設計 —— 能力上下文、語彙記號串流、準引用、反射、屬性、原始碼區間、策略元程式設計與衛生性。"
 status: partial
-status_detail: "直譯器一致性測試涵蓋了 core.meta 的純資料介面（attribute、quote、span、token 與 contexts 為 partial；mod、reflection、tactic、oracle、diakrisis_attrs 與 framework_hygiene 為 regression-only）。編譯器提供的上下文分派器會在編譯器的編譯期元求值器內部執行，而非透過獨立的執行階段程式庫。"
+status_detail: "直譯器一致性測試涵蓋了 core.meta 的純資料介面：attribute、quote、span、token、contexts、diakrisis_attrs、framework_hygiene 與 oracle 具備 partial 涵蓋範圍；mod、reflection 與 tactic 仍為 regression-only。編譯器提供的上下文分派器會在編譯器的編譯期元求值器內部執行，而非透過獨立的執行階段程式庫。"
 locale: "zh-tw"
 canonicalId: "stdlib/meta"
-canonicalSha256: "ced619b67fdbe4a6"
+canonicalSha256: "e474742de503bf43"
 slug: "/zh-tw/docs/stdlib/meta"
 ---
 
@@ -598,10 +598,10 @@ public type MetaTerm is
 | `core.meta.token` | **partial** | [core-tests/meta/token](https://github.com/verum-lang/verum/tree/main/core-tests/meta/token) — `TokenStream`、`TokenTree`、`TokenGroup`、`Token`、`Keyword`、`Literal`、`LexError` |
 | `core.meta.contexts` | **partial** | [core-tests/meta/contexts](https://github.com/verum-lang/verum/tree/main/core-tests/meta/contexts) — 資料型別與診斷／搜尋列舉（上下文分派器由編譯器提供） |
 | `core.meta.reflection` | **regression-only** | [core-tests/meta/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/meta/reflection) — 反射資料列舉、`OwnershipInfo`、`FieldOffset` |
-| `core.meta.diakrisis_attrs` | **regression-only** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — 全五種建議性屬性剖析器與拒絕路徑 |
-| `core.meta.framework_hygiene` | **regression-only** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — 規則 R1–R3 與批次執行器 |
+| `core.meta.diakrisis_attrs` | **partial** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — 全五種建議性屬性剖析器與拒絕路徑 |
+| `core.meta.framework_hygiene` | **partial** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — 規則 R1–R3 與批次執行器 |
 | `core.meta.tactic` | **regression-only** | [core-tests/meta/tactic](https://github.com/verum-lang/verum/tree/main/core-tests/meta/tactic) — `MetaTerm` 建構子、β-消去與正規化 |
-| `core.meta.oracle` | **regression-only** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`、`OracleOutcome` 與信心門檻過濾器 |
+| `core.meta.oracle` | **partial** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`、`OracleOutcome` 與信心門檻過濾器 |
 
 ## 延伸閱讀 {#see-also}
 

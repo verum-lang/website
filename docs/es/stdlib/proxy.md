@@ -3,10 +3,10 @@ sidebar_position: 39
 title: "core.net.proxy — Conjunto de herramientas para proxy inverso L7"
 description: "Grupos de conexiones upstream, comprobaciones activas de salud, balanceadores de carga (round-robin, aleatorio, menor número de conexiones ponderado), disyuntores estilo Hystrix, capas de reintento con presupuestos y limitadores de tasa por cubo de tokens, cubo con fugas y ventana deslizante."
 status: partial
-status_detail: "Las suites del paraguas, balanceador de carga, limitador de tasa y grupo upstream son regression-only bajo el intérprete; las suites de disyuntor, comprobación de salud y reintento cuentan con cobertura parcial pendiente de accesorios de reloj en vivo y transporte upstream."
+status_detail: "Las pruebas de conformidad del intérprete pasan en 6 de 7 suites de core-tests/net/proxy (paraguas, upstream_pool, loadbalancer, circuit_breaker, health_check y retry); rate_limit supera su suite de regresión mientras su suite unitaria permanece bloqueada por una restricción genérica de Hash en KeyedRateLimiter.from_fn. Los accesorios de reloj en vivo y transporte upstream, así como la paridad AOT nativa, se siguen por separado."
 locale: "es"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "fb05e24a798c9380"
+canonicalSha256: "8932ca30490b0321"
 slug: "/es/docs/stdlib/proxy"
 ---
 
@@ -332,10 +332,10 @@ Límites arquitectónicos clave al componer capas:
 
 | Submódulo | Estado | Suite de conformidad |
 | --- | --- | --- |
-| `core.net.proxy` (paraguas) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy` (paraguas) | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) (la suite de regresión pasa; las pruebas unitarias de `KeyedRateLimiter.from_fn` siguen bloqueadas por la inferencia genérica de `Hash`) |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

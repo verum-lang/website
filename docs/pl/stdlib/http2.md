@@ -3,10 +3,10 @@ sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "Implementacja protokołu sieciowego HTTP/2 w czystym języku Verum (warstwa ramek, SETTINGS, automat stanów strumienia) oraz kompresji nagłówków HPACK (tablice statyczne i dynamiczne, kodowanie Huffmana, postaci literałowe). Podstawa dla dowolnego klienta, serwera lub proxy HTTP/2."
 status: partial
-status_detail: "Zestawy testów HPACK, tablicy statycznej, kodów błędów i automatu stanów strumienia są stabilne w interpreterze; dekodowanie ładunku ramek ma status partial, a parasolowy zestaw integracyjny ma status regression-only."
+status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 8 podmodułach w core-tests/net/http2: error, hpack, static_table i stream mają status stable, podczas gdy zestawy parasolowy, frame, settings i huffman mają pokrycie częściowe (partial); parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/http2"
-canonicalSha256: "f0b3f7f2863f8d45"
+canonicalSha256: "67bd2b5b9f94bf20"
 slug: "/pl/docs/stdlib/http2"
 ---
 
@@ -243,6 +243,17 @@ Tablica dynamiczna startuje z rozmiarem `core.net.http2.settings.DEFAULT_HEADER_
 
 Każdy wpis kosztuje `name.len() + value.len() + 32` bajtów. Wstawienie wpisu większego niż bieżący rozmiar maksymalny czyści tablicę dynamiczną, ale nadal emituje zdekodowane pole nagłówka.
 
+### Kodek Huffmana (`core.net.http2.huffman`) {#huffman-codec-core-net-http2-huffman}
+
+`core.net.http2.huffman` udostępnia kodowanie łańcuchów metodą Huffmana zgodne z RFC 7541 §5.2 / załącznikiem B oraz ograniczone dekodowanie (współdzielone z `core.net.h3` QPACK):
+
+| Funkcja / Typ | Sygnatura / Warianty | Semantyka |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | Dopisuje do `out` jeden łańcuch zakodowany kodem Huffmana z dopełnieniem EOS |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | Dokładna długość zakodowana w bajtach wraz z końcowym dopełnieniem prefiksu EOS |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | Dopisuje maksymalnie `max_output` zdekodowanych oktetów i zwraca liczbę dopisanych bajtów; pozostawia `out` niezmienione w razie błędu |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | Odrzuca dopełnienie inne niż EOS lub `> 7`-bitowe, jawne symbole EOS oraz wyniki przekraczające `max_output` (`Display`, `Debug`, `PartialEq`, `Eq`) |
+
 ## Tablica statyczna (`core.net.http2.static_table`) {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)` zwraca `Maybe<HpackStaticEntry>`. Indeksy od `1` do `61` wybierają wpisy załącznika A do RFC 7541 od `:authority` do `www-authenticate`; każdy inny indeks daje `Maybe.None`. Zarówno `name()`, jak i `value()` pożyczają tekst statyczny. W połączonym wyszukiwaniu z `Http2DynamicTable.lookup` indeks `62` wybiera najnowszy wpis dynamiczny.
@@ -347,14 +358,14 @@ public type Http2Error is
 
 | Podmoduł | Status | Pakiet zgodności |
 | --- | --- | --- |
-| `core.net.http2` (parasol) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2` (parasol) | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | Ćwiczone przez testy kodeka HPACK |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## Zobacz też {#see-also}
 

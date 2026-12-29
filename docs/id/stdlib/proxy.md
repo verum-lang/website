@@ -3,10 +3,10 @@ sidebar_position: 39
 title: "core.net.proxy — Perangkat bantu reverse-proxy L7"
 description: "Pool koneksi upstream, pemeriksaan kesehatan aktif, penyeimbang beban (round-robin, random, weighted least-conn), pemutus sirkuit bergaya Hystrix, lapisan coba ulang dengan anggaran, dan pembatas laju token/leaky/sliding-window."
 status: partial
-status_detail: "Rangkaian payung, load-balancer, rate-limiter, dan upstream-pool bersifat regression-only di bawah interpreter; rangkaian circuit-breaker, health-check, dan retry memiliki cakupan parsial sambil menunggu jam langsung dan fikstur transpor upstream."
+status_detail: "Pengujian kesesuaian interpreter lulus pada 6 dari 7 rangkaian dalam core-tests/net/proxy (payung, upstream_pool, loadbalancer, circuit_breaker, health_check, dan retry); rate_limit meluluskan rangkaian regresinya sementara rangkaian unitnya masih terblokir pada batasan generik Hash di KeyedRateLimiter.from_fn. Fikstur jam langsung dan transpor upstream serta paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "fb05e24a798c9380"
+canonicalSha256: "8932ca30490b0321"
 slug: "/id/docs/stdlib/proxy"
 ---
 
@@ -371,10 +371,10 @@ Batas arsitektural utama saat menyusun lapisan:
 
 | Submodul | Status | Rangkaian kesesuaian |
 | --- | --- | --- |
-| `core.net.proxy` (payung) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy` (payung) | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) (rangkaian regresi lulus; pengujian unit `KeyedRateLimiter.from_fn` tetap terblokir pada inferensi `Hash` generik) |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

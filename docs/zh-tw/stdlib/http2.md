@@ -3,10 +3,10 @@ sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "純 Verum 實作的 HTTP/2 線路協定（訊框層、SETTINGS、串流 FSM）與 HPACK 標頭壓縮（靜態／動態表、霍夫曼編碼、字面形式）。為任何 HTTP/2 用戶端、伺服器或代理伺服器的基礎設施。"
 status: partial
-status_detail: "HPACK、靜態表、錯誤碼與串流 FSM 測試套件在直譯器下已趨於穩定；訊框有效負載解碼仍為部分支援，且傘狀模組整合測試套件僅為 regression-only。"
+status_detail: "直譯器一致性測試已於 core-tests/net/http2 中的全部 8 個子模組通過：error、hpack、static_table 與 stream 為 stable，而傘狀模組、frame、settings 與 huffman 測試套件具備 partial 涵蓋範圍；原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/http2"
-canonicalSha256: "f0b3f7f2863f8d45"
+canonicalSha256: "67bd2b5b9f94bf20"
 slug: "/zh-tw/docs/stdlib/http2"
 ---
 
@@ -242,6 +242,17 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 
 每個項目的成本為 `name.len() + value.len() + 32` 位元組。插入大於目前最大大小的項目會清空動態表，同時仍會輸出解碼後的標頭欄位。
 
+### 霍夫曼編解碼器（`core.net.http2.huffman`） {#huffman-codec-core-net-http2-huffman}
+
+`core.net.http2.huffman` 公開 RFC 7541 §5.2 / 附錄 B 的霍夫曼字串編碼與有界解碼（與 `core.net.h3` QPACK 共用）：
+
+| 函式 / 型別 | 簽章 / 變體 | 語意 |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | 將一個以 EOS 填補的霍夫曼編碼字串附加至 `out` |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | 包含尾端 EOS 前綴填補的精確編碼位元組長度 |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | 最多附加 `max_output` 個已解碼的八位元組並回傳附加位元組數；發生錯誤時保持 `out` 不變 |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | 拒絕非 EOS 或 `> 7` 位元的填補、明確的 EOS 符號，以及超出 `max_output` 的輸出（`Display`、`Debug`、`PartialEq`、`Eq`） |
+
 ## 靜態表（`core.net.http2.static_table`） {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)` 回傳 `Maybe<HpackStaticEntry>`。索引 `1` 至 `61` 依序選取 RFC 7541 附錄 A 中從 `:authority` 到 `www-authenticate` 的項目；任何其他索引則產生 `Maybe.None`。`name()` 與 `value()` 兩者皆借用靜態文字。在與 `Http2DynamicTable.lookup` 結合的查詢中，索引 `62` 會選取最新的動態項目。
@@ -346,14 +357,14 @@ public type Http2Error is
 
 | 子模組 | 狀態 | 一致性測試套件 |
 | --- | --- | --- |
-| `core.net.http2`（傘狀模組） | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2`（傘狀模組） | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | 透過 HPACK 編解碼器測試進行驗證 |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## 延伸閱讀 {#see-also}
 

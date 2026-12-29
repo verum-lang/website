@@ -3,10 +3,10 @@ sidebar_position: 1
 title: meta
 description: "Metaprogramación en tiempo de compilación: contextos de capacidades, flujos de tokens, cuasi-citación, reflexión, atributos, rangos, metaprogramación de tácticas e higiene."
 status: partial
-status_detail: "La conformidad del intérprete cubre las superficies de datos puras en todo core.meta (partial en attribute, quote, span, token y contexts; regression-only en mod, reflection, tactic, oracle, diakrisis_attrs y framework_hygiene). Los despachadores de contextos proporcionados por el compilador se ejecutan dentro del evaluador meta en tiempo de compilación del compilador y no como bibliotecas de tiempo de ejecución independientes."
+status_detail: "La conformidad del intérprete cubre superficies de datos puras en todo core.meta: attribute, quote, span, token, contexts, diakrisis_attrs, framework_hygiene y oracle cuentan con cobertura partial; mod, reflection y tactic permanecen en regression-only. Los despachadores de contextos proporcionados por el compilador se ejecutan dentro del evaluador meta en tiempo de compilación del compilador y no como bibliotecas de tiempo de ejecución independientes."
 locale: "es"
 canonicalId: "stdlib/meta"
-canonicalSha256: "ced619b67fdbe4a6"
+canonicalSha256: "e474742de503bf43"
 slug: "/es/docs/stdlib/meta"
 ---
 
@@ -689,10 +689,10 @@ comprobador de tipos de Verum y por la canalización de verificación SMT antes 
 | `core.meta.token` | **partial** | [core-tests/meta/token](https://github.com/verum-lang/verum/tree/main/core-tests/meta/token) — `TokenStream`, `TokenTree`, `TokenGroup`, `Token`, `Keyword`, `Literal`, `LexError` |
 | `core.meta.contexts` | **partial** | [core-tests/meta/contexts](https://github.com/verum-lang/verum/tree/main/core-tests/meta/contexts) — tipos de datos y enumeraciones de diagnóstico/búsqueda (los despachadores de contexto son proporcionados por el compilador) |
 | `core.meta.reflection` | **regression-only** | [core-tests/meta/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/meta/reflection) — enumeraciones de datos de reflexión, `OwnershipInfo`, `FieldOffset` |
-| `core.meta.diakrisis_attrs` | **regression-only** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — los cinco analizadores de atributos informativos y rutas de rechazo |
-| `core.meta.framework_hygiene` | **regression-only** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — reglas R1–R3 y ejecutor por lotes |
+| `core.meta.diakrisis_attrs` | **partial** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — los cinco analizadores de atributos informativos y rutas de rechazo |
+| `core.meta.framework_hygiene` | **partial** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — reglas R1–R3 y ejecutor por lotes |
 | `core.meta.tactic` | **regression-only** | [core-tests/meta/tactic](https://github.com/verum-lang/verum/tree/main/core-tests/meta/tactic) — constructores `MetaTerm`, cancelación β y normalización |
-| `core.meta.oracle` | **regression-only** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` y filtros de confianza |
+| `core.meta.oracle` | **partial** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` y filtros de confianza |
 
 ## Véase también {#see-also}
 

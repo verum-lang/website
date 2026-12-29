@@ -3,10 +3,10 @@ sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "Giao thức truyền tải HTTP/2 thuần Verum (tầng khung, SETTINGS, máy trạng thái luồng) và nén tiêu đề HPACK (bảng tĩnh/động, Huffman, các dạng literal). Nền tảng cho mọi máy khách, máy chủ hoặc proxy HTTP/2."
 status: partial
-status_detail: "Các bộ kiểm thử HPACK, bảng tĩnh, mã lỗi và máy trạng thái luồng ổn định dưới trình thông dịch; giải mã tải trọng khung đạt mức một phần và bộ kiểm thử tích hợp tổng hợp đang ở trạng thái chỉ hồi quy."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 8 mô-đun con trong core-tests/net/http2: error, hpack, static_table và stream ở trạng thái stable, trong khi các bộ kiểm thử tổng hợp, frame, settings và huffman mang độ bao phủ partial; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/http2"
-canonicalSha256: "f0b3f7f2863f8d45"
+canonicalSha256: "67bd2b5b9f94bf20"
 slug: "/vi/docs/stdlib/http2"
 ---
 
@@ -268,6 +268,17 @@ Mỗi mục tiêu tốn `name.len() + value.len() + 32` byte. Chèn một mục 
 kích thước tối đa hiện tại sẽ xóa sạch bảng động trong khi vẫn phát ra trường
 tiêu đề đã giải mã.
 
+### Bộ mã hóa/giải mã Huffman (`core.net.http2.huffman`) {#huffman-codec-core-net-http2-huffman}
+
+`core.net.http2.huffman` cung cấp mã hóa chuỗi Huffman RFC 7541 §5.2 / Phụ lục B và giải mã có giới hạn (dùng chung với `core.net.h3` QPACK):
+
+| Hàm / Kiểu | Chữ ký / Biến thể | Ngữ nghĩa |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | Nối một chuỗi mã hóa Huffman có đệm EOS vào `out` |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | Độ dài byte đã mã hóa chính xác bao gồm phần đệm tiền tố EOS ở cuối |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | Nối tối đa `max_output` octet đã giải mã và trả về số byte đã nối; giữ nguyên `out` khi gặp lỗi |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | Từ chối phần đệm không phải EOS hoặc `> 7` bit, các ký hiệu EOS tường minh và đầu ra vượt quá `max_output` (`Display`, `Debug`, `PartialEq`, `Eq`) |
+
 ## Bảng tĩnh (`core.net.http2.static_table`) {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)` trả về `Maybe<HpackStaticEntry>`.
@@ -390,14 +401,14 @@ nối (như `core.net.weft.http2`).
 
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
 | --- | --- | --- |
-| `core.net.http2` (tổng hợp) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2` (tổng hợp) | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | Được thực thi thông qua các kiểm thử bộ mã hóa/giải mã HPACK |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## Xem thêm {#see-also}
 

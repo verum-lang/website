@@ -3,10 +3,10 @@ sidebar_position: 3
 title: 理论互操作
 description: 理论注册表、Kan 扩张翻译、下降一致性审计、JSON-RPC 互换协议、MSFS 坐标、Nieuwenhuis-Oliveras 同余闭包以及跨框架 Morita 桥接。
 status: partial
-status_detail: "core-tests/theory_interop/bridges 在解释器下为 complete；coord 与 coord_ordinal 具有 unverified 测试套件，而 core/protocol/congruence_closure 尚待补充独立测试套件。"
+status_detail: "解释器一致性测试已通过 core-tests/theory_interop 中的全部 5 个子模块：bridges 为 complete，core、protocol、congruence_closure、coord 与 coord_ordinal 具有 partial 覆盖；原生 AOT 对等性与 MsfsCoord/MsfsTheoremCoord 套件单独追踪。"
 locale: "zh"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "8aa25a5a393818ca"
+canonicalSha256: "d9764abf32ce1295"
 slug: "/zh/docs/stdlib/theory-interop"
 ---
 
@@ -350,10 +350,10 @@ fn main() {
 
 | 文件 | 状态 | 说明 |
 | --- | --- | --- |
-| `core.vr` | **unverified** | 注册表、翻译、预言机分发、下降一致性与审计 — 尚无 `core-tests/` 套件 |
-| `protocol.vr` | **unverified** | 六个 JSON-RPC 方法与类型化参数解析器 — 尚无 `core-tests/` 套件 |
-| `congruence_closure.vr` | **unverified** | 签名表同余闭包 — 尚无 `core-tests/` 套件 |
-| `coord.vr` | **unverified** | `TranslationVerdict`（[core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)）与 `Ordinal`（[core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)）；`MsfsCoord` / `MsfsTheoremCoord` 测试套件尚未接入路由 |
+| `core.vr` | **partial** | [core-tests/theory_interop/core](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/core) 覆盖 `TheoryRegistry`、`load_theory`、`translate`、`check_coherence`、`audit_theory`、`audit_meta` 与裁决辅助函数 |
+| `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol) 覆盖 JSON-RPC 2.0 参数解析器、全部六个服务端方法以及 `-32601`/`-32602`/`1001`/`1002` 错误路径 |
+| `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure) 覆盖 `Term` 构造器、语法相等性、Nieuwenhuis–Oliveras 同余传播与不动点收敛 |
+| `coord.vr` | **partial** | `TranslationVerdict`（[core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)）与 `Ordinal`（[core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)）在解释器下通过；`MsfsCoord` / `MsfsTheoremCoord` 测试套件单独追踪 |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 与 `registered_morita_pairs()`；`htt_to_owl2` 在 DL 可判定片段上保持忠实，包含 31 个与 `owl2_to_htt` 一一配对的见证参数化逆向标记 |
 
 ## 另请参阅 {#see-also}

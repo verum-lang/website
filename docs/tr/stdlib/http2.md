@@ -3,10 +3,10 @@ sidebar_position: 37
 title: core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK
 description: "Saf Verum HTTP/2 kablo protokolü (çerçeve katmanı, SETTINGS, akış FSM'si) ve HPACK başlık sıkıştırması (statik/dinamik tablolar, Huffman, düz biçimler). Her türlü HTTP/2 istemcisi, sunucusu veya vekili için temel altyapı."
 status: partial
-status_detail: "HPACK, statik tablo, hata kodları ve akış FSM'si paketleri yorumlayıcı altında stable durumdadır; çerçeve yükü kod çözme partial, şemsiye tümleşim paketi ise regression-only durumdadır."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/net/http2 içindeki 8 alt modülün tamamında geçer: error, hpack, static_table ve stream stable durumundadır; şemsiye, frame, settings ve huffman paketleri ise partial kapsama sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/http2"
-canonicalSha256: "f0b3f7f2863f8d45"
+canonicalSha256: "67bd2b5b9f94bf20"
 slug: "/tr/docs/stdlib/http2"
 ---
 
@@ -269,6 +269,17 @@ Her girdi `name.len() + value.len() + 32` bayta mal olur. Geçerli azami
 boyuttan daha büyük bir girdi eklemek dinamik tabloyu temizlerken çözülen
 başlık alanını yine de yayar.
 
+### Huffman kodeki (`core.net.http2.huffman`) {#huffman-codec-core-net-http2-huffman}
+
+`core.net.http2.huffman`, RFC 7541 §5.2 / Ek B Huffman dize kodlamasını ve sınırlı kod çözmeyi (`core.net.h3` QPACK ile paylaşımlı) sunar:
+
+| İşlev / Tür | İmza / Varyantlar | Anlam |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | EOS dolgulu tek bir Huffman kodlu dizeyi `out` sonuna ekler |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | Sondaki EOS öneki dolgusu dâhil kesin kodlanmış bayt uzunluğu |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | En fazla `max_output` çözülmüş sekizli ekler ve eklenen bayt sayısını döndürür; hata durumunda `out` değişmeden kalır |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | EOS dışı veya `> 7` bitlik dolguyu, açık EOS simgelerini ve `max_output` sınırını aşan çıktıları reddeder (`Display`, `Debug`, `PartialEq`, `Eq`) |
+
 ## Statik tablo (`core.net.http2.static_table`) {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)` bir `Maybe<HpackStaticEntry>`
@@ -390,14 +401,14 @@ zamanlama bağlantı sürücüsü katmanına (`core.net.weft.http2` gibi) aittir
 
 | Alt modül | Durum | Uyumluluk paketi |
 | --- | --- | --- |
-| `core.net.http2` (şemsiye) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2` (şemsiye) | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | HPACK kodek testleri aracılığıyla sınanır |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## Ayrıca bkz. {#see-also}
 

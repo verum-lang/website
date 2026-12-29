@@ -3,10 +3,10 @@ sidebar_position: 39
 title: "core.net.proxy — Bộ công cụ reverse-proxy L7"
 description: "Nhóm kết nối thượng nguồn, kiểm tra sức khỏe chủ động, bộ cân bằng tải (round-robin, ngẫu nhiên, ít kết nối có trọng số), bộ ngắt mạch kiểu Hystrix, lớp thử lại có ngân sách và bộ giới hạn tốc độ token/leaky/sliding-window."
 status: partial
-status_detail: "Các bộ kiểm thử umbrella, load-balancer, rate-limiter và upstream-pool chỉ ở mức regression-only dưới trình thông dịch; các bộ kiểm thử circuit-breaker, health-check và retry có độ phủ bán phần trong khi chờ đồng hồ trực tiếp và hạ tầng vận chuyển thượng nguồn."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên 6 trong số 7 bộ kiểm thử trong core-tests/net/proxy (bao ngoài, upstream_pool, loadbalancer, circuit_breaker, health_check và retry); rate_limit vượt qua bộ kiểm thử hồi quy trong khi bộ kiểm thử đơn vị vẫn bị chặn bởi ràng buộc tổng quát Hash trong KeyedRateLimiter.from_fn. Hạ tầng đồng hồ trực tiếp và vận chuyển thượng nguồn cùng tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "fb05e24a798c9380"
+canonicalSha256: "8932ca30490b0321"
 slug: "/vi/docs/stdlib/proxy"
 ---
 
@@ -332,10 +332,10 @@ Các ranh giới kiến trúc chính khi kết hợp lớp:
 
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
 | --- | --- | --- |
-| `core.net.proxy` (bao ngoài) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy` (bao ngoài) | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) (bộ kiểm thử hồi quy vượt qua; các kiểm thử đơn vị `KeyedRateLimiter.from_fn` vẫn bị chặn do suy luận `Hash` tổng quát) |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

@@ -3,10 +3,10 @@ sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "순수 Verum으로 구현된 HTTP/2 와이어 프로토콜(프레임 계층, SETTINGS, 스트림 FSM)과 HPACK 헤더 압축(정적/동적 테이블, 허프만, 리터럴 형식)입니다. 모든 HTTP/2 클라이언트, 서버, 프록시의 기반이 됩니다."
 status: partial
-status_detail: "HPACK, 정적 테이블, 오류 코드 및 스트림 FSM 스위트는 인터프리터에서 stable 상태입니다. 프레임 페이로드 디코딩은 partial이며 통합 모듈 테스트 스위트는 regression-only 상태입니다."
+status_detail: "core-tests/net/http2의 8개 하위 모듈 전체에서 인터프리터 적합성 테스트가 통과합니다. error, hpack, static_table 및 stream은 stable 상태이며, 통합, frame, settings 및 huffman 스위트는 partial 커버리지를 보유합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/http2"
-canonicalSha256: "f0b3f7f2863f8d45"
+canonicalSha256: "67bd2b5b9f94bf20"
 slug: "/ko/docs/stdlib/http2"
 ---
 
@@ -261,6 +261,17 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 각 항목은 `name.len() + value.len() + 32`바이트를 차지합니다. 현재 최대 크기보다 큰
 항목을 삽입하면 동적 테이블을 비우는 동시에 디코딩된 헤더 필드는 그대로 방출합니다.
 
+### 허프만 코덱 (`core.net.http2.huffman`) {#huffman-codec-core-net-http2-huffman}
+
+`core.net.http2.huffman`은 RFC 7541 §5.2 / 부록 B 허프만 문자열 인코딩 및 유계 디코딩을 제공합니다(`core.net.h3` QPACK과 공유):
+
+| 함수 / 타입 | 시그니처 / 배리언트 | 의미 |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | EOS로 패딩된 허프만 인코딩 문자열 하나를 `out`에 추가 |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | 후행 EOS 접두사 패딩을 포함한 정확한 인코딩 바이트 길이 |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | 최대 `max_output`개의 디코딩된 옥텟을 추가하고 추가된 바이트 수를 반환; 오류 시 `out`은 변경되지 않음 |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | 비-EOS 또는 `> 7`비트 패딩, 명시적 EOS 심볼 및 `max_output`을 초과하는 출력을 거부 (`Display`, `Debug`, `PartialEq`, `Eq`) |
+
 ## 정적 테이블 (`core.net.http2.static_table`) {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)`는 `Maybe<HpackStaticEntry>`를 반환합니다.
@@ -378,14 +389,14 @@ public type Http2Error is
 
 | 하위 모듈 | 상태 | 적합성 스위트 |
 | --- | --- | --- |
-| `core.net.http2` (통합) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2` (통합) | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | HPACK 코덱 테스트를 통해 실행됨 |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## 함께 보기 {#see-also}
 

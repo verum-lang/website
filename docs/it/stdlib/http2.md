@@ -3,10 +3,10 @@ sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "Protocollo wire HTTP/2 in puro Verum (livello frame, SETTINGS, FSM degli stream) e compressione delle intestazioni HPACK (tabelle statiche e dinamiche, Huffman, forme letterali). Il substrato per qualsiasi client, server o proxy HTTP/2."
 status: partial
-status_detail: "Le suite HPACK, tabella statica, codici di errore e FSM degli stream sono stabili nell'interprete; la decodifica del payload dei frame è parziale e la suite di integrazione ombrello è regression-only."
+status_detail: "I test di conformità dell'interprete passano su tutti gli 8 sottomoduli in core-tests/net/http2: error, hpack, static_table e stream sono stable, mentre le suite ombrello, frame, settings e huffman dispongono di copertura partial; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/http2"
-canonicalSha256: "f0b3f7f2863f8d45"
+canonicalSha256: "67bd2b5b9f94bf20"
 slug: "/it/docs/stdlib/http2"
 ---
 
@@ -272,6 +272,17 @@ Ciascuna voce costa `name.len() + value.len() + 32` byte. Inserire una voce più
 grande della dimensione massima corrente svuota la tabella dinamica emettendo
 comunque il campo di intestazione decodificato.
 
+### Codec Huffman (`core.net.http2.huffman`) {#huffman-codec-core-net-http2-huffman}
+
+`core.net.http2.huffman` espone la codifica di stringhe Huffman RFC 7541 §5.2 / Appendice B e la decodifica limitata (condivise con QPACK di `core.net.h3`):
+
+| Funzione / Tipo | Firma / Varianti | Semantica |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | Accoda a `out` una stringa codificata in Huffman con padding EOS |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | Lunghezza esatta in byte della codifica, incluso il padding finale con prefisso EOS |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | Accoda fino a `max_output` ottetti decodificati e restituisce i byte accodati; lascia `out` invariato in caso di errore |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | Rifiuta padding non-EOS o di `> 7` bit, simboli EOS espliciti e output che superano `max_output` (`Display`, `Debug`, `PartialEq`, `Eq`) |
+
 ## Tabella statica (`core.net.http2.static_table`) {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)` restituisce
@@ -398,14 +409,14 @@ livello del driver di connessione (come `core.net.weft.http2`).
 
 | Sottomodulo | Stato | Suite di conformità |
 | --- | --- | --- |
-| `core.net.http2` (ombrello) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2` (ombrello) | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | Esercitato tramite i test del codec HPACK |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## Voci correlate {#see-also}
 

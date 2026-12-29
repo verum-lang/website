@@ -3,10 +3,10 @@ sidebar_position: 39
 title: "core.net.proxy — набір інструментів для зворотного L7-проксі"
 description: "Пули з'єднань до upstream-вузлів, активні перевірки стану (health checks), балансувальники навантаження (round-robin, випадковий, зважений за найменшою кількістю з'єднань), запобіжники (circuit breakers) у стилі Hystrix, шари повторних спроб із бюджетами та обмежувачі частоти запитів (token bucket, leaky bucket, ковзне вікно)."
 status: partial
-status_detail: "Набори umbrella, load-balancer, rate-limiter і upstream-pool мають статус regression-only під інтерпретатором; набори circuit-breaker, health-check і retry мають часткове покриття в очікуванні фікстур живого годинника та upstream-транспорту."
+status_detail: "Тести відповідності в інтерпретаторі проходять у 6 із 7 наборів у core-tests/net/proxy (парасольковий набір, upstream_pool, loadbalancer, circuit_breaker, health_check і retry); для rate_limit проходить регресійний набір, тоді як модульний набір залишається заблокованим на узагальненому обмеженні Hash у KeyedRateLimiter.from_fn. Фікстури живого годинника й upstream-транспорту та паритет із нативним AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "fb05e24a798c9380"
+canonicalSha256: "8932ca30490b0321"
 slug: "/uk/docs/stdlib/proxy"
 ---
 
@@ -332,10 +332,10 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 
 | Підмодуль | Статус | Набір відповідності |
 | --- | --- | --- |
-| `core.net.proxy` (парасольковий) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
-| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
-| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy` (парасольковий) | **partial** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **partial** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **partial** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **partial** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) (регресійний набір проходить; модульні тести `KeyedRateLimiter.from_fn` залишаються заблокованими на виведенні узагальненого `Hash`) |
 | `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
 | `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
 | `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |

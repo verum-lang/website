@@ -3,7 +3,7 @@ sidebar_position: 37
 title: core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK
 description: Pure-Verum HTTP/2 wire protocol (frame layer, SETTINGS, stream FSM) and HPACK header compression (static/dynamic tables, Huffman, literal forms). The substrate for any HTTP/2 client, server, or proxy.
 status: partial
-status_detail: "HPACK, static table, error codes, and stream FSM suites are stable under the interpreter; frame payload decoding is partial and the umbrella integration suite is regression-only."
+status_detail: "Interpreter conformance tests pass across all 8 submodules in core-tests/net/http2: error, hpack, static_table, and stream are stable, while the umbrella, frame, settings, and huffman suites carry partial coverage; native AOT parity is tracked separately."
 ---
 
 # `core.net.http2` — HTTP/2 + HPACK
@@ -238,6 +238,17 @@ The dynamic table starts at `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE =
 
 Each entry costs `name.len() + value.len() + 32` bytes. Inserting an entry larger than the current maximum size clears the dynamic table while still emitting the decoded header field.
 
+### Huffman codec (`core.net.http2.huffman`)
+
+`core.net.http2.huffman` exposes RFC 7541 §5.2 / Appendix B Huffman string encoding and bounded decoding (shared with `core.net.h3` QPACK):
+
+| Function / Type | Signature / Variants | Semantics |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | Appends one EOS-padded Huffman-encoded string to `out` |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | Exact encoded byte length including trailing EOS-prefix padding |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | Appends up to `max_output` decoded octets and returns bytes appended; leaves `out` unchanged on error |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | Rejects non-EOS or `> 7`-bit padding, explicit EOS symbols, and outputs exceeding `max_output` (`Display`, `Debug`, `PartialEq`, `Eq`) |
+
 ## Static table (`core.net.http2.static_table`)
 
 `core.net.http2.static_table.entry(index)` returns `Maybe<HpackStaticEntry>`. Indices `1` through `61` select RFC 7541 Appendix A entries from `:authority` through `www-authenticate`; any other index yields `Maybe.None`. Both `name()` and `value()` borrow static text. In a combined lookup with `Http2DynamicTable.lookup`, index `62` selects the newest dynamic entry.
@@ -342,14 +353,14 @@ public type Http2Error is
 
 | Submodule | Status | Conformance suite |
 | --- | --- | --- |
-| `core.net.http2` (umbrella) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2` (umbrella) | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | Exercised through HPACK codec tests |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## See also
 

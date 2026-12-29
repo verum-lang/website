@@ -3,10 +3,10 @@ sidebar_position: 1
 title: meta
 description: "Siêu lập trình tại thời điểm biên dịch — ngữ cảnh năng lực, luồng token, trích dẫn bán phần, phản chiếu, thuộc tính, khoảng nguồn, siêu lập trình chiến thuật và vệ sinh định danh."
 status: partial
-status_detail: "Tuân thủ trên trình thông dịch bao phủ các bề mặt dữ liệu thuần trên core.meta (một phần trên attribute, quote, span, token và contexts; chỉ hồi quy trên mod, reflection, tactic, oracle, diakrisis_attrs và framework_hygiene). Các bộ điều phối ngữ cảnh do trình biên dịch cung cấp thực thi bên trong bộ đánh giá meta tại thời điểm biên dịch của trình biên dịch thay vì thư viện runtime độc lập."
+status_detail: "Tuân thủ trên trình thông dịch bao phủ các bề mặt dữ liệu thuần trên core.meta: attribute, quote, span, token, contexts, diakrisis_attrs, framework_hygiene và oracle mang độ bao phủ partial; mod, reflection và tactic vẫn ở trạng thái regression-only. Các bộ điều phối ngữ cảnh do trình biên dịch cung cấp thực thi bên trong bộ đánh giá meta tại thời điểm biên dịch của trình biên dịch thay vì thư viện runtime độc lập."
 locale: "vi"
 canonicalId: "stdlib/meta"
-canonicalSha256: "ced619b67fdbe4a6"
+canonicalSha256: "e474742de503bf43"
 slug: "/vi/docs/stdlib/meta"
 ---
 
@@ -684,10 +684,10 @@ trước khi được chấp nhận.
 | `core.meta.token` | **partial** | [core-tests/meta/token](https://github.com/verum-lang/verum/tree/main/core-tests/meta/token) — `TokenStream`, `TokenTree`, `TokenGroup`, `Token`, `Keyword`, `Literal`, `LexError` |
 | `core.meta.contexts` | **partial** | [core-tests/meta/contexts](https://github.com/verum-lang/verum/tree/main/core-tests/meta/contexts) — các kiểu dữ liệu và enum chẩn đoán/tìm kiếm (bộ điều phối ngữ cảnh do trình biên dịch cung cấp) |
 | `core.meta.reflection` | **regression-only** | [core-tests/meta/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/meta/reflection) — các enum dữ liệu phản chiếu, `OwnershipInfo`, `FieldOffset` |
-| `core.meta.diakrisis_attrs` | **regression-only** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — cả năm bộ phân tích thuộc tính khuyến cáo và nhánh từ chối |
-| `core.meta.framework_hygiene` | **regression-only** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — các quy tắc R1–R3 và trình chạy theo lô |
+| `core.meta.diakrisis_attrs` | **partial** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — cả năm bộ phân tích thuộc tính khuyến cáo và nhánh từ chối |
+| `core.meta.framework_hygiene` | **partial** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — các quy tắc R1–R3 và trình chạy theo lô |
 | `core.meta.tactic` | **regression-only** | [core-tests/meta/tactic](https://github.com/verum-lang/verum/tree/main/core-tests/meta/tactic) — các hàm tạo `MetaTerm`, triệt tiêu β và chuẩn hóa |
-| `core.meta.oracle` | **regression-only** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome`, và các bộ lọc độ tin cậy |
+| `core.meta.oracle` | **partial** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome`, và các bộ lọc độ tin cậy |
 
 ## Xem thêm {#see-also}
 

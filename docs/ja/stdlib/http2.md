@@ -3,10 +3,10 @@ sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "純粋 Verum による HTTP/2 ワイヤプロトコル（フレーム層、SETTINGS、ストリーム FSM）および HPACK ヘッダ圧縮（静的/動的テーブル、Huffman、リテラル形式）。あらゆる HTTP/2 クライアント、サーバー、またはプロキシの基盤となります。"
 status: partial
-status_detail: "HPACK、静的テーブル、エラーコード、およびストリーム FSM のスイートはインタプリタ上で stable です。フレームペイロードのデコードは partial であり、アンブレラの統合スイートは regression-only です。"
+status_detail: "core-tests/net/http2 の全 8 サブモジュールでインタプリタ適合性テストが通過しています：error、hpack、static_table、および stream は stable、アンブレラ、frame、settings、および huffman の各スイートは partial カバレッジを持ち、ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/http2"
-canonicalSha256: "f0b3f7f2863f8d45"
+canonicalSha256: "67bd2b5b9f94bf20"
 slug: "/ja/docs/stdlib/http2"
 ---
 
@@ -242,6 +242,17 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 
 各エントリのコストは `name.len() + value.len() + 32` バイトです。現在の最大サイズより大きいエントリを挿入すると、デコードされたヘッダフィールドを出力しつつ動的テーブルがクリアされます。
 
+### Huffman コーデック（`core.net.http2.huffman`） {#huffman-codec-core-net-http2-huffman}
+
+`core.net.http2.huffman` は、RFC 7541 §5.2 / 付録 B の Huffman 文字列エンコーディングおよび有界デコーディングを公開します（`core.net.h3` の QPACK と共有）：
+
+| 関数 / 型 | シグネチャ / バリアント | セマンティクス |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | EOS パディングされた 1 つの Huffman エンコード済み文字列を `out` に追記 |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | 末尾の EOS プレフィックスパディングを含む正確なエンコード済みバイト長 |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | 最大 `max_output` バイトのデコード済みオクテットを追記して追記バイト数を返す；エラー時は `out` を変更しない |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | 非 EOS または `> 7` ビットのパディング、明示的な EOS シンボル、および `max_output` を超える出力を拒否（`Display`、`Debug`、`PartialEq`、`Eq`） |
+
 ## 静的テーブル（`core.net.http2.static_table`） {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)` は `Maybe<HpackStaticEntry>` を返します。インデックス `1` から `61` は `:authority` から `www-authenticate` までの RFC 7541 付録 A エントリを選択し、それ以外のインデックスは `Maybe.None` を返します。`name()` と `value()` はいずれも静的テキストを借用します。`Http2DynamicTable.lookup` との複合ルックアップでは、インデックス `62` が最新の動的エントリを選択します。
@@ -346,14 +357,14 @@ public type Http2Error is
 
 | サブモジュール | ステータス | 適合性スイート |
 | --- | --- | --- |
-| `core.net.http2` (アンブレラ) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2` (アンブレラ) | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | HPACK コーデックテストを通じて検証 |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## 関連項目 {#see-also}
 

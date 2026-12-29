@@ -3,10 +3,10 @@ sidebar_position: 1
 title: meta
 description: "컴파일 타임 메타프로그래밍 — 기능(capability) 컨텍스트, 토큰 스트림, 준인용(quasi-quotation), 리플렉션, 애트리뷰트, 스팬, 전술(tactic) 메타프로그래밍 및 위생(hygiene)."
 status: partial
-status_detail: "인터프리터 적합성 테스트는 core.meta 전반의 순수 데이터 표면을 다룹니다(attribute, quote, span, token, contexts는 partial; mod, reflection, tactic, oracle, diakrisis_attrs, framework_hygiene는 regression-only). 컴파일러가 제공하는 컨텍스트 디스패처는 독립 실행형 런타임 라이브러리가 아니라 컴파일러의 컴파일 타임 메타 평가기 내부에서 실행됩니다."
+status_detail: "인터프리터 적합성 테스트는 core.meta 전반의 순수 데이터 표면을 다룹니다. attribute, quote, span, token, contexts, diakrisis_attrs, framework_hygiene 및 oracle은 partial 커버리지를 보유하며, mod, reflection 및 tactic은 regression-only로 남아 있습니다. 컴파일러가 제공하는 컨텍스트 디스패처는 독립 실행형 런타임 라이브러리가 아니라 컴파일러의 컴파일 타임 메타 평가기 내부에서 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/meta"
-canonicalSha256: "ced619b67fdbe4a6"
+canonicalSha256: "e474742de503bf43"
 slug: "/ko/docs/stdlib/meta"
 ---
 
@@ -664,10 +664,10 @@ Verum 타입 검사기와 SMT 검증 파이프라인을 통과해야 합니다.
 | `core.meta.token` | **partial** | [core-tests/meta/token](https://github.com/verum-lang/verum/tree/main/core-tests/meta/token) — `TokenStream`, `TokenTree`, `TokenGroup`, `Token`, `Keyword`, `Literal`, `LexError` |
 | `core.meta.contexts` | **partial** | [core-tests/meta/contexts](https://github.com/verum-lang/verum/tree/main/core-tests/meta/contexts) — 데이터 타입 및 진단/검색 열거형(컨텍스트 디스패처는 컴파일러 제공) |
 | `core.meta.reflection` | **regression-only** | [core-tests/meta/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/meta/reflection) — 리플렉션 데이터 열거형, `OwnershipInfo`, `FieldOffset` |
-| `core.meta.diakrisis_attrs` | **regression-only** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — 다섯 가지 권고성 애트리뷰트 파서 및 거부 경로 전체 |
-| `core.meta.framework_hygiene` | **regression-only** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — 규칙 R1–R3 및 일괄 실행기 |
+| `core.meta.diakrisis_attrs` | **partial** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — 다섯 가지 권고성 애트리뷰트 파서 및 거부 경로 전체 |
+| `core.meta.framework_hygiene` | **partial** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — 규칙 R1–R3 및 일괄 실행기 |
 | `core.meta.tactic` | **regression-only** | [core-tests/meta/tactic](https://github.com/verum-lang/verum/tree/main/core-tests/meta/tactic) — `MetaTerm` 생성자, β-소거 및 정규화 |
-| `core.meta.oracle` | **regression-only** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` 및 신뢰도 필터 |
+| `core.meta.oracle` | **partial** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` 및 신뢰도 필터 |
 
 ## 함께 보기 {#see-also}
 

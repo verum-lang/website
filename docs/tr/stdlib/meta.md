@@ -3,10 +3,10 @@ sidebar_position: 1
 title: meta
 description: "Derleme zamanı metaprogramlama — yetki bağlamları, belirteç akışları, yarı-alıntılama, yansıma, öznitelikler, kaynak aralıkları, taktik metaprogramlama ve hijyen."
 status: partial
-status_detail: "Yorumlayıcı uyumluluğu core.meta genelindeki saf veri yüzeylerini kapsar (attribute, quote, span, token ve contexts üzerinde partial; mod, reflection, tactic, oracle, diakrisis_attrs ve framework_hygiene üzerinde regression-only). Derleyici tarafından sağlanan bağlam dağıtıcıları bağımsız çalışma zamanı kütüphaneleri yerine derleyicinin derleme zamanı meta değerlendiricisi içinde yürütülür."
+status_detail: "Yorumlayıcı uyumluluğu core.meta genelindeki saf veri yüzeylerini kapsar: attribute, quote, span, token, contexts, diakrisis_attrs, framework_hygiene ve oracle partial kapsama sahiptir; mod, reflection ve tactic regression-only olarak kalır. Derleyici tarafından sağlanan bağlam dağıtıcıları bağımsız çalışma zamanı kütüphaneleri yerine derleyicinin derleme zamanı meta değerlendiricisi içinde yürütülür."
 locale: "tr"
 canonicalId: "stdlib/meta"
-canonicalSha256: "ced619b67fdbe4a6"
+canonicalSha256: "e474742de503bf43"
 slug: "/tr/docs/stdlib/meta"
 ---
 
@@ -698,10 +698,10 @@ denetleyicisinden ve SMT doğrulama hattından geçmek zorundadır.
 | `core.meta.token` | **partial** | [core-tests/meta/token](https://github.com/verum-lang/verum/tree/main/core-tests/meta/token) — `TokenStream`, `TokenTree`, `TokenGroup`, `Token`, `Keyword`, `Literal`, `LexError` |
 | `core.meta.contexts` | **partial** | [core-tests/meta/contexts](https://github.com/verum-lang/verum/tree/main/core-tests/meta/contexts) — veri türleri ve tanı/arama numaralandırmaları (bağlam dağıtıcıları derleyici tarafından sağlanır) |
 | `core.meta.reflection` | **regression-only** | [core-tests/meta/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/meta/reflection) — yansıma veri numaralandırmaları, `OwnershipInfo`, `FieldOffset` |
-| `core.meta.diakrisis_attrs` | **regression-only** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — beş danışma özniteliği ayrıştırıcısının tamamı ve reddetme yolları |
-| `core.meta.framework_hygiene` | **regression-only** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — R1–R3 kuralları ve toplu çalıştırıcı |
+| `core.meta.diakrisis_attrs` | **partial** | [core-tests/meta/diakrisis_attrs](https://github.com/verum-lang/verum/tree/main/core-tests/meta/diakrisis_attrs) — beş danışma özniteliği ayrıştırıcısının tamamı ve reddetme yolları |
+| `core.meta.framework_hygiene` | **partial** | [core-tests/meta/framework_hygiene](https://github.com/verum-lang/verum/tree/main/core-tests/meta/framework_hygiene) — R1–R3 kuralları ve toplu çalıştırıcı |
 | `core.meta.tactic` | **regression-only** | [core-tests/meta/tactic](https://github.com/verum-lang/verum/tree/main/core-tests/meta/tactic) — `MetaTerm` yapıcıları, β-sadeleştirme ve normalleştirme |
-| `core.meta.oracle` | **regression-only** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` ve güven süzgeçleri |
+| `core.meta.oracle` | **partial** | [core-tests/meta/oracle](https://github.com/verum-lang/verum/tree/main/core-tests/meta/oracle) — `OracleConfig`, `OracleOutcome` ve güven süzgeçleri |
 
 ## Ayrıca bkz. {#see-also}
 

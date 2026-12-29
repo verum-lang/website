@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "理論間相互運用"
 description: "理論レジストリ、Kan 拡張翻訳、降下整合性監査、JSON-RPC 相互交換プロトコル、MSFS 座標、Nieuwenhuis-Oliveras 一致閉包、およびフレームワーク横断 Morita ブリッジ。"
 status: partial
-status_detail: "core-tests/theory_interop/bridges はインタープリタ下で complete です。coord および coord_ordinal は unverified のスイートを持ち、core/protocol/congruence_closure は独立したスイートが未整備です。"
+status_detail: "core-tests/theory_interop の全 5 サブモジュールでインタープリタ適合性テストが通過しています：bridges は complete、core、protocol、congruence_closure、coord、および coord_ordinal は partial カバレッジを持ち、ネイティブ AOT パリティおよび MsfsCoord/MsfsTheoremCoord スイートは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "8aa25a5a393818ca"
+canonicalSha256: "d9764abf32ce1295"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
@@ -350,10 +350,10 @@ fn main() {
 
 | ファイル | ステータス | 注記 |
 | --- | --- | --- |
-| `core.vr` | **unverified** | レジストリ、翻訳、オラクルディスパッチ、降下整合性、および監査 — `core-tests/` スイートなし |
-| `protocol.vr` | **unverified** | 6 つの JSON-RPC メソッドおよび型付きパラメータパーサー — `core-tests/` スイートなし |
-| `congruence_closure.vr` | **unverified** | シグネチャテーブル一致閉包 — `core-tests/` スイートなし |
-| `coord.vr` | **unverified** | `TranslationVerdict`（[core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)）および `Ordinal`（[core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)）；`MsfsCoord` / `MsfsTheoremCoord` スイートはまだルーティングされていません |
+| `core.vr` | **partial** | [core-tests/theory_interop/core](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/core) が `TheoryRegistry`、`load_theory`、`translate`、`check_coherence`、`audit_theory`、`audit_meta`、および判定ヘルパーをカバー |
+| `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol) が JSON-RPC 2.0 パラメータパーサー、全 6 つのサーバーメソッド、および `-32601`/`-32602`/`1001`/`1002` のエラーパスをカバー |
+| `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure) が `Term` コンストラクタ、構文的等価性、Nieuwenhuis–Oliveras 一致伝播、および不動点収束をカバー |
+| `coord.vr` | **partial** | `TranslationVerdict`（[core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)）および `Ordinal`（[core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)）がインタープリタ下で通過；`MsfsCoord` / `MsfsTheoremCoord` スイートは別途追跡 |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー；`htt_to_owl2` は DL 決定可能フラグメントに対して忠実であり、`owl2_to_htt` と 1 対 1 で対になる 31 個の証人パラメータ化済み逆方向マーカーを備えています |
 
 ## 関連項目 {#see-also}

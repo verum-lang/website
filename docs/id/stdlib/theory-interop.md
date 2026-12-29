@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "interoperabilitas teori"
 description: "Registri teori, translasi ekstensi-Kan, audit koherensi descent, protokol pertukaran JSON-RPC, koordinat MSFS, penutupan kongruensi Nieuwenhuis-Oliveras, dan jembatan Morita lintas kerangka kerja."
 status: partial
-status_detail: "core-tests/theory_interop/bridges berstatus complete di bawah interpreter; coord dan coord_ordinal memiliki suite berstatus unverified, serta core/protocol/congruence_closure menunggu suite mandiri."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 5 submodul dalam core-tests/theory_interop: bridges berstatus complete, serta core, protocol, congruence_closure, coord, dan coord_ordinal memiliki cakupan partial; paritas AOT native dan rangkaian MsfsCoord/MsfsTheoremCoord dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "8aa25a5a393818ca"
+canonicalSha256: "d9764abf32ce1295"
 slug: "/id/docs/stdlib/theory-interop"
 ---
 
@@ -460,10 +460,10 @@ fn main() {
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `core.vr` | **unverified** | Registri, translasi, penyaluran orakel, koherensi descent, dan audit — belum ada rangkaian `core-tests/` |
-| `protocol.vr` | **unverified** | Enam metode JSON-RPC dan pengurai parameter bertipe — belum ada rangkaian `core-tests/` |
-| `congruence_closure.vr` | **unverified** | Penutupan kongruensi tabel-tanda-tangan — belum ada rangkaian `core-tests/` |
-| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) dan `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); rangkaian `MsfsCoord` / `MsfsTheoremCoord` belum dirutekan |
+| `core.vr` | **partial** | [core-tests/theory_interop/core](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/core) mencakup `TheoryRegistry`, `load_theory`, `translate`, `check_coherence`, `audit_theory`, `audit_meta`, dan pembantu putusan |
+| `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol) mencakup pengurai parameter JSON-RPC 2.0, keenam metode server, dan jalur galat `-32601`/`-32602`/`1001`/`1002` |
+| `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure) mencakup konstruktor `Term`, kesetaraan sintaktis, propagasi kongruensi Nieuwenhuis–Oliveras, dan konvergensi titik tetap |
+| `coord.vr` | **partial** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) dan `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)) lulus di bawah interpreter; rangkaian `MsfsCoord` / `MsfsTheoremCoord` dilacak secara terpisah |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) mencakup `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, dan `registered_morita_pairs()`; `htt_to_owl2` bersifat setia pada fragmen yang dapat diputuskan DL dengan 31 penanda invers berparameter saksi yang dipasangkan 1-ke-1 dengan `owl2_to_htt` |
 
 ## Lihat juga {#see-also}

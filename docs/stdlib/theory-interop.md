@@ -3,7 +3,7 @@ sidebar_position: 3
 title: theory interop
 description: Theory registry, Kan-extension translation, descent coherence audit, JSON-RPC interchange protocol, MSFS coordinates, Nieuwenhuis-Oliveras congruence closure, and cross-framework Morita bridges.
 status: partial
-status_detail: "core-tests/theory_interop/bridges is complete under the interpreter; coord and coord_ordinal carry unverified suites, and core/protocol/congruence_closure await standalone suites."
+status_detail: "Interpreter conformance tests pass across all 5 submodules in core-tests/theory_interop: bridges is complete, and core, protocol, congruence_closure, coord, and coord_ordinal carry partial coverage; native AOT parity and MsfsCoord/MsfsTheoremCoord suites are tracked separately."
 ---
 
 # `core.theory_interop` — theory interchange primitives
@@ -462,10 +462,10 @@ fn main() {
 
 | File | Status | Notes |
 | --- | --- | --- |
-| `core.vr` | **unverified** | Registry, translation, oracle dispatch, descent coherence, and audit — no `core-tests/` suite |
-| `protocol.vr` | **unverified** | Six JSON-RPC methods and typed parameter parsers — no `core-tests/` suite |
-| `congruence_closure.vr` | **unverified** | Signature-table congruence closure — no `core-tests/` suite |
-| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) and `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); `MsfsCoord` / `MsfsTheoremCoord` suites are not yet routed |
+| `core.vr` | **partial** | [core-tests/theory_interop/core](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/core) covers `TheoryRegistry`, `load_theory`, `translate`, `check_coherence`, `audit_theory`, `audit_meta`, and verdict helpers |
+| `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol) covers JSON-RPC 2.0 parameter parsers, all six server methods, and `-32601`/`-32602`/`1001`/`1002` error paths |
+| `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure) covers `Term` constructors, syntactic equality, Nieuwenhuis–Oliveras congruence propagation, and fixed-point convergence |
+| `coord.vr` | **partial** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) and `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)) pass under the interpreter; `MsfsCoord` / `MsfsTheoremCoord` suites are tracked separately |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) covers `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, and `registered_morita_pairs()`; `htt_to_owl2` is faithful on the DL-decidable fragment with 31 witness-parameterised inverse markers paired 1-to-1 with `owl2_to_htt` |
 
 ## See also

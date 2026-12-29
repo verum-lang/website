@@ -3,10 +3,10 @@ sidebar_position: 37
 title: "core.net.http2 — HTTP/2 RFC 7540 + HPACK RFC 7541"
 description: "Protokol kawat HTTP/2 murni-Verum (lapisan frame, SETTINGS, FSM stream) dan kompresi header HPACK (tabel statis/dinamis, Huffman, bentuk literal). Substrat untuk klien, server, atau proksi HTTP/2 apa pun."
 status: partial
-status_detail: "Rangkaian HPACK, tabel statis, kode galat, dan FSM stream berstatus stable di bawah interpreter; pendekodean payload frame berstatus partial dan rangkaian integrasi payung berstatus regression-only."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 8 submodul dalam core-tests/net/http2: error, hpack, static_table, dan stream berstatus stable, sementara rangkaian payung, frame, settings, dan huffman memiliki cakupan partial; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/http2"
-canonicalSha256: "f0b3f7f2863f8d45"
+canonicalSha256: "67bd2b5b9f94bf20"
 slug: "/id/docs/stdlib/http2"
 ---
 
@@ -263,6 +263,17 @@ Setiap entri memerlukan `name.len() + value.len() + 32` byte. Menyisipkan entri
 yang lebih besar dari ukuran maksimum saat ini membersihkan tabel dinamis
 sambil tetap memancarkan bidang header yang didekodekan.
 
+### Kodek Huffman (`core.net.http2.huffman`) {#huffman-codec-core-net-http2-huffman}
+
+`core.net.http2.huffman` mengekspos pengkodean string Huffman RFC 7541 §5.2 / Lampiran B dan pendekodean terbatas (dibagikan bersama `core.net.h3` QPACK):
+
+| Fungsi / Tipe | Tanda tangan / Varian | Semantik |
+| --- | --- | --- |
+| `encode` | `fn(input: &[Byte], out: &mut List<Byte>)` | Menambahkan satu string terkode Huffman dengan padding EOS ke `out` |
+| `encoded_length` | `fn(input: &[Byte]) -> Int` | Panjang byte terkode yang tepat termasuk padding awalan EOS di akhir |
+| `decode` | `fn(input: &[Byte], max_output: Int, out: &mut List<Byte>) -> Result<Int, DecodeError>` | Menambahkan hingga `max_output` oktet terdekode dan mengembalikan jumlah byte yang ditambahkan; membiarkan `out` tidak berubah saat galat |
+| `DecodeError` | `Invalid` \| `OutputTooLarge { limit: Int }` | Menolak padding non-EOS atau `> 7`-bit, simbol EOS eksplisit, dan keluaran yang melebihi `max_output` (`Display`, `Debug`, `PartialEq`, `Eq`) |
+
 ## Tabel statis (`core.net.http2.static_table`) {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)` mengembalikan
@@ -384,14 +395,14 @@ berada di lapisan driver koneksi (seperti `core.net.weft.http2`).
 
 | Submodul | Status | Rangkaian kesesuaian |
 | --- | --- | --- |
-| `core.net.http2` (payung) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2` (payung) | **partial** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
 | `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
 | `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
 | `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
 | `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
-| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
-| `core.net.http2.huffman` | **unverified** | Dilatih melalui pengujian kodek HPACK |
+| `core.net.http2.settings` | **partial** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **partial** | [core-tests/net/http2/huffman](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/huffman) |
 
 ## Lihat juga {#see-also}
 
