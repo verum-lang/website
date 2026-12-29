@@ -2,8 +2,8 @@
 sidebar_position: 3
 title: eval
 description: Call-by-push-value term algebra — foundations for computational properties and evaluation strategies.
-status: regression-only
-status_detail: "Interpreter conformance tests in core-tests/eval/cbpv cover the CbpvTerm algebra, kind classification, capture-avoiding substitution, small-step reduction, budgeted normalisation, and alpha-equivalence."
+status: partial
+status_detail: "Interpreter conformance tests in core-tests/eval/cbpv cover the CbpvTerm algebra, kind classification, canonical-value predicate, capture-avoiding substitution, small-step reduction, budgeted normalisation, and alpha-equivalence. Native AOT parity is tracked separately."
 ---
 
 # `core.eval` — Call-by-Push-Value
@@ -279,6 +279,13 @@ They are **orthogonal** — each suits a different kind of semantic study.
 CBPV is the canonical home for monadic semantics and evaluation-order
 analysis; shift/reset is the canonical home for expressive delimited
 control (coroutines, backtracking, handlers).
+
+## Status
+
+| File | Status | Conformance suite |
+|---|---|---|
+| `mod.vr` | **partial** | — (umbrella re-exports) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## See also
 

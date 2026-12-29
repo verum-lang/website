@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "control（定界延续）"
 description: "定界延续 —— shift / reset 项代数。"
-status: regression-only
-status_detail: "core-tests/control/continuation 针对 CcTerm 构造、自由变量分析、避免变量捕获的替换、小步归约、范式化与 α-等价判断具备 regression-only 解释器覆盖。"
+status: partial
+status_detail: "core-tests/control/continuation 中的解释器一致性测试覆盖了 CcTerm 构造、自由变量分析、避免变量捕获的替换、小步归约、带预算的范式化以及 α-等价判断。跨一般求值上下文的 shift 提升与原生 AOT 一致性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/control"
-canonicalSha256: "b9a7667de54808ab"
+canonicalSha256: "d56e96dcf6f69118"
 slug: "/zh/docs/stdlib/control"
 ---
 
@@ -232,6 +232,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## 状态 {#status}
+
+| 文件 | 状态 | 一致性套件 |
+| --- | --- | --- |
+| `mod.vr` | **partial** | —（伞形重导出） |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## 另请参阅 {#see-also}
 

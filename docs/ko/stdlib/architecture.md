@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "아키텍처 (architecture)"
 description: "ATS-V 아키텍처 타입 시스템 라이브러리 — 정규 프리미티브, 스마트 생성자, CVE 명세 타입, 46개 패턴의 안티패턴 카탈로그, MTAC, 반사실적 추론, 수반(adjunction), 요네다(Yoneda), 합성, 코퍼스, 역량 온톨로지 및 단계 오케스트레이션."
-status: regression-only
-status_detail: "core-tests/architecture/{phase,parse,composition,corpus}는 ATS-V 데이터 표면에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 나머지 types, anti_patterns, mtac, counterfactual, adjunction, yoneda 및 capability_ontology 스위트는 아직 미검증 상태입니다."
+status: partial
+status_detail: "core-tests/architecture의 11개 하위 모듈 스위트(types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus 및 phase) 전체에서 인터프리터 적합성 테스트가 통과합니다. 커널 방출 브리지와 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "df8fb6d209d7bd6a"
+canonicalSha256: "702bbe0085e23977"
 slug: "/ko/docs/stdlib/architecture"
 ---
 
@@ -518,18 +518,18 @@ VBC 코드 생성 사이의 컴파일러 파이프라인에 연결됨)를 미러
 
 | 파일 | 상태 | 적합성 스위트 |
 | --- | --- | --- |
-| `mod.vr` | **unverified** | — (통합 재내보내기) |
-| `types.vr` | **unverified** | [core-tests/architecture/types](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/types) |
-| `anti_patterns.vr` | **unverified** | [core-tests/architecture/anti_patterns](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/anti_patterns) |
-| `mtac.vr` | **unverified** | [core-tests/architecture/mtac](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/mtac) |
-| `counterfactual.vr` | **unverified** | [core-tests/architecture/counterfactual](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/counterfactual) |
-| `adjunction.vr` | **unverified** | [core-tests/architecture/adjunction](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/adjunction) |
-| `yoneda.vr` | **unverified** | [core-tests/architecture/yoneda](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/yoneda) |
-| `capability_ontology.vr` | **unverified** | [core-tests/architecture/capability_ontology](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/capability_ontology) |
-| `composition.vr` | **regression-only** | [core-tests/architecture/composition](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/composition) |
-| `corpus.vr` | **regression-only** | [core-tests/architecture/corpus](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/corpus) |
-| `phase.vr` | **regression-only** | [core-tests/architecture/phase](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/phase) |
-| `parse.vr` | **regression-only** | [core-tests/architecture/parse](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/parse) |
+| `mod.vr` | **partial** | — (검증된 하위 모듈의 통합 재내보내기) |
+| `types.vr` | **partial** | [core-tests/architecture/types](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/types) |
+| `anti_patterns.vr` | **partial** | [core-tests/architecture/anti_patterns](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/anti_patterns) |
+| `mtac.vr` | **partial** | [core-tests/architecture/mtac](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/mtac) |
+| `counterfactual.vr` | **partial** | [core-tests/architecture/counterfactual](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/counterfactual) |
+| `adjunction.vr` | **partial** | [core-tests/architecture/adjunction](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/adjunction) |
+| `yoneda.vr` | **partial** | [core-tests/architecture/yoneda](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/yoneda) |
+| `capability_ontology.vr` | **partial** | [core-tests/architecture/capability_ontology](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/capability_ontology) |
+| `composition.vr` | **partial** | [core-tests/architecture/composition](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/composition) |
+| `corpus.vr` | **partial** | [core-tests/architecture/corpus](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/corpus) |
+| `phase.vr` | **partial** | [core-tests/architecture/phase](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/phase) |
+| `parse.vr` | **partial** | [core-tests/architecture/parse](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/parse) |
 
 ## 참고 항목 {#see-also}
 

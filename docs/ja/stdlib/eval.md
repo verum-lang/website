@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "eval"
 description: "Call-by-Push-Value（値呼び・プッシュ型）項代数 — 計算プロパティと評価戦略の基盤。"
-status: regression-only
-status_detail: "core-tests/eval/cbpv のインタープリタ適合性テストが CbpvTerm 代数、カインド分類、変数捕獲を回避する代入、小ステップ簡約、ステップ上限付きの正規化、および α同値性をカバーしています。"
+status: partial
+status_detail: "core-tests/eval/cbpv のインタプリタ適合性テストは CbpvTerm 代数、カインド分類、正規値述語、変数捕獲を回避する代入、小ステップ簡約、ステップ上限付きの正規化、および α 同値性をカバーしています。ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/ja/docs/stdlib/eval"
 ---
 
@@ -233,6 +233,13 @@ CBPV はこれら両方の形式を構文的に明示するため、解析処理
 | `core.eval` | Call-by-push-value（CBPV）。 |
 
 両者は**直交**しており、それぞれ異なる種類の意味論的研究に適しています。CBPV はモナド意味論や評価順序解析の本来の場であり、shift/reset は表現力の高い限定制御（コルーチン、バックトラッキング、ハンドラ）の本来の場です。
+
+## ステータス {#status}
+
+| ファイル | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `mod.vr` | **partial** | —（アンブレラ再エクスポート） |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## 関連項目 {#see-also}
 

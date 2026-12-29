@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: eval
 description: Aljabar term call-by-push-value — fondasi untuk properti komputasional dan strategi evaluasi.
-status: regression-only
-status_detail: "Pengujian kesesuaian interpreter dalam core-tests/eval/cbpv mencakup aljabar CbpvTerm, klasifikasi jenis (kind), substitusi penghindar-tangkapan, reduksi langkah-kecil, normalisasi beranggaran, dan ekuivalensi-alfa."
+status: partial
+status_detail: "Pengujian kesesuaian interpreter dalam core-tests/eval/cbpv mencakup aljabar CbpvTerm, klasifikasi jenis (kind), predikat nilai kanonik, substitusi penghindar-tangkapan, reduksi langkah-kecil, normalisasi beranggaran, dan ekuivalensi-alfa. Paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/id/docs/stdlib/eval"
 ---
 
@@ -233,6 +233,13 @@ Kedua modul mengekspos aljabar term dan pereduksi langkah-kecil untuk studi alur
 | `core.eval` | Call-by-push-value (CBPV). |
 
 Keduanya bersifat **ortogonal** — masing-masing cocok untuk jenis studi semantik yang berbeda. CBPV adalah tempat kanonik untuk semantik monadik dan analisis urutan evaluasi; shift/reset adalah tempat kanonik untuk kontrol terbatas yang ekspresif (korutin, backtracking, handler).
+
+## Status {#status}
+
+| Berkas | Status | Rangkaian kesesuaian |
+|---|---|---|
+| `mod.vr` | **partial** | — (ekspor ulang payung) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## Lihat juga {#see-also}
 

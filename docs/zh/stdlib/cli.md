@@ -2,12 +2,12 @@
 sidebar_position: 30
 title: "core.cli — 声明式 CLI 框架"
 description: "以 Verum 方式构建命令行工具：类型化参数协议（FromArg / ValueEnum）、流式 AppBuilder、组合子解析器、结构化诊断、符合 sysexits 的退出码、Shell 补全、man 手册页、JSON Schema、配置解析、污点追踪、REPL 宿主以及 SAT/结构语法验证。"
-status: regression-only
-status_detail: "解释器单元测试覆盖了 core.cli.error 中的 ExitCode、ParseErrorKind 与 ParseDiagnostic。builder、parser、help、verification、completion、manpage、config、repl 及辅助子模块目前带有未验证的测试套件或缺少端到端覆盖；记录类型的 @command 派生会生成 __cli_spec_for_<TypeName>，而和类型子命令仍未实现。"
+status: partial
+status_detail: "core-tests/cli 中 14 个子模块测试套件（error、spec、help、context、config、completion、manpage、frontmatter、permissions、plugin、repl、derive、sat 与 smt_verify）的解释器一致性测试均已通过。记录类型的 @command 派生会生成 __cli_spec_for_<TypeName>，而和类型子命令与 ConfigSource.FileSource 的磁盘加载仍未实现；builder、parser、runtime、tainted、refinement、verify 与 json_schema 尚缺少独立测试套件。"
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "0ff223eb4cb0b9c6"
+canonicalSha256: "5083db0e77dfea41"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -522,20 +522,20 @@ fn parses_count_flag() {
 
 | 子模块 | 状态 | 一致性测试套件 |
 | --- | --- | --- |
-| `core.cli.error` | **regression-only** | [core-tests/cli/error](https://github.com/verum-lang/verum/tree/main/core-tests/cli/error) |
-| `core.cli.spec` | **unverified** | [core-tests/cli/spec](https://github.com/verum-lang/verum/tree/main/core-tests/cli/spec) |
-| `core.cli.help` | **unverified** | [core-tests/cli/help](https://github.com/verum-lang/verum/tree/main/core-tests/cli/help) |
-| `core.cli.context` | **unverified** | [core-tests/cli/context](https://github.com/verum-lang/verum/tree/main/core-tests/cli/context) |
-| `core.cli.config` | **unverified** | [core-tests/cli/config](https://github.com/verum-lang/verum/tree/main/core-tests/cli/config) |
-| `core.cli.completion` | **unverified** | [core-tests/cli/completion](https://github.com/verum-lang/verum/tree/main/core-tests/cli/completion) |
-| `core.cli.manpage` | **unverified** | [core-tests/cli/manpage](https://github.com/verum-lang/verum/tree/main/core-tests/cli/manpage) |
-| `core.cli.frontmatter` | **unverified** | [core-tests/cli/frontmatter](https://github.com/verum-lang/verum/tree/main/core-tests/cli/frontmatter) |
-| `core.cli.permissions` | **unverified** | [core-tests/cli/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/cli/permissions) |
-| `core.cli.plugin` | **unverified** | [core-tests/cli/plugin](https://github.com/verum-lang/verum/tree/main/core-tests/cli/plugin) |
-| `core.cli.repl` | **unverified** | [core-tests/cli/repl](https://github.com/verum-lang/verum/tree/main/core-tests/cli/repl) |
-| `core.cli.derive` | **unverified** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
-| `core.cli.sat` | **unverified** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
-| `core.cli.smt_verify` | **unverified** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
+| `core.cli.error` | **partial** | [core-tests/cli/error](https://github.com/verum-lang/verum/tree/main/core-tests/cli/error) |
+| `core.cli.spec` | **partial** | [core-tests/cli/spec](https://github.com/verum-lang/verum/tree/main/core-tests/cli/spec) |
+| `core.cli.help` | **partial** | [core-tests/cli/help](https://github.com/verum-lang/verum/tree/main/core-tests/cli/help) |
+| `core.cli.context` | **partial** | [core-tests/cli/context](https://github.com/verum-lang/verum/tree/main/core-tests/cli/context) |
+| `core.cli.config` | **partial** | [core-tests/cli/config](https://github.com/verum-lang/verum/tree/main/core-tests/cli/config) |
+| `core.cli.completion` | **partial** | [core-tests/cli/completion](https://github.com/verum-lang/verum/tree/main/core-tests/cli/completion) |
+| `core.cli.manpage` | **partial** | [core-tests/cli/manpage](https://github.com/verum-lang/verum/tree/main/core-tests/cli/manpage) |
+| `core.cli.frontmatter` | **partial** | [core-tests/cli/frontmatter](https://github.com/verum-lang/verum/tree/main/core-tests/cli/frontmatter) |
+| `core.cli.permissions` | **partial** | [core-tests/cli/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/cli/permissions) |
+| `core.cli.plugin` | **partial** | [core-tests/cli/plugin](https://github.com/verum-lang/verum/tree/main/core-tests/cli/plugin) |
+| `core.cli.repl` | **partial** | [core-tests/cli/repl](https://github.com/verum-lang/verum/tree/main/core-tests/cli/repl) |
+| `core.cli.derive` | **partial** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
+| `core.cli.sat` | **partial** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
+| `core.cli.smt_verify` | **partial** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
 | `builder`、`json_schema`、`parser`、`prelude`、`refinement`、`runtime`、`tainted`、`testing`、`types`、`verify` | **unverified** | 尚无独立测试套件目录 |
 
 ## 另请参阅 {#see-also}

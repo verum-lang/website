@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: eval
 description: "Call-by-push-value terim cebiri — hesaplamalı özellikler ve değerlendirme stratejileri için temeller."
-status: regression-only
-status_detail: "core-tests/eval/cbpv içindeki yorumlayıcı uyumluluk testleri CbpvTerm cebirini, tür (kind) sınıflandırmasını, yakalamadan kaçınan ikameyi, küçük adımlı indirgemeyi, bütçeli normalleştirmeyi ve alfa-eşdeğerliğini kapsar."
+status: partial
+status_detail: "core-tests/eval/cbpv içindeki yorumlayıcı uyumluluk testleri CbpvTerm cebirini, tür (kind) sınıflandırmasını, kanonik değer yüklemini, yakalamadan kaçınan ikameyi, küçük adımlı indirgemeyi, bütçeli normalleştirmeyi ve alfa-eşdeğerliğini kapsar. Yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/tr/docs/stdlib/eval"
 ---
 
@@ -294,6 +294,13 @@ anlambilim çalışması türüne uygundur. CBPV, monadik anlambilim ve
 değerlendirme sırası analizi için kanonik yuvadır; shift/reset ise
 ifade gücü yüksek sınırlandırılmış denetim (eşyordamlar, geri izleme,
 işleyiciler) için kanonik yuvadır.
+
+## Durum {#status}
+
+| Dosya | Durum | Uyumluluk paketi |
+|---|---|---|
+| `mod.vr` | **partial** | — (şemsiye yeniden dışa aktarmalar) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## Ayrıca bkz. {#see-also}
 

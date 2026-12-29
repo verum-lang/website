@@ -2,12 +2,12 @@
 sidebar_position: 30
 title: "core.cli — framework declarativo de CLI"
 description: "Construa ferramentas de linha de comando à maneira Verum: protocolos de argumentos tipados (FromArg / ValueEnum), construtor fluente AppBuilder, analisador baseado em combinadores, diagnósticos estruturados, códigos de saída alinhados ao sysexits, autocompletar de shell, páginas man, JSON schema, resolução de configuração, rastreamento de taint, host REPL e verificação de gramática SAT/estrutural."
-status: regression-only
-status_detail: "Testes unitários no interpretador cobrem ExitCode, ParseErrorKind e ParseDiagnostic em core.cli.error. Os submódulos builder, parser, help, verification, completion, manpage, config, REPL e auxiliares possuem suítes não verificadas ou carecem de cobertura de ponta a ponta; derives @command em tipos de registro geram __cli_spec_for_<TypeName>, enquanto subcomandos em tipos soma permanecem não implementados."
+status: partial
+status_detail: "Os testes de conformidade no interpretador passam em 14 suítes de submódulos em core-tests/cli (error, spec, help, context, config, completion, manpage, frontmatter, permissions, plugin, repl, derive, sat e smt_verify). Derives @command em tipos de registro geram __cli_spec_for_<TypeName>, enquanto subcomandos em tipos soma e o carregamento de disco de ConfigSource.FileSource permanecem não implementados; builder, parser, runtime, tainted, refinement, verify e json_schema ainda não possuem suítes independentes."
 slug: "/pt-br/docs/stdlib/cli"
 locale: "pt-br"
 canonicalId: "stdlib/cli"
-canonicalSha256: "0ff223eb4cb0b9c6"
+canonicalSha256: "5083db0e77dfea41"
 ---
 
 # `core.cli` — framework declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -521,20 +521,20 @@ Use `snapshot_help(&spec, &expected)` ou `snapshot_text(&actual, &expected, &lab
 
 | Submódulo | Status | Suíte de conformidade |
 | --- | --- | --- |
-| `core.cli.error` | **regression-only** | [core-tests/cli/error](https://github.com/verum-lang/verum/tree/main/core-tests/cli/error) |
-| `core.cli.spec` | **unverified** | [core-tests/cli/spec](https://github.com/verum-lang/verum/tree/main/core-tests/cli/spec) |
-| `core.cli.help` | **unverified** | [core-tests/cli/help](https://github.com/verum-lang/verum/tree/main/core-tests/cli/help) |
-| `core.cli.context` | **unverified** | [core-tests/cli/context](https://github.com/verum-lang/verum/tree/main/core-tests/cli/context) |
-| `core.cli.config` | **unverified** | [core-tests/cli/config](https://github.com/verum-lang/verum/tree/main/core-tests/cli/config) |
-| `core.cli.completion` | **unverified** | [core-tests/cli/completion](https://github.com/verum-lang/verum/tree/main/core-tests/cli/completion) |
-| `core.cli.manpage` | **unverified** | [core-tests/cli/manpage](https://github.com/verum-lang/verum/tree/main/core-tests/cli/manpage) |
-| `core.cli.frontmatter` | **unverified** | [core-tests/cli/frontmatter](https://github.com/verum-lang/verum/tree/main/core-tests/cli/frontmatter) |
-| `core.cli.permissions` | **unverified** | [core-tests/cli/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/cli/permissions) |
-| `core.cli.plugin` | **unverified** | [core-tests/cli/plugin](https://github.com/verum-lang/verum/tree/main/core-tests/cli/plugin) |
-| `core.cli.repl` | **unverified** | [core-tests/cli/repl](https://github.com/verum-lang/verum/tree/main/core-tests/cli/repl) |
-| `core.cli.derive` | **unverified** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
-| `core.cli.sat` | **unverified** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
-| `core.cli.smt_verify` | **unverified** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
+| `core.cli.error` | **partial** | [core-tests/cli/error](https://github.com/verum-lang/verum/tree/main/core-tests/cli/error) |
+| `core.cli.spec` | **partial** | [core-tests/cli/spec](https://github.com/verum-lang/verum/tree/main/core-tests/cli/spec) |
+| `core.cli.help` | **partial** | [core-tests/cli/help](https://github.com/verum-lang/verum/tree/main/core-tests/cli/help) |
+| `core.cli.context` | **partial** | [core-tests/cli/context](https://github.com/verum-lang/verum/tree/main/core-tests/cli/context) |
+| `core.cli.config` | **partial** | [core-tests/cli/config](https://github.com/verum-lang/verum/tree/main/core-tests/cli/config) |
+| `core.cli.completion` | **partial** | [core-tests/cli/completion](https://github.com/verum-lang/verum/tree/main/core-tests/cli/completion) |
+| `core.cli.manpage` | **partial** | [core-tests/cli/manpage](https://github.com/verum-lang/verum/tree/main/core-tests/cli/manpage) |
+| `core.cli.frontmatter` | **partial** | [core-tests/cli/frontmatter](https://github.com/verum-lang/verum/tree/main/core-tests/cli/frontmatter) |
+| `core.cli.permissions` | **partial** | [core-tests/cli/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/cli/permissions) |
+| `core.cli.plugin` | **partial** | [core-tests/cli/plugin](https://github.com/verum-lang/verum/tree/main/core-tests/cli/plugin) |
+| `core.cli.repl` | **partial** | [core-tests/cli/repl](https://github.com/verum-lang/verum/tree/main/core-tests/cli/repl) |
+| `core.cli.derive` | **partial** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
+| `core.cli.sat` | **partial** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
+| `core.cli.smt_verify` | **partial** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
 | `builder`, `json_schema`, `parser`, `prelude`, `refinement`, `runtime`, `tainted`, `testing`, `types`, `verify` | **unverified** | Ainda sem diretório de suíte independente |
 
 ## Veja também {#see-also}

@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: Auswertung
 description: Call-by-Push-Value-Termalgebra — Grundlagen für Berechnungseigenschaften und Auswertungsstrategien.
-status: regression-only
-status_detail: "Interpreter-Konformitätstests in core-tests/eval/cbpv decken die CbpvTerm-Algebra, Kind-Klassifizierung, Capture-vermeidende Substitution, Kleinschritt-Reduktion, budgetierte Normalisierung und Alpha-Äquivalenz ab."
+status: partial
+status_detail: "Interpreter-Konformitätstests in core-tests/eval/cbpv decken die CbpvTerm-Algebra, Kind-Klassifizierung, das Prädikat für kanonische Werte, Capture-vermeidende Substitution, Kleinschritt-Reduktion, budgetierte Normalisierung und Alpha-Äquivalenz ab. Native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/de/docs/stdlib/eval"
 ---
 
@@ -286,6 +286,13 @@ Sie sind **orthogonal** — jedes eignet sich für eine andere Art semantischer
 Untersuchung. CBPV ist die kanonische Heimat für monadische Semantik und
 Auswertungsreihenfolge-Analyse; Shift/Reset ist die kanonische Heimat für
 ausdrucksstarke abgegrenzte Kontrolle (Koroutinen, Backtracking, Handler).
+
+## Status {#status}
+
+| Datei | Status | Konformitätssuite |
+| --- | --- | --- |
+| `mod.vr` | **partial** | — (Dachmodul-Re-Exporte) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## Siehe auch {#see-also}
 

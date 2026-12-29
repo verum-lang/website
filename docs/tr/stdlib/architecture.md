@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: architecture
 description: "ATS-V Mimari Tür Sistemi kütüphanesi — kanonik ilkeller, akıllı yapıcılar, CVE belirtim türleri, 46 örüntülü anti-kalıp kataloğu, MTAC, karşıolgusal analiz, eklenik (adjunction), Yoneda, bileşim, külliyat, yetkinlik ontolojisi ve aşama orkestrasyonu."
-status: regression-only
-status_detail: "core-tests/architecture/{phase,parse,composition,corpus} ATS-V veri yüzeyi üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; kalan types, anti_patterns, mtac, counterfactual, adjunction, yoneda ve capability_ontology paketleri doğrulanmamıştır."
+status: partial
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/architecture içindeki 11 alt modül paketinin tamamında (types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus ve phase) geçer. Çekirdek boşaltma köprüleri ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "df8fb6d209d7bd6a"
+canonicalSha256: "702bbe0085e23977"
 slug: "/tr/docs/stdlib/architecture"
 ---
 
@@ -585,18 +585,18 @@ ile aynı tek doğruluk kaynağı disiplinini izler.
 
 | Dosya | Durum | Uyumluluk paketi |
 | --- | --- | --- |
-| `mod.vr` | **unverified** | — (şemsiye yeniden dışa aktarmalar) |
-| `types.vr` | **unverified** | [core-tests/architecture/types](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/types) |
-| `anti_patterns.vr` | **unverified** | [core-tests/architecture/anti_patterns](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/anti_patterns) |
-| `mtac.vr` | **unverified** | [core-tests/architecture/mtac](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/mtac) |
-| `counterfactual.vr` | **unverified** | [core-tests/architecture/counterfactual](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/counterfactual) |
-| `adjunction.vr` | **unverified** | [core-tests/architecture/adjunction](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/adjunction) |
-| `yoneda.vr` | **unverified** | [core-tests/architecture/yoneda](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/yoneda) |
-| `capability_ontology.vr` | **unverified** | [core-tests/architecture/capability_ontology](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/capability_ontology) |
-| `composition.vr` | **regression-only** | [core-tests/architecture/composition](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/composition) |
-| `corpus.vr` | **regression-only** | [core-tests/architecture/corpus](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/corpus) |
-| `phase.vr` | **regression-only** | [core-tests/architecture/phase](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/phase) |
-| `parse.vr` | **regression-only** | [core-tests/architecture/parse](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/parse) |
+| `mod.vr` | **partial** | — (doğrulanmış alt modüllerin şemsiye yeniden dışa aktarmaları) |
+| `types.vr` | **partial** | [core-tests/architecture/types](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/types) |
+| `anti_patterns.vr` | **partial** | [core-tests/architecture/anti_patterns](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/anti_patterns) |
+| `mtac.vr` | **partial** | [core-tests/architecture/mtac](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/mtac) |
+| `counterfactual.vr` | **partial** | [core-tests/architecture/counterfactual](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/counterfactual) |
+| `adjunction.vr` | **partial** | [core-tests/architecture/adjunction](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/adjunction) |
+| `yoneda.vr` | **partial** | [core-tests/architecture/yoneda](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/yoneda) |
+| `capability_ontology.vr` | **partial** | [core-tests/architecture/capability_ontology](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/capability_ontology) |
+| `composition.vr` | **partial** | [core-tests/architecture/composition](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/composition) |
+| `corpus.vr` | **partial** | [core-tests/architecture/corpus](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/corpus) |
+| `phase.vr` | **partial** | [core-tests/architecture/phase](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/phase) |
+| `parse.vr` | **partial** | [core-tests/architecture/parse](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/parse) |
 
 ## Ayrıca bakınız {#see-also}
 

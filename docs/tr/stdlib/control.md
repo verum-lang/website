@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: control
 description: "Sınırlı devamlılıklar — shift / reset terim cebiri."
-status: regression-only
-status_detail: "core-tests/control/continuation, CcTerm oluşturma, serbest değişken çözümlemesi, yakalamadan kaçınan yerine koyma, küçük adımlı indirgeme, normalleştirme ve alfa-denklik üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir."
+status: partial
+status_detail: "core-tests/control/continuation içindeki yorumlayıcı uyumluluk testleri CcTerm oluşturma, serbest değişken çözümlemesi, yakalamadan kaçınan yerine koyma, küçük adımlı indirgeme, bütçeli normalleştirme ve alfa-denklik konularını kapsar. Genel değerlendirme bağlamında shift yükseltme ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/control"
-canonicalSha256: "b9a7667de54808ab"
+canonicalSha256: "d56e96dcf6f69118"
 slug: "/tr/docs/stdlib/control"
 ---
 
@@ -289,6 +289,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## Durum {#status}
+
+| Dosya | Durum | Uyumluluk paketi |
+|---|---|---|
+| `mod.vr` | **partial** | — (şemsiye yeniden dışa aktarmalar) |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## Ayrıca bakınız {#see-also}
 

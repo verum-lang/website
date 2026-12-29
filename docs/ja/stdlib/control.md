@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: control
 description: "限定継続 — shift / reset 項代数。"
-status: regression-only
-status_detail: "core-tests/control/continuation は CcTerm の構築、自由変数解析、変数捕獲を回避する代入、小ステップ簡約、正規化、および α 同値性に対するリグレッション専用のインタプリタカバレッジを持ちます。"
+status: partial
+status_detail: "core-tests/control/continuation のインタプリタ適合性テストは CcTerm の構築、自由変数解析、変数捕獲を回避する代入、小ステップ簡約、ステップ上限付きの正規化、および α 同値性をカバーしています。一般的な評価文脈を越える shift の持ち上げおよびネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/control"
-canonicalSha256: "b9a7667de54808ab"
+canonicalSha256: "d56e96dcf6f69118"
 slug: "/ja/docs/stdlib/control"
 ---
 
@@ -232,6 +232,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## ステータス {#status}
+
+| ファイル | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `mod.vr` | **partial** | —（アンブレラ再エクスポート） |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## 関連項目 {#see-also}
 

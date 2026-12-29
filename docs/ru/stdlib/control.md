@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: control
 description: "Ограниченные продолжения — алгебра термов shift / reset."
-status: regression-only
-status_detail: "Набор core-tests/control/continuation имеет регрессионное покрытие в интерпретаторе для построения CcTerm, анализа свободных переменных, подстановки с предотвращением захвата, малошаговой редукции, нормализации и альфа-эквивалентности."
+status: partial
+status_detail: "Тесты соответствия в интерпретаторе в core-tests/control/continuation покрывают построение CcTerm, анализ свободных переменных, подстановку с предотвращением захвата, малошаговую редукцию, нормализацию с бюджетом шагов и альфа-эквивалентность. Обобщённый подъём shift через контекст вычисления и паритет нативного AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/control"
-canonicalSha256: "b9a7667de54808ab"
+canonicalSha256: "d56e96dcf6f69118"
 slug: "/ru/docs/stdlib/control"
 ---
 
@@ -232,6 +232,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## Статус {#status}
+
+| Файл | Статус | Набор тестов соответствия |
+| --- | --- | --- |
+| `mod.vr` | **partial** | — (зонтичные реэкспорты) |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## См. также {#see-also}
 

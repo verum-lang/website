@@ -2,8 +2,8 @@
 sidebar_position: 4
 title: control
 description: Delimited continuations — shift / reset term algebra.
-status: regression-only
-status_detail: "core-tests/control/continuation carries regression-only interpreter coverage over CcTerm construction, free-variable analysis, capture-avoiding substitution, small-step reduction, normalisation, and alpha-equivalence."
+status: partial
+status_detail: "Interpreter conformance tests in core-tests/control/continuation cover CcTerm construction, free-variable analysis, capture-avoiding substitution, small-step reduction, budgeted normalisation, and alpha-equivalence. General evaluation-context shift lifting and native AOT parity are tracked separately."
 ---
 
 # `core.control` — Delimited Continuations
@@ -285,6 +285,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## Status
+
+| File | Status | Conformance suite |
+|---|---|---|
+| `mod.vr` | **partial** | — (umbrella re-exports) |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## See also
 

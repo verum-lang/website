@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: kontrol
 description: Kontinuasi terbatas — aljabar suku shift / reset.
-status: regression-only
-status_detail: "core-tests/control/continuation memiliki cakupan interpreter khusus regresi atas konstruksi CcTerm, analisis variabel bebas, substitusi penghindar penangkapan, reduksi langkah-kecil, normalisasi, dan kesetaraan-alfa."
+status: partial
+status_detail: "Pengujian kesesuaian interpreter dalam core-tests/control/continuation mencakup konstruksi CcTerm, analisis variabel bebas, substitusi penghindar penangkapan, reduksi langkah-kecil, normalisasi beranggaran, dan kesetaraan-alfa. Pengangkatan shift konteks evaluasi umum dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/control"
-canonicalSha256: "b9a7667de54808ab"
+canonicalSha256: "d56e96dcf6f69118"
 slug: "/id/docs/stdlib/control"
 ---
 
@@ -307,6 +307,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## Status {#status}
+
+| Berkas | Status | Rangkaian kesesuaian |
+|---|---|---|
+| `mod.vr` | **partial** | — (ekspor ulang payung) |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## Lihat juga {#see-also}
 

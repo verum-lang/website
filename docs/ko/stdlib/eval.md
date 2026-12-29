@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: eval
 description: "Call-by-Push-Value 항 대수 — 계산 속성과 평가 전략을 위한 기반."
-status: regression-only
-status_detail: "core-tests/eval/cbpv의 인터프리터 적합성 테스트는 CbpvTerm 대수, 카인드 분류, 포획 회피 치환, 작은 단계 축약, 예산 제한 정규화 및 알파 동치를 다룹니다."
+status: partial
+status_detail: "core-tests/eval/cbpv의 인터프리터 적합성 테스트는 CbpvTerm 대수, 카인드 분류, 정규 값 술어, 포획 회피 치환, 작은 단계 축약, 예산 제한 정규화 및 알파 동치를 다룹니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/ko/docs/stdlib/eval"
 ---
 
@@ -233,6 +233,13 @@ CBPV는 두 형태를 구문적으로 명시적이게 만들어 분석기가 엄
 | `core.eval` | Call-by-push-value (CBPV). |
 
 두 모듈은 **직교적(orthogonal)**이며, 각각 서로 다른 종류의 의미론적 연구에 적합합니다. CBPV는 모나드 의미론과 평가 순서 분석을 위한 표준 기반이며, shift/reset은 표현력이 풍부한 구분된 제어(코루틴, 백트래킹, 핸들러)를 위한 표준 기반입니다.
+
+## 상태 {#status}
+
+| 파일 | 상태 | 적합성 스위트 |
+| --- | --- | --- |
+| `mod.vr` | **partial** | — (통합 재내보내기) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## 참고 항목 {#see-also}
 

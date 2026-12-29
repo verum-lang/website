@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: eval
 description: "Álgebra de términos call-by-push-value: fundamentos para propiedades computacionales y estrategias de evaluación."
-status: regression-only
-status_detail: "Las pruebas de conformidad del intérprete en core-tests/eval/cbpv cubren el álgebra CbpvTerm, la clasificación de categorías sintácticas, la sustitución que evita captura, la reducción de paso pequeño, la normalización con presupuesto y la equivalencia alfa."
+status: partial
+status_detail: "Las pruebas de conformidad del intérprete en core-tests/eval/cbpv cubren el álgebra CbpvTerm, la clasificación de categorías sintácticas, el predicado de valor canónico, la sustitución que evita captura, la reducción de paso pequeño, la normalización con presupuesto y la equivalencia alfa. La paridad AOT nativa se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/es/docs/stdlib/eval"
 ---
 
@@ -283,6 +283,13 @@ Son **ortogonales**: cada uno se adapta a un tipo distinto de estudio semántico
 CBPV es el entorno canónico para la semántica monádica y el análisis del orden de
 evaluación; shift/reset es el entorno canónico para el control delimitado
 expresivo (corrutinas, *backtracking*, manejadores).
+
+## Estado {#status}
+
+| Archivo | Estado | Suite de conformidad |
+| --- | --- | --- |
+| `mod.vr` | **partial** | — (reexportaciones paraguas) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## Véase también {#see-also}
 

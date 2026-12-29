@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: eval
 description: "Algebra termów rachunku Call-by-Push-Value — podstawy właściwości obliczeniowych i strategii ewaluacji."
-status: regression-only
-status_detail: "Testy zgodności w interpreterze w core-tests/eval/cbpv obejmują algebrę CbpvTerm, klasyfikację rodzajów, podstawienie unikające przechwytywania zmiennych, redukcję małokrokową, normalizację z budżetem kroków oraz alfa-równoważność."
+status: partial
+status_detail: "Testy zgodności w interpreterze w core-tests/eval/cbpv obejmują algebrę CbpvTerm, klasyfikację rodzajów, predykat wartości kanonicznej, podstawienie unikające przechwytywania zmiennych, redukcję małokrokową, normalizację z budżetem kroków oraz alfa-równoważność. Parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/pl/docs/stdlib/eval"
 ---
 
@@ -280,6 +280,13 @@ Są one **ortogonalne** — każdy nadaje się do innego rodzaju badań semantyc
 CBPV jest kanonicznym miejscem dla semantyki monadycznej i analizy kolejności
 ewaluacji; `shift`/`reset` jest kanonicznym miejscem dla ekspresywnego sterowania
 ograniczonego (współprogramy, nawroty, procedury obsługi).
+
+## Status {#status}
+
+| Plik | Status | Zestaw testów zgodności |
+|---|---|---|
+| `mod.vr` | **partial** | — (zbiorcze re-eksporty) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## Zobacz też {#see-also}
 

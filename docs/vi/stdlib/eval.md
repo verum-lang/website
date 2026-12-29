@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: eval
 description: "Đại số biểu thức Call-by-push-value — nền tảng cho các thuộc tính tính toán và chiến lược đánh giá."
-status: regression-only
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/eval/cbpv bao phủ đại số CbpvTerm, phân loại kind, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa có ngân sách và tương đương alpha."
+status: partial
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/eval/cbpv bao phủ đại số CbpvTerm, phân loại kind, vị từ giá trị chuẩn tắc, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa có ngân sách và tương đương alpha. Tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/vi/docs/stdlib/eval"
 ---
 
@@ -234,6 +234,13 @@ Cả hai mô-đun đều cung cấp đại số biểu thức và bộ rút gọ
 | `core.eval` | Call-by-push-value (CBPV). |
 
 Chúng **trực giao** với nhau — mỗi mô-đun phù hợp cho một loại nghiên cứu ngữ nghĩa khác nhau. CBPV là ngôi nhà chuẩn mực cho ngữ nghĩa đơn tử (monadic) và phân tích thứ tự đánh giá; shift/reset là ngôi nhà chuẩn mực cho điều khiển có giới hạn giàu tính biểu đạt (coroutine, quay lui, trình xử lý).
+
+## Trạng thái {#status}
+
+| Tệp | Trạng thái | Bộ kiểm thử tuân thủ |
+|---|---|---|
+| `mod.vr` | **partial** | — (tổng hợp xuất lại) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## Xem thêm {#see-also}
 

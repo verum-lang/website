@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: eval
 description: Call-by-push-value（按推值调用）项代数 —— 计算属性与求值策略的理论基础。
-status: regression-only
-status_detail: "core-tests/eval/cbpv 中的解释器一致性测试覆盖了 CbpvTerm 代数、类别（kind）划分、避免变量捕获的替换、小步归约、带预算的范式化以及 α-等价判断。"
+status: partial
+status_detail: "core-tests/eval/cbpv 中的解释器一致性测试覆盖了 CbpvTerm 代数、类别（kind）划分、规范值谓词、避免变量捕获的替换、小步归约、带预算的范式化以及 α-等价判断。原生 AOT 一致性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/zh/docs/stdlib/eval"
 ---
 
@@ -233,6 +233,13 @@ CBPV 使这两种形态在语法上显式可见，从而让各类分析能够统
 | `core.eval` | 按推值调用（Call-by-push-value，CBPV）。 |
 
 两者是**正交的** —— 各自适用于不同类型的语义研究。CBPV 是单子语义与求值顺序分析的规范基础；而 shift/reset 则是高表达力定界控制（协程、回溯、处理器）的规范基础。
+
+## 状态 {#status}
+
+| 文件 | 状态 | 一致性套件 |
+| --- | --- | --- |
+| `mod.vr` | **partial** | —（伞形重导出） |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## 另请参阅 {#see-also}
 

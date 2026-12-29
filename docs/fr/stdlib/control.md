@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: control
 description: "Continuations délimitées — algèbre de termes shift / reset."
-status: regression-only
-status_detail: "core-tests/control/continuation dispose d'une couverture de régression dans l'interpréteur sur la construction de CcTerm, l'analyse des variables libres, la substitution évitant la capture, la réduction à petits pas, la normalisation et l'alpha-équivalence."
+status: partial
+status_detail: "Les tests de conformité de l'interpréteur dans core-tests/control/continuation couvrent la construction de CcTerm, l'analyse des variables libres, la substitution évitant la capture, la réduction à petits pas, la normalisation à budget borné et l'alpha-équivalence. La remontée générale de shift à travers un contexte d'évaluation et la parité AOT native sont suivies séparément."
 locale: "fr"
 canonicalId: "stdlib/control"
-canonicalSha256: "b9a7667de54808ab"
+canonicalSha256: "d56e96dcf6f69118"
 slug: "/fr/docs/stdlib/control"
 ---
 
@@ -310,6 +310,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## Statut {#status}
+
+| Fichier | Statut | Suite de conformité |
+| --- | --- | --- |
+| `mod.vr` | **partial** | — (réexportations chapeau) |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## Voir aussi {#see-also}
 

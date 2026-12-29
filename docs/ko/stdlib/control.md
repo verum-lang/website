@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "제어 흐름 (control)"
 description: "구획된 연속(delimited continuations) — shift / reset 항 대수."
-status: regression-only
-status_detail: "core-tests/control/continuation은 CcTerm 생성, 자유 변수 분석, 포획 회피 치환, 소단계 축약, 정규화 및 알파 동치에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있습니다."
+status: partial
+status_detail: "core-tests/control/continuation의 인터프리터 적합성 테스트는 CcTerm 생성, 자유 변수 분석, 포획 회피 치환, 소단계 축약, 예산 제한 정규화 및 알파 동치를 다룹니다. 일반 평가 컨텍스트의 shift 끌어올리기와 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/control"
-canonicalSha256: "b9a7667de54808ab"
+canonicalSha256: "d56e96dcf6f69118"
 slug: "/ko/docs/stdlib/control"
 ---
 
@@ -234,6 +234,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## 상태 {#status}
+
+| 파일 | 상태 | 적합성 스위트 |
+| --- | --- | --- |
+| `mod.vr` | **partial** | — (통합 재내보내기) |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## 참고 항목 {#see-also}
 

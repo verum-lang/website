@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Điều khiển (control)"
 description: "Phần tiếp tục có giới hạn — đại số hạng tử shift / reset."
-status: regression-only
-status_detail: "core-tests/control/continuation có độ bao phủ trình thông dịch chỉ hồi quy trên việc khởi tạo CcTerm, phân tích biến tự do, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa và tương đương alpha."
+status: partial
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/control/continuation bao phủ việc khởi tạo CcTerm, phân tích biến tự do, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa có ngân sách và tương đương alpha. Phép nâng shift tổng quát qua ngữ cảnh đánh giá và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/control"
-canonicalSha256: "b9a7667de54808ab"
+canonicalSha256: "d56e96dcf6f69118"
 slug: "/vi/docs/stdlib/control"
 ---
 
@@ -288,6 +288,13 @@ let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
 ```
+
+## Trạng thái {#status}
+
+| Tệp | Trạng thái | Bộ kiểm thử tuân thủ |
+|---|---|---|
+| `mod.vr` | **partial** | — (tổng hợp xuất lại) |
+| `continuation.vr` | **partial** | [core-tests/control/continuation](https://github.com/verum-lang/verum/tree/main/core-tests/control/continuation) |
 
 ## Xem thêm {#see-also}
 

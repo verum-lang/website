@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: eval
 description: "Álgebra de termos Call-by-Push-Value — fundamentos para propriedades computacionais e estratégias de avaliação."
-status: regression-only
-status_detail: "Testes de conformidade do interpretador em core-tests/eval/cbpv cobrem a álgebra CbpvTerm, classificação de tipos (kind), substituição que evita captura, redução de passo pequeno, normalização com orçamento e alfa-equivalência."
+status: partial
+status_detail: "Os testes de conformidade no interpretador em core-tests/eval/cbpv cobrem a álgebra CbpvTerm, classificação de kinds, predicado de valor canônico, substituição que evita captura, redução de passo pequeno, normalização com orçamento e alfa-equivalência. A paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/eval"
-canonicalSha256: "633ee8399bf57f8e"
+canonicalSha256: "1b3b0e0913a7dc52"
 slug: "/pt-br/docs/stdlib/eval"
 ---
 
@@ -282,6 +282,13 @@ Eles são **ortogonais** — cada um atende a um tipo diferente de estudo semân
 CBPV é o lar canônico para semântica monádica e análise de ordem de avaliação;
 shift/reset é o lar canônico para controle delimitado expressivo
 (corrotinas, backtracking, manipuladores).
+
+## Status {#status}
+
+| Arquivo | Status | Suíte de conformidade |
+| --- | --- | --- |
+| `mod.vr` | **partial** | — (reexportações guarda-chuva) |
+| `cbpv.vr` | **partial** | [core-tests/eval/cbpv](https://github.com/verum-lang/verum/tree/main/core-tests/eval/cbpv) |
 
 ## Veja também {#see-also}
 
