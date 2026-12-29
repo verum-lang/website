@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "aead — Mã hóa AEAD (AES-GCM, ChaCha20-Poly1305)"
 description: "Mã hóa có xác thực với dữ liệu liên kết. AES-128/256-GCM và ChaCha20-Poly1305. Tầng AEAD được TLS 1.3 và QUIC sử dụng."
-status: unverified
-status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho AES-GCM và ChaCha20-Poly1305. Các bộ kiểm thử vẫn chưa được xác minh trong bảng kiểm kê tuân thủ; kiểm thử vector đáp án chuẩn trên trình thông dịch đạt trong khi AOT gốc gặp chung giới hạn hạ bậc trường mảng byte đóng gói."
+status: partial
+status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho AES-GCM và ChaCha20-Poly1305. core-tests/security/aead/{aes_gcm, chacha20_poly1305} đạt dưới trình thông dịch; AOT gốc gặp chung giới hạn hạ bậc trường mảng byte đóng gói."
 locale: "vi"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "b66ac55faa9e824b"
+canonicalSha256: "b62839559b5ade59"
 slug: "/vi/docs/stdlib/security/aead"
 ---
 

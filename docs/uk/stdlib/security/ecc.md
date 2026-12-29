@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "ecc — еліптична криптографія"
 description: "Підписи Ed25519, X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381) та порогові підписи BLS12-381 із підтримкою парувань."
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Реалізації Ed25519, NIST P-256, X25519, ECVRF та BLS12-381 чистою мовою Verum. Набори тестів відповідності в core-tests/security/ecc/* залишаються неверифікованими в інвентарі; X25519 відтворює тестові вектори RFC 7748 під інтерпретатором, а BLS12-381 виконується нативно на Рівні 1 AOT."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Реалізації Ed25519, NIST P-256, X25519, ECVRF та BLS12-381 чистою мовою Verum. Усі п’ять наборів у core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} проходять під інтерпретатором, а BLS12-381 виконується нативно на Рівні 1 AOT."
 locale: "uk"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/uk/docs/stdlib/security/ecc"
 ---
 

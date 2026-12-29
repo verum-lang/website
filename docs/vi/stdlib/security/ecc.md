@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "ecc — mật mã đường cong elliptic"
 description: "Chữ ký Ed25519, trao đổi khóa X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381) và chữ ký ngưỡng thân thiện với ghép cặp BLS12-381."
-status: unverified
-status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho Ed25519, NIST P-256, X25519, ECVRF và BLS12-381. Các bộ kiểm thử tuân thủ dưới core-tests/security/ecc/* vẫn chưa được xác minh trong bảng kiểm kê; X25519 tái tạo lại các vector RFC 7748 dưới trình thông dịch và BLS12-381 thực thi nguyên bản trong AOT Tầng 1."
+status: partial
+status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho Ed25519, NIST P-256, X25519, ECVRF và BLS12-381. Cả năm bộ kiểm thử dưới core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} đều đạt dưới trình thông dịch, và BLS12-381 thực thi nguyên bản trong AOT Tầng 1."
 locale: "vi"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/vi/docs/stdlib/security/ecc"
 ---
 

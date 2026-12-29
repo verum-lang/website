@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — 런타임 분류 태그"
 description: "레이블 값, 명시적 흐름 비교 및 Labeled 래퍼 API."
-status: regression-only
-status_detail: "Ring 5 (도메인). core-tests/security/labels는 Label 배리언트, Labeled 생성, flows_to 순서 및 join에 대한 인터프리터 회귀 테스트를 포함합니다."
+status: partial
+status_detail: "Ring 5 (도메인). core-tests/security/labels는 Label 배리언트, Labeled 생성, flows_to 순서 및 join을 다루며 인터프리터에서 통과합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/ko/docs/stdlib/security/labels"
 ---
 

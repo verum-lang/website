@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — danh tính tác vụ (SPIFFE / SPIRE)"
 description: "Danh tính tác vụ SPIFFE — X.509-SVID, JWT-SVID, bó tin cậy và máy khách API tác vụ SPIRE."
-status: unverified
-status_detail: "spiffe.id và spiffe.svid nằm ở Vành 5 (domain); spiffe.workload_api nằm ở Vành 5.5 (integration-client). core-tests/security/spiffe/id vẫn ở trạng thái chưa xác minh trong danh mục tuân thủ, và các lời gọi Workload API đòi hỏi một socket tác nhân SPIRE đang hoạt động."
+status: partial
+status_detail: "spiffe.id và spiffe.svid nằm ở Vành 5 (domain) và đạt dưới trình thông dịch (core-tests/security/spiffe/{id, svid}); spiffe.workload_api nằm ở Vành 5.5 (integration-client) và đòi hỏi một socket tác nhân SPIRE đang hoạt động."
 locale: "vi"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/vi/docs/stdlib/security/spiffe"
 ---
 
@@ -21,8 +21,9 @@ trực tiếp bằng Verum thuần dưới dạng gRPC trên HTTP/2 qua Unix-dom
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` và
 `core.security.x509`).
 
-Các kiểu phân tích cú pháp và xác thực SPIFFE ID được kiểm thử trong
-`core-tests/security/spiffe/id`. Các lời gọi Workload API đầu-cuối đòi hỏi một
+Các kiểu phân tích cú pháp, xác thực SPIFFE ID và SVID/bó tin cậy được kiểm thử
+trong `core-tests/security/spiffe/id` và `core-tests/security/spiffe/svid`
+(đạt dưới trình thông dịch). Các lời gọi Workload API đầu-cuối đòi hỏi một
 socket tác nhân SPIRE đang chạy và môi trường thực thi bất đồng bộ, và hiện chưa
 được xác minh thông qua bộ kiểm thử tuân thủ thư viện chuẩn.
 

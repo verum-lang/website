@@ -2,8 +2,8 @@
 sidebar_position: 13
 title: regions — Tofte-Talpin region calculus
 description: Algebraic data types and escape-check functions for modelling Tofte-Talpin regions, lifetime environments, and region sets.
-status: unverified
-status_detail: "Ring 5 (domain). core-tests/security/regions remains unverified in the conformance inventory; runtime generational arenas live in core.mem.arena."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/regions passes under the interpreter; runtime generational arenas live in core.mem.arena, and native AOT parity is tracked separately."
 ---
 
 # `core.security.regions` — region calculus

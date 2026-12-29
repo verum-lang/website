@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Розклад ключів TLS 1.3 (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret і типізований ланцюг EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret."
-status: unverified
-status_detail: "Примітиви розкладу ключів та етапні типи секретів реалізовані в core.net.tls13.keyschedule; спеціалізоване покриття в core-tests ще не зафіксоване в INVENTORY.md."
+status: partial
+status_detail: "Набір core-tests/net/tls13/keyschedule проходить під інтерпретатором, охоплюючи кодування HKDF-Expand-Label, Derive-Secret, виведення ланцюга EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key та ротацію KeyUpdate для SHA-256 і SHA-384; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "e0584f66ddc3df48"
+canonicalSha256: "0174547dba58af43"
 slug: "/uk/docs/stdlib/net/tls/keyschedule"
 ---
 

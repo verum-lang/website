@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — типизированные сценарии оболочки"
 description: "Фреймворк Verum для типизированных сценариев оболочки — литералы sh#\"...\" ShellCommand, Executor с повторами, таймаутами и отменой, композиция Pipeline и Transducer, DSL GitCmd/DockerCmd/KubectlCmd, файловые дескрипторы и блокировки под управлением CBGR, чистые встроенные команды, текстовые утилиты, запросы ввода, индикаторы прогресса, сигналы и вспомогательные функции для скриптов."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят для core.shell.escape (complete) и 11 частичных наборов в core-tests/shell (command, context, permissions, result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker и dsl.kubectl). Executor, jobs, stream и остальные подмодули среды выполнения и интерактивного ввода остаются непроверенными; диспетчеризация внедрения зависимостей с областным ShellContext подключена в core.shell.exec, ShellCommand и Executor."
+status_detail: "Тесты соответствия в интерпретаторе проходят для core.shell.escape (complete) и 15 частичных наборов в core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, dsl.git, dsl.docker и dsl.kubectl). Executor, jobs, stream и остальные подмодули среды выполнения и интерактивного ввода остаются непроверенными; диспетчеризация внедрения зависимостей с областным ShellContext подключена в core.shell.exec, ShellCommand и Executor."
 slug: "/ru/docs/stdlib/shell"
 locale: "ru"
 canonicalId: "stdlib/shell"
-canonicalSha256: "252976ac78274c5b"
+canonicalSha256: "be460feceae620b4"
 ---
 
 # `core.shell` — типизированные сценарии оболочки {#core-shell-typed-shell-scripting}
@@ -671,7 +671,11 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `exec`, `glob`, `interactive`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | Отдельный каталог набора тестов пока отсутствует |
+| `core.shell.glob` | **partial** | [core-tests/shell/glob](https://github.com/verum-lang/verum/tree/main/core-tests/shell/glob) |
+| `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
+| `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
+| `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `exec`, `interactive`, `signal`, `transducer`, `watch` | **unverified** | Отдельный каталог набора тестов пока отсутствует |
 
 ## См. также {#see-also}
 

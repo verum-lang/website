@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: 블록 암호(AES) 및 스트림 암호(ChaCha20) 프리미티브입니다. AEAD 구성 요소가 내부적으로 사용하며, 직접 사용하는 경우는 드뭅니다.
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). 순수 Verum AES-128/256 및 ChaCha20 구현입니다. 적합성 스위트는 인벤토리에서 unverified 상태이며, 단일 블록 AES FIPS 197 벡터는 인터프리터와 AOT에서 통과하고 ChaCha20은 인터프리터에서 통과합니다."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). 순수 Verum AES-128/256 및 ChaCha20 구현입니다. core-tests/security/cipher/{aes, chacha20}가 인터프리터에서 통과하며, 단일 블록 AES FIPS 197 벡터는 인터프리터와 AOT 모두에서 통과합니다."
 locale: "ko"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/ko/docs/stdlib/security/cipher"
 ---
 

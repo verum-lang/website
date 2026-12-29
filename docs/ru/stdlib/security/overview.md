@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — обзор"
 description: "Примитивы безопасности Verum — криптография, PKI, верификация цепочки поставок, теги классификации времени выполнения, регионы, контроль разрешений, идентификация рабочих нагрузок и секреты."
 status: partial
-status_detail: "Охватывает Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (доменная безопасность) и Ring 5.5 (клиенты интеграции). Модуль sig/rsa имеет частичное покрытие на обоих уровнях; labels и jwt имеют статус regression-only; остальные криптографические поддеревья, PKI, цепочка поставок и клиенты в инвентаре соответствия отмечены как unverified."
+status_detail: "Охватывает Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (доменная безопасность) и Ring 5.5 (клиенты интеграции). Наборы тестов соответствия в интерпретаторе проходят для aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, примитивов аутентификации (jwt, cose, otp, password_hash, token, hpke, merkle), подмодулей x509, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa и encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test и zk.stark.verifier остаются непроверенными, а паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "eedd45fed45191d6"
+canonicalSha256: "4fd6181a52130d39"
 slug: "/ru/docs/stdlib/security/overview"
 ---
 
@@ -249,8 +249,8 @@ fn main() {
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Частично | Проверка (`core/security/sig/rsa.vr`) имеет частичное покрытие на обоих уровнях; шифрование OAEP находится в `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Чистый Verum | Реализации FIPS 203, FIPS 204 и FIPS 205 на чистом Verum в `core/security/pq/`. |
 | Halo2 + KZG10 и STARK + FRI | Чистый Verum | Движки на чистом Verum в `core/security/zk/halo2/` и `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance / Transparency Log | Не проверено | Модули на чистом Verum присутствуют в `core/security/`; наборы тестов соответствия в инвентаре отмечены как `unverified`. |
-| Labels / JWT | Только регрессии | `core-tests/security/labels` и `core-tests/security/jwt` содержат регрессионное покрытие интерпретатора. |
+| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Частично | Модули на чистом Verum в `core/security/`; наборы тестов соответствия в интерпретаторе проходят для подмодулей `x509`, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` и `provenance`, тогда как `sigstore/rekor`, `webauthn/types` и `x509/validity_test` остаются непроверенными. |
+| Labels / JWT / Примитивы аутентификации | Частично | Наборы тестов соответствия в интерпретаторе проходят для `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` и `regions`; паритет нативного AOT требует отдельной валидации. |
 
 ## См. также {#see-also}
 

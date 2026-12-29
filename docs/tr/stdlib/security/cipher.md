@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: "Blok şifreleme (AES) ve akış şifreleme (ChaCha20) temel yapı taşları. AEAD yapıları tarafından dahili olarak kullanılır; doğrudan kullanımı nadirdir."
-status: unverified
-status_detail: "Halka 1.5 (bayt-ilkel). Saf Verum AES-128/256 ve ChaCha20 uygulamaları. Uyumluluk paketleri envanterde unverified olarak kalmaktadır; tek bloklu AES FIPS 197 vektörleri yorumlayıcı ve AOT üzerinde geçer ve ChaCha20 yorumlayıcı altında geçer."
+status: partial
+status_detail: "Halka 1.5 (bayt-ilkel). Saf Verum AES-128/256 ve ChaCha20 uygulamaları. core-tests/security/cipher/{aes, chacha20} yorumlayıcı altında geçer; tek bloklu AES FIPS 197 vektörleri yorumlayıcı ve AOT üzerinde geçer."
 locale: "tr"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/tr/docs/stdlib/security/cipher"
 ---
 

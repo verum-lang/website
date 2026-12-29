@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — 运行时分类标签"
 description: "标签值、显式流比较以及 Labeled 包装器 API。"
-status: regression-only
-status_detail: "Ring 5（domain）。core-tests/security/labels 携带了覆盖 Label 变体、Labeled 构造、flows_to 排序与 join 的解释器回归测试。"
+status: partial
+status_detail: "Ring 5（domain）。core-tests/security/labels 在解释器下通过，覆盖 Label 变体、Labeled 构造、flows_to 排序与 join；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/zh/docs/stdlib/security/labels"
 ---
 

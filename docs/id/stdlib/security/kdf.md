@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF, PBKDF2, dan Argon2id"
 description: "Fungsi penurunan kunci — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018), dan Argon2id memory-hard (RFC 9106)."
-status: unverified
-status_detail: "HKDF dan PBKDF2 berada di Ring 1.5 (primitif-bita); Argon2id berada di Ring 5 (domain). Ketiganya merupakan implementasi Verum murni yang rangkaiannya di bawah core-tests/security/kdf/* masih berstatus unverified dalam inventaris kesesuaian."
+status: partial
+status_detail: "HKDF dan PBKDF2 berada di Ring 1.5 (primitif-bita) dan lulus di bawah interpreter (core-tests/security/kdf/{hkdf, pbkdf2}); Argon2id berada di Ring 5 (domain) dan core-tests/security/kdf/argon2 masih berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/id/docs/stdlib/security/kdf"
 ---
 

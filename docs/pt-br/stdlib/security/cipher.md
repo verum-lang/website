@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Primitivas de cifra de bloco (AES) e cifra de fluxo (ChaCha20). Usadas internamente pelas construções AEAD; raramente usadas diretamente.
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Implementações de AES-128/256 e ChaCha20 em Verum puro. As suítes de conformidade permanecem não verificadas no inventário; vetores de bloco único do AES FIPS 197 passam no interpretador e em AOT, e ChaCha20 passa no interpretador."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Implementações de AES-128/256 e ChaCha20 em Verum puro. core-tests/security/cipher/{aes, chacha20} passam sob o interpretador; vetores de bloco único do AES FIPS 197 passam no interpretador e em AOT."
 locale: "pt-br"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/pt-br/docs/stdlib/security/cipher"
 ---
 

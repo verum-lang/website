@@ -2,8 +2,8 @@
 sidebar_position: 8
 title: pq — post-quantum (ML-KEM, ML-DSA, SPHINCS+)
 description: NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — post-quantum KEM and signatures.
-status: unverified
-status_detail: "Ring 5 (domain). Pure-Verum FIPS 203 ML-KEM, FIPS 204 ML-DSA, and FIPS 205 SLH-DSA implementations; conformance suites under core-tests/security/pq/* remain unverified in the conformance inventory."
+status: partial
+status_detail: "Ring 5 (domain). Pure-Verum FIPS 203 ML-KEM, FIPS 204 ML-DSA, and FIPS 205 SLH-DSA implementations; core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} pass under the interpreter, with native AOT parity tracked separately."
 ---
 
 # `core.security.pq` — post-quantum cryptography
@@ -563,9 +563,9 @@ SLH-DSA:
 
 - [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Conformance test directories live under `core-tests/security/pq/ml_kem`
-and `core-tests/security/pq/ml_dsa` (currently `unverified` in the
-conformance inventory).
+Conformance test directories live under `core-tests/security/pq/ml_kem`,
+`core-tests/security/pq/ml_dsa`, and `core-tests/security/pq/sphincs_plus`
+(passing under the interpreter; native AOT parity is tracked separately).
 
 ---
 

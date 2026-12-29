@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Phần mở rộng TLS 1.3 (RFC 8446 §4.2)"
 description: "Danh mục phần mở rộng TLS 1.3 đầy đủ kèm bố cục đường truyền, quy tắc vật mang, GREASE, PSK, dữ liệu sớm và tham số giao vận QUIC."
-status: unverified
-status_detail: "Các bộ giải mã/mã hóa phần mở rộng và hàm trợ giúp GREASE được hiện thực trong core.net.tls13.handshake.{extension, grease, psk} và core.net.tls13.cert_compress; các bộ kiểm thử codepoint named_group, sig_scheme và version ở trạng thái ổn định trong khi các bộ kiểm thử phần mở rộng vẫn chưa được xác minh."
+status: partial
+status_detail: "Các bộ kiểm thử codepoint named_group, sig_scheme và version ổn định dưới trình thông dịch, và core-tests/net/tls13/handshake/{extension, grease} cùng cert_compress đạt dưới trình thông dịch; mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "b33958831124cfc4"
+canonicalSha256: "5486923e0afcda27"
 slug: "/vi/docs/stdlib/net/tls/extensions"
 ---
 

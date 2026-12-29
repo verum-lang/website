@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: ecc — criptografía de curva elíptica
 description: Firmas Ed25519, ECDH X25519, ECDSA/ECDH NIST P-256, ECVRF (RFC 9381) y firmas de umbral amigables con emparejamientos BLS12-381.
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Implementaciones en Verum puro de Ed25519, NIST P-256, X25519, ECVRF y BLS12-381. Las suites de conformidad en core-tests/security/ecc/* siguen sin verificar en el inventario; X25519 reproduce los vectores de RFC 7748 bajo el intérprete y BLS12-381 se ejecuta de forma nativa en Nivel 1 AOT."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Implementaciones en Verum puro de Ed25519, NIST P-256, X25519, ECVRF y BLS12-381. Las cinco suites en core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} pasan bajo el intérprete, y BLS12-381 se ejecuta de forma nativa en Nivel 1 AOT."
 locale: "es"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/es/docs/stdlib/security/ecc"
 ---
 

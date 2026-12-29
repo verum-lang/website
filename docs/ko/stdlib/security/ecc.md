@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: ecc — 타원 곡선 암호
 description: "Ed25519 서명, X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381) 및 BLS12-381 페어링 친화 임계값 서명."
-status: unverified
-status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum Ed25519, NIST P-256, X25519, ECVRF 및 BLS12-381 구현을 제공합니다. core-tests/security/ecc/*의 적합성 스위트는 인벤토리에서 아직 미검증(unverified) 상태이며, X25519는 인터프리터에서 RFC 7748 벡터를 재현하고 BLS12-381은 Tier 1 AOT에서 네이티브로 실행됩니다."
+status: partial
+status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum Ed25519, NIST P-256, X25519, ECVRF 및 BLS12-381 구현을 제공합니다. core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381}의 다섯 개 스위트 모두 인터프리터에서 통과하며, BLS12-381은 Tier 1 AOT에서 네이티브로 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/ko/docs/stdlib/security/ecc"
 ---
 

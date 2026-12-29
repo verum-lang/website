@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF, PBKDF2 и Argon2id"
 description: "Функции выведения ключей — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018) и ресурсоёмкий по памяти Argon2id (RFC 9106)."
-status: unverified
-status_detail: "HKDF и PBKDF2 находятся на уровне Ring 1.5 (байтовые примитивы); Argon2id находится на уровне Ring 5 (доменный уровень). Все три реализации написаны на чистом Verum, а их наборы тестов в core-tests/security/kdf/* остаются непроверенными в реестре соответствия."
+status: partial
+status_detail: "HKDF и PBKDF2 находятся на уровне Ring 1.5 (байтовые примитивы) и проходят в интерпретаторе (core-tests/security/kdf/{hkdf, pbkdf2}); Argon2id находится на уровне Ring 5 (доменный уровень), а core-tests/security/kdf/argon2 остаётся непроверенным в реестре соответствия."
 locale: "ru"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/ru/docs/stdlib/security/kdf"
 ---
 

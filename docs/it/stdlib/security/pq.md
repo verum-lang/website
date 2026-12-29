@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "pq — post-quantistica (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — KEM e firme post-quantistiche."
-status: unverified
-status_detail: "Ring 5 (domain). Implementazioni in Verum puro di FIPS 203 ML-KEM, FIPS 204 ML-DSA e FIPS 205 SLH-DSA; le suite di conformità sotto core-tests/security/pq/* restano non verificate nell'inventario di conformità."
+status: partial
+status_detail: "Ring 5 (domain). Implementazioni in Verum puro di FIPS 203 ML-KEM, FIPS 204 ML-DSA e FIPS 205 SLH-DSA; core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} passano sotto l'interprete, con la parità AOT nativa tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/it/docs/stdlib/security/pq"
 ---
 
@@ -566,9 +566,9 @@ I vettori di risposta nota NIST ACVP pubblicati coprono ML-KEM, ML-DSA e SLH-DSA
 
 - [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Le directory dei test di conformità si trovano in `core-tests/security/pq/ml_kem`
-e `core-tests/security/pq/ml_dsa` (attualmente `unverified` nell'inventario di
-conformità).
+Le directory dei test di conformità si trovano in `core-tests/security/pq/ml_kem`,
+`core-tests/security/pq/ml_dsa` e `core-tests/security/pq/sphincs_plus`
+(superati sotto l'interprete; la parità AOT nativa è tracciata separatamente).
 
 ---
 

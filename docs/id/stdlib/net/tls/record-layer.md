@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Lapisan rekaman TLS 1.3 (RFC 8446 §5)"
 description: "Pembingkaian plaintext luar, padding plaintext dalam, segel/buka AEAD, monotonisitas penghitung urutan, dan perakitan ulang fragmen jabat tangan."
-status: unverified
-status_detail: "Pembingkaian rekaman, AeadState, dan HandshakeReassembler diimplementasikan di core.net.tls13.record; core-tests/net/tls13/record/content_type saat ini berstatus unverified di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/record/content_type dan rangkaian payung core-tests/net/tls13 lulus di bawah interpreter; kesetaraan AOT native untuk AeadState dan pembingkaian lapisan rekaman penuh dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "006cdc5450c270ab"
+canonicalSha256: "f2b5bbbde8ec6cf0"
 slug: "/id/docs/stdlib/net/tls/record-layer"
 ---
 

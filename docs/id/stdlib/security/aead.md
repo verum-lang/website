@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "aead — Sandi AEAD (AES-GCM, ChaCha20-Poly1305)"
 description: "Enkripsi terautentikasi dengan data terkait. AES-128/256-GCM dan ChaCha20-Poly1305. Lapisan AEAD yang digunakan oleh TLS 1.3 dan QUIC."
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Implementasi AES-GCM dan ChaCha20-Poly1305 pure-Verum. Rangkaian pengujian belum terverifikasi dalam inventaris kesesuaian; pengujian known-answer pada interpreter lulus sementara AOT native masih memiliki keterbatasan penurunan field array byte terkemas."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Implementasi AES-GCM dan ChaCha20-Poly1305 pure-Verum. core-tests/security/aead/{aes_gcm, chacha20_poly1305} lulus di bawah interpreter; AOT native berbagi keterbatasan penurunan field array byte terkemas."
 locale: "id"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "b66ac55faa9e824b"
+canonicalSha256: "b62839559b5ade59"
 slug: "/id/docs/stdlib/security/aead"
 ---
 

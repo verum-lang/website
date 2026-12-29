@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "aead — szyfry AEAD (AES-GCM, ChaCha20-Poly1305)"
 description: "Szyfrowanie uwierzytelnione z danymi stowarzyszonymi (AEAD). AES-128/256-GCM oraz ChaCha20-Poly1305. Warstwa AEAD używana przez TLS 1.3 i QUIC."
-status: unverified
-status_detail: "Ring 1.5 (prymityw bajtowy). Implementacje AES-GCM i ChaCha20-Poly1305 w czystym Verum. Zestawy testów pozostają niezweryfikowane w inwentarzu zgodności; testy ze znanymi odpowiedziami przechodzą w interpreterze, natomiast natywne AOT współdzieli ograniczenia obniżania pól spakowanych tablic bajtów."
+status: partial
+status_detail: "Ring 1.5 (prymityw bajtowy). Implementacje AES-GCM i ChaCha20-Poly1305 w czystym Verum. core-tests/security/aead/{aes_gcm, chacha20_poly1305} przechodzą w interpreterze; natywne AOT współdzieli ograniczenia obniżania pól spakowanych tablic bajtów."
 locale: "pl"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "b66ac55faa9e824b"
+canonicalSha256: "b62839559b5ade59"
 slug: "/pl/docs/stdlib/security/aead"
 ---
 

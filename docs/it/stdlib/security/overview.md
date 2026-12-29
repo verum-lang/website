@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — panoramica"
 description: "Primitive di sicurezza di Verum — crittografia, PKI, verifica della supply chain, tag di classificazione a runtime, regioni, controllo dei permessi, identità dei carichi di lavoro e segreti."
 status: partial
-status_detail: "Copre il Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), il Ring 5 (sicurezza di dominio) e il Ring 5.5 (client di integrazione). sig/rsa dispone di copertura parziale su entrambi i livelli; labels e jwt sono regression-only; i restanti sottoalberi crittografici, PKI, supply-chain e client restano non verificati nell'inventario di conformità."
+status_detail: "Copre il Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), il Ring 5 (sicurezza di dominio) e il Ring 5.5 (client di integrazione). Le suite di conformità nell'interprete passano per aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, primitive di autenticazione (jwt, cose, otp, password_hash, token, hpke, merkle), sottomoduli x509, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa ed encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test e zk.stark.verifier restano non verificati, e la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "eedd45fed45191d6"
+canonicalSha256: "4fd6181a52130d39"
 slug: "/it/docs/stdlib/security/overview"
 ---
 
@@ -247,8 +247,8 @@ primitive del Ring 1.5:
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Parziale | La verifica (`core/security/sig/rsa.vr`) dispone di copertura parziale su entrambi i livelli; la cifratura OAEP risiede in `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Puro Verum | Implementazioni FIPS 203, FIPS 204 e FIPS 205 in puro Verum sotto `core/security/pq/`. |
 | Halo2 + KZG10 & STARK + FRI | Puro Verum | Motori in puro Verum sotto `core/security/zk/halo2/` e `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance / Transparency Log | Non verificato | Moduli in puro Verum presenti sotto `core/security/`; le suite di conformità restano non verificate nell'inventario. |
-| Labels / JWT | Solo regressione | `core-tests/security/labels` e `core-tests/security/jwt` mantengono una copertura di regressione nell'interprete. |
+| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Parziale | Moduli in puro Verum sotto `core/security/`; le suite di conformità nell'interprete passano per i sottomoduli `x509`, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` e `provenance`, mentre `sigstore/rekor`, `webauthn/types` e `x509/validity_test` restano non verificati. |
+| Labels / JWT / Primitive di autenticazione | Parziale | Le suite di conformità nell'interprete passano per `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` e `regions`; la parità AOT nativa richiede una validazione separata. |
 
 ## Vedi anche {#see-also}
 

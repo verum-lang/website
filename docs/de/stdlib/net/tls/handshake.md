@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "TLS-1.3-Handshake (RFC 8446 §4)"
 description: "Typsichere Zustandsautomaten für Client- und Server-Handshake, Nachrichtenlayouts, Transkript-Faltung und Session-Ticket-Verifikation."
-status: unverified
-status_detail: "Handshake-Zustandsautomat, Nachrichten-Codec und Resumption-Module sind in core.net.tls13.handshake implementiert; Suiten unter core-tests/net/tls13/handshake sind in INVENTORY.md derzeit unverifiziert."
+status: partial
+status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} und die Dach-Suite tls13 bestehen im Interpreter; core-tests/net/tls13/handshake/client_sm bleibt unverifiziert, und die native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "c5fdfe45c39e165e"
+canonicalSha256: "775538ae306df63a"
 slug: "/de/docs/stdlib/net/tls/handshake"
 ---
 

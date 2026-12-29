@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — skrip shell bertipe"
 description: "Kerangka kerja skrip shell bertipe milik Verum — literal ShellCommand sh#\"...\", Executor dengan percobaan ulang/batas waktu/batal, komposisi Pipeline dan Transducer, DSL GitCmd/DockerCmd/KubectlCmd, FD dan kunci yang dikelola CBGR, bawaan murni, utilitas teks, prompt, progres, sinyal, dan pembantu skrip."
 status: partial
-status_detail: "Uji kesesuaian interpreter lulus untuk core.shell.escape (complete) dan 11 suite parsial dalam core-tests/shell (command, context, permissions, result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker, dan dsl.kubectl). Executor, jobs, stream, serta submodul runtime/interaktif lainnya tetap belum terverifikasi; pengiriman injeksi dependensi ShellContext bercakupan sudah tersambung ke core.shell.exec, ShellCommand, dan Executor."
+status_detail: "Uji kesesuaian interpreter lulus untuk core.shell.escape (complete) dan 15 suite parsial dalam core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, dsl.git, dsl.docker, dan dsl.kubectl). Executor, jobs, stream, serta submodul runtime/interaktif lainnya tetap belum terverifikasi; pengiriman injeksi dependensi ShellContext bercakupan sudah tersambung ke core.shell.exec, ShellCommand, dan Executor."
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "252976ac78274c5b"
+canonicalSha256: "be460feceae620b4"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -641,7 +641,11 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `exec`, `glob`, `interactive`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | Belum ada direktori suite mandiri |
+| `core.shell.glob` | **partial** | [core-tests/shell/glob](https://github.com/verum-lang/verum/tree/main/core-tests/shell/glob) |
+| `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
+| `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
+| `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `exec`, `interactive`, `signal`, `transducer`, `watch` | **unverified** | Belum ada direktori suite mandiri |
 
 ## Lihat juga {#see-also}
 

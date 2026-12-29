@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "secrets — Vault / Cloud-Secret-Stores"
 description: "Einheitliches SecretStore-Protokoll mit Backends für AWS Secrets Manager, GCP Secret Manager und HashiCorp Vault."
-status: unverified
-status_detail: "Ring 5.5 (Integration-Client); gemeinsames AwsCredentials liegt in core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol ist im Inventar noch nicht verifiziert, und Vault-/AWS-/GCP-Clients erfordern asynchronen Netzwerkzugriff auf einen Live- oder lokalen Endpunkt."
+status: partial
+status_detail: "Ring 5.5 (Integration-Client); gemeinsames AwsCredentials liegt in core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol und core-tests/security/aws_credentials bestehen im Interpreter, während Vault-/AWS-/GCP-Clients asynchronen Netzwerkzugriff auf einen Live- oder lokalen Endpunkt erfordern."
 locale: "de"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9ebe94ed37f1a204"
+canonicalSha256: "22f5e0c57d31ecd8"
 slug: "/de/docs/stdlib/security/secrets"
 ---
 

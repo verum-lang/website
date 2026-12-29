@@ -2,8 +2,8 @@
 sidebar_position: 3
 title: TLS 1.3 extensions (RFC 8446 §4.2)
 description: Complete TLS 1.3 extension catalogue with wire layout, carrier rules, GREASE, PSK, early data, and QUIC transport parameters.
-status: unverified
-status_detail: "Extension codecs and GREASE helpers are implemented in core.net.tls13.handshake.{extension, grease, psk} and core.net.tls13.cert_compress; named_group, sig_scheme, and version codepoint suites are stable while extension suites remain unverified."
+status: partial
+status_detail: "named_group, sig_scheme, and version codepoint suites are stable under the interpreter, and core-tests/net/tls13/handshake/{extension, grease} and cert_compress pass under the interpreter; native AOT parity is tracked separately."
 ---
 
 # TLS 1.3 extensions — RFC 8446 §4.2

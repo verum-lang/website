@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "ecc — cryptographie sur courbes elliptiques"
 description: "Signatures Ed25519, ECDH X25519, ECDSA/ECDH NIST P-256, ECVRF (RFC 9381) et signatures à seuil sur courbes à couplage BLS12-381."
-status: unverified
-status_detail: "Anneau 1.5 (byte-primitive). Implémentations en Verum pur de Ed25519, NIST P-256, X25519, ECVRF et BLS12-381. Les suites de conformité sous core-tests/security/ecc/* restent non vérifiées dans l'inventaire ; X25519 reproduit les vecteurs de la RFC 7748 sous l'interpréteur et BLS12-381 s'exécute nativement en Niveau 1 AOT."
+status: partial
+status_detail: "Anneau 1.5 (byte-primitive). Implémentations en Verum pur de Ed25519, NIST P-256, X25519, ECVRF et BLS12-381. Les cinq suites sous core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} réussissent sous l'interpréteur, et BLS12-381 s'exécute nativement en Niveau 1 AOT."
 locale: "fr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/fr/docs/stdlib/security/ecc"
 ---
 

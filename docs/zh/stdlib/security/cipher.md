@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: 分组密码（AES）与流密码（ChaCha20）原语。由 AEAD 构造内部使用；极少直接使用。
-status: unverified
-status_detail: "Ring 1.5（字节原语层）。纯 Verum 实现的 AES-128/256 与 ChaCha20。一致性清单中的对应套件仍处于未验证状态；单分组 AES FIPS 197 向量在解释器与 AOT 上均可通过，ChaCha20 在解释器下可通过。"
+status: partial
+status_detail: "Ring 1.5（字节原语层）。纯 Verum 实现的 AES-128/256 与 ChaCha20。core-tests/security/cipher/{aes, chacha20} 在解释器下通过；单分组 AES FIPS 197 向量在解释器与 AOT 上均可通过。"
 locale: "zh"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/zh/docs/stdlib/security/cipher"
 ---
 

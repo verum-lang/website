@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "pq — hậu lượng tử (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — đóng gói khóa (KEM) và chữ ký số hậu lượng tử."
-status: unverified
-status_detail: "Ring 5 (miền ứng dụng). Các triển khai bằng Verum thuần túy cho FIPS 203 ML-KEM, FIPS 204 ML-DSA và FIPS 205 SLH-DSA; các bộ kiểm thử tuân thủ dưới core-tests/security/pq/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
+status: partial
+status_detail: "Ring 5 (miền ứng dụng). Các triển khai bằng Verum thuần túy cho FIPS 203 ML-KEM, FIPS 204 ML-DSA và FIPS 205 SLH-DSA; core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} đạt dưới trình thông dịch, với mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/vi/docs/stdlib/security/pq"
 ---
 
@@ -565,9 +565,9 @@ SLH-DSA:
 
 - [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Các thư mục kiểm thử tuân thủ nằm dưới `core-tests/security/pq/ml_kem`
-và `core-tests/security/pq/ml_dsa` (hiện đang ở trạng thái `unverified` trong
-bảng kiểm kê tuân thủ).
+Các thư mục kiểm thử tuân thủ nằm dưới `core-tests/security/pq/ml_kem`,
+`core-tests/security/pq/ml_dsa` và `core-tests/security/pq/sphincs_plus`
+(đạt dưới trình thông dịch; mức tương đương AOT gốc được theo dõi riêng).
 
 ---
 

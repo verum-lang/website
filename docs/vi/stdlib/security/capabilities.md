@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — kiểm soát quyền và ranh giới"
 description: "Kiểm soát quyền tại runtime qua core.security.permission, các ràng buộc năng lực ở mức giá trị, giới hạn của chú thích phân loại trình biên dịch và sự tách biệt với nhãn runtime."
-status: unverified
-status_detail: "Vòng 5 (domain). core-tests/security/permission vẫn chưa được kiểm chứng trong danh mục tuân thủ; các ràng buộc năng lực mức giá trị và chú thích phân loại của trình biên dịch vận hành như các cơ chế tách biệt."
+status: partial
+status_detail: "Vòng 5 (domain). core-tests/security/permission đạt dưới trình thông dịch; các ràng buộc năng lực mức giá trị và chú thích phân loại của trình biên dịch vận hành như các cơ chế tách biệt, và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/vi/docs/stdlib/security/capabilities"
 ---
 

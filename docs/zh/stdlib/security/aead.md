@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "aead — AEAD 密码算法（AES-GCM、ChaCha20-Poly1305）"
 description: "带关联数据的认证加密（AEAD）。AES-128/256-GCM 与 ChaCha20-Poly1305。TLS 1.3 与 QUIC 所使用的 AEAD 层。"
-status: unverified
-status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 AES-GCM 与 ChaCha20-Poly1305。相关测试套件在一致性清单中仍为 unverified；解释器已知答案测试通过，而原生 AOT 仍受紧致字节数组字段降级的共同限制。"
+status: partial
+status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 AES-GCM 与 ChaCha20-Poly1305。core-tests/security/aead/{aes_gcm, chacha20_poly1305} 在解释器下通过；原生 AOT 仍受紧致字节数组字段降级的共同限制。"
 locale: "zh"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "b66ac55faa9e824b"
+canonicalSha256: "b62839559b5ade59"
 slug: "/zh/docs/stdlib/security/aead"
 ---
 

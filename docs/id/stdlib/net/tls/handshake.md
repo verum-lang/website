@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Jabat tangan TLS 1.3 (RFC 8446 §4)"
 description: "Mesin status jabat tangan klien dan server bertipe, tata letak pesan, pelipatan transkrip, dan verifikasi tiket sesi."
-status: unverified
-status_detail: "Mesin status jabat tangan, kodek pesan, dan modul pelanjutan telah diimplementasikan di core.net.tls13.handshake; suite core-tests/net/tls13/handshake saat ini belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} dan suite payung tls13 lulus di bawah interpreter; core-tests/net/tls13/handshake/client_sm masih belum terverifikasi, dan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "c5fdfe45c39e165e"
+canonicalSha256: "775538ae306df63a"
 slug: "/id/docs/stdlib/net/tls/handshake"
 ---
 

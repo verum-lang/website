@@ -2,8 +2,8 @@
 sidebar_position: 15
 title: Auth primitives
 description: JWT, COSE, TOTP/HOTP, password hashing (Argon2id and PBKDF2), token generation, HPKE, and Merkle trees
-status: unverified
-status_detail: "Ring 5 (domain). core-tests/security/jwt carries interpreter regression coverage (regression-only); cose, otp, password_hash, token, hpke, and merkle remain unverified in the conformance inventory."
+status: partial
+status_detail: "Ring 5 (domain). Interpreter conformance suites pass across core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; native AOT parity is tracked separately."
 ---
 
 # `core.security` auth primitives

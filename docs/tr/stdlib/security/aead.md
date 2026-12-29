@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "aead — AEAD şifreleyicileri (AES-GCM, ChaCha20-Poly1305)"
 description: "İlişkili verili kimlik doğrulamalı şifreleme. AES-128/256-GCM ve ChaCha20-Poly1305. TLS 1.3 ve QUIC tarafından kullanılan AEAD katmanı."
-status: unverified
-status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum AES-GCM ve ChaCha20-Poly1305 uygulamaları. Paketler uyumluluk envanterinde henüz doğrulanmamıştır; yorumlayıcı bilinen yanıt testleri geçerken yerel AOT paketlenmiş bayt dizisi alanı indirme sınırlamalarını paylaşmaktadır."
+status: partial
+status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum AES-GCM ve ChaCha20-Poly1305 uygulamaları. core-tests/security/aead/{aes_gcm, chacha20_poly1305} yorumlayıcı altında geçer; yerel AOT paketlenmiş bayt dizisi alanı indirme sınırlamalarını paylaşmaktadır."
 locale: "tr"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "b66ac55faa9e824b"
+canonicalSha256: "b62839559b5ade59"
 slug: "/tr/docs/stdlib/security/aead"
 ---
 

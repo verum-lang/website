@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Poignée de main TLS 1.3 (RFC 8446 §4)
 description: "Machines à états typés client et serveur de la poignée de main, agencements des messages, repliement de la transcription et vérification de tickets de session."
-status: unverified
-status_detail: "La machine à états de poignée de main, le codec de messages et les modules de reprise sont implémentés dans core.net.tls13.handshake ; les suites core-tests/net/tls13/handshake sont actuellement non vérifiées dans INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} et la suite chapeau tls13 réussissent sous l’interpréteur ; core-tests/net/tls13/handshake/client_sm reste non vérifié, et la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "c5fdfe45c39e165e"
+canonicalSha256: "775538ae306df63a"
 slug: "/fr/docs/stdlib/net/tls/handshake"
 ---
 

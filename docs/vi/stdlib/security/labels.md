@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — thẻ phân loại thời gian chạy"
 description: "Giá trị nhãn, phép so sánh luồng tường minh và API lớp bọc Labeled."
-status: regression-only
-status_detail: "Ring 5 (domain). core-tests/security/labels cung cấp mức bao phủ hồi quy trên trình thông dịch cho các biến thể Label, khởi tạo Labeled, thứ tự flows_to và join."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/labels đạt dưới trình thông dịch, bao phủ các biến thể Label, khởi tạo Labeled, thứ tự flows_to và join; mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/vi/docs/stdlib/security/labels"
 ---
 

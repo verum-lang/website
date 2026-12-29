@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — scripting di shell tipizzato"
 description: "Il framework di scripting di shell tipizzato di Verum — letterali ShellCommand sh#\"...\", Executor con retry/timeout/cancellazione, composizione Pipeline e Transducer, DSL GitCmd/DockerCmd/KubectlCmd, descrittori di file e lock gestiti da CBGR, funzioni integrate pure, utilità di testo, prompt, avanzamento, segnali e helper per script."
 status: partial
-status_detail: "I test di conformità dell'interprete passano per core.shell.escape (complete) e 11 suite parziali in core-tests/shell (command, context, permissions, result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker e dsl.kubectl). Executor, jobs, stream e i restanti sottomoduli runtime/interattivi restano non verificati; il dispatch DI con ambito di ShellContext è collegato in core.shell.exec, ShellCommand ed Executor."
+status_detail: "I test di conformità dell'interprete passano per core.shell.escape (complete) e 15 suite parziali in core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, dsl.git, dsl.docker e dsl.kubectl). Executor, jobs, stream e i restanti sottomoduli runtime/interattivi restano non verificati; il dispatch DI con ambito di ShellContext è collegato in core.shell.exec, ShellCommand ed Executor."
 slug: "/it/docs/stdlib/shell"
 locale: "it"
 canonicalId: "stdlib/shell"
-canonicalSha256: "252976ac78274c5b"
+canonicalSha256: "be460feceae620b4"
 ---
 
 # `core.shell` — scripting di shell tipizzato {#core-shell-typed-shell-scripting}
@@ -539,7 +539,11 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `exec`, `glob`, `interactive`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | Nessuna directory di suite autonoma al momento |
+| `core.shell.glob` | **partial** | [core-tests/shell/glob](https://github.com/verum-lang/verum/tree/main/core-tests/shell/glob) |
+| `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
+| `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
+| `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `exec`, `interactive`, `signal`, `transducer`, `watch` | **unverified** | Nessuna directory di suite autonoma al momento |
 
 ## Vedi anche {#see-also}
 

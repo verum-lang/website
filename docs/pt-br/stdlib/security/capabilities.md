@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — controle de permissões e limites"
 description: "Controle de permissões em tempo de execução via core.security.permission, restrições de capacidade em nível de valor, limites das anotações de classificação do compilador e separação em relação a rótulos em tempo de execução."
-status: unverified
-status_detail: "Anel 5 (domínio). core-tests/security/permission permanece não verificado no inventário de conformidade; restrições de capacidade em nível de valor e anotações de classificação do compilador operam como mecanismos distintos."
+status: partial
+status_detail: "Anel 5 (domínio). core-tests/security/permission passa sob o interpretador; restrições de capacidade em nível de valor e anotações de classificação do compilador operam como mecanismos distintos, e a paridade com AOT nativo é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/pt-br/docs/stdlib/security/capabilities"
 ---
 

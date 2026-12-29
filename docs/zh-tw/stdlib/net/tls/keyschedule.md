@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "TLS 1.3 金鑰排程 (RFC 8446 §7)"
 description: "HKDF-Expand-Label、Derive-Secret，以及具型別的 EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 密鑰鏈。"
-status: unverified
-status_detail: "金鑰排程原語與分段密鑰型別已實作於 core.net.tls13.keyschedule；專屬的 core-tests 覆蓋率尚未記錄於 INVENTORY.md 中。"
+status: partial
+status_detail: "core-tests/net/tls13/keyschedule 已在直譯器下通過，涵蓋跨 SHA-256 與 SHA-384 的 HKDF-Expand-Label 編碼、Derive-Secret、EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 衍生、derive_keys、finished_key 與 KeyUpdate 輪替；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "e0584f66ddc3df48"
+canonicalSha256: "0174547dba58af43"
 slug: "/zh-tw/docs/stdlib/net/tls/keyschedule"
 ---
 

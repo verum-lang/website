@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "pq — kuantum sonrası (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — kuantum sonrası KEM ve imzalar."
-status: unverified
-status_detail: "Katman 5 (alan). Saf Verum FIPS 203 ML-KEM, FIPS 204 ML-DSA ve FIPS 205 SLH-DSA gerçekleştirimleri; core-tests/security/pq/* altındaki uyumluluk paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
+status: partial
+status_detail: "Katman 5 (alan). Saf Verum FIPS 203 ML-KEM, FIPS 204 ML-DSA ve FIPS 205 SLH-DSA gerçekleştirimleri; core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} yorumlayıcı altında geçer, yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/tr/docs/stdlib/security/pq"
 ---
 
@@ -558,9 +558,9 @@ kapsar:
 
 - [NIST ACVP kuantum sonrası kriptografi](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Uyumluluk test dizinleri `core-tests/security/pq/ml_kem` ve
-`core-tests/security/pq/ml_dsa` altında yer alır (şu anda uyumluluk
-envanterinde `unverified` durumundadır).
+Uyumluluk test dizinleri `core-tests/security/pq/ml_kem`,
+`core-tests/security/pq/ml_dsa` ve `core-tests/security/pq/sphincs_plus` altında
+yer alır (yorumlayıcı altında geçer; yerel AOT eşliği ayrı olarak takip edilir).
 
 ---
 

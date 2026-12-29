@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: labels — çalışma zamanı sınıflandırma etiketleri
 description: "Etiket değerleri, açık akış karşılaştırmaları ve Labeled sarmalayıcı API'si."
-status: regression-only
-status_detail: "Ring 5 (alan). core-tests/security/labels, Label varyantları, Labeled oluşturma, flows_to sıralaması ve join üzerinde yorumlayıcı gerileme kapsamı taşır."
+status: partial
+status_detail: "Ring 5 (alan). core-tests/security/labels; Label varyantları, Labeled oluşturma, flows_to sıralaması ve join işlemlerini kapsayarak yorumlayıcı altında geçer; yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/tr/docs/stdlib/security/labels"
 ---
 

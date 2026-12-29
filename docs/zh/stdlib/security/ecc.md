@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "ecc — 椭圆曲线密码学"
 description: "Ed25519 签名、X25519 ECDH、NIST P-256 ECDSA/ECDH、ECVRF（RFC 9381）以及 BLS12-381 配对友好阈值签名。"
-status: unverified
-status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 Ed25519、NIST P-256、X25519、ECVRF 与 BLS12-381。core-tests/security/ecc/* 下的一致性套件在清单中仍为 unverified；X25519 在解释器下可复现 RFC 7748 测试向量，BLS12-381 可在 Tier 1 AOT 中原生执行。"
+status: partial
+status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 Ed25519、NIST P-256、X25519、ECVRF 与 BLS12-381。core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} 下的全部五个测试套件均在解释器下通过，且 BLS12-381 可在 Tier 1 AOT 中原生执行。"
 locale: "zh"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/zh/docs/stdlib/security/ecc"
 ---
 

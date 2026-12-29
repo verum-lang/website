@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "TLS 1.3 ハンドシェイク（RFC 8446 §4）"
 description: "型付き状態のクライアントおよびサーバーハンドシェイク状態マシン、メッセージレイアウト、トランスクリプトの畳み込み、およびセッションチケット検証。"
-status: unverified
-status_detail: "ハンドシェイク状態マシン、メッセージコーデック、および再開モジュールは core.net.tls13.handshake に実装されています。core-tests/net/tls13/handshake スイートは現在 INVENTORY.md 上では未検証です。"
+status: partial
+status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} およびアンブレラの tls13 スイートはインタープリタ環境で合格しています。core-tests/net/tls13/handshake/client_sm は未検証のままであり、ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "c5fdfe45c39e165e"
+canonicalSha256: "775538ae306df63a"
 slug: "/ja/docs/stdlib/net/tls/handshake"
 ---
 

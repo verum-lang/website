@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — 執行時期分類標籤"
 description: "標籤值、明確的資料流比較，以及 Labeled 包裝器 API。"
-status: regression-only
-status_detail: "Ring 5（領域）。core-tests/security/labels 具備針對 Label 變體、Labeled 建構、flows_to 排序與 join 的直譯器迴歸測試覆蓋。"
+status: partial
+status_detail: "Ring 5（領域）。core-tests/security/labels 已在直譯器下通過，涵蓋 Label 變體、Labeled 建構、flows_to 排序與 join；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/zh-tw/docs/stdlib/security/labels"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "區塊加密（AES）與串流加密（ChaCha20）原語。由 AEAD 建構在內部使用；極少直接使用。"
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive)。純 Verum 實作的 AES-128/256 與 ChaCha20。一致性測試套件在清單中仍為未驗證；單一區塊 AES FIPS 197 測試向量已通過直譯器與 AOT 驗證，ChaCha20 亦於直譯器下通過。"
+status: partial
+status_detail: "Ring 1.5 (byte-primitive)。純 Verum 實作的 AES-128/256 與 ChaCha20。core-tests/security/cipher/{aes, chacha20} 已在直譯器下通過；單一區塊 AES FIPS 197 測試向量已通過直譯器與 AOT 驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/zh-tw/docs/stdlib/security/cipher"
 ---
 

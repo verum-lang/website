@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF、PBKDF2 與 Argon2id"
 description: "金鑰衍生函式 — HKDF（RFC 5869）、PBKDF2-HMAC（RFC 8018），以及記憶體密集型的 Argon2id（RFC 9106）。"
-status: unverified
-status_detail: "HKDF 與 PBKDF2 位於 Ring 1.5（位元組原語層）；Argon2id 位於 Ring 5（領域層）。三者皆為純 Verum 實作，其位於 core-tests/security/kdf/* 底下的測試套件在一致性清單中仍為 unverified。"
+status: partial
+status_detail: "HKDF 與 PBKDF2 位於 Ring 1.5（位元組原語層）並已在直譯器下通過（core-tests/security/kdf/{hkdf, pbkdf2}）；Argon2id 位於 Ring 5（領域層），core-tests/security/kdf/argon2 在一致性清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/zh-tw/docs/stdlib/security/kdf"
 ---
 

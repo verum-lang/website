@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — bramkowanie uprawnień i granice"
 description: "Bramkowanie uprawnień w czasie wykonania przez core.security.permission, ograniczenia uprawnień na poziomie wartości, limity adnotacji klasyfikacji kompilatora oraz oddzielenie od etykiet czasu wykonania."
-status: unverified
-status_detail: "Pierścień 5 (domain). core-tests/security/permission pozostaje niezweryfikowany w inwentarzu zgodności; ograniczenia uprawnień na poziomie wartości oraz adnotacje klasyfikacji kompilatora działają jako odrębne mechanizmy."
+status: partial
+status_detail: "Pierścień 5 (domain). core-tests/security/permission przechodzi w interpreterze; ograniczenia uprawnień na poziomie wartości oraz adnotacje klasyfikacji kompilatora działają jako odrębne mechanizmy, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/pl/docs/stdlib/security/capabilities"
 ---
 

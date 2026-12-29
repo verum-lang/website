@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "RFC 8446、RFC 8449 與 RFC 8879 的純 Verum 實作，具備具型別交握階段、線性 HKDF 金鑰排程以及純 Verum X25519/Ed25519 原語。"
 status: partial
-status_detail: "代碼點與訊框子模組（alert、cipher_suite、named_group、sig_scheme、version）在直譯器下為 stable；交握、擴充功能、記錄與工作階段測試套件仍為 partial 或 unverified。"
+status_detail: "代碼點子模組（alert、cipher_suite、named_group、sig_scheme、version）在直譯器下為 stable；傘狀 tls13、cert_compress、error、handshake.{extension, grease, messages}、keyschedule 與 record.content_type 測試套件皆已在直譯器下通過（partial），而 handshake.client_sm 仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "cb0ef748c2488b54"
+canonicalSha256: "297677c016541cba"
 slug: "/zh-tw/docs/stdlib/net/tls"
 ---
 
@@ -197,10 +197,12 @@ zero_salt                        PSK (or zero)
 | `core.net.tls13.named_group` | **stable** | [core-tests/net/tls13/named_group](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/named_group) |
 | `core.net.tls13.sig_scheme` | **stable** | [core-tests/net/tls13/sig_scheme](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/sig_scheme) |
 | `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
-| `core.net.tls13.cert_compress` | **unverified** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
-| `core.net.tls13.error` | **unverified** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
-| `core.net.tls13.handshake.{client_sm, extension, grease, messages}` | **unverified** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
-| `core.net.tls13.record.content_type` | **unverified** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
+| `core.net.tls13.cert_compress` | **partial** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
+| `core.net.tls13.error` | **partial** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
+| `core.net.tls13.handshake.{extension, grease, messages}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.handshake.client_sm` | **unverified** | [core-tests/net/tls13/handshake/client_sm](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake/client_sm) |
+| `core.net.tls13.keyschedule` | **partial** | [core-tests/net/tls13/keyschedule](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/keyschedule) |
+| `core.net.tls13.record.content_type` | **partial** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
 
 ## 另請參閱 {#see-also}
 

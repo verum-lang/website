@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — tożsamość obciążeń (SPIFFE / SPIRE)"
 description: "Tożsamość obciążeń SPIFFE — X.509-SVID, JWT-SVID, pakiety zaufania oraz klient SPIRE Workload API."
-status: unverified
-status_detail: "spiffe.id i spiffe.svid znajdują się w Pierścieniu 5 (domain); spiffe.workload_api znajduje się w Pierścieniu 5.5 (integration-client). core-tests/security/spiffe/id pozostaje niezweryfikowane w inwentarzu, a wywołania Workload API wymagają działającego gniazda agenta SPIRE."
+status: partial
+status_detail: "spiffe.id i spiffe.svid znajdują się w Pierścieniu 5 (domain) i przechodzą w interpreterze (core-tests/security/spiffe/{id, svid}); spiffe.workload_api znajduje się w Pierścieniu 5.5 (integration-client) i wymaga działającego gniazda agenta SPIRE."
 locale: "pl"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/pl/docs/stdlib/security/spiffe"
 ---
 
@@ -21,8 +21,9 @@ bezpośrednio w czystym Verum jako gRPC nad HTTP/2 na gnieździe domeny Unix
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` oraz
 `core.security.x509`).
 
-Typy parsowania i walidacji identyfikatorów SPIFFE ID są sprawdzane w
-`core-tests/security/spiffe/id`. Wywołania Workload API end-to-end wymagają
+Typy parsowania i walidacji identyfikatorów SPIFFE ID oraz typy SVID/pakietów są sprawdzane w
+`core-tests/security/spiffe/id` oraz `core-tests/security/spiffe/svid`
+(przechodzą w interpreterze). Wywołania Workload API end-to-end wymagają
 działającego gniazda agenta SPIRE oraz wykonania asynchronicznego środowiska uruchomieniowego i nie zostały
 jeszcze zweryfikowane przez pakiet testów zgodności biblioteki standardowej.
 

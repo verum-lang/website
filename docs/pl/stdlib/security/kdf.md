@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF, PBKDF2 i Argon2id"
 description: "Funkcje wyprowadzania kluczy — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018) oraz twardy pamięciowo Argon2id (RFC 9106)."
-status: unverified
-status_detail: "HKDF i PBKDF2 znajdują się w Pierścieniu 1.5 (prymitywy bajtowe); Argon2id znajduje się w Pierścieniu 5 (domena). Wszystkie trzy są implementacjami w czystym Verum, których zestawy testów w core-tests/security/kdf/* pozostają niezweryfikowane w inwentarzu zgodności."
+status: partial
+status_detail: "HKDF i PBKDF2 znajdują się w Pierścieniu 1.5 (prymitywy bajtowe) i przechodzą w interpreterze (core-tests/security/kdf/{hkdf, pbkdf2}); Argon2id znajduje się w Pierścieniu 5 (domena), a core-tests/security/kdf/argon2 pozostaje niezweryfikowany w inwentarzu zgodności."
 locale: "pl"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/pl/docs/stdlib/security/kdf"
 ---
 

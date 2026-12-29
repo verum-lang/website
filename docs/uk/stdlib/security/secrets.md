@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "secrets — сховища секретів Vault / хмарні сервіси"
 description: "Уніфікований протокол SecretStore із бекендами AWS Secrets Manager, GCP Secret Manager і HashiCorp Vault."
-status: unverified
-status_detail: "Рівень 5.5 (інтеграційний клієнт); спільний AwsCredentials міститься в core.security.aws_credentials (Рівень 5). Набір core-tests/security/secrets/core_protocol залишається неперевіреним в інвентарі, а клієнти Vault/AWS/GCP потребують асинхронного мережевого доступу до живого або локального ендпоінта."
+status: partial
+status_detail: "Рівень 5.5 (інтеграційний клієнт); спільний AwsCredentials міститься в core.security.aws_credentials (Рівень 5). Набори core-tests/security/secrets/core_protocol та core-tests/security/aws_credentials проходять під інтерпретатором, тоді як клієнти Vault/AWS/GCP потребують асинхронного мережевого доступу до живого або локального ендпоінта."
 locale: "uk"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9ebe94ed37f1a204"
+canonicalSha256: "22f5e0c57d31ecd8"
 slug: "/uk/docs/stdlib/security/secrets"
 ---
 

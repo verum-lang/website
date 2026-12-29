@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — ikhtisar"
 description: "Primitif keamanan Verum — kriptografi, PKI, verifikasi rantai pasok, tag klasifikasi waktu eksekusi, wilayah, gerbang izin, identitas beban kerja, dan rahasia."
 status: partial
-status_detail: "Mencakup Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (keamanan domain), dan Ring 5.5 (klien integrasi). sig/rsa memiliki cakupan dual-tier parsial; labels dan jwt bersifat regression-only; subpohon kriptografi, PKI, rantai pasok, dan klien lainnya tetap belum terverifikasi dalam inventaris kesesuaian."
+status_detail: "Mencakup Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (keamanan domain), dan Ring 5.5 (klien integrasi). Rangkaian kesesuaian interpreter lulus pada aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, primitif autentikasi (jwt, cose, otp, password_hash, token, hpke, merkle), submodul x509, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa, dan encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test, dan zk.stark.verifier tetap belum terverifikasi, serta kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "eedd45fed45191d6"
+canonicalSha256: "4fd6181a52130d39"
 slug: "/id/docs/stdlib/security/overview"
 ---
 
@@ -248,8 +248,8 @@ langsung dari primitif Ring 1.5:
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Parsial | Verifikasi (`core/security/sig/rsa.vr`) memiliki cakupan dual-tier parsial; enkripsi OAEP berada di `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Pure-Verum | Implementasi pure-Verum FIPS 203, FIPS 204, dan FIPS 205 di bawah `core/security/pq/`. |
 | Halo2 + KZG10 & STARK + FRI | Pure-Verum | Mesin pure-Verum di bawah `core/security/zk/halo2/` dan `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance / Log Transparansi | Belum terverifikasi | Modul pure-Verum hadir di bawah `core/security/`; suite kesesuaian masih belum terverifikasi dalam inventaris. |
-| Labels / JWT | Regression-only | `core-tests/security/labels` dan `core-tests/security/jwt` membawa cakupan regresi interpreter. |
+| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Parsial | Modul pure-Verum di bawah `core/security/`; rangkaian kesesuaian interpreter lulus untuk submodul `x509`, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc`, dan `provenance`, sementara `sigstore/rekor`, `webauthn/types`, dan `x509/validity_test` tetap belum terverifikasi. |
+| Labels / JWT / Primitif autentikasi | Parsial | Rangkaian kesesuaian interpreter lulus untuk `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission`, dan `regions`; kesetaraan AOT native memerlukan validasi terpisah. |
 
 ## Lihat juga {#see-also}
 

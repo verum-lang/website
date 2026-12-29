@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — Laufzeit-Klassifikations-Tags"
 description: "Label-Werte, explizite Flussvergleiche und die Labeled-Wrapper-API."
-status: regression-only
-status_detail: "Ring 5 (domain). core-tests/security/labels bietet Interpreter-Regressionsabdeckung für Label-Varianten, Labeled-Konstruktion, flows_to-Ordnung und join."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/labels besteht im Interpreter und deckt Label-Varianten, Labeled-Konstruktion, flows_to-Ordnung und join ab; die native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/de/docs/stdlib/security/labels"
 ---
 

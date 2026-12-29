@@ -2,8 +2,8 @@
 sidebar_position: 7
 title: ecc — elliptic-curve cryptography
 description: Ed25519 signatures, X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381), and BLS12-381 pairing-friendly threshold signatures.
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Pure-Verum Ed25519, NIST P-256, X25519, ECVRF, and BLS12-381 implementations. Conformance suites under core-tests/security/ecc/* remain unverified in the inventory; X25519 reproduces RFC 7748 vectors under the interpreter and BLS12-381 executes natively in Tier 1 AOT."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Pure-Verum Ed25519, NIST P-256, X25519, ECVRF, and BLS12-381 implementations. All five suites under core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} pass under the interpreter, and BLS12-381 executes natively in Tier 1 AOT."
 ---
 
 # `core.security.ecc` — elliptic-curve cryptography

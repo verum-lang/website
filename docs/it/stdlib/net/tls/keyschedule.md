@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: Key schedule TLS 1.3 (RFC 8446 §7)
 description: HKDF-Expand-Label, Derive-Secret e la catena tipizzata EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret.
-status: unverified
-status_detail: "Le primitive del key schedule e i tipi di segreti a fasi sono implementati in core.net.tls13.keyschedule; una copertura dedicata in core-tests non è ancora stata registrata in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/keyschedule passa sotto l'interprete coprendo la codifica HKDF-Expand-Label, Derive-Secret, la derivazione EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key e la rotazione KeyUpdate su SHA-256 e SHA-384; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "e0584f66ddc3df48"
+canonicalSha256: "0174547dba58af43"
 slug: "/it/docs/stdlib/net/tls/keyschedule"
 ---
 

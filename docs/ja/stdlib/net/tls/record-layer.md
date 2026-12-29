@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "TLS 1.3 レコード層 (RFC 8446 §5)"
 description: "外側平文フレーミング、内側平文パディング、AEAD のシール／オープン、シーケンスカウンタの単調性、およびハンドシェイクフラグメント再構築。"
-status: unverified
-status_detail: "レコードフレーミング、AeadState、および HandshakeReassembler は core.net.tls13.record に実装されています。core-tests/net/tls13/record/content_type は現在 INVENTORY.md で未検証となっています。"
+status: partial
+status_detail: "core-tests/net/tls13/record/content_type およびアンブレラの core-tests/net/tls13 スイートはインタープリタ環境で合格しています。AeadState および完全なレコード層フレーミングのネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "006cdc5450c270ab"
+canonicalSha256: "f2b5bbbde8ec6cf0"
 slug: "/ja/docs/stdlib/net/tls/record-layer"
 ---
 

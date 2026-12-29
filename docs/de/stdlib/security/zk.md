@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "zk — Halo2 + STARK Zero-Knowledge"
 description: "Halo2 + KZG10 (Plonk-artig über BLS12-381) und STARK + FRI (PQ-sicher, transparentes Setup). Zwei komplementäre Zero-Knowledge-Beweissysteme mit gemeinsamem Circuit-DSL-Design."
-status: unverified
-status_detail: "Ring 5 (domain). Halo2 + KZG10- und STARK + FRI-Engines in reinem Verum; Konformitätssuiten unter core-tests/security/zk/* sind im Konformitätsinventar weiterhin unverifiziert."
+status: partial
+status_detail: "Ring 5 (domain). Halo2 + KZG10- und STARK + FRI-Engines in reinem Verum; core-tests/security/zk/halo2/{circuit, prover, srs} und core-tests/security/zk/stark/air bestehen im Interpreter, während core-tests/security/zk/stark/verifier unverifiziert bleibt und die native AOT-Parität separat nachverfolgt wird."
 locale: "de"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "08b8d3055326212d"
+canonicalSha256: "1eace98c49b8a2cb"
 slug: "/de/docs/stdlib/security/zk"
 ---
 

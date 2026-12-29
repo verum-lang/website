@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Camada de registro TLS 1.3 (RFC 8446 §5)"
 description: "Enquadramento de texto simples externo, preenchimento de texto simples interno, selagem/abertura AEAD, monotonicidade do contador de sequência e remontagem de fragmentos de handshake."
-status: unverified
-status_detail: "O enquadramento de registros, AeadState e HandshakeReassembler estão implementados em core.net.tls13.record; core-tests/net/tls13/record/content_type está atualmente não verificado em INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/record/content_type e a suíte guarda-chuva core-tests/net/tls13 passam sob o interpretador; a paridade com AOT nativo para AeadState e o enquadramento completo da camada de registros é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "006cdc5450c270ab"
+canonicalSha256: "f2b5bbbde8ec6cf0"
 slug: "/pt-br/docs/stdlib/net/tls/record-layer"
 ---
 

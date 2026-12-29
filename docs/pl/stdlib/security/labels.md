@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: labels — znaczniki klasyfikacji czasu wykonania
 description: "Wartości etykiet, jawne porównania przepływu oraz API opakowania Labeled."
-status: regression-only
-status_detail: "Ring 5 (domena). Zestaw core-tests/security/labels posiada pokrycie regresyjne interpretera obejmujące warianty Label, konstrukcję Labeled, porządek flows_to oraz join."
+status: partial
+status_detail: "Ring 5 (domena). Zestaw core-tests/security/labels przechodzi w interpreterze, obejmując warianty Label, konstrukcję Labeled, porządek flows_to oraz join; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/pl/docs/stdlib/security/labels"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: pq — pasca-kuantum (ML-KEM, ML-DSA, SPHINCS+)
 description: NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — KEM dan tanda tangan pasca-kuantum.
-status: unverified
-status_detail: "Ring 5 (domain). Implementasi Verum murni FIPS 203 ML-KEM, FIPS 204 ML-DSA, dan FIPS 205 SLH-DSA; rangkaian kesesuaian di bawah core-tests/security/pq/* masih berstatus unverified dalam inventaris kesesuaian."
+status: partial
+status_detail: "Ring 5 (domain). Implementasi Verum murni FIPS 203 ML-KEM, FIPS 204 ML-DSA, dan FIPS 205 SLH-DSA; core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} lulus di bawah interpreter, dengan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/id/docs/stdlib/security/pq"
 ---
 
@@ -567,9 +567,9 @@ dan SLH-DSA:
 
 - [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Direktori uji kesesuaian berada di bawah `core-tests/security/pq/ml_kem`
-dan `core-tests/security/pq/ml_dsa` (saat ini berstatus `unverified` dalam
-inventaris kesesuaian).
+Direktori uji kesesuaian berada di bawah `core-tests/security/pq/ml_kem`,
+`core-tests/security/pq/ml_dsa`, dan `core-tests/security/pq/sphincs_plus`
+(lulus di bawah interpreter; kesetaraan AOT native dilacak secara terpisah).
 
 ---
 

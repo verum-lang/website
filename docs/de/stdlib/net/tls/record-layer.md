@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "TLS 1.3 Record Layer (RFC 8446 §5)"
 description: "Äußeres Klartext-Framing, inneres Klartext-Padding, AEAD-Versiegelung und -Entsiegelung, Monotonie des Sequenzzählers sowie Reassemblierung von Handshake-Fragmenten."
-status: unverified
-status_detail: "Record-Framing, AeadState und HandshakeReassembler sind in core.net.tls13.record implementiert; core-tests/net/tls13/record/content_type ist in INVENTORY.md derzeit unverifiziert."
+status: partial
+status_detail: "core-tests/net/tls13/record/content_type und die Dach-Suite core-tests/net/tls13 bestehen im Interpreter; die native AOT-Parität für AeadState und vollständiges Record-Layer-Framing wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "006cdc5450c270ab"
+canonicalSha256: "f2b5bbbde8ec6cf0"
 slug: "/de/docs/stdlib/net/tls/record-layer"
 ---
 

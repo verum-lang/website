@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — идентификация рабочих нагрузок (SPIFFE / SPIRE)"
 description: "Идентификация рабочих нагрузок SPIFFE — X.509-SVID, JWT-SVID, наборы доверия и клиент SPIRE Workload API."
-status: unverified
-status_detail: "spiffe.id и spiffe.svid находятся в Кольце 5 (domain); spiffe.workload_api находится в Кольце 5.5 (integration-client). Набор core-tests/security/spiffe/id остаётся неподтверждённым в инвентаре соответствия, а вызовы Workload API требуют работающего сокета агента SPIRE."
+status: partial
+status_detail: "spiffe.id и spiffe.svid находятся в Кольце 5 (domain) и проходят в интерпретаторе (core-tests/security/spiffe/{id, svid}); spiffe.workload_api находится в Кольце 5.5 (integration-client) и требует работающего сокета агента SPIRE."
 locale: "ru"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/ru/docs/stdlib/security/spiffe"
 ---
 
@@ -21,8 +21,9 @@ slug: "/ru/docs/stdlib/security/spiffe"
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` и
 `core.security.x509`).
 
-Разбор и валидация типов SPIFFE ID проверяются в
-`core-tests/security/spiffe/id`. Сквозные вызовы Workload API требуют
+Разбор и валидация SPIFFE ID, а также типы SVID и пакетов доверия проверяются в
+`core-tests/security/spiffe/id` и `core-tests/security/spiffe/svid`
+(проходят в интерпретаторе). Сквозные вызовы Workload API требуют
 работающего сокета агента SPIRE и асинхронного выполнения во время работы и ещё
 не проверялись через тестовый стенд соответствия стандартной библиотеки.
 

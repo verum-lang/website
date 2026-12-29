@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "secrets — kho lưu trữ bí mật Vault / đám mây"
 description: "Giao thức SecretStore thống nhất với các backend AWS Secrets Manager, GCP Secret Manager và HashiCorp Vault."
-status: unverified
-status_detail: "Ring 5.5 (client tích hợp); AwsCredentials dùng chung nằm trong core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol vẫn ở trạng thái chưa xác minh trong bảng kiểm kê, và các client Vault/AWS/GCP đòi hỏi truy cập mạng bất đồng bộ tới điểm cuối trực tiếp hoặc cục bộ."
+status: partial
+status_detail: "Ring 5.5 (client tích hợp); AwsCredentials dùng chung nằm trong core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol và core-tests/security/aws_credentials đạt dưới trình thông dịch, trong khi các client Vault/AWS/GCP đòi hỏi truy cập mạng bất đồng bộ tới điểm cuối trực tiếp hoặc cục bộ."
 locale: "vi"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9ebe94ed37f1a204"
+canonicalSha256: "22f5e0c57d31ecd8"
 slug: "/vi/docs/stdlib/security/secrets"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — Berechtigungsprüfung und Grenzen"
 description: "Laufzeit-Berechtigungsprüfung über core.security.permission, wertbezogene Capability-Einschränkungen, Grenzen von Compiler-Klassifizierungsannotationen und Trennung von Laufzeit-Labels."
-status: unverified
-status_detail: "Ring 5 (domain). core-tests/security/permission bleibt im Konformitätsinventar unverifiziert; wertbezogene Capability-Einschränkungen und Compiler-Klassifizierungsannotationen arbeiten als getrennte Mechanismen."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/permission besteht im Interpreter; wertbezogene Capability-Einschränkungen und Compiler-Klassifizierungsannotationen arbeiten als getrennte Mechanismen, und die native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/de/docs/stdlib/security/capabilities"
 ---
 

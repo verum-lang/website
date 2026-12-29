@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "TLS 1.3 拡張機能（RFC 8446 §4.2）"
 description: "ワイヤレイアウト、キャリア規則、GREASE、PSK、アーリーデータ、および QUIC トランスポートパラメータを網羅した完全な TLS 1.3 拡張機能カタログ。"
-status: unverified
-status_detail: "拡張コーデックおよび GREASE ヘルパーは core.net.tls13.handshake.{extension, grease, psk} および core.net.tls13.cert_compress に実装されています。named_group、sig_scheme、および version のコードポイントスイートは stable である一方、拡張スイートは unverified のままです。"
+status: partial
+status_detail: "named_group、sig_scheme、および version のコードポイントスイートはインタープリタ環境で stable であり、core-tests/net/tls13/handshake/{extension, grease} および cert_compress はインタープリタ環境で合格しています。ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "b33958831124cfc4"
+canonicalSha256: "5486923e0afcda27"
 slug: "/ja/docs/stdlib/net/tls/extensions"
 ---
 

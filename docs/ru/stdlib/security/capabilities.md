@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — контроль разрешений и границы классификации"
 description: "Контроль разрешений во время выполнения через core.security.permission, ограничения возможностей на уровне значений, границы статических аннотаций классификации компилятора и разделение с метками времени выполнения."
-status: unverified
-status_detail: "Кольцо 5 (domain). core-tests/security/permission остаётся непроверенным в инвентаре соответствия; ограничения возможностей на уровне значений и аннотации классификации компилятора работают как отдельные механизмы."
+status: partial
+status_detail: "Кольцо 5 (domain). Набор core-tests/security/permission проходит в интерпретаторе; ограничения возможностей на уровне значений и аннотации классификации компилятора работают как отдельные механизмы, а паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/ru/docs/stdlib/security/capabilities"
 ---
 

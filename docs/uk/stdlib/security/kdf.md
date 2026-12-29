@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF, PBKDF2 та Argon2id"
 description: "Функції виведення ключів — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018) та вимогливий до пам’яті Argon2id (RFC 9106)."
-status: unverified
-status_detail: "HKDF і PBKDF2 містяться на Рівні 1.5 (байтові примітиви); Argon2id — на Рівні 5 (доменний). Усі три є реалізаціями на чистому Verum, набори тестів яких у core-tests/security/kdf/* залишаються неперевіреними в інвентарі відповідності."
+status: partial
+status_detail: "HKDF і PBKDF2 містяться на Рівні 1.5 (байтові примітиви) та проходять під інтерпретатором (core-tests/security/kdf/{hkdf, pbkdf2}); Argon2id — на Рівні 5 (доменний), а core-tests/security/kdf/argon2 залишається неперевіреним в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/uk/docs/stdlib/security/kdf"
 ---
 

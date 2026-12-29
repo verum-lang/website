@@ -2,8 +2,8 @@
 sidebar_position: 6
 title: aead — AEAD ciphers (AES-GCM, ChaCha20-Poly1305)
 description: Authenticated encryption with associated data. AES-128/256-GCM and ChaCha20-Poly1305. The AEAD layer used by TLS 1.3 and QUIC.
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Pure-Verum AES-GCM and ChaCha20-Poly1305 implementations. Suites remain unverified in the conformance inventory; interpreter known-answer tests pass while native AOT shares packed byte-array field lowering limits."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Pure-Verum AES-GCM and ChaCha20-Poly1305 implementations. core-tests/security/aead/{aes_gcm, chacha20_poly1305} pass under the interpreter; native AOT shares packed byte-array field lowering limits."
 ---
 
 # `core.security.aead` — authenticated encryption

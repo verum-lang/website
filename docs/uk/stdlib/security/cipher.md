@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "Примітиви блокового шифру (AES) та потокового шифру (ChaCha20). Використовуються внутрішньо конструкціями AEAD; безпосередньо застосовуються рідко."
-status: unverified
-status_detail: "Кільце 1.5 (byte-primitive). Реалізації AES-128/256 та ChaCha20 чистою мовою Verum. Набори тестів відповідності залишаються неверифікованими в реєстрі; одноблокові вектори AES FIPS 197 проходять в інтерпретаторі та AOT, а ChaCha20 проходить в інтерпретаторі."
+status: partial
+status_detail: "Кільце 1.5 (byte-primitive). Реалізації AES-128/256 та ChaCha20 чистою мовою Verum. Набори core-tests/security/cipher/{aes, chacha20} проходять під інтерпретатором; одноблокові вектори AES FIPS 197 проходять в інтерпретаторі та AOT."
 locale: "uk"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/uk/docs/stdlib/security/cipher"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — 권한 게이팅과 분류 경계"
 description: "core.security.permission을 통한 런타임 권한 게이팅, 값 수준 역량 제한, 컴파일러 분류 애너테이션의 한계 및 런타임 레이블과의 구분입니다."
-status: unverified
-status_detail: "Ring 5 (도메인). 적합성 인벤토리에서 core-tests/security/permission은 아직 미검증(unverified) 상태이며, 값 수준 역량 제한과 컴파일러 분류 애너테이션은 서로 별개의 메커니즘으로 동작합니다."
+status: partial
+status_detail: "Ring 5 (도메인). core-tests/security/permission이 인터프리터에서 통과합니다. 값 수준 역량 제한과 컴파일러 분류 애너테이션은 서로 별개의 메커니즘으로 동작하며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/ko/docs/stdlib/security/capabilities"
 ---
 

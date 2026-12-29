@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "secrets — Vault / 云密钥存储"
 description: "统一的 SecretStore 协议，支持 AWS Secrets Manager、GCP Secret Manager 和 HashiCorp Vault 后端。"
-status: unverified
-status_detail: "Ring 5.5（集成客户端层）；共享的 AwsCredentials 位于 core.security.aws_credentials（Ring 5）。core-tests/security/secrets/core_protocol 在一致性清单中仍处于未验证（unverified）状态，且 Vault/AWS/GCP 客户端需要异步网络访问实时或本地端点。"
+status: partial
+status_detail: "Ring 5.5（集成客户端层）；共享的 AwsCredentials 位于 core.security.aws_credentials（Ring 5）。core-tests/security/secrets/core_protocol 与 core-tests/security/aws_credentials 在解释器下通过，而 Vault/AWS/GCP 客户端需要异步网络访问实时或本地端点。"
 locale: "zh"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9ebe94ed37f1a204"
+canonicalSha256: "22f5e0c57d31ecd8"
 slug: "/zh/docs/stdlib/security/secrets"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "zk — bukti tanpa pengetahuan Halo2 + STARK"
 description: "Halo2 + KZG10 (bergaya Plonk di atas BLS12-381) dan STARK + FRI (aman pascakuantum, penyiapan transparan). Dua sistem bukti tanpa pengetahuan yang saling melengkapi dengan desain circuit-DSL yang sama."
-status: unverified
-status_detail: "Ring 5 (domain). Mesin Halo2 + KZG10 dan STARK + FRI murni-Verum; rangkaian kesesuaian di bawah core-tests/security/zk/* tetap berstatus unverified dalam inventaris kesesuaian."
+status: partial
+status_detail: "Ring 5 (domain). Mesin Halo2 + KZG10 dan STARK + FRI murni-Verum; core-tests/security/zk/halo2/{circuit, prover, srs} dan core-tests/security/zk/stark/air lulus di bawah interpreter, sementara core-tests/security/zk/stark/verifier tetap belum terverifikasi dan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "08b8d3055326212d"
+canonicalSha256: "1eace98c49b8a2cb"
 slug: "/id/docs/stdlib/security/zk"
 ---
 

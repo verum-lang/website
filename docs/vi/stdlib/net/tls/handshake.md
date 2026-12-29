@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Bắt tay TLS 1.3 (RFC 8446 §4)"
 description: "Máy trạng thái bắt tay phía máy khách và máy chủ định kiểu trạng thái, bố cục thông điệp, gộp băm bản ghi tiến trình và xác minh vé phiên."
-status: unverified
-status_detail: "Máy trạng thái bắt tay, bộ mã hóa/giải mã thông điệp và các mô-đun tiếp tục phiên đã được cài đặt trong core.net.tls13.handshake; các bộ kiểm thử core-tests/net/tls13/handshake hiện chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} và bộ kiểm thử tổng thể tls13 đạt dưới trình thông dịch; core-tests/net/tls13/handshake/client_sm vẫn chưa được xác minh và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "c5fdfe45c39e165e"
+canonicalSha256: "775538ae306df63a"
 slug: "/vi/docs/stdlib/net/tls/handshake"
 ---
 

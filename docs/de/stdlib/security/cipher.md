@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "Blockchiffre- (AES) und Stromchiffre-Primitive (ChaCha20). Werden intern von den AEAD-Konstruktionen verwendet; direkter Einsatz ist selten erforderlich."
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Reine Verum-Implementierungen von AES-128/256 und ChaCha20. Konformitätssuiten sind im Inventar weiterhin unverifiziert; Einzelblock-AES-Vektoren gemäß FIPS 197 bestehen im Interpreter und unter AOT, und ChaCha20 besteht im Interpreter."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Reine Verum-Implementierungen von AES-128/256 und ChaCha20. core-tests/security/cipher/{aes, chacha20} bestehen im Interpreter; Einzelblock-AES-Vektoren gemäß FIPS 197 bestehen im Interpreter und unter AOT."
 locale: "de"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/de/docs/stdlib/security/cipher"
 ---
 

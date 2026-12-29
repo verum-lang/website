@@ -3,10 +3,10 @@ sidebar_position: 5
 locale: "ru"
 title: "Уровень записей TLS 1.3 (RFC 8446 §5)"
 description: "Внешнее кадрирование открытого текста, выравнивание внутреннего открытого текста, запечатывание и открытие AEAD, монотонность счётчика последовательности и повторная сборка фрагментов рукопожатия."
-status: unverified
-status_detail: "Кадрирование записей, AeadState и HandshakeReassembler реализованы в core.net.tls13.record; core-tests/net/tls13/record/content_type в настоящее время имеет статус unverified в INVENTORY.md."
+status: partial
+status_detail: "Набор core-tests/net/tls13/record/content_type и зонтичный набор core-tests/net/tls13 проходят в интерпретаторе; паритет нативного AOT для AeadState и полного кадрирования уровня записей отслеживается отдельно."
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "006cdc5450c270ab"
+canonicalSha256: "f2b5bbbde8ec6cf0"
 slug: "/ru/docs/stdlib/net/tls/record-layer"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — identité des charges de travail (SPIFFE / SPIRE)"
 description: "Identité des charges de travail SPIFFE — X.509-SVID, JWT-SVID, paquets de confiance et client de l’API Workload SPIRE."
-status: unverified
-status_detail: "spiffe.id et spiffe.svid résident dans l’anneau 5 (domain) ; spiffe.workload_api réside dans l’anneau 5.5 (integration-client). core-tests/security/spiffe/id reste non vérifié dans l’inventaire, et les appels à l’API Workload nécessitent un socket d’agent SPIRE actif."
+status: partial
+status_detail: "spiffe.id et spiffe.svid résident dans l’anneau 5 (domain) et réussissent sous l’interpréteur (core-tests/security/spiffe/{id, svid}) ; spiffe.workload_api réside dans l’anneau 5.5 (integration-client) et nécessite un socket d’agent SPIRE actif."
 locale: "fr"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/fr/docs/stdlib/security/spiffe"
 ---
 
@@ -21,11 +21,12 @@ directement en Verum pur sous forme de gRPC sur HTTP/2 via un socket de domaine
 Unix (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` et
 `core.security.x509`).
 
-Les types d’analyse et de validation des identifiants SPIFFE sont exercés dans
-`core-tests/security/spiffe/id`. Les appels de bout en bout à l’API Workload
-nécessitent un socket d’agent SPIRE actif ainsi que l’exécution du moteur
-asynchrone et n’ont pas encore été vérifiés via le harnais de conformité de la
-bibliothèque standard.
+Les types d’analyse et de validation des identifiants SPIFFE ainsi que les types
+SVID/paquet sont exercés dans `core-tests/security/spiffe/id` et
+`core-tests/security/spiffe/svid` (réussissant sous l’interpréteur). Les appels
+de bout en bout à l’API Workload nécessitent un socket d’agent SPIRE actif ainsi
+que l’exécution du moteur asynchrone et n’ont pas encore été vérifiés via le
+harnais de conformité de la bibliothèque standard.
 
 :::
 

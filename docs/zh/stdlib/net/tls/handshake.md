@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "TLS 1.3 握手（RFC 8446 §4）"
 description: "类型化状态的客户端与服务端握手状态机、消息布局、交互记录（transcript）折叠以及会话票据验证。"
-status: unverified
-status_detail: "握手状态机、消息编解码器与恢复模块已在 core.net.tls13.handshake 中实现；core-tests/net/tls13/handshake 套件在 INVENTORY.md 中当前为 unverified。"
+status: partial
+status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} 与伞形 tls13 测试套件在解释器下通过；core-tests/net/tls13/handshake/client_sm 仍处于未验证（unverified）状态，原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "c5fdfe45c39e165e"
+canonicalSha256: "775538ae306df63a"
 slug: "/zh/docs/stdlib/net/tls/handshake"
 ---
 

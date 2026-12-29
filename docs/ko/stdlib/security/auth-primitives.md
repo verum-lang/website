@@ -2,11 +2,11 @@
 sidebar_position: 15
 title: "인증 프리미티브 (Auth primitives)"
 description: "JWT, COSE, TOTP/HOTP, 비밀번호 해싱(Argon2id 및 PBKDF2), 토큰 생성, HPKE 및 머클 트리"
-status: unverified
-status_detail: "Ring 5 (domain). core-tests/security/jwt는 인터프리터 회귀 테스트(regression-only)로 다루어지며, cose, otp, password_hash, token, hpke 및 merkle은 적합성 인벤토리에서 미검증 상태입니다."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle} 전반에서 인터프리터 적합성 스위트가 통과합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "6dcc7fbd9262b1fe"
+canonicalSha256: "142602edf033381b"
 slug: "/ko/docs/stdlib/security/auth-primitives"
 ---
 

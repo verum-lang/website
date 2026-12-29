@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF, PBKDF2 và Argon2id"
 description: "Các hàm dẫn xuất khóa — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018) và Argon2id tốn bộ nhớ (RFC 9106)."
-status: unverified
-status_detail: "HKDF và PBKDF2 nằm ở Ring 1.5 (nguyên thủy byte); Argon2id nằm ở Ring 5 (miền ứng dụng). Cả ba đều là các triển khai bằng Verum thuần túy có bộ kiểm thử dưới core-tests/security/kdf/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
+status: partial
+status_detail: "HKDF và PBKDF2 nằm ở Ring 1.5 (nguyên thủy byte) và đạt dưới trình thông dịch (core-tests/security/kdf/{hkdf, pbkdf2}); Argon2id nằm ở Ring 5 (miền ứng dụng) và core-tests/security/kdf/argon2 vẫn chưa được xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/vi/docs/stdlib/security/kdf"
 ---
 

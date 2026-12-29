@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: labels — tags de classificação em tempo de execução
 description: "Valores de rótulo, comparações explícitas de fluxo e a API do wrapper Labeled."
-status: regression-only
-status_detail: "Anel 5 (domínio). core-tests/security/labels possui cobertura de regressão no interpretador sobre variantes de Label, construção de Labeled, ordenação flows_to e join."
+status: partial
+status_detail: "Anel 5 (domínio). core-tests/security/labels passa sob o interpretador cobrindo variantes de Label, construção de Labeled, ordenação flows_to e join; a paridade com AOT nativo é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/pt-br/docs/stdlib/security/labels"
 ---
 

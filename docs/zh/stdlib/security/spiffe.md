@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — 工作负载身份（SPIFFE / SPIRE）"
 description: "SPIFFE 工作负载身份 — X.509-SVID、JWT-SVID、信任束以及 SPIRE Workload API 客户端。"
-status: unverified
-status_detail: "spiffe.id 与 spiffe.svid 位于 Ring 5（domain）；spiffe.workload_api 位于 Ring 5.5（integration-client）。core-tests/security/spiffe/id 在清单中尚未验证，且 Workload API 调用需要运行中的 SPIRE Agent 套接字。"
+status: partial
+status_detail: "spiffe.id 与 spiffe.svid 位于 Ring 5（domain）并在解释器下通过（core-tests/security/spiffe/{id, svid}）；spiffe.workload_api 位于 Ring 5.5（integration-client），需要运行中的 SPIRE Agent 套接字。"
 locale: "zh"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/zh/docs/stdlib/security/spiffe"
 ---
 
@@ -18,7 +18,7 @@ slug: "/zh/docs/stdlib/security/spiffe"
 
 `core.security.spiffe.workload_api` 直接以纯 Verum 实现 SPIFFE Workload API，采用基于 Unix 域套接字的 HTTP/2 上的 gRPC（`core.net.unix`、`core.net.http2`、`core.protobuf.wire` 以及 `core.security.x509`）。
 
-SPIFFE ID 解析与验证类型已在 `core-tests/security/spiffe/id` 中经过测试。端到端 Workload API 调用需要运行中的 SPIRE Agent 套接字和异步运行时执行，目前尚未通过标准库一致性测试套件（conformance harness）完成验证。
+SPIFFE ID 解析、验证与 SVID/信任束类型已在 `core-tests/security/spiffe/id` 与 `core-tests/security/spiffe/svid` 中经过测试（在解释器下通过）。端到端 Workload API 调用需要运行中的 SPIRE Agent 套接字和异步运行时执行，目前尚未通过标准库一致性测试套件（conformance harness）完成验证。
 
 :::
 

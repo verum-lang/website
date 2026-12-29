@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "secrets — Vault и облачные хранилища секретов"
 description: "Единый протокол SecretStore с бэкендами AWS Secrets Manager, GCP Secret Manager и HashiCorp Vault."
-status: unverified
-status_detail: "Ring 5.5 (клиент интеграций); общий тип AwsCredentials находится в core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol остаётся непроверенным в реестре, а клиентам Vault/AWS/GCP требуется асинхронный сетевой доступ к живому или локальному эндпоинту."
+status: partial
+status_detail: "Ring 5.5 (клиент интеграций); общий тип AwsCredentials находится в core.security.aws_credentials (Ring 5). Наборы core-tests/security/secrets/core_protocol и core-tests/security/aws_credentials проходят в интерпретаторе, тогда как клиентам Vault/AWS/GCP требуется асинхронный сетевой доступ к живому или локальному эндпоинту."
 locale: "ru"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9ebe94ed37f1a204"
+canonicalSha256: "22f5e0c57d31ecd8"
 slug: "/ru/docs/stdlib/security/secrets"
 ---
 

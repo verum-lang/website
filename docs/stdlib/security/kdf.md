@@ -2,8 +2,8 @@
 sidebar_position: 4
 title: kdf — HKDF, PBKDF2, and Argon2id
 description: Key-derivation functions — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018), and memory-hard Argon2id (RFC 9106).
-status: unverified
-status_detail: "HKDF and PBKDF2 sit in Ring 1.5 (byte-primitive); Argon2id sits in Ring 5 (domain). All three are pure-Verum implementations whose suites under core-tests/security/kdf/* remain unverified in the conformance inventory."
+status: partial
+status_detail: "HKDF and PBKDF2 sit in Ring 1.5 (byte-primitive) and pass under the interpreter (core-tests/security/kdf/{hkdf, pbkdf2}); Argon2id sits in Ring 5 (domain) and core-tests/security/kdf/argon2 remains unverified in the conformance inventory."
 ---
 
 # `core.security.kdf` — key-derivation functions

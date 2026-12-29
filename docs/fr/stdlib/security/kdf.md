@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF, PBKDF2 et Argon2id"
 description: "Fonctions de dérivation de clés — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018) et Argon2id à forte exigence mémoire (RFC 9106)."
-status: unverified
-status_detail: "HKDF et PBKDF2 siègent dans l’Anneau 1.5 (primitive d’octets) ; Argon2id siège dans l’Anneau 5 (domaine). Tous trois sont des implémentations en Verum pur dont les suites sous core-tests/security/kdf/* restent non vérifiées dans l’inventaire de conformité."
+status: partial
+status_detail: "HKDF et PBKDF2 siègent dans l’Anneau 1.5 (primitive d’octets) et réussissent sous l’interpréteur (core-tests/security/kdf/{hkdf, pbkdf2}) ; Argon2id siège dans l’Anneau 5 (domaine) et core-tests/security/kdf/argon2 reste non vérifié dans l’inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/fr/docs/stdlib/security/kdf"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — identidade de carga de trabalho (SPIFFE / SPIRE)"
 description: "Identidade de carga de trabalho SPIFFE — X.509-SVID, JWT-SVID, pacotes de confiança e o cliente da API de carga de trabalho SPIRE."
-status: unverified
-status_detail: "spiffe.id e spiffe.svid ficam no Anel 5 (domain); spiffe.workload_api fica no Anel 5.5 (integration-client). core-tests/security/spiffe/id permanece não verificado no inventário, e chamadas à Workload API exigem um socket ativo do agente SPIRE."
+status: partial
+status_detail: "spiffe.id e spiffe.svid ficam no Anel 5 (domain) e passam sob o interpretador (core-tests/security/spiffe/{id, svid}); spiffe.workload_api fica no Anel 5.5 (integration-client) e exige um socket ativo do agente SPIRE."
 locale: "pt-br"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/pt-br/docs/stdlib/security/spiffe"
 ---
 
@@ -21,8 +21,9 @@ diretamente em Verum puro como gRPC sobre HTTP/2 em um socket de domínio Unix
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` e
 `core.security.x509`).
 
-Os tipos de análise sintática e validação de SPIFFE ID são exercitados em
-`core-tests/security/spiffe/id`. Chamadas de ponta a ponta da API de Carga de Trabalho exigem um
+Os tipos de análise sintática e validação de SPIFFE ID e os tipos SVID/bundle são exercitados em
+`core-tests/security/spiffe/id` e `core-tests/security/spiffe/svid`
+(passando sob o interpretador). Chamadas de ponta a ponta da API de Carga de Trabalho exigem um
 socket do agente SPIRE em execução e execução do runtime assíncrono, e ainda não
 foram verificadas por meio da infraestrutura de conformidade da biblioteca padrão.
 

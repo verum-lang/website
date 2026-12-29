@@ -3,10 +3,10 @@ sidebar_position: 5
 locale: "es"
 title: "Capa de registros TLS 1.3 (RFC 8446 §5)"
 description: "Entramado de texto plano externo, relleno de texto plano interno, sellado y apertura AEAD, monotonicidad del contador de secuencia y reensamblado de fragmentos de handshake."
-status: unverified
-status_detail: "El entramado de registros, AeadState y HandshakeReassembler están implementados en core.net.tls13.record; core-tests/net/tls13/record/content_type figura actualmente sin verificar en INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/record/content_type y la suite paraguas core-tests/net/tls13 pasan bajo el intérprete; la paridad con AOT nativo para AeadState y el entramado completo de la capa de registros se sigue por separado."
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "006cdc5450c270ab"
+canonicalSha256: "f2b5bbbde8ec6cf0"
 slug: "/es/docs/stdlib/net/tls/record-layer"
 ---
 

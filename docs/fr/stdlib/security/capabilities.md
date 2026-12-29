@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — contrôle d’autorisations et limites"
 description: "Contrôle d'autorisations à l'exécution via core.security.permission, restrictions de capacités au niveau des valeurs, limites des annotations de classification du compilateur et séparation d'avec les étiquettes à l'exécution."
-status: unverified
-status_detail: "Anneau 5 (domaine). core-tests/security/permission reste non vérifié dans l'inventaire de conformité ; les restrictions de capacités au niveau des valeurs et les annotations de classification du compilateur opèrent comme des mécanismes distincts."
+status: partial
+status_detail: "Anneau 5 (domaine). core-tests/security/permission réussit sous l'interpréteur ; les restrictions de capacités au niveau des valeurs et les annotations de classification du compilateur opèrent comme des mécanismes distincts, et la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/fr/docs/stdlib/security/capabilities"
 ---
 

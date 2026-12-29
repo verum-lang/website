@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 타입 안전 셸 스크립팅"
 description: "Verum의 타입 안전 셸 스크립팅 프레임워크 — sh#\"...\" ShellCommand 리터럴, 재시도/타임아웃/취소를 지원하는 Executor, Pipeline 및 Transducer 합성, GitCmd/DockerCmd/KubectlCmd DSL, CBGR 관리 FD 및 잠금, 순수 내장 유틸리티, 텍스트 유틸리티, 프롬프트, 진행률, 시그널 및 스크립트 도우미."
 status: partial
-status_detail: "core.shell.escape(complete) 및 core-tests/shell의 11개 부분(partial) 스위트(command, context, permissions, result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker 및 dsl.kubectl)에서 인터프리터 적합성 테스트가 통과합니다. executor, jobs, stream 및 나머지 런타임/대화형 하위 모듈은 미검증 상태로 유지되며, 스코프 지정된 ShellContext DI 디스패치가 core.shell.exec, ShellCommand 및 Executor에 연결되어 있습니다."
+status_detail: "core.shell.escape(complete) 및 core-tests/shell의 15개 부분(partial) 스위트(command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, dsl.git, dsl.docker 및 dsl.kubectl)에서 인터프리터 적합성 테스트가 통과합니다. executor, jobs, stream 및 나머지 런타임/대화형 하위 모듈은 미검증 상태로 유지되며, 스코프 지정된 ShellContext DI 디스패치가 core.shell.exec, ShellCommand 및 Executor에 연결되어 있습니다."
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "252976ac78274c5b"
+canonicalSha256: "be460feceae620b4"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -539,7 +539,11 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `exec`, `glob`, `interactive`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | 아직 독립 스위트 디렉터리가 없음 |
+| `core.shell.glob` | **partial** | [core-tests/shell/glob](https://github.com/verum-lang/verum/tree/main/core-tests/shell/glob) |
+| `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
+| `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
+| `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `exec`, `interactive`, `signal`, `transducer`, `watch` | **unverified** | 아직 독립 스위트 디렉터리가 없음 |
 
 ## 함께 보기 {#see-also}
 

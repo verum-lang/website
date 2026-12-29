@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Примитивы блочного шифра (AES) и потокового шифра (ChaCha20). Используются внутри конструкций AEAD; напрямую применяются редко.
-status: unverified
-status_detail: "Кольцо 1.5 (byte-primitive). Реализации AES-128/256 и ChaCha20 на чистом Verum. Наборы соответствия в реестре остаются в статусе unverified; одноблочные векторы AES FIPS 197 проходят в интерпретаторе и AOT, а ChaCha20 проходит в интерпретаторе."
+status: partial
+status_detail: "Кольцо 1.5 (byte-primitive). Реализации AES-128/256 и ChaCha20 на чистом Verum. Наборы core-tests/security/cipher/{aes, chacha20} проходят в интерпретаторе; одноблочные векторы AES FIPS 197 проходят в интерпретаторе и AOT."
 locale: "ru"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/ru/docs/stdlib/security/cipher"
 ---
 

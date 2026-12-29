@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "Reine Verum-Implementierung von RFC 8446, RFC 8449 und RFC 8879 mit typisierten Handshake-Phasen, linearem HKDF-Schlüsselplan sowie X25519-/Ed25519-Primitiven in reinem Verum."
 status: partial
-status_detail: "Codepunkt- und Framing-Submodule (alert, cipher_suite, named_group, sig_scheme, version) sind im Interpreter stable; Handshake-, Erweiterungs-, Record- und Session-Suiten bleiben partial oder unverified."
+status_detail: "Codepunkt-Submodule (alert, cipher_suite, named_group, sig_scheme, version) sind im Interpreter stable; die Dach-Suite tls13 sowie die Suiten cert_compress, error, handshake.{extension, grease, messages}, keyschedule und record.content_type bestehen im Interpreter (partial), während handshake.client_sm unverifiziert bleibt."
 locale: "de"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "cb0ef748c2488b54"
+canonicalSha256: "297677c016541cba"
 slug: "/de/docs/stdlib/net/tls"
 ---
 
@@ -240,10 +240,12 @@ Einmal-Ticket-Verfolgung) stehen als Sans-I/O-Komponenten zur Verfügung.
 | `core.net.tls13.named_group` | **stable** | [core-tests/net/tls13/named_group](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/named_group) |
 | `core.net.tls13.sig_scheme` | **stable** | [core-tests/net/tls13/sig_scheme](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/sig_scheme) |
 | `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
-| `core.net.tls13.cert_compress` | **unverified** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
-| `core.net.tls13.error` | **unverified** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
-| `core.net.tls13.handshake.{client_sm, extension, grease, messages}` | **unverified** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
-| `core.net.tls13.record.content_type` | **unverified** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
+| `core.net.tls13.cert_compress` | **partial** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
+| `core.net.tls13.error` | **partial** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
+| `core.net.tls13.handshake.{extension, grease, messages}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.handshake.client_sm` | **unverified** | [core-tests/net/tls13/handshake/client_sm](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake/client_sm) |
+| `core.net.tls13.keyschedule` | **partial** | [core-tests/net/tls13/keyschedule](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/keyschedule) |
+| `core.net.tls13.record.content_type` | **partial** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
 
 ## Siehe auch {#see-also}
 

@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — pembatasan izin dan batasannya"
 description: "Pembatasan izin waktu eksekusi melalui core.security.permission, pembatasan kapabilitas tingkat nilai, batas anotasi klasifikasi kompilator, dan pemisahannya dari label waktu eksekusi."
-status: unverified
-status_detail: "Cincin 5 (domain). core-tests/security/permission masih berstatus unverified dalam inventaris kesesuaian; pembatasan kapabilitas tingkat nilai dan anotasi klasifikasi kompilator beroperasi sebagai mekanisme yang terpisah."
+status: partial
+status_detail: "Cincin 5 (domain). core-tests/security/permission lulus di bawah interpreter; pembatasan kapabilitas tingkat nilai dan anotasi klasifikasi kompilator beroperasi sebagai mekanisme yang terpisah, dan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/id/docs/stdlib/security/capabilities"
 ---
 

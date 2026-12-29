@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Các nguyên thủy mã khối (AES) và mã dòng (ChaCha20). Được dùng nội bộ bởi các cấu trúc AEAD; hiếm khi dùng trực tiếp.
-status: unverified
-status_detail: "Vòng 1.5 (byte-primitive). Triển khai AES-128/256 và ChaCha20 thuần Verum. Các bộ kiểm thử tuân thủ vẫn chưa được xác minh trong danh mục; các vector FIPS 197 một khối của AES đạt trên cả trình thông dịch và AOT, và ChaCha20 đạt dưới trình thông dịch."
+status: partial
+status_detail: "Vòng 1.5 (byte-primitive). Triển khai AES-128/256 và ChaCha20 thuần Verum. core-tests/security/cipher/{aes, chacha20} đạt dưới trình thông dịch; các vector FIPS 197 một khối của AES đạt trên cả trình thông dịch và AOT."
 locale: "vi"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/vi/docs/stdlib/security/cipher"
 ---
 

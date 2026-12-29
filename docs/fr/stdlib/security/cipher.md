@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "Primitives de chiffrement par bloc (AES) et de chiffrement par flot (ChaCha20). Utilisées en interne par les constructions AEAD ; rarement utilisées directement."
-status: unverified
-status_detail: "Anneau 1.5 (byte-primitive). Implémentations d’AES-128/256 et de ChaCha20 en pur Verum. Les suites de conformité restent non vérifiées dans l’inventaire ; les vecteurs AES FIPS 197 sur bloc unique réussissent dans l’interpréteur et en AOT, et ChaCha20 réussit dans l’interpréteur."
+status: partial
+status_detail: "Anneau 1.5 (byte-primitive). Implémentations d’AES-128/256 et de ChaCha20 en pur Verum. core-tests/security/cipher/{aes, chacha20} réussissent sous l’interpréteur ; les vecteurs AES FIPS 197 sur bloc unique réussissent dans l’interpréteur et en AOT."
 locale: "fr"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/fr/docs/stdlib/security/cipher"
 ---
 

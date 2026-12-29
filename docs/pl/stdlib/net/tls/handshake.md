@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Uzgadnianie TLS 1.3 (RFC 8446 §4)
 description: "Maszyny stanów klienta i serwera o typowanych stanach, układy komunikatów, zwijanie transkryptu oraz weryfikacja biletów sesji."
-status: unverified
-status_detail: "Maszyna stanów uzgadniania, kodek komunikatów oraz moduły wznawiania sesji są zaimplementowane w core.net.tls13.handshake; zestawy core-tests/net/tls13/handshake pozostają obecnie niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} oraz zbiorczy zestaw tls13 przechodzą w interpreterze; core-tests/net/tls13/handshake/client_sm pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "c5fdfe45c39e165e"
+canonicalSha256: "775538ae306df63a"
 slug: "/pl/docs/stdlib/net/tls/handshake"
 ---
 

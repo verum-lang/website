@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "zk — preuves à divulgation nulle de connaissance Halo2 + STARK"
 description: "Halo2 + KZG10 (de style Plonk sur BLS12-381) et STARK + FRI (sécurité post-quantique, configuration transparente). Deux systèmes complémentaires de preuves à divulgation nulle de connaissance partageant une conception par DSL de circuits."
-status: unverified
-status_detail: "Anneau 5 (domain). Moteurs Halo2 + KZG10 et STARK + FRI en pur Verum ; les suites de conformité sous core-tests/security/zk/* restent non vérifiées dans l’inventaire de conformité."
+status: partial
+status_detail: "Anneau 5 (domain). Moteurs Halo2 + KZG10 et STARK + FRI en pur Verum ; core-tests/security/zk/halo2/{circuit, prover, srs} et core-tests/security/zk/stark/air réussissent sous l’interpréteur, tandis que core-tests/security/zk/stark/verifier reste non vérifié et que la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "08b8d3055326212d"
+canonicalSha256: "1eace98c49b8a2cb"
 slug: "/fr/docs/stdlib/security/zk"
 ---
 

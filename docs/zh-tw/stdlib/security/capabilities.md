@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — 權限閘控與邊界"
 description: "透過 core.security.permission 進行執行時期權限閘控、值層級權能限制、編譯器分類註解的限制，以及與執行時期分類標籤的區別。"
-status: unverified
-status_detail: "Ring 5（領域層）。core-tests/security/permission 在一致性清冊中仍為未驗證狀態；值層級權能限制與編譯器分類註解分別作為獨立機制運作。"
+status: partial
+status_detail: "Ring 5（領域層）。core-tests/security/permission 已在直譯器下通過；值層級權能限制與編譯器分類註解分別作為獨立機制運作，且原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/zh-tw/docs/stdlib/security/capabilities"
 ---
 

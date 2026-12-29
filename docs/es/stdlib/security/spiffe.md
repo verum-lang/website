@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — identidad de cargas de trabajo (SPIFFE / SPIRE)"
 description: Identidad de cargas de trabajo SPIFFE — X.509-SVID, JWT-SVID, paquetes de confianza y el cliente de la API de carga de trabajo de SPIRE.
-status: unverified
-status_detail: "spiffe.id y spiffe.svid residen en Ring 5 (domain); spiffe.workload_api reside en Ring 5.5 (integration-client). core-tests/security/spiffe/id sigue sin verificarse en el inventario, y las llamadas a la Workload API requieren un socket de agente SPIRE en ejecución."
+status: partial
+status_detail: "spiffe.id y spiffe.svid residen en Ring 5 (domain) y pasan bajo el intérprete (core-tests/security/spiffe/{id, svid}); spiffe.workload_api reside en Ring 5.5 (integration-client) y requiere un socket de agente SPIRE en ejecución."
 locale: "es"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/es/docs/stdlib/security/spiffe"
 ---
 
@@ -21,8 +21,9 @@ SPIFFE directamente en Verum puro como gRPC sobre HTTP/2 en un socket de
 dominio Unix (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` y
 `core.security.x509`).
 
-Los tipos de análisis y validación de ID de SPIFFE se ejercitan en
-`core-tests/security/spiffe/id`. Las llamadas de extremo a extremo de la
+Los tipos de análisis y validación de ID de SPIFFE, así como los tipos de SVID y paquetes, se ejercitan en
+`core-tests/security/spiffe/id` y `core-tests/security/spiffe/svid`
+(pasan bajo el intérprete). Las llamadas de extremo a extremo de la
 Workload API requieren un socket de agente SPIRE en ejecución y ejecución del
 entorno asíncrono, y aún no se han verificado mediante el arnés de
 conformidad de la biblioteca estándar.

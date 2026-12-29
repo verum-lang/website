@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF, PBKDF2 및 Argon2id"
 description: "키 유도 함수 — HKDF(RFC 5869), PBKDF2-HMAC(RFC 8018) 및 메모리 집약적 Argon2id(RFC 9106)."
-status: unverified
-status_detail: "HKDF와 PBKDF2는 Ring 1.5(바이트 프리미티브)에, Argon2id는 Ring 5(도메인)에 위치합니다. 세 함수 모두 순수 Verum 구현이며 core-tests/security/kdf/* 아래의 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
+status: partial
+status_detail: "HKDF와 PBKDF2는 Ring 1.5(바이트 프리미티브)에 위치하며 인터프리터에서 통과합니다(core-tests/security/kdf/{hkdf, pbkdf2}). Argon2id는 Ring 5(도메인)에 위치하며 core-tests/security/kdf/argon2는 적합성 인벤토리에서 아직 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/ko/docs/stdlib/security/kdf"
 ---
 

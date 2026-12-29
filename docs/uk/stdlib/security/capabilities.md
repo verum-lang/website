@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — контроль дозволів і межі"
 description: "Контроль дозволів часу виконання через core.security.permission, обмеження повноважень на рівні значень, межі анотацій класифікації компілятора та розмежування з мітками часу виконання."
-status: unverified
-status_detail: "Кільце 5 (domain). core-tests/security/permission залишається неперевіреним в інвентаризації відповідності; обмеження повноважень на рівні значень і анотації класифікації компілятора працюють як окремі механізми."
+status: partial
+status_detail: "Кільце 5 (domain). Набір core-tests/security/permission проходить під інтерпретатором; обмеження повноважень на рівні значень і анотації класифікації компілятора працюють як окремі механізми, а паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/uk/docs/stdlib/security/capabilities"
 ---
 

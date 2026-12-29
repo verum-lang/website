@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF, PBKDF2 ve Argon2id"
 description: "Anahtar türetme işlevleri — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018) ve bellek-zor (memory-hard) Argon2id (RFC 9106)."
-status: unverified
-status_detail: "HKDF ve PBKDF2 Katman 1.5'te (bayt ilkeli); Argon2id ise Katman 5'te (alan) yer alır. Üçü de saf Verum gerçekleştirimleridir ve core-tests/security/kdf/* altındaki paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
+status: partial
+status_detail: "HKDF ve PBKDF2 Katman 1.5'te (bayt ilkeli) yer alır ve yorumlayıcı altında geçer (core-tests/security/kdf/{hkdf, pbkdf2}); Argon2id Katman 5'te (alan) yer alır ve core-tests/security/kdf/argon2 uyumluluk envanterinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/tr/docs/stdlib/security/kdf"
 ---
 

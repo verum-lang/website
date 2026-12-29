@@ -2,11 +2,11 @@
 sidebar_position: 15
 title: Primitif autentikasi
 description: "JWT, COSE, TOTP/HOTP, hashing kata sandi (Argon2id dan PBKDF2), pembuatan token, HPKE, dan pohon Merkle."
-status: unverified
-status_detail: "Cincin 5 (domain). core-tests/security/jwt memiliki cakupan regresi interpreter (regression-only); cose, otp, password_hash, token, hpke, dan merkle masih belum terverifikasi dalam inventaris kesesuaian."
+status: partial
+status_detail: "Cincin 5 (domain). Rangkaian kesesuaian interpreter lulus pada core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "6dcc7fbd9262b1fe"
+canonicalSha256: "142602edf033381b"
 slug: "/id/docs/stdlib/security/auth-primitives"
 ---
 

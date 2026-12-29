@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF、PBKDF2、および Argon2id"
 description: "鍵導出関数 — HKDF (RFC 5869)、PBKDF2-HMAC (RFC 8018)、およびメモリハードな Argon2id (RFC 9106)。"
-status: unverified
-status_detail: "HKDF と PBKDF2 は Ring 1.5（byte-primitive）、Argon2id は Ring 5（domain）に属します。いずれも純粋な Verum 実装であり、core-tests/security/kdf/* 配下のスイートは適合性インベントリにおいて unverified のままです。"
+status: partial
+status_detail: "HKDF と PBKDF2 は Ring 1.5（byte-primitive）に属し、インタプリタ下で合格しています（core-tests/security/kdf/{hkdf, pbkdf2}）。Argon2id は Ring 5（domain）に属し、core-tests/security/kdf/argon2 は適合性インベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/ja/docs/stdlib/security/kdf"
 ---
 

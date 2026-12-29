@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Prymitywy szyfru blokowego (AES) i szyfru strumieniowego (ChaCha20). Używane wewnętrznie przez konstrukcje AEAD; rzadko stosowane bezpośrednio.
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Implementacje AES-128/256 oraz ChaCha20 w czystym Verum. Zestawy testów zgodności pozostają niezweryfikowane w inwentarzu; jednobłokowe wektory AES FIPS 197 przechodzą w interpreterze i AOT, a ChaCha20 przechodzi w interpreterze."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Implementacje AES-128/256 oraz ChaCha20 w czystym Verum. core-tests/security/cipher/{aes, chacha20} przechodzą w interpreterze; jednoblokowe wektory AES FIPS 197 przechodzą w interpreterze i AOT."
 locale: "pl"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/pl/docs/stdlib/security/cipher"
 ---
 

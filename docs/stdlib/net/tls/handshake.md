@@ -2,8 +2,8 @@
 sidebar_position: 2
 title: TLS 1.3 handshake (RFC 8446 §4)
 description: Typed-state client and server handshake state machines, message layouts, transcript folding, and session-ticket verification.
-status: unverified
-status_detail: "Handshake state machine, message codec, and resumption modules are implemented in core.net.tls13.handshake; core-tests/net/tls13/handshake suites are currently unverified in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} and the umbrella tls13 suite pass under the interpreter; core-tests/net/tls13/handshake/client_sm remains unverified, and native AOT parity is tracked separately."
 ---
 
 # TLS 1.3 handshake — RFC 8446 §4

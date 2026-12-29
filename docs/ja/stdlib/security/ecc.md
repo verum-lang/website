@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "ecc — 楕円曲線暗号"
 description: "Ed25519 署名、X25519 ECDH、NIST P-256 ECDSA/ECDH、ECVRF (RFC 9381)、および BLS12-381 ペアリング対応しきい値署名。"
-status: unverified
-status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の Ed25519、NIST P-256、X25519、ECVRF、および BLS12-381 実装。core-tests/security/ecc/* 配下の適合性スイートはインベントリ上では未検証のままであり、X25519 はインタプリタ下で RFC 7748 ベクトルを再現し、BLS12-381 は Tier 1 AOT でネイティブ実行されます。"
+status: partial
+status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の Ed25519、NIST P-256、X25519、ECVRF、および BLS12-381 実装。core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} 配下の全 5 スイートがインタプリタ下で合格しており、BLS12-381 は Tier 1 AOT でネイティブ実行されます。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 

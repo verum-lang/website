@@ -3,7 +3,7 @@ sidebar_position: 26
 title: "core.shell — typed shell scripting"
 description: "Verum's typed shell-scripting framework — sh#\"...\" ShellCommand literals, Executor with retry/timeout/cancel, Pipeline and Transducer composition, GitCmd/DockerCmd/KubectlCmd DSLs, CBGR-managed FDs and locks, pure built-ins, text utilities, prompts, progress, signals, and script helpers."
 status: partial
-status_detail: "Interpreter conformance tests pass for core.shell.escape (complete) and 11 partial suites in core-tests/shell (command, context, permissions, result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker, and dsl.kubectl). Executor, jobs, stream, and remaining runtime/interactive submodules stay unverified; scoped ShellContext DI dispatch is wired into core.shell.exec, ShellCommand, and Executor."
+status_detail: "Interpreter conformance tests pass for core.shell.escape (complete) and 15 partial suites in core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, dsl.git, dsl.docker, and dsl.kubectl). Executor, jobs, stream, and remaining runtime/interactive submodules stay unverified; scoped ShellContext DI dispatch is wired into core.shell.exec, ShellCommand, and Executor."
 slug: /docs/stdlib/shell
 ---
 
@@ -536,7 +536,11 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `exec`, `glob`, `interactive`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | No standalone suite directory yet |
+| `core.shell.glob` | **partial** | [core-tests/shell/glob](https://github.com/verum-lang/verum/tree/main/core-tests/shell/glob) |
+| `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
+| `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
+| `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `exec`, `interactive`, `signal`, `transducer`, `watch` | **unverified** | No standalone suite directory yet |
 
 ## See also
 

@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "pq — 后量子密码学（ML-KEM、ML-DSA、SPHINCS+）"
 description: "NIST FIPS 203（ML-KEM / Kyber）、FIPS 204（ML-DSA / Dilithium）、FIPS 205（SLH-DSA / SPHINCS+）—— 后量子 KEM 与签名。"
-status: unverified
-status_detail: "Ring 5（领域层）。纯 Verum 实现的 FIPS 203 ML-KEM、FIPS 204 ML-DSA 与 FIPS 205 SLH-DSA；core-tests/security/pq/* 下的一致性测试套件在一致性清单中仍处于未验证（unverified）状态。"
+status: partial
+status_detail: "Ring 5（领域层）。纯 Verum 实现的 FIPS 203 ML-KEM、FIPS 204 ML-DSA 与 FIPS 205 SLH-DSA；core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} 在解释器下通过，原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/zh/docs/stdlib/security/pq"
 ---
 
@@ -472,7 +472,7 @@ ML-DSA 提供消息签名者身份的*不可否认性*，但**不**提供防重�
 
 - [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-一致性测试目录位于 `core-tests/security/pq/ml_kem` 与 `core-tests/security/pq/ml_dsa`（在一致性清单中当前处于 `unverified` 状态）。
+一致性测试目录位于 `core-tests/security/pq/ml_kem`、`core-tests/security/pq/ml_dsa` 与 `core-tests/security/pq/sphincs_plus`（在解释器下通过；原生 AOT 对等性另行跟踪）。
 
 ---
 

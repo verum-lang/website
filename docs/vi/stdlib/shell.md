@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — viết script shell định kiểu"
 description: "Khung viết script shell định kiểu của Verum — chuỗi thẻ ShellCommand sh#\"...\", Executor với thử lại/hết hạn/hủy bỏ, kết hợp Pipeline và Transducer, các DSL GitCmd/DockerCmd/KubectlCmd, FD và khóa được quản lý bởi CBGR, hàm dựng sẵn thuần túy, tiện ích văn bản, lời nhắc, tiến trình, tín hiệu và hàm trợ giúp script."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core.shell.escape (complete) và 11 bộ kiểm thử một phần trong core-tests/shell (command, context, permissions, result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker và dsl.kubectl). Executor, jobs, stream và các mô-đun con runtime/tương tác còn lại vẫn chưa được kiểm chứng; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core.shell.escape (complete) và 15 bộ kiểm thử một phần trong core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, dsl.git, dsl.docker và dsl.kubectl). Executor, jobs, stream và các mô-đun con runtime/tương tác còn lại vẫn chưa được kiểm chứng; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "252976ac78274c5b"
+canonicalSha256: "be460feceae620b4"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -539,7 +539,11 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `exec`, `glob`, `interactive`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | Chưa có thư mục bộ kiểm thử độc lập |
+| `core.shell.glob` | **partial** | [core-tests/shell/glob](https://github.com/verum-lang/verum/tree/main/core-tests/shell/glob) |
+| `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
+| `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
+| `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `exec`, `interactive`, `signal`, `transducer`, `watch` | **unverified** | Chưa có thư mục bộ kiểm thử độc lập |
 
 ## Xem thêm {#see-also}
 

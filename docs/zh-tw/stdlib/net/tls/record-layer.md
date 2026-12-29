@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "TLS 1.3 記錄層（RFC 8446 §5）"
 description: "外層明文分幀、內層明文填補、AEAD 封裝／解封、序號計數器單調性，以及交握片段重組。"
-status: unverified
-status_detail: "記錄分幀、AeadState 與 HandshakeReassembler 已實作於 core.net.tls13.record；core-tests/net/tls13/record/content_type 目前在 INVENTORY.md 中仍為未驗證狀態。"
+status: partial
+status_detail: "core-tests/net/tls13/record/content_type 與傘狀 core-tests/net/tls13 測試套件皆已在直譯器下通過；AeadState 與完整記錄層訊框處理的原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "006cdc5450c270ab"
+canonicalSha256: "f2b5bbbde8ec6cf0"
 slug: "/zh-tw/docs/stdlib/net/tls/record-layer"
 ---
 

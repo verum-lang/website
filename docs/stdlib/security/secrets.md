@@ -2,8 +2,8 @@
 sidebar_position: 11
 title: secrets — Vault / cloud secret stores
 description: Unified SecretStore protocol with AWS Secrets Manager, GCP Secret Manager, and HashiCorp Vault backends.
-status: unverified
-status_detail: "Ring 5.5 (integration-client); shared AwsCredentials lives in core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol remains unverified in the inventory, and Vault/AWS/GCP clients require async network access to a live or local endpoint."
+status: partial
+status_detail: "Ring 5.5 (integration-client); shared AwsCredentials lives in core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol and core-tests/security/aws_credentials pass under the interpreter, while Vault/AWS/GCP clients require async network access to a live or local endpoint."
 ---
 
 # `core.security.secrets` — secret stores

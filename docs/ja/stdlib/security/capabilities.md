@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — パーミッションゲーティングと境界"
 description: "core.security.permission による実行時パーミッションゲーティング、値レベルのケイパビリティ制限、コンパイラの分類アノテーションの制限、および実行時ラベルとの分離。"
-status: unverified
-status_detail: "Ring 5 (domain)。core-tests/security/permission は適合性インベントリで未検証のままです。値レベルのケイパビリティ制限およびコンパイラの分類アノテーションは別個のメカニズムとして動作します。"
+status: partial
+status_detail: "Ring 5 (domain)。core-tests/security/permission はインタプリタ下で合格しています。値レベルのケイパビリティ制限およびコンパイラの分類アノテーションは別個のメカニズムとして動作し、ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/ja/docs/stdlib/security/capabilities"
 ---
 

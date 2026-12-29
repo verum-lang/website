@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — izin kapılama ve sınırlar"
 description: "core.security.permission üzerinden çalışma zamanı izin kapılaması, değer düzeyinde yetki kısıtlamaları, derleyici sınıflandırma ek açıklaması sınırları ve çalışma zamanı etiketlerinden ayrımı."
-status: unverified
-status_detail: "Halka 5 (alan). core-tests/security/permission uyumluluk envanterinde doğrulanmamış durumdadır; değer düzeyinde yetki kısıtlamaları ve derleyici sınıflandırma ek açıklamaları ayrı mekanizmalar olarak çalışır."
+status: partial
+status_detail: "Halka 5 (alan). core-tests/security/permission yorumlayıcı altında geçer; değer düzeyinde yetki kısıtlamaları ve derleyici sınıflandırma ek açıklamaları ayrı mekanizmalar olarak çalışır ve yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/tr/docs/stdlib/security/capabilities"
 ---
 

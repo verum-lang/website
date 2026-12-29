@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — controllo dei permessi e confini"
 description: "Controllo dei permessi a runtime tramite core.security.permission, restrizioni di capability a livello di valore, limiti delle annotazioni di classificazione del compilatore e separazione dalle etichette a runtime."
-status: unverified
-status_detail: "Anello 5 (domain). core-tests/security/permission resta non verificato nell'inventario di conformità; le restrizioni di capability a livello di valore e le annotazioni di classificazione del compilatore operano come meccanismi distinti."
+status: partial
+status_detail: "Anello 5 (domain). core-tests/security/permission passa sotto l'interprete; le restrizioni di capability a livello di valore e le annotazioni di classificazione del compilatore operano come meccanismi distinti, e la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/it/docs/stdlib/security/capabilities"
 ---
 

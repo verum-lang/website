@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "aead — AEAD 暗号（AES-GCM、ChaCha20-Poly1305）"
 description: "認証付き関連データ暗号（AEAD）。AES-128/256-GCM および ChaCha20-Poly1305。TLS 1.3 および QUIC で使用される AEAD レイヤです。"
-status: unverified
-status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の AES-GCM および ChaCha20-Poly1305 実装。適合性インベントリ上ではスイートは未検証のままであり、インタプリタの既知回答テストはパスする一方、ネイティブ AOT ではパック済みバイト配列フィールドのローワリング制限を共有しています。"
+status: partial
+status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の AES-GCM および ChaCha20-Poly1305 実装。core-tests/security/aead/{aes_gcm, chacha20_poly1305} はインタプリタ下で合格しています。ネイティブ AOT ではパック済みバイト配列フィールドのローワリング制限を共有しています。"
 locale: "ja"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "b66ac55faa9e824b"
+canonicalSha256: "b62839559b5ade59"
 slug: "/ja/docs/stdlib/security/aead"
 ---
 

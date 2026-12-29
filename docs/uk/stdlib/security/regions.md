@@ -2,11 +2,11 @@
 sidebar_position: 13
 title: "regions — числення регіонів Тофте–Талпіна"
 description: "Алгебраїчні типи даних і функції перевірки втечі для моделювання регіонів Тофте–Талпіна, середовищ часів життя та множин регіонів."
-status: unverified
-status_detail: "Кільце 5 (domain). core-tests/security/regions залишається неперевіреним в інвентаризації відповідності; арени з поколіннями часу виконання містяться в core.mem.arena."
+status: partial
+status_detail: "Кільце 5 (domain). Набір core-tests/security/regions проходить під інтерпретатором; арени з поколіннями часу виконання містяться в core.mem.arena, а паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "41ebbb2d6f1414c3"
+canonicalSha256: "ec15af1e8129db14"
 slug: "/uk/docs/stdlib/security/regions"
 ---
 

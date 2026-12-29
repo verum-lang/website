@@ -2,11 +2,11 @@
 sidebar_position: 13
 title: "regions — Tofte-Talpin bölge kalkülüsü"
 description: "Tofte-Talpin bölgelerini, yaşam süresi ortamlarını ve bölge kümelerini modellemek için cebirsel veri türleri ve kaçış denetimi işlevleri."
-status: unverified
-status_detail: "Halka 5 (alan). core-tests/security/regions uyumluluk envanterinde doğrulanmamış durumdadır; çalışma zamanı nesilsel arenaları core.mem.arena içinde yer alır."
+status: partial
+status_detail: "Halka 5 (alan). core-tests/security/regions yorumlayıcı altında geçer; çalışma zamanı nesilsel arenaları core.mem.arena içinde yer alır ve yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "41ebbb2d6f1414c3"
+canonicalSha256: "ec15af1e8129db14"
 slug: "/tr/docs/stdlib/security/regions"
 ---
 

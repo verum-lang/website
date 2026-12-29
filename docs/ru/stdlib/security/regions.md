@@ -2,11 +2,11 @@
 sidebar_position: 13
 title: "regions — исчисление регионов Тофте–Талпина"
 description: "Алгебраические типы данных и функции проверки ускользания для моделирования регионов Тофте–Талпина, окружений времён жизни и множеств регионов."
-status: unverified
-status_detail: "Кольцо 5 (domain). core-tests/security/regions остаётся непроверенным в инвентаре соответствия; арены с поколениями времени выполнения находятся в core.mem.arena."
+status: partial
+status_detail: "Кольцо 5 (domain). Набор core-tests/security/regions проходит в интерпретаторе; арены с поколениями времени выполнения находятся в core.mem.arena, а паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "41ebbb2d6f1414c3"
+canonicalSha256: "ec15af1e8129db14"
 slug: "/ru/docs/stdlib/security/regions"
 ---
 

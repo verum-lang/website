@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — ワークロードアイデンティティ（SPIFFE / SPIRE）"
 description: "SPIFFE ワークロードアイデンティティ — X.509-SVID、JWT-SVID、トラストバンドル、および SPIRE Workload API クライアント。"
-status: unverified
-status_detail: "spiffe.id および spiffe.svid は Ring 5（domain）に、spiffe.workload_api は Ring 5.5（integration-client）に位置します。core-tests/security/spiffe/id はインベントリ上で未検証（unverified）のままであり、Workload API 呼び出しには稼働中の SPIRE エージェントソケットが必要です。"
+status: partial
+status_detail: "spiffe.id および spiffe.svid は Ring 5（domain）に位置し、インタプリタ下で合格しています（core-tests/security/spiffe/{id, svid}）。spiffe.workload_api は Ring 5.5（integration-client）に位置し、稼働中の SPIRE エージェントソケットが必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/ja/docs/stdlib/security/spiffe"
 ---
 
@@ -18,7 +18,7 @@ slug: "/ja/docs/stdlib/security/spiffe"
 
 `core.security.spiffe.workload_api` は、Unix ドメインソケット上の HTTP/2 を介した gRPC として、SPIFFE Workload API を純粋な Verum で直接実装しています（`core.net.unix`、`core.net.http2`、`core.protobuf.wire`、および `core.security.x509`）。
 
-SPIFFE ID のパースおよび検証用の型は `core-tests/security/spiffe/id` で検証されています。エンドツーエンドの Workload API 呼び出しには実行中の SPIRE エージェントソケットと非同期ランタイムの実行が必要であり、標準ライブラリ適合性ハーネスを通じた検証はまだ行われていません。
+SPIFFE ID のパース・検証用の型および SVID／バンドル型は `core-tests/security/spiffe/id` および `core-tests/security/spiffe/svid` で検証されています（インタプリタ下で合格）。エンドツーエンドの Workload API 呼び出しには実行中の SPIRE エージェントソケットと非同期ランタイムの実行が必要であり、標準ライブラリ適合性ハーネスを通じた検証はまだ行われていません。
 
 :::
 

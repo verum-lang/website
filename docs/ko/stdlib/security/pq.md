@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "pq — 양자 내성 암호 (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — 양자 내성 KEM 및 전자서명."
-status: unverified
-status_detail: "Ring 5(도메인). 순수 Verum 기반 FIPS 203 ML-KEM, FIPS 204 ML-DSA 및 FIPS 205 SLH-DSA 구현이며, core-tests/security/pq/* 아래의 적합성 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
+status: partial
+status_detail: "Ring 5(도메인). 순수 Verum 기반 FIPS 203 ML-KEM, FIPS 204 ML-DSA 및 FIPS 205 SLH-DSA 구현입니다. core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus}가 인터프리터에서 통과하며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/ko/docs/stdlib/security/pq"
 ---
 
@@ -473,7 +473,7 @@ ML-DSA는 누가 메시지에 서명했는지에 대한 *부인 방지(non-repud
 
 - [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-적합성 테스트 디렉터리는 `core-tests/security/pq/ml_kem` 및 `core-tests/security/pq/ml_dsa` 아래에 있습니다(현재 적합성 인벤토리에서 `unverified` 상태).
+적합성 테스트 디렉터리는 `core-tests/security/pq/ml_kem`, `core-tests/security/pq/ml_dsa` 및 `core-tests/security/pq/sphincs_plus` 아래에 있습니다(인터프리터에서 통과하며, 네이티브 AOT 동등성은 별도로 추적됩니다).
 
 ---
 

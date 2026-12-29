@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: ecc — eliptik eğri kriptografisi
 description: "Ed25519 imzaları, X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381) ve BLS12-381 eşleme dostu eşik imzaları."
-status: unverified
-status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum Ed25519, NIST P-256, X25519, ECVRF ve BLS12-381 uygulamaları. core-tests/security/ecc/* altındaki uyumluluk paketleri envanterde henüz doğrulanmamıştır; X25519 yorumlayıcı altında RFC 7748 vektörlerini yeniden üretir ve BLS12-381 Katman 1 AOT'de yerel olarak yürütülür."
+status: partial
+status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum Ed25519, NIST P-256, X25519, ECVRF ve BLS12-381 uygulamaları. core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} altındaki beş paketin tamamı yorumlayıcı altında geçer ve BLS12-381 Katman 1 AOT'de yerel olarak yürütülür."
 locale: "tr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/tr/docs/stdlib/security/ecc"
 ---
 

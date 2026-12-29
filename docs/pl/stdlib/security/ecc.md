@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: ecc — kryptografia krzywych eliptycznych
 description: "Podpisy Ed25519, wymiana kluczy X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381) oraz podpisy progowe oparte na parowaniach BLS12-381."
-status: unverified
-status_detail: "Ring 1.5 (prymityw bajtowy). Implementacje Ed25519, NIST P-256, X25519, ECVRF oraz BLS12-381 w czystym Verum. Zestawy zgodności w core-tests/security/ecc/* pozostają niezweryfikowane w inwentarzu; X25519 odtwarza wektory RFC 7748 w interpreterze, a BLS12-381 wykonuje się natywnie na Poziomie 1 AOT."
+status: partial
+status_detail: "Ring 1.5 (prymityw bajtowy). Implementacje Ed25519, NIST P-256, X25519, ECVRF oraz BLS12-381 w czystym Verum. Wszystkie pięć zestawów w core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} przechodzi w interpreterze, a BLS12-381 wykonuje się natywnie na Poziomie 1 AOT."
 locale: "pl"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/pl/docs/stdlib/security/ecc"
 ---
 

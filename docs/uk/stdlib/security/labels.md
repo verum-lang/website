@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — мітки класифікації часу виконання"
 description: "Значення міток, явні порівняння потоків та API обгортки Labeled."
-status: regression-only
-status_detail: "Кільце 5 (domain). core-tests/security/labels містить регресійне покриття в інтерпретаторі для варіантів Label, конструювання Labeled, порядку flows_to та join."
+status: partial
+status_detail: "Кільце 5 (domain). Набір core-tests/security/labels проходить під інтерпретатором, охоплюючи варіанти Label, конструювання Labeled, порядок flows_to та операцію join; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/uk/docs/stdlib/security/labels"
 ---
 

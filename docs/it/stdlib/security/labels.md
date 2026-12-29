@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — tag di classificazione a runtime"
 description: "Valori di etichetta, confronti espliciti di flusso e API del wrapper Labeled."
-status: regression-only
-status_detail: "Ring 5 (domain). core-tests/security/labels mantiene la copertura di regressione dell'interprete su varianti Label, costruzione di Labeled, ordinamento flows_to e join."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/labels passa sotto l'interprete coprendo varianti Label, costruzione di Labeled, ordinamento flows_to e join; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/it/docs/stdlib/security/labels"
 ---
 

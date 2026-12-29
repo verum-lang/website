@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "ブロック暗号 (AES) とストリーム暗号 (ChaCha20) のプリミティブ。AEAD 構成で内部的に使用され、直接使用されることはほとんどありません。"
-status: unverified
-status_detail: "Ring 1.5（byte-primitive）。純粋 Verum による AES-128/256 および ChaCha20 実装。適合性スイートはインベントリ上で unverified のままですが、単一ブロック AES の FIPS 197 テストベクトルはインタプリタと AOT の双方で合格し、ChaCha20 はインタプリタで合格しています。"
+status: partial
+status_detail: "Ring 1.5（byte-primitive）。純粋 Verum による AES-128/256 および ChaCha20 実装。core-tests/security/cipher/{aes, chacha20} はインタプリタで合格しています。単一ブロック AES の FIPS 197 テストベクトルはインタプリタと AOT の双方で合格しています。"
 locale: "ja"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/ja/docs/stdlib/security/cipher"
 ---
 

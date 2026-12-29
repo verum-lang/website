@@ -2,11 +2,11 @@
 sidebar_position: 14
 title: "capabilities — 权限门控与边界"
 description: "通过 core.security.permission 进行的运行时权限门控、值级能力限制、编译器分类注解的限制以及与运行时标签的区分。"
-status: unverified
-status_detail: "Ring 5 (domain)。core-tests/security/permission 在一致性清单中仍处于未验证状态；值级能力限制与编译器分类注解作为相互独立的机制运行。"
+status: partial
+status_detail: "Ring 5 (domain)。core-tests/security/permission 在解释器下通过；值级能力限制与编译器分类注解作为相互独立的机制运行，原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "7d3fdcc37a531997"
+canonicalSha256: "e7e7ba01fe532c4d"
 slug: "/zh/docs/stdlib/security/capabilities"
 ---
 

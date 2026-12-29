@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "secrets — Vault / bulut sır depoları"
 description: "AWS Secrets Manager, GCP Secret Manager ve HashiCorp Vault arka uçlarıyla birleşik SecretStore protokolü."
-status: unverified
-status_detail: "Katman 5.5 (integration-client); paylaşılan AwsCredentials core.security.aws_credentials (Katman 5) içinde yer alır. core-tests/security/secrets/core_protocol envanterde doğrulanmamış durumdadır ve Vault/AWS/GCP istemcileri canlı veya yerel bir uç noktaya asenkron ağ erişimi gerektirir."
+status: partial
+status_detail: "Katman 5.5 (integration-client); paylaşılan AwsCredentials core.security.aws_credentials (Katman 5) içinde yer alır. core-tests/security/secrets/core_protocol ve core-tests/security/aws_credentials yorumlayıcı altında geçer; Vault/AWS/GCP istemcileri ise canlı veya yerel bir uç noktaya asenkron ağ erişimi gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9ebe94ed37f1a204"
+canonicalSha256: "22f5e0c57d31ecd8"
 slug: "/tr/docs/stdlib/security/secrets"
 ---
 

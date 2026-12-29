@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "ecc — kriptografi kurva eliptik"
 description: "Tanda tangan Ed25519, ECDH X25519, ECDSA/ECDH NIST P-256, ECVRF (RFC 9381), dan tanda tangan ambang ramah-pairing BLS12-381."
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Implementasi pure-Verum untuk Ed25519, NIST P-256, X25519, ECVRF, dan BLS12-381. Suite kesesuaian di bawah core-tests/security/ecc/* belum terverifikasi dalam inventaris; X25519 mereproduksi vektor RFC 7748 di bawah interpreter dan BLS12-381 berjalan secara natif di AOT Tingkat 1."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Implementasi pure-Verum untuk Ed25519, NIST P-256, X25519, ECVRF, dan BLS12-381. Kelima suite di bawah core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} lulus di bawah interpreter, dan BLS12-381 berjalan secara natif di AOT Tingkat 1."
 locale: "id"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/id/docs/stdlib/security/ecc"
 ---
 

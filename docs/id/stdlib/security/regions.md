@@ -2,11 +2,11 @@
 sidebar_position: 13
 title: regions — kalkulus wilayah Tofte-Talpin
 description: Tipe data aljabar dan fungsi pemeriksaan pelolosan untuk memodelkan wilayah Tofte-Talpin, lingkungan masa hidup, dan himpunan wilayah.
-status: unverified
-status_detail: "Cincin 5 (domain). core-tests/security/regions masih berstatus unverified dalam inventaris kesesuaian; arena generasional runtime berada di core.mem.arena."
+status: partial
+status_detail: "Cincin 5 (domain). core-tests/security/regions lulus di bawah interpreter; arena generasional runtime berada di core.mem.arena, dan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "41ebbb2d6f1414c3"
+canonicalSha256: "ec15af1e8129db14"
 slug: "/id/docs/stdlib/security/regions"
 ---
 

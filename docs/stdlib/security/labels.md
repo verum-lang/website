@@ -2,8 +2,8 @@
 sidebar_position: 12
 title: labels — runtime classification tags
 description: Label values, explicit flow comparisons, and the Labeled wrapper API.
-status: regression-only
-status_detail: "Ring 5 (domain). core-tests/security/labels carries interpreter regression coverage over Label variants, Labeled construction, flows_to ordering, and join."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/labels passes under the interpreter covering Label variants, Labeled construction, flows_to ordering, and join; native AOT parity is tracked separately."
 ---
 
 # `core.security.labels` — runtime classification tags

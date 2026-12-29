@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Escalonamento de chaves TLS 1.3 (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret e a cadeia tipada EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret."
-status: unverified
-status_detail: "As primitivas de escalonamento de chaves e os tipos de segredos em estágios estão implementados em core.net.tls13.keyschedule; a cobertura dedicada de core-tests ainda não foi registrada em INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/keyschedule passa sob o interpretador cobrindo a codificação HKDF-Expand-Label, Derive-Secret, derivação EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key e rotação KeyUpdate em SHA-256 e SHA-384; a paridade com AOT nativo é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "e0584f66ddc3df48"
+canonicalSha256: "0174547dba58af43"
 slug: "/pt-br/docs/stdlib/net/tls/keyschedule"
 ---
 

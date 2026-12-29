@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "pq — 耐量子暗号 (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber)、FIPS 204 (ML-DSA / Dilithium)、FIPS 205 (SLH-DSA / SPHINCS+) — 耐量子 KEM および電子署名。"
-status: unverified
-status_detail: "Ring 5（domain）。純粋 Verum による FIPS 203 ML-KEM、FIPS 204 ML-DSA、および FIPS 205 SLH-DSA の実装。core-tests/security/pq/* 配下の適合性スイートは適合性インベントリにおいて unverified のままです。"
+status: partial
+status_detail: "Ring 5（domain）。純粋 Verum による FIPS 203 ML-KEM、FIPS 204 ML-DSA、および FIPS 205 SLH-DSA の実装。core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} はインタプリタ下で合格しており、ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/ja/docs/stdlib/security/pq"
 ---
 
@@ -472,7 +472,7 @@ ML-DSA は誰がメッセージに署名したかの*否認防止*を提供し�
 
 - [NIST ACVP 耐量子暗号](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-適合性テストディレクトリは `core-tests/security/pq/ml_kem` および `core-tests/security/pq/ml_dsa` に配置されています（現在、適合性インベントリでは `unverified` です）。
+適合性テストディレクトリは `core-tests/security/pq/ml_kem`、`core-tests/security/pq/ml_dsa`、および `core-tests/security/pq/sphincs_plus` に配置されています（インタプリタ下で合格しており、ネイティブ AOT パリティは個別に追跡されています）。
 
 ---
 

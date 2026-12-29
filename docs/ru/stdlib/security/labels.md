@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — теги классификации времени выполнения"
 description: "Значения меток, явные сравнения потоков и API обёртки Labeled."
-status: regression-only
-status_detail: "Ring 5 (domain). Набор core-tests/security/labels содержит регрессионное покрытие интерпретатора для вариантов Label, конструирования Labeled, упорядочения flows_to и операции join."
+status: partial
+status_detail: "Ring 5 (domain). Набор core-tests/security/labels проходит в интерпретаторе, охватывая варианты Label, конструирование Labeled, упорядочение flows_to и операцию join; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/ru/docs/stdlib/security/labels"
 ---
 

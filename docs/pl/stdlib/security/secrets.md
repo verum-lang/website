@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "secrets — Vault / chmurowe magazyny sekretów"
 description: "Jednolity protokół SecretStore z backendami AWS Secrets Manager, GCP Secret Manager oraz HashiCorp Vault."
-status: unverified
-status_detail: "Pierścień 5.5 (integration-client); współdzielony typ AwsCredentials znajduje się w core.security.aws_credentials (Pierścień 5). core-tests/security/secrets/core_protocol pozostaje niezweryfikowane w inwentarzu, a klienci Vault/AWS/GCP wymagają asynchronicznego dostępu sieciowego do działającego lub lokalnego punktu końcowego."
+status: partial
+status_detail: "Pierścień 5.5 (integration-client); współdzielony typ AwsCredentials znajduje się w core.security.aws_credentials (Pierścień 5). core-tests/security/secrets/core_protocol oraz core-tests/security/aws_credentials przechodzą w interpreterze, natomiast klienci Vault/AWS/GCP wymagają asynchronicznego dostępu sieciowego do działającego lub lokalnego punktu końcowego."
 locale: "pl"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9ebe94ed37f1a204"
+canonicalSha256: "22f5e0c57d31ecd8"
 slug: "/pl/docs/stdlib/security/secrets"
 ---
 

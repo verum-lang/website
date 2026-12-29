@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "pq — постквантова криптографія (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — постквантові KEM і підписи."
-status: unverified
-status_detail: "Рівень 5 (доменний). Реалізації NIST FIPS 203 ML-KEM, FIPS 204 ML-DSA та FIPS 205 SLH-DSA на чистому Verum; набори тестів відповідності в core-tests/security/pq/* залишаються неперевіреними в інвентарі відповідності."
+status: partial
+status_detail: "Рівень 5 (доменний). Реалізації NIST FIPS 203 ML-KEM, FIPS 204 ML-DSA та FIPS 205 SLH-DSA на чистому Verum; набори core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} проходять під інтерпретатором, а паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/uk/docs/stdlib/security/pq"
 ---
 
@@ -567,9 +567,9 @@ ECDH); підписання ML-DSA має змінну затримку чере
 
 - [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Каталоги тестів відповідності розташовані в `core-tests/security/pq/ml_kem`
-і `core-tests/security/pq/ml_dsa` (наразі мають статус `unverified` в
-інвентарі відповідності).
+Каталоги тестів відповідності розташовані в `core-tests/security/pq/ml_kem`,
+`core-tests/security/pq/ml_dsa` і `core-tests/security/pq/sphincs_plus`
+(проходять під інтерпретатором; паритет нативного AOT відстежується окремо).
 
 ---
 

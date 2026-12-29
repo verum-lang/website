@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — 実行時分類タグ"
 description: "ラベル値、明示的なフロー比較、および Labeled ラッパー API。"
-status: regression-only
-status_detail: "Ring 5（ドメイン）。core-tests/security/labels は Label バリアント、Labeled 構築、flows_to 順序、および join に対するインタプリタ回帰カバレッジを保持しています。"
+status: partial
+status_detail: "Ring 5（ドメイン）。core-tests/security/labels はインタプリタ下で合格しており、Label バリアント、Labeled 構築、flows_to 順序、および join を網羅しています。ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/ja/docs/stdlib/security/labels"
 ---
 

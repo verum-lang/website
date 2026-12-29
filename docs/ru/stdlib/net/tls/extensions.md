@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Расширения TLS 1.3 (RFC 8446 §4.2)"
 description: "Полный каталог расширений TLS 1.3 со схемой проводного формата, правилами носителей, GREASE, PSK, ранними данными (early data) и параметрами транспорта QUIC."
-status: unverified
-status_detail: "Кодеки расширений и помощники GREASE реализованы в core.net.tls13.handshake.{extension, grease, psk} и core.net.tls13.cert_compress; наборы тестов кодовых точек named_group, sig_scheme и version имеют статус stable, тогда как наборы тестов расширений остаются непроверенными."
+status: partial
+status_detail: "Наборы тестов кодовых точек named_group, sig_scheme и version имеют статус stable в интерпретаторе, а core-tests/net/tls13/handshake/{extension, grease} и cert_compress проходят в интерпретаторе; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "b33958831124cfc4"
+canonicalSha256: "5486923e0afcda27"
 slug: "/ru/docs/stdlib/net/tls/extensions"
 ---
 

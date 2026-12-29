@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "pq — kryptografia postkwantowa (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — postkwantowe mechanizmy KEM i podpisy cyfrowe."
-status: unverified
-status_detail: "Pierścień 5 (domena). Implementacje NIST FIPS 203 ML-KEM, FIPS 204 ML-DSA oraz FIPS 205 SLH-DSA w czystym języku Verum; zestawy zgodności w core-tests/security/pq/* pozostają niezweryfikowane w inwentarzu zgodności."
+status: partial
+status_detail: "Pierścień 5 (domena). Implementacje NIST FIPS 203 ML-KEM, FIPS 204 ML-DSA oraz FIPS 205 SLH-DSA w czystym języku Verum; core-tests/security/pq/{ml_kem, ml_dsa, sphincs_plus} przechodzą w interpreterze, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "caa3fbf6e7d5ec1f"
+canonicalSha256: "e87139fb525454db"
 slug: "/pl/docs/stdlib/security/pq"
 ---
 
@@ -565,9 +565,9 @@ oraz SLH-DSA:
 
 - [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Katalogi testów zgodności znajdują się w `core-tests/security/pq/ml_kem`
-oraz `core-tests/security/pq/ml_dsa` (obecnie `unverified` w inwentarzu
-zgodności).
+Katalogi testów zgodności znajdują się w `core-tests/security/pq/ml_kem`,
+`core-tests/security/pq/ml_dsa` oraz `core-tests/security/pq/sphincs_plus`
+(przechodzą w interpreterze; parytet natywnego AOT jest śledzony osobno).
 
 ---
 

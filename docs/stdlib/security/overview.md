@@ -3,7 +3,7 @@ sidebar_position: 1
 title: security — overview
 description: Verum's security primitives — cryptography, PKI, supply-chain verification, runtime classification tags, regions, permission gating, workload identity, and secrets.
 status: partial
-status_detail: "Spans Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (domain security), and Ring 5.5 (integration clients). sig/rsa carries partial dual-tier coverage; labels and jwt are regression-only; remaining cryptographic, PKI, supply-chain, and client subtrees remain unverified in the conformance inventory."
+status_detail: "Spans Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (domain security), and Ring 5.5 (integration clients). Interpreter conformance suites pass across aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, auth primitives (jwt, cose, otp, password_hash, token, hpke, merkle), x509 submodules, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa, and encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test, and zk.stark.verifier remain unverified, and native AOT parity is tracked separately."
 ---
 
 # `core.security` — overview
@@ -244,8 +244,8 @@ Ring 1.5 primitives:
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Partial | Verification (`core/security/sig/rsa.vr`) carries partial dual-tier coverage; OAEP encryption lives in `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | FIPS 203, FIPS 204, and FIPS 205 pure-Verum implementations under `core/security/pq/`. |
 | Halo2 + KZG10 & STARK + FRI | Pure Verum | Pure-Verum engines under `core/security/zk/halo2/` and `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance / Transparency Log | Unverified | Pure-Verum modules present under `core/security/`; conformance suites remain unverified in the inventory. |
-| Labels / JWT | Regression-only | `core-tests/security/labels` and `core-tests/security/jwt` carry interpreter regression coverage. |
+| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Partial | Pure-Verum modules under `core/security/`; interpreter conformance suites pass for `x509` submodules, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc`, and `provenance`, while `sigstore/rekor`, `webauthn/types`, and `x509/validity_test` remain unverified. |
+| Labels / JWT / Auth primitives | Partial | Interpreter conformance suites pass for `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission`, and `regions`; native AOT parity requires separate validation. |
 
 ## See also
 

@@ -2,8 +2,8 @@
 sidebar_position: 5
 title: TLS 1.3 record layer (RFC 8446 §5)
 description: Outer plaintext framing, inner plaintext padding, AEAD seal/open, sequence-counter monotonicity, and handshake fragment reassembly.
-status: unverified
-status_detail: "Record framing, AeadState, and HandshakeReassembler are implemented in core.net.tls13.record; core-tests/net/tls13/record/content_type is currently unverified in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/record/content_type and the umbrella core-tests/net/tls13 suite pass under the interpreter; native AOT parity for AeadState and full record-layer framing is tracked separately."
 ---
 
 # TLS 1.3 record layer — RFC 8446 §5

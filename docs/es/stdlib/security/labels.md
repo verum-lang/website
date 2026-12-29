@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — etiquetas de clasificación en tiempo de ejecución"
 description: "Valores de etiqueta, comparaciones explícitas de flujo y la interfaz del envoltorio Labeled."
-status: regression-only
-status_detail: "Ring 5 (domain). core-tests/security/labels contiene cobertura de regresión en el intérprete sobre variantes de Label, construcción de Labeled, ordenamiento flows_to y join."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/labels pasa bajo el intérprete cubriendo variantes de Label, construcción de Labeled, ordenamiento flows_to y join; la paridad con AOT nativo se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/es/docs/stdlib/security/labels"
 ---
 

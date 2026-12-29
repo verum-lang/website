@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Harmonogram kluczy TLS 1.3 (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret oraz typowany łańcuch sekretów EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret."
-status: unverified
-status_detail: "Prymitywy harmonogramu kluczy oraz etapowe typy sekretów są zaimplementowane w core.net.tls13.keyschedule; dedykowane pokrycie w core-tests nie zostało jeszcze odnotowane w INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/tls13/keyschedule przechodzi w interpreterze, obejmując kodowanie HKDF-Expand-Label, Derive-Secret, derywację EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key oraz rotację KeyUpdate dla SHA-256 i SHA-384; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "e0584f66ddc3df48"
+canonicalSha256: "0174547dba58af43"
 slug: "/pl/docs/stdlib/net/tls/keyschedule"
 ---
 

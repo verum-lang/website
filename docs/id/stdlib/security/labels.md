@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — tag klasifikasi waktu eksekusi"
 description: "Nilai label, perbandingan aliran eksplisit, dan API pembungkus Labeled."
-status: regression-only
-status_detail: "Ring 5 (domain). core-tests/security/labels membawa cakupan regresi interpreter atas varian Label, konstruksi Labeled, pengurutan flows_to, dan join."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/labels lulus di bawah interpreter, mencakup varian Label, konstruksi Labeled, pengurutan flows_to, dan join; kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/id/docs/stdlib/security/labels"
 ---
 

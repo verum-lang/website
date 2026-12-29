@@ -2,8 +2,8 @@
 sidebar_position: 14
 title: capabilities — permission gating and boundaries
 description: Runtime permission gating via core.security.permission, value-level capability restrictions, compiler classification annotation limits, and separation from runtime labels.
-status: unverified
-status_detail: "Ring 5 (domain). core-tests/security/permission remains unverified in the conformance inventory; value-level capability restrictions and compiler classification annotations operate as distinct mechanisms."
+status: partial
+status_detail: "Ring 5 (domain). core-tests/security/permission passes under the interpreter; value-level capability restrictions and compiler classification annotations operate as distinct mechanisms, and native AOT parity is tracked separately."
 ---
 
 # Capabilities, permission gating, and classification boundaries

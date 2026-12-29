@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "TLS 1.3 扩展（RFC 8446 §4.2）"
 description: "完整的 TLS 1.3 扩展目录，涵盖线协议布局、载体规则、GREASE、PSK、早期数据以及 QUIC 传输参数。"
-status: unverified
-status_detail: "扩展编解码器与 GREASE 辅助函数实现于 core.net.tls13.handshake.{extension, grease, psk} 与 core.net.tls13.cert_compress；named_group、sig_scheme 与 version 码点测试套件处于稳定（stable）状态，而扩展测试套件仍处于未验证（unverified）状态。"
+status: partial
+status_detail: "named_group、sig_scheme 与 version 码点测试套件在解释器下已稳定（stable），且 core-tests/net/tls13/handshake/{extension, grease} 与 cert_compress 在解释器下通过；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "b33958831124cfc4"
+canonicalSha256: "5486923e0afcda27"
 slug: "/zh/docs/stdlib/net/tls/extensions"
 ---
 

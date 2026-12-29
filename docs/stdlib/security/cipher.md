@@ -2,8 +2,8 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Block cipher (AES) and stream cipher (ChaCha20) primitives. Used internally by the AEAD constructions; rarely used directly.
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Pure-Verum AES-128/256 and ChaCha20 implementations. Conformance suites remain unverified in the inventory; single-block AES FIPS 197 vectors pass on interpreter and AOT, and ChaCha20 passes under the interpreter."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Pure-Verum AES-128/256 and ChaCha20 implementations. core-tests/security/cipher/{aes, chacha20} pass under the interpreter; single-block AES FIPS 197 vectors pass on interpreter and AOT."
 ---
 
 # `core.security.cipher` — symmetric ciphers

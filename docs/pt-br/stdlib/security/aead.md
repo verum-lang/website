@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "aead — Cifras AEAD (AES-GCM, ChaCha20-Poly1305)"
 description: "Cifragem autenticada com dados associados. AES-128/256-GCM e ChaCha20-Poly1305. A camada AEAD usada por TLS 1.3 e QUIC."
-status: unverified
-status_detail: "Anel 1.5 (primitiva de bytes). Implementações em Verum puro de AES-GCM e ChaCha20-Poly1305. As suítes permanecem não verificadas no inventário de conformidade; testes de resposta conhecida passam no interpretador, enquanto AOT nativo compartilha limitações de lowering de campos de array de bytes compactados."
+status: partial
+status_detail: "Anel 1.5 (primitiva de bytes). Implementações em Verum puro de AES-GCM e ChaCha20-Poly1305. core-tests/security/aead/{aes_gcm, chacha20_poly1305} passam sob o interpretador; AOT nativo compartilha limitações de lowering de campos de array de bytes compactados."
 locale: "pt-br"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "b66ac55faa9e824b"
+canonicalSha256: "b62839559b5ade59"
 slug: "/pt-br/docs/stdlib/security/aead"
 ---
 

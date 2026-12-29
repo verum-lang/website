@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "Primitif penyandi blok (AES) dan penyandi aliran (ChaCha20). Digunakan secara internal oleh konstruksi AEAD; jarang digunakan secara langsung."
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Implementasi AES-128/256 dan ChaCha20 murni-Verum. Rangkaian kesesuaian tetap berstatus unverified dalam inventaris; vektor FIPS 197 AES blok-tunggal lulus di interpreter dan AOT, dan ChaCha20 lulus di bawah interpreter."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Implementasi AES-128/256 dan ChaCha20 murni-Verum. core-tests/security/cipher/{aes, chacha20} lulus di bawah interpreter; vektor FIPS 197 AES blok-tunggal lulus di interpreter dan AOT."
 locale: "id"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "d434d404b2523e43"
+canonicalSha256: "3b57976ab0e9f854"
 slug: "/id/docs/stdlib/security/cipher"
 ---
 

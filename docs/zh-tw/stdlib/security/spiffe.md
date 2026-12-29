@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — 工作負載身分（SPIFFE / SPIRE）"
 description: "SPIFFE 工作負載身分 — X.509-SVID、JWT-SVID、信任套件（trust bundles）與 SPIRE 工作負載 API 用戶端。"
-status: unverified
-status_detail: "spiffe.id 與 spiffe.svid 位於 Ring 5（領域層）；spiffe.workload_api 位於 Ring 5.5（整合用戶端）。core-tests/security/spiffe/id 在清單中仍未驗證，且 Workload API 呼叫需要運作中的 SPIRE 代理程式通訊端。"
+status: partial
+status_detail: "spiffe.id 與 spiffe.svid 位於 Ring 5（領域層）並已在直譯器下通過（core-tests/security/spiffe/{id, svid}）；spiffe.workload_api 位於 Ring 5.5（整合用戶端），需要運作中的 SPIRE 代理程式通訊端。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/zh-tw/docs/stdlib/security/spiffe"
 ---
 
@@ -20,7 +20,8 @@ slug: "/zh-tw/docs/stdlib/security/spiffe"
 作為在 Unix 網域通訊端（Unix-domain socket）上透過 HTTP/2 執行的 gRPC
 （`core.net.unix`、`core.net.http2`、`core.protobuf.wire` 與 `core.security.x509`）。
 
-SPIFFE ID 剖析與驗證型別已在 `core-tests/security/spiffe/id` 中進行測試。
+SPIFFE ID 剖析、驗證與 SVID／信任套件型別已在 `core-tests/security/spiffe/id` 與
+`core-tests/security/spiffe/svid` 中進行測試（已在直譯器下通過）。
 端對端 Workload API 呼叫需要執行中的 SPIRE 代理程式通訊端與非同步執行期環境，
 目前尚未透過標準程式庫一致性測試套件驗證。
 

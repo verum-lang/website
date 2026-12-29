@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — identità del workload (SPIFFE / SPIRE)"
 description: "Identità del workload SPIFFE — X.509-SVID, JWT-SVID, trust bundle e client dell'API workload SPIRE."
-status: unverified
-status_detail: "spiffe.id e spiffe.svid si trovano nell'Anello 5 (domain); spiffe.workload_api si trova nell'Anello 5.5 (integration-client). core-tests/security/spiffe/id rimane non verificato nell'inventario e le chiamate alla Workload API richiedono un socket attivo dell'agente SPIRE."
+status: partial
+status_detail: "spiffe.id e spiffe.svid si trovano nell'Anello 5 (domain) e passano sotto l'interprete (core-tests/security/spiffe/{id, svid}); spiffe.workload_api si trova nell'Anello 5.5 (integration-client) e richiede un socket attivo dell'agente SPIRE."
 locale: "it"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/it/docs/stdlib/security/spiffe"
 ---
 
@@ -21,8 +21,9 @@ direttamente in puro Verum come gRPC su HTTP/2 tramite un socket di dominio Unix
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` e
 `core.security.x509`).
 
-I tipi di parsing e validazione di SPIFFE ID sono verificati in
-`core-tests/security/spiffe/id`. Le chiamate end-to-end alla Workload API
+I tipi di parsing e validazione di SPIFFE ID e i tipi SVID/bundle sono verificati in
+`core-tests/security/spiffe/id` e `core-tests/security/spiffe/svid`
+(superati sotto l'interprete). Le chiamate end-to-end alla Workload API
 richiedono un socket attivo di un agente SPIRE e l'esecuzione nel runtime
 asincrono, e non sono ancora state verificate tramite la suite di conformità
 della libreria standard.

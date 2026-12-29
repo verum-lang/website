@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "kdf — HKDF、PBKDF2 与 Argon2id"
 description: "密钥派生函数 —— HKDF（RFC 5869）、PBKDF2-HMAC（RFC 8018）以及内存困难型 Argon2id（RFC 9106）。"
-status: unverified
-status_detail: "HKDF 和 PBKDF2 位于 Ring 1.5（字节原语层）；Argon2id 位于 Ring 5（领域层）。三者均为纯 Verum 实现，core-tests/security/kdf/* 下对应的测试套件在一致性清单中仍处于未验证（unverified）状态。"
+status: partial
+status_detail: "HKDF 与 PBKDF2 位于 Ring 1.5（字节原语层）并在解释器下通过（core-tests/security/kdf/{hkdf, pbkdf2}）；Argon2id 位于 Ring 5（领域层），core-tests/security/kdf/argon2 在一致性清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "9bff9fbec4a55575"
+canonicalSha256: "cb495c5d8efa7ffa"
 slug: "/zh/docs/stdlib/security/kdf"
 ---
 

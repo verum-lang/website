@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "ecc — crittografia su curve ellittiche"
 description: "Firme Ed25519, ECDH X25519, ECDSA/ECDH NIST P-256, ECVRF (RFC 9381) e firme a soglia su curva pairing-friendly BLS12-381."
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Implementazioni in puro Verum di Ed25519, NIST P-256, X25519, ECVRF e BLS12-381. Le suite di conformità sotto core-tests/security/ecc/* restano non verificate nell'inventario; X25519 riproduce i vettori RFC 7748 sotto l'interprete e BLS12-381 viene eseguito nativamente in AOT di Livello 1."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Implementazioni in puro Verum di Ed25519, NIST P-256, X25519, ECVRF e BLS12-381. Tutte e cinque le suite sotto core-tests/security/ecc/{ed25519, p256, x25519, vrf, bls12_381} passano sotto l'interprete, e BLS12-381 viene eseguito nativamente in AOT di Livello 1."
 locale: "it"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "0067d9d9f1c785fb"
+canonicalSha256: "6bff1422971acf3a"
 slug: "/it/docs/stdlib/security/ecc"
 ---
 

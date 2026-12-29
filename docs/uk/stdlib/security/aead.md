@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: aead — AEAD-шифри (AES-GCM, ChaCha20-Poly1305)
 description: Автентифіковане шифрування з асоційованими даними. AES-128/256-GCM та ChaCha20-Poly1305. Рівень AEAD, який використовується в TLS 1.3 та QUIC.
-status: unverified
-status_detail: "Ring 1.5 (byte-primitive). Реалізації AES-GCM та ChaCha20-Poly1305 чистою мовою Verum. Набори тестів залишаються неверифікованими в інвентарі відповідності; тести відомих відповідей інтерпретатора проходять, тоді як нативний AOT має спільні обмеження пониження полів упакованих масивів байтів."
+status: partial
+status_detail: "Ring 1.5 (byte-primitive). Реалізації AES-GCM та ChaCha20-Poly1305 чистою мовою Verum. Набори core-tests/security/aead/{aes_gcm, chacha20_poly1305} проходять під інтерпретатором; нативний AOT має спільні обмеження пониження полів упакованих масивів байтів."
 locale: "uk"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "b66ac55faa9e824b"
+canonicalSha256: "b62839559b5ade59"
 slug: "/uk/docs/stdlib/security/aead"
 ---
 

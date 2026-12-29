@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "spiffe — identitas beban kerja (SPIFFE / SPIRE)"
 description: "Identitas beban kerja SPIFFE — X.509-SVID, JWT-SVID, trust bundle, dan klien Workload API SPIRE."
-status: unverified
-status_detail: "spiffe.id dan spiffe.svid berada di Cincin 5 (domain); spiffe.workload_api berada di Cincin 5.5 (integration-client). core-tests/security/spiffe/id masih belum terverifikasi dalam inventaris, dan pemanggilan Workload API memerlukan soket agen SPIRE yang aktif."
+status: partial
+status_detail: "spiffe.id dan spiffe.svid berada di Cincin 5 (domain) serta lulus di bawah interpreter (core-tests/security/spiffe/{id, svid}); spiffe.workload_api berada di Cincin 5.5 (integration-client) dan memerlukan soket agen SPIRE yang aktif."
 locale: "id"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "05014d06db019b4b"
+canonicalSha256: "246daed5f272946b"
 slug: "/id/docs/stdlib/security/spiffe"
 ---
 
@@ -21,8 +21,9 @@ secara langsung dalam Verum murni sebagai gRPC di atas HTTP/2 pada soket domain 
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire`, dan
 `core.security.x509`).
 
-Penguraian SPIFFE ID dan tipe validasinya diuji di
-`core-tests/security/spiffe/id`. Pemanggilan Workload API ujung-ke-ujung memerlukan
+Penguraian SPIFFE ID, validasi, serta tipe SVID/bundle diuji di
+`core-tests/security/spiffe/id` dan `core-tests/security/spiffe/svid`
+(lulus di bawah interpreter). Pemanggilan Workload API ujung-ke-ujung memerlukan
 soket agen SPIRE yang sedang berjalan serta eksekusi runtime asinkron dan belum
 diverifikasi melalui harness kesesuaian pustaka standar.
 

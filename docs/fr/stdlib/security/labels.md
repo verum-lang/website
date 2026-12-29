@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "labels — étiquettes de classification à l'exécution"
 description: "Valeurs d'étiquettes, comparaisons explicites de flux et API de l'enveloppe Labeled."
-status: regression-only
-status_detail: "Anneau 5 (domain). core-tests/security/labels dispose d'une couverture de régression sous l'interpréteur sur les variantes de Label, la construction de Labeled, l'ordre flows_to et join."
+status: partial
+status_detail: "Anneau 5 (domain). core-tests/security/labels réussit sous l'interpréteur et couvre les variantes de Label, la construction de Labeled, l'ordre flows_to et join ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "7d5f888b927b800d"
+canonicalSha256: "630f57a493af1335"
 slug: "/fr/docs/stdlib/security/labels"
 ---
 

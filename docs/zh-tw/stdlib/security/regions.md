@@ -2,11 +2,11 @@
 sidebar_position: 13
 title: "regions — Tofte-Talpin 區域演算"
 description: "用於建立 Tofte-Talpin 生命週期、生命週期環境與區域集合模型的代數資料型別與逃逸檢查函式。"
-status: unverified
-status_detail: "Ring 5（領域層）。core-tests/security/regions 在一致性清冊中仍為未驗證狀態；執行期世代區域池位於 core.mem.arena。"
+status: partial
+status_detail: "Ring 5（領域層）。core-tests/security/regions 已在直譯器下通過；執行期世代區域池位於 core.mem.arena，且原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "41ebbb2d6f1414c3"
+canonicalSha256: "ec15af1e8129db14"
 slug: "/zh-tw/docs/stdlib/security/regions"
 ---
 
