@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Framework de base de données Spindle et SQLite natif (« loom »)"
 description: "Spindle — le framework de base de données unifié multi-backends de Verum (SQLite, PostgreSQL, MySQL) avec protocoles indépendants des fournisseurs, transactions affines, mise en pool et moteur SQLite embarqué en pur Verum (« loom »)."
 status: partial
-status_detail: "Anneau 5 (domaine). Les suites communes arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff et types ainsi que sqlite/{error, pool, typed_database}, les suites des couches SQLite natives L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) et des sous-systèmes (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), et les suites de protocole filaire, d'authentification, de codecs, de pool, typed_database, row, notify, de session, de connexion/COPY/typed-database asynchrones et de réplication logique MySQL/PostgreSQL disposent d'une couverture sous l'interpréteur dans core-tests/database ; les chemins réseau multi-backends en direct et la parité AOT native restent partiels."
+status_detail: "Anneau 5 (domaine). Les suites communes arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff et types ainsi que sqlite/{error, pool, typed_database}, les suites des couches SQLite natives L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) et des sous-systèmes (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), et les suites de protocole filaire, d'authentification, de codecs, de pool, typed_database, row, notify, de session, de connexion/COPY/typed-database asynchrones et de réplication logique MySQL/PostgreSQL disposent d'une couverture sous l'interpréteur dans core-tests/database ; les chemins réseau multi-backends en direct et la parité AOT native restent partiels."
 locale: "fr"
 canonicalId: "stdlib/database"
-canonicalSha256: "930056ba19d2f52b"
+canonicalSha256: "80e82a755de6883e"
 slug: "/fr/docs/stdlib/database"
 ---
 
@@ -929,6 +929,23 @@ entrée explicite avant l’exécution. Le relèvement retourne une erreur avec
 l’adresse de l’instruction lorsqu’il rencontre une opération non prise en charge,
 comme une liaison de paramètre positionnel.
 
+### Fonctions SQL intégrées et métadonnées de distribution {#sqlite-builtins-and-distribution}
+
+`core.database.sqlite.native.builtins` organise le catalogue des fonctions SQL intégrées de SQLite derrière une autorité unique de codes filaires (`builtins.registry`) et un répartiteur (`builtins.dispatch.eval_scalar`) :
+
+| Module | Couverture |
+| --- | --- |
+| `builtins.registry` | Bijection de codes filaires `ScalarKind` (`kind_code` / `kind_from_code`), alias `kind_from_name` insensibles à la casse (`substring`, `power`, `ceiling`), validation `Arity` et taxonomie `AggregateKind` |
+| `builtins.dispatch` | `eval_scalar(&ScalarKind, &List<Register>) -> Result<Register, Text>` acheminant les opcodes VDBE `ScalarFn` vers les familles chaîne, numérique, mathématique, métadonnées et date/heure (y compris l’inversion `KNotLike` et les erreurs de dépassement `KAbs` pour `Int64.MIN`) |
+| `builtins.string_fns` | `length`, `lower`/`upper`, `substr` indexé à 1, `trim`/`ltrim`/`rtrim` à 1 et 2 arguments, `replace`, `instr`, `hex`/`unhex`, `unicode`/`char_from_codepoints`, `concat`/`concat_ws`, `sql_quote`, `like` (avec `ESCAPE`), `glob` et `soundex` |
+| `builtins.numeric_fns` | `abs`, `round`, `sign`, `coalesce`, `ifnull`, `nullif`, fonctions scalaires `min_var`/`max_var`, `iif`, `RngState` (`random`/`random_blob`), `zero_blob` et `likely`/`unlikely`/`likelihood` |
+| `builtins.math_fns` | Fonctions mathématiques IEEE intégrées (`pi`, `sqrt`, `ceil`, `floor`, `trunc`, `exp`, `ln`, `log`/`log2`/`log10`, `pow`, `modulo`, trigonométriques, trigonométriques inverses, hyperboliques, `degrees`/`radians`) avec sémantique `RNull` en cas d’erreur de domaine |
+| `builtins.aggregate_fns` et `builtins.window_fns` | Accumulateurs avec état pour `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `TOTAL`, `GROUP_CONCAT`, `STRING_AGG`, et fonctions de fenêtre sur cadre (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `PERCENT_RANK`, `CUME_DIST`, `NTILE`, `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE`, `NTH_VALUE`) |
+| `builtins.datetime_fns` et `builtins.meta_fns` | Conversions grégoriennes proleptiques `Calendar`/juliennes, analyse ISO-8601, `date_fn`/`time_fn`/`datetime_fn`/`julianday`/`unixepoch`/`strftime`/`timediff`, modificateurs de date, `typeof_value`, chaînes de version et compteurs DML `MetaCtx` |
+| `builtins.json_fns` et `builtins.json_path` | Analyse/validation/extraction JSON1 (`json_valid`, `json_canonical`, `json_type`, `json_array_length`, `json_extract`, `json_array`, `json_object`, `json_quote`), grammaire de chemins (`parse_path`), mutateurs purs (`SmSet`/`SmInsert`/`SmReplace`, `apply_remove`) et `apply_patch` selon la RFC 7396 |
+
+Les métadonnées de compilation sœurs résident sous `core.database.sqlite.native.distribution` : `version` (`DistributionVersion`, `loom_version`, `version_string`, `sqlite_version_compat`, `precedes`/`at_least`), `features` (`FeatureFlag`, `loom_features`, `enabled_features`, `feature_enabled`/`feature_lookup` insensibles à la casse, avec `ENABLE_LOAD_EXTENSION` désactivé par défaut) et `manifest` (`BuildManifest`, `manifest_default`, `has_feature`, `one_line_summary`).
+
 ## L5 — frontal SQL {#l5-sql-frontend}
 
 Pipeline classique : lexeur → analyseur syntaxique → AST → résolveur (liaison de
@@ -990,11 +1007,28 @@ Un fournisseur implémente `VirtualTable` depuis
 `core.database.sqlite.native.vtabs.protocol`. Ses méthodes `create` et `connect`
 retournent un `VtabSchema` décrivant les colonnes, leurs affinités et celles
 qui sont cachées. Dans `best_index`, le fournisseur lit les contraintes et l’ordre
-demandé depuis `IndexInfo`. Pour chaque contrainte qu’il accepte, il renseigne
+demandé depuis `IndexInfo` (à l’aide des utilitaires de `vtabs.index_info` :
+`add_constraint`, `add_order_by`, `use_constraint`, `op_name` et
+`count_usable`). Pour chaque contrainte qu’il accepte, il renseigne
 l’entrée `constraint_usage` correspondante. Un `arg_slot` positif assigne un
 argument indexé à partir de un à la méthode `filter` du curseur. Zéro laisse la
 contrainte inutilisée. Ne définissez `omit` que lorsque le curseur applique
 lui-même la contrainte.
+
+`vtabs.registry` maintient les liaisons de modules par connexion
+(`registry_with_builtins` pré-enregistre `dbstat`, `generate_series`,
+`pragma_table_info`, `pragma_index_list`, `pragma_index_info`,
+`pragma_foreign_key_list`, `json_each` et `json_tree`, et prend en charge la
+recherche `find` insensible à la casse ainsi que l’enregistrement utilisateur
+`register`). Les implémentations intégrées de tables virtuelles sont fournies
+sous `core.database.sqlite.native.vtabs` : `generate_series` (séquences
+d’entiers croissantes/décroissantes avec colonnes cachées `start`/`stop`/`step`),
+`csv` (`parse_row_at`/`parse_all` conformes à la RFC-4180, `options_tsv`,
+`infer_schema` prenant en compte l’en-tête et `CsvCursor`), `dbstat` (schéma et
+curseur de statistiques par page), `json_each` (curseurs `json_each` sur les
+enfants immédiats et `json_tree` récursifs), `pragma_table` (enveloppes de
+schéma et de curseur pour les PRAGMA d’introspection) et `rtree` (index spatial
+en mémoire à N dimensions).
 
 ## Observabilité {#observability}
 
@@ -1047,7 +1081,7 @@ lire un résultat texte. Il valide les octets accumulés et retourne
 | **L2 Record**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
 | **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `record_compare.vr`, `integrity.vr` |
 | **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
-| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `access_planning.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
 | **L6 Session**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `sql_value.vr`, `sqlite_schema_parser.vr`, `statement_cache.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
 | **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `capability.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 

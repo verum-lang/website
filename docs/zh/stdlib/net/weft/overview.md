@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "Weft — 可验证服务器框架"
 description: "Service / Layer / Handler / Router、传输层、精化类型化路由、监督树集成、确定性仿真、WASM 过滤器与 SPIFFE 身份。"
 status: partial
-status_detail: "伞状套件 core-tests/net/weft 以及专用子模块套件（adaptive、arena_pool、backpressure、bufpool、connection、dst、error、h3_conversion、h3_priority、handler、health、listener、refined_routes、router、service、spiffe、transport）已在解释器下通过；端到端原生监听与关闭服务以及 AOT 对等性需要单独验证。"
+status_detail: "伞状套件 core-tests/net/weft 以及专用子模块套件（adaptive、arena_pool、backpressure、bufpool、connection、dst、error、h3_conversion、h3_priority、handler、health、http3、listener、refined_routes、router、service、spiffe、transport）已在解释器下通过；端到端原生监听与关闭服务以及 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "f4b52ae69690198a"
+canonicalSha256: "351229ea0169b284"
 slug: "/zh/docs/stdlib/net/weft/overview"
 ---
 

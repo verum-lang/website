@@ -3,7 +3,7 @@ sidebar_position: 1
 title: Weft — verifiable server framework
 description: Service / Layer / Handler / Router, transports, refinement-typed routes, supervisor integration, deterministic simulation, WASM filters, and SPIFFE identity.
 status: partial
-status_detail: "Umbrella core-tests/net/weft and dedicated submodule suites (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport) pass under the interpreter; end-to-end native listener/shutdown serving and AOT parity require separate validation."
+status_detail: "Umbrella core-tests/net/weft and dedicated submodule suites (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) pass under the interpreter; end-to-end native listener/shutdown serving and AOT parity require separate validation."
 ---
 
 # `core.net.weft` — Weft Server Framework

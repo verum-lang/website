@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "Weft — kerangka kerja server yang dapat diverifikasi"
 description: "Service / Layer / Handler / Router, transport, rute bertipe penyempurnaan, integrasi supervisor, simulasi deterministik, filter WASM, dan identitas SPIFFE."
 status: partial
-status_detail: "Payung core-tests/net/weft dan suite submodul khusus (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport) lulus di bawah interpreter; penyajian listener/penghentian native ujung-ke-ujung dan paritas AOT memerlukan validasi terpisah."
+status_detail: "Payung core-tests/net/weft dan suite submodul khusus (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) lulus di bawah interpreter; penyajian listener/penghentian native ujung-ke-ujung dan paritas AOT memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "f4b52ae69690198a"
+canonicalSha256: "351229ea0169b284"
 slug: "/id/docs/stdlib/net/weft/overview"
 ---
 

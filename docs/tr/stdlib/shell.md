@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — tür güvenli kabuk betikleme"
 description: "Verum'un tür güvenli kabuk betikleme çerçevesi — sh#\"...\" ShellCommand sabitleri, yeniden deneme/zaman aşımı/iptal destekli Executor, Pipeline ve Transducer bileşimi, GitCmd/DockerCmd/KubectlCmd DSL'leri, CBGR yönetimli dosya tanımlayıcıları ve kilitler, saf yerleşikler, metin araçları, istemler, ilerleme, sinyaller ve betik yardımcıları."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve core-tests/shell içindeki kısmi paketler (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker ve dsl.kubectl) için geçer. Executor, jobs, stream ve kalan çalışma zamanı/etkileşimli alt modüller doğrulanmamış durumdadır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
+status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve core-tests/shell içindeki kısmi paketler (command, context, permissions, result, signal, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker ve dsl.kubectl) için geçer. Executor, jobs, stream ve kalan çalışma zamanı/etkileşimli alt modüller doğrulanmamış durumdadır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "62048554fe69d567"
+canonicalSha256: "3217eb14c36199c1"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -470,6 +470,8 @@ Bir `JobHandle` (`command()`, `is_finished()`, `wait() -> JobWait`, `kill() -> J
 | `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | `body` süresince `sig` sinyalini yoksayar, ardından önceki davranışı sıfırlar |
 | `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | `release()` veya `Drop` sırasında önceki işletim sistemi sinyal davranışını geri yükler |
 
+Yakalanamayan bir sinyali (`Signal.Kill` veya `Signal.Stop`) `trap` ya da `SignalGuard.install` işlevine geçirmek, süreç sinyal davranışlarını değiştirmeden `Result.Err(SignalError.Uncatchable(sig))` döndürür.
+
 ## İyileştirme türlendirilmiş betik yapılandırması (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
 
 `core.shell.verify`, geçersiz girdileri `ShellError.SpawnFailed` ile reddeden ayrıştırılmış yapılandırma atomları sağlar:
@@ -543,8 +545,10 @@ async fn main() {
 | `core.shell.progress` | **kısmi** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **kısmi** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **kısmi** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `core.shell.signal` | **kısmi** | [core-tests/shell/signal](https://github.com/verum-lang/verum/tree/main/core-tests/shell/signal) |
+| `core.shell.transducer` | **kısmi** | [core-tests/shell/transducer](https://github.com/verum-lang/verum/tree/main/core-tests/shell/transducer) |
 | `core.shell.watch` | **kısmi** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
-| `exec`, `interactive`, `signal`, `transducer` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
+| `exec`, `interactive` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
 
 ## Ayrıca bkz. {#see-also}
 

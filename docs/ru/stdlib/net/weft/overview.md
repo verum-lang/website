@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "Weft — верифицируемый серверный фреймворк"
 description: "Service / Layer / Handler / Router, транспорты, маршруты с типами-уточнениями, интеграция с супервизором, детерминированное симуляционное тестирование, WASM-фильтры и идентичность SPIFFE."
 status: partial
-status_detail: "Зонтичный набор core-tests/net/weft и отдельные наборы подмодулей (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport) проходят в интерпретаторе; сквозное нативное обслуживание слушателя и завершения работы, а также паритет AOT требуют отдельной валидации."
+status_detail: "Зонтичный набор core-tests/net/weft и отдельные наборы подмодулей (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) проходят в интерпретаторе; сквозное нативное обслуживание слушателя и завершения работы, а также паритет AOT требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "f4b52ae69690198a"
+canonicalSha256: "351229ea0169b284"
 slug: "/ru/docs/stdlib/net/weft/overview"
 ---
 

@@ -2,11 +2,11 @@
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
 description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
-status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, serta vtabs/rtree/{bbox, node, query, tree}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, serta vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e8150662b7593c45"
+canonicalSha256: "a01c29cf9d1c22e5"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -451,6 +451,7 @@ klasik: **lexer → parser → AST → resolver → planner → codegen**.
 | `parser/token_stream.vr` | Kursor token lookahead |
 | `resolver.vr` | Resolusi nama: referensi kolom, alias tabel, pencarian skema; menghasilkan AST teresolusi penuh dengan afinitas dan tipe kolom |
 | `planner.vr` | Perencana berbasis-biaya. Memilih indeks vs pemindaian, urutan gabungan, strategi materialisasi. Mencerminkan katalog `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `access_planning.vr` | Penganalisis murni dari predikat ke `AccessPlan` (`plan_access`, `full_scan_plan`, `RangeOp`) yang memilih pencarian rowid, pencarian indeks (index seek), pemindaian rentang, pemindaian penutup (covering scan), atau pemindaian penuh dengan predikat residual yang digabungkan kembali |
 | `plan_passes.vr` | Penulisan ulang `PlanNode` bawaan (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) dan pelaksana saluran titik tetap |
 | `cost_annotated.vr` | Pembungkus rencana beranotasi biaya yang melampirkan selektivitas dan estimasi baris ke pohon `PlanNode` |
 | `codegen.vr` | Pemancar-kode. Menelusuri AST teresolusi dan memancarkan opcode dengan target lompatan yang dapat direlokasi |
@@ -974,6 +975,20 @@ dengan `type State` terkait (`CountAll`, `SumInt`, `MaxInt`, `Concat`);
 geser yang mendukung `step_forward` dan `step_back`); serta
 `loadable.LoadGate` membatasi titik masuk ekstensi Verum-cog di balik
 sakelar opt-in eksplisit.
+
+Fungsi SQL bawaan berada berdampingan dengan L4/L5 di bawah
+`core.database.sqlite.native.builtins`: `registry` adalah otoritas
+kode-kabel (wire-code) tunggal (`ScalarKind`, `kind_code`/`kind_from_code`,
+`kind_from_name`, `Arity`, `AggregateKind`), dan `dispatch.eval_scalar`
+merutekan opcode `ScalarFn` VDBE melalui pemanggilan berkualifikasi ke
+`string_fns`, `numeric_fns`, `math_fns`, `meta_fns`, dan `datetime_fns`
+berdampingan dengan `aggregate_fns`, `window_fns`, serta
+`json_fns`/`json_path`. Pengalih fitur waktu-kompilasi dan metadata versi
+berada di bawah `distribution/{version, features, manifest}` (dengan
+`ENABLE_LOAD_EXTENSION` nonaktif secara bawaan), sementara tabel virtual
+bawaan (`vtabs/{protocol, index_info, registry, generate_series, csv,
+dbstat, json_each, pragma_table, rtree}`) mengimplementasikan protokol
+kursor sinkron di atas `Register`.
 
 Aplikasi juga dapat mencatat pengukuran di `MetricRegistry` dari
 `core.database.sqlite.native.observability.registry` (menggunakan

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
+status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "930056ba19d2f52b"
+canonicalSha256: "80e82a755de6883e"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -572,6 +572,23 @@ public type StepResult is
 
 선택적 SSA 파이프라인은 `lift_vdbe_to_ssa(&program)`으로 레지스터 프로그램을 리프팅(lift)하며 `Result<SsaProgram, Text>`를 반환합니다. 성공한 프로그램은 최적화하거나 `lower_ssa_to_vdbe`에 전달할 수 있습니다. 분기나 루프에서 레지스터 읽기는 실제로 블록에 진입한 간선(edge)의 값을 사용합니다. 첫 쓰기 전에 레지스터를 읽으면 `VdbeState`의 초기값을 사용합니다. 새 상태는 레지스터를 SQL `NULL`로 초기화하며, 실행 전에 `set_reg`로 명시적 입력을 제공할 수 있습니다. 위치 매개변수 바인딩처럼 지원되지 않는 연산을 만나면 리프팅은 명령어 주소와 함께 오류를 반환합니다.
 
+### 내장 SQL 함수 및 배포 메타데이터 {#sqlite-builtins-and-distribution}
+
+`core.database.sqlite.native.builtins`는 단일 와이어 코드 권한(`builtins.registry`)과 디스패처(`builtins.dispatch.eval_scalar`) 뒤에 SQLite의 내장 SQL 함수 카탈로그를 체계적으로 구성합니다.
+
+| 모듈 | 커버리지 |
+| --- | --- |
+| `builtins.registry` | `ScalarKind` 와이어 코드 일대일 대응(`kind_code` / `kind_from_code`), 대소문자를 구분하지 않는 `kind_from_name` 별칭(`substring`, `power`, `ceiling`), `Arity` 검증 및 `AggregateKind` 분류 체계 |
+| `builtins.dispatch` | `eval_scalar(&ScalarKind, &List<Register>) -> Result<Register, Text>` — VDBE `ScalarFn` 옵코드를 문자열, 수치, 수학, 메타데이터 및 날짜/시간 계열로 라우팅(`KNotLike` 반전 및 `KAbs` `Int64.MIN` 오버플로 오류 포함) |
+| `builtins.string_fns` | `length`, `lower`/`upper`, 1-인덱스 `substr`, 1인수 및 2인수 `trim`/`ltrim`/`rtrim`, `replace`, `instr`, `hex`/`unhex`, `unicode`/`char_from_codepoints`, `concat`/`concat_ws`, `sql_quote`, `like`(`ESCAPE` 지원), `glob` 및 `soundex` |
+| `builtins.numeric_fns` | `abs`, `round`, `sign`, `coalesce`, `ifnull`, `nullif`, 스칼라 `min_var`/`max_var`, `iif`, `RngState`(`random`/`random_blob`), `zero_blob` 및 `likely`/`unlikely`/`likelihood` |
+| `builtins.math_fns` | 정의역 오류 시 `RNull` 시맨틱을 따르는 IEEE 수학 내장 함수(`pi`, `sqrt`, `ceil`, `floor`, `trunc`, `exp`, `ln`, `log`/`log2`/`log10`, `pow`, `modulo`, 삼각 함수, 역삼각 함수, 쌍곡선 함수, `degrees`/`radians`) |
+| `builtins.aggregate_fns` 및 `builtins.window_fns` | `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `TOTAL`, `GROUP_CONCAT`, `STRING_AGG`용 상태 보유 누산기 및 프레임 윈도우 함수(`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `PERCENT_RANK`, `CUME_DIST`, `NTILE`, `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE`, `NTH_VALUE`) |
+| `builtins.datetime_fns` 및 `builtins.meta_fns` | 역산 그레고리력 `Calendar`/율리우스일 변환, ISO-8601 파싱, `date_fn`/`time_fn`/`datetime_fn`/`julianday`/`unixepoch`/`strftime`/`timediff`, 날짜 수정자, `typeof_value`, 버전 문자열 및 `MetaCtx` DML 카운터 |
+| `builtins.json_fns` 및 `builtins.json_path` | JSON1 파싱/검증/추출(`json_valid`, `json_canonical`, `json_type`, `json_array_length`, `json_extract`, `json_array`, `json_object`, `json_quote`), 경로 문법(`parse_path`), 순수 변경기(`SmSet`/`SmInsert`/`SmReplace`, `apply_remove`) 및 RFC 7396 `apply_patch` |
+
+형제 빌드 메타데이터는 `core.database.sqlite.native.distribution` 아래에 위치합니다: `version`(`DistributionVersion`, `loom_version`, `version_string`, `sqlite_version_compat`, `precedes`/`at_least`), `features`(`FeatureFlag`, `loom_features`, `enabled_features`, 대소문자를 구분하지 않는 `feature_enabled`/`feature_lookup`, `ENABLE_LOAD_EXTENSION`은 기본 비활성화), `manifest`(`BuildManifest`, `manifest_default`, `has_feature`, `one_line_summary`).
+
 ## L5 — SQL 프론트엔드 {#l5-sql-frontend}
 
 고전적인 파이프라인(렉서 → 파서 → AST → 리졸버(이름 바인딩 + 타입 친화성) → 플래너(탐색 공간 비용 모델) → 코드젠(VDBE 바이트코드))으로 구성됩니다. 지원되는 SQL 표면은 다음과 같습니다.
@@ -602,7 +619,9 @@ public type StepResult is
 
 ### 가상 테이블 프로바이더 {#virtual-table-providers}
 
-프로바이더는 `core.database.sqlite.native.vtabs.protocol`의 `VirtualTable`을 구현합니다. `create`와 `connect` 메서드는 열, 열 친화성, 그리고 숨겨진 열 여부를 설명하는 `VtabSchema`를 반환합니다. `best_index`에서 프로바이더는 `IndexInfo`로부터 제약 조건과 요청된 정렬 순서를 읽습니다. 수락하는 각 제약 조건에 대해 해당하는 `constraint_usage` 항목을 설정합니다. 양수 `arg_slot`은 커서의 `filter` 메서드에 1부터 시작하는 인수를 할당하며, 0은 해당 제약 조건을 미사용 상태로 둡니다. 커서가 자체적으로 제약 조건을 강제하는 경우에만 `omit`을 설정하세요.
+프로바이더는 `core.database.sqlite.native.vtabs.protocol`의 `VirtualTable`을 구현합니다. `create`와 `connect` 메서드는 열, 열 친화성, 그리고 숨겨진 열 여부를 설명하는 `VtabSchema`를 반환합니다. `best_index`에서 프로바이더는 `IndexInfo`로부터 제약 조건과 요청된 정렬 순서를 읽습니다(`vtabs.index_info`의 헬퍼 `add_constraint`, `add_order_by`, `use_constraint`, `op_name`, `count_usable` 사용). 수락하는 각 제약 조건에 대해 해당하는 `constraint_usage` 항목을 설정합니다. 양수 `arg_slot`은 커서의 `filter` 메서드에 1부터 시작하는 인수를 할당하며, 0은 해당 제약 조건을 미사용 상태로 둡니다. 커서가 자체적으로 제약 조건을 강제하는 경우에만 `omit`을 설정하세요.
+
+`vtabs.registry`는 커넥션별 모듈 바인딩을 유지합니다(`registry_with_builtins`는 `dbstat`, `generate_series`, `pragma_table_info`, `pragma_index_list`, `pragma_index_info`, `pragma_foreign_key_list`, `json_each`, `json_tree`를 사전 등록하며 대소문자를 구분하지 않는 `find`와 사용자 `register`를 지원합니다). 내장 가상 테이블 구현은 `core.database.sqlite.native.vtabs` 아래에 제공됩니다: `generate_series`(숨겨진 `start`/`stop`/`step` 열을 가진 오름차순/내림차순 정수 시퀀스), `csv`(RFC-4180 `parse_row_at`/`parse_all`, `options_tsv`, 헤더 인식 `infer_schema` 및 `CsvCursor`), `dbstat`(페이지별 통계 스키마 및 커서), `json_each`(`json_each` 직계 자식 커서 및 `json_tree` 재귀 커서), `pragma_table`(인트로스펙션 PRAGMA용 스키마/커서 래퍼), `rtree`(인메모리 N차원 공간 인덱스).
 
 ## 관측 가능성 {#observability}
 
@@ -642,7 +661,7 @@ SQLite 문자열 빌더는 바이트 수를 셉니다. 추가(append)가 제한�
 | **L2 Record**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
 | **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `record_compare.vr`, `integrity.vr` |
 | **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
-| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `access_planning.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
 | **L6 Session**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `sql_value.vr`, `sqlite_schema_parser.vr`, `statement_cache.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
 | **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `capability.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 

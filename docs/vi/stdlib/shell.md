@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — viết script shell định kiểu"
 description: "Khung viết script shell định kiểu của Verum — chuỗi thẻ ShellCommand sh#\"...\", Executor với thử lại/hết hạn/hủy bỏ, kết hợp Pipeline và Transducer, các DSL GitCmd/DockerCmd/KubectlCmd, FD và khóa được quản lý bởi CBGR, hàm dựng sẵn thuần túy, tiện ích văn bản, lời nhắc, tiến trình, tín hiệu và hàm trợ giúp script."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core.shell.escape (complete) và các bộ kiểm thử một phần trong core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker và dsl.kubectl). Executor, jobs, stream và các mô-đun con runtime/tương tác còn lại vẫn chưa được kiểm chứng; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core.shell.escape (complete) và các bộ kiểm thử một phần trong core-tests/shell (command, context, permissions, result, signal, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker và dsl.kubectl). Executor, jobs, stream và các mô-đun con runtime/tương tác còn lại vẫn chưa được kiểm chứng; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "62048554fe69d567"
+canonicalSha256: "3217eb14c36199c1"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -470,6 +470,8 @@ Gọi `background(command)` hoặc `background_with_grace(command, grace)` bên 
 | `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | Bỏ qua `sig` trong suốt `body`, sau đó đặt lại trạng thái xử lý |
 | `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | Khôi phục trạng thái xử lý tín hiệu trước đó của OS khi gọi `release()` hoặc `Drop` |
 
+Truyền một tín hiệu không thể bắt (`Signal.Kill` hoặc `Signal.Stop`) tới `trap` hoặc `SignalGuard.install` sẽ trả về `Result.Err(SignalError.Uncatchable(sig))` mà không làm thay đổi trạng thái xử lý tín hiệu của tiến trình.
+
 ## Cấu hình script định kiểu tinh chỉnh (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
 
 `core.shell.verify` cung cấp các nguyên tử cấu hình đã phân tích cú pháp giúp từ chối đầu vào không hợp lệ với `ShellError.SpawnFailed`:
@@ -543,8 +545,10 @@ async fn main() {
 | `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `core.shell.signal` | **partial** | [core-tests/shell/signal](https://github.com/verum-lang/verum/tree/main/core-tests/shell/signal) |
+| `core.shell.transducer` | **partial** | [core-tests/shell/transducer](https://github.com/verum-lang/verum/tree/main/core-tests/shell/transducer) |
 | `core.shell.watch` | **partial** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
-| `exec`, `interactive`, `signal`, `transducer` | **unverified** | Chưa có thư mục bộ kiểm thử độc lập |
+| `exec`, `interactive` | **unverified** | Chưa có thư mục bộ kiểm thử độc lập |
 
 ## Xem thêm {#see-also}
 

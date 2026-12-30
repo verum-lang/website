@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — типізований скриптинг оболонки"
 description: "Типізований фреймворк скриптингу оболонки Verum — теговані літерали sh#\"...\" типу ShellCommand, Executor із повторами/тайм-аутом/скасуванням, композиція Pipeline та Transducer, DSL-інтерфейси GitCmd/DockerCmd/KubectlCmd, керовані CBGR файлові дескриптори й блокування, чисті вбудовані утиліти, обробка тексту, запити, індикатори прогресу, сигнали та помічники скриптів."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі проходять для core.shell.escape (complete) та часткових наборів у core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker і dsl.kubectl). Executor, jobs, stream та решта підмодулів часу виконання й інтерактивної взаємодії залишаються неперевіреними; стекова диспетчеризація DI для ShellContext підключена до core.shell.exec, ShellCommand та Executor."
+status_detail: "Тести відповідності в інтерпретаторі проходять для core.shell.escape (complete) та часткових наборів у core-tests/shell (command, context, permissions, result, signal, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker і dsl.kubectl). Executor, jobs, stream та решта підмодулів часу виконання й інтерактивної взаємодії залишаються неперевіреними; стекова диспетчеризація DI для ShellContext підключена до core.shell.exec, ShellCommand та Executor."
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "62048554fe69d567"
+canonicalSha256: "3217eb14c36199c1"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -470,6 +470,8 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | Ігнорує `sig` під час `body`, потім скидає диспозицію |
 | `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | Відновлює попередню диспозицію ОС при `release()` або `Drop` |
 
+Передавання неперехоплюваного сигналу (`Signal.Kill` або `Signal.Stop`) до `trap` чи `SignalGuard.install` повертає `Result.Err(SignalError.Uncatchable(sig))`, не змінюючи диспозицій сигналів процесу.
+
 ## Конфігурація скриптів із типами-уточненнями (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
 
 `core.shell.verify` надає розібрані атоми конфігурації, що відхиляють невалідні вхідні дані через `ShellError.SpawnFailed`:
@@ -543,8 +545,10 @@ async fn main() {
 | `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `core.shell.signal` | **partial** | [core-tests/shell/signal](https://github.com/verum-lang/verum/tree/main/core-tests/shell/signal) |
+| `core.shell.transducer` | **partial** | [core-tests/shell/transducer](https://github.com/verum-lang/verum/tree/main/core-tests/shell/transducer) |
 | `core.shell.watch` | **partial** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
-| `exec`, `interactive`, `signal`, `transducer` | **unverified** | Окремого каталогу набору тестів ще немає |
+| `exec`, `interactive` | **unverified** | Окремого каталогу набору тестів ще немає |
 
 ## Див. також {#see-also}
 

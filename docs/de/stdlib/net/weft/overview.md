@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "Weft — verifizierbares Server-Framework"
 description: "Service / Layer / Handler / Router, Transporte, Routen mit Verfeinerungstypen, Supervisor-Integration, deterministische Simulation, WASM-Filter und SPIFFE-Identität."
 status: partial
-status_detail: "Die Umbrella-Suite core-tests/net/weft und dedizierte Untermodulsuiten (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport) bestehen unter dem Interpreter; durchgängiger nativer Listener-/Shutdown-Betrieb und AOT-Parität erfordern eine gesonderte Validierung."
+status_detail: "Die Umbrella-Suite core-tests/net/weft und dedizierte Untermodulsuiten (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) bestehen unter dem Interpreter; durchgängiger nativer Listener-/Shutdown-Betrieb und AOT-Parität erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "f4b52ae69690198a"
+canonicalSha256: "351229ea0169b284"
 slug: "/de/docs/stdlib/net/weft/overview"
 ---
 

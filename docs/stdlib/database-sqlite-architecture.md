@@ -2,7 +2,7 @@
 title: Loom — SQLite engine deep-dive
 description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, and layer invariants.
 status: partial
-status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, and subsystems alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, and vtabs/rtree/{bbox, node, query, tree}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
+status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, and subsystems alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, and vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
 sidebar_position: 2
 ---
 
@@ -421,6 +421,7 @@ codegen**.
 | `parser/token_stream.vr` | Lookahead token cursor |
 | `resolver.vr` | Name resolution: column references, table aliases, schema lookup; produces fully-resolved AST with affinities and column types |
 | `planner.vr` | Cost-based planner.  Picks index vs scan, join order, materialisation strategy.  Mirrors catalogues `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `access_planning.vr` | Pure predicate-to-`AccessPlan` analyzer (`plan_access`, `full_scan_plan`, `RangeOp`) selecting rowid lookup, index seek, range scan, covering scan, or full scan with recombined residual predicates |
 | `plan_passes.vr` | Built-in `PlanNode` rewrites (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) and fixed-point pipeline runner |
 | `cost_annotated.vr` | Cost-annotated plan wrappers attaching selectivity and row estimates to `PlanNode` trees |
 | `codegen.vr` | The code-emitter.  Walks the resolved AST and emits opcodes with relocatable jump targets |
@@ -914,6 +915,18 @@ User-defined SQL functions and loadable cog extensions live under
 `Concat`); `window` defines frame-aware `WindowFn` (`RowNumber` and sliding
 `WSum` supporting `step_forward` and `step_back`); and `loadable.LoadGate`
 gates Verum-cog extension entry points behind an explicit opt-in switch.
+
+Built-in SQL functions live alongside L4/L5 under
+`core.database.sqlite.native.builtins`: `registry` is the single wire-code
+authority (`ScalarKind`, `kind_code`/`kind_from_code`, `kind_from_name`,
+`Arity`, `AggregateKind`), and `dispatch.eval_scalar` routes VDBE `ScalarFn`
+opcodes through qualified calls into `string_fns`, `numeric_fns`, `math_fns`,
+`meta_fns`, and `datetime_fns` alongside `aggregate_fns`, `window_fns`, and
+`json_fns`/`json_path`. Build-time feature toggles and version metadata live
+under `distribution/{version, features, manifest}` (with `ENABLE_LOAD_EXTENSION`
+disabled by default), while built-in virtual tables (`vtabs/{protocol,
+index_info, registry, generate_series, csv, dbstat, json_each, pragma_table,
+rtree}`) implement the synchronous cursor protocol on top of `Register`.
 
 Applications can also record measurements in a `MetricRegistry` from
 `core.database.sqlite.native.observability.registry` (using `MetricObsCounter`,

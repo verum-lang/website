@@ -2,11 +2,11 @@
 title: "Loom — SQLite エンジンの詳細解説"
 description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、およびレイヤー不変条件を解説します。"
 status: partial
-status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy}、vtabs/rtree/{bbox, node, query, tree} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
+status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、distribution/{features, manifest, version}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy}、vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e8150662b7593c45"
+canonicalSha256: "a01c29cf9d1c22e5"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -408,6 +408,7 @@ public type StepResult is
 | `parser/token_stream.vr` | 先読みトークンカーソル |
 | `resolver.vr` | 名前解決: カラム参照、テーブルエイリアス、スキーマ検索。親和性とカラム型を備えた完全解決済み AST を生成 |
 | `planner.vr` | コストベースプランナ。インデックス対スキャン、結合順序、実体化戦略を選択。カタログ `where_loop_cost_model`、`subquery_materialization_api`、`automatic_index_pragma` に対応 |
+| `access_planning.vr` | rowid ルックアップ、インデックスシーク、範囲スキャン、カバリングスキャン、または再結合された残余述語を伴うフルスキャンを選択する、純粋な述語から `AccessPlan` へのアナライザ（`plan_access`、`full_scan_plan`、`RangeOp`） |
 | `plan_passes.vr` | 組み込みの `PlanNode` 書き換え（`flatten_project_chains`、`merge_filter_chains`、`limit_pushdown_unsorted`、`unwrap_distinct_unique`）および不動点パイプラインランナー |
 | `cost_annotated.vr` | `PlanNode` ツリーに選択率および行数の推定値を付与するコスト注釈付きプランラッパー |
 | `codegen.vr` | コードエミッタ。解決済み AST を走査し、再配置可能なジャンプ先を持つオペコードを出力 |
@@ -872,6 +873,8 @@ NULL
 `step_forward` と `step_back` に対応するスライディング `WSum`）を定義します。また、
 `loadable.LoadGate` は明示的なオプトインスイッチの背後で Verum cog
 拡張のエントリポイントを制御します。
+
+組み込み SQL 関数は L4/L5 に並置され、`core.database.sqlite.native.builtins` 配下に配置されています。`registry` が単一のワイヤコード権威（`ScalarKind`、`kind_code`/`kind_from_code`、`kind_from_name`、`Arity`、`AggregateKind`）を担い、`dispatch.eval_scalar` は VDBE の `ScalarFn` オペコードを修飾呼び出しによって `string_fns`、`numeric_fns`、`math_fns`、`meta_fns`、および `datetime_fns` へとルーティングします（`aggregate_fns`、`window_fns`、および `json_fns`/`json_path` と並置）。ビルド時の機能トグルおよびバージョンメタデータは `distribution/{version, features, manifest}` 配下に置かれており（`ENABLE_LOAD_EXTENSION` はデフォルトで無効）、組み込み仮想テーブル（`vtabs/{protocol, index_info, registry, generate_series, csv, dbstat, json_each, pragma_table, rtree}`）は `Register` の上に同期カーソルプロトコルを実装しています。
 
 アプリケーションは `core.database.sqlite.native.observability.registry` の
 `MetricRegistry` に測定値を記録することもできます（`metric` の `MetricObsCounter`、

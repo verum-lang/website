@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "Weft — doğrulanabilir sunucu çatısı"
 description: "Service / Layer / Handler / Router, aktarımlar, iyileştirme türleriyle tanımlı rotalar, gözetmen entegrasyonu, deterministik simülasyon, WASM filtreleri ve SPIFFE kimliği."
 status: partial
-status_detail: "Şemsiye core-tests/net/weft ve özel alt modül paketleri (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport) yorumlayıcı altında geçer; uçtan uca yerel dinleyici/kapatma sunumu ve AOT denkliği ayrı doğrulama gerektirir."
+status_detail: "Şemsiye core-tests/net/weft ve özel alt modül paketleri (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) yorumlayıcı altında geçer; uçtan uca yerel dinleyici/kapatma sunumu ve AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "f4b52ae69690198a"
+canonicalSha256: "351229ea0169b284"
 slug: "/tr/docs/stdlib/net/weft/overview"
 ---
 

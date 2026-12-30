@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
-status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、constraints、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs/rtree）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
+status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、builtins、constraints、distribution、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "930056ba19d2f52b"
+canonicalSha256: "80e82a755de6883e"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -572,6 +572,23 @@ public type StepResult is
 
 可选的 SSA 流水线使用 `lift_vdbe_to_ssa(&program)` 提升寄存器程序，返回 `Result<SsaProgram, Text>`。成功的程序可以进行优化，或传给 `lower_ssa_to_vdbe`。在分支或循环处，寄存器读取会使用实际进入该基本块的边所提供的值。在首次写入之前进行的寄存器读取会使用 `VdbeState` 中的初始值。全新状态会将寄存器初始化为 SQL `NULL`，执行前可通过 `set_reg` 提供显式输入。当遇到不受支持的操作（例如位置参数绑定）时，提升过程会返回包含指令地址的错误。
 
+### 内置 SQL 函数与发行元数据 {#sqlite-builtins-and-distribution}
+
+`core.database.sqlite.native.builtins` 将 SQLite 的内置 SQL 函数目录组织在单一线编码权威（`builtins.registry`）与分发器（`builtins.dispatch.eval_scalar`）之后：
+
+| 模块 | 覆盖范围 |
+| --- | --- |
+| `builtins.registry` | `ScalarKind` 线编码双射（`kind_code` / `kind_from_code`）、不区分大小写的 `kind_from_name` 别名（`substring`、`power`、`ceiling`）、`Arity` 校验以及 `AggregateKind` 分类体系 |
+| `builtins.dispatch` | `eval_scalar(&ScalarKind, &List<Register>) -> Result<Register, Text>`，将 VDBE `ScalarFn` 操作码路由至字符串、数值、数学、元数据与日期时间函数族（包含 `KNotLike` 取反以及 `KAbs` 对 `Int64.MIN` 的溢出错误） |
+| `builtins.string_fns` | `length`、`lower`/`upper`、从 1 开始索引的 `substr`、单参及双参 `trim`/`ltrim`/`rtrim`、`replace`、`instr`、`hex`/`unhex`、`unicode`/`char_from_codepoints`、`concat`/`concat_ws`、`sql_quote`、`like`（支持 `ESCAPE`）、`glob` 以及 `soundex` |
+| `builtins.numeric_fns` | `abs`、`round`、`sign`、`coalesce`、`ifnull`、`nullif`、标量 `min_var`/`max_var`、`iif`、`RngState`（`random`/`random_blob`）、`zero_blob` 以及 `likely`/`unlikely`/`likelihood` |
+| `builtins.math_fns` | 具备定义域错误返回 `RNull` 语义的 IEEE 数学内置函数（`pi`、`sqrt`、`ceil`、`floor`、`trunc`、`exp`、`ln`、`log`/`log2`/`log10`、`pow`、`modulo`、三角函数、反三角函数、双曲函数、`degrees`/`radians`） |
+| `builtins.aggregate_fns` 与 `builtins.window_fns` | 面向 `COUNT`、`SUM`、`AVG`、`MIN`、`MAX`、`TOTAL`、`GROUP_CONCAT`、`STRING_AGG` 的有状态累加器，以及窗口帧函数（`ROW_NUMBER`、`RANK`、`DENSE_RANK`、`PERCENT_RANK`、`CUME_DIST`、`NTILE`、`LAG`、`LEAD`、`FIRST_VALUE`、`LAST_VALUE`、`NTH_VALUE`） |
+| `builtins.datetime_fns` 与 `builtins.meta_fns` | 外推格里高利历 `Calendar`/儒略日转换、ISO-8601 解析、`date_fn`/`time_fn`/`datetime_fn`/`julianday`/`unixepoch`/`strftime`/`timediff`、日期修饰符、`typeof_value`、版本字符串以及 `MetaCtx` DML 计数器 |
+| `builtins.json_fns` 与 `builtins.json_path` | JSON1 解析/校验/提取（`json_valid`、`json_canonical`、`json_type`、`json_array_length`、`json_extract`、`json_array`、`json_object`、`json_quote`）、路径语法（`parse_path`）、纯变更器（`SmSet`/`SmInsert`/`SmReplace`、`apply_remove`）以及 RFC 7396 `apply_patch` |
+
+同级构建元数据位于 `core.database.sqlite.native.distribution` 下：`version`（`DistributionVersion`、`loom_version`、`version_string`、`sqlite_version_compat`、`precedes`/`at_least`）、`features`（`FeatureFlag`、`loom_features`、`enabled_features`、不区分大小写的 `feature_enabled`/`feature_lookup`，其中 `ENABLE_LOAD_EXTENSION` 默认关闭）以及 `manifest`（`BuildManifest`、`manifest_default`、`has_feature`、`one_line_summary`）。
+
 ## L5 — SQL 前端 {#l5-sql-frontend}
 
 经典流水线：词法分析器 → 解析器 → AST → 名称解析器（名称绑定 + 类型亲和性）→ 规划器（搜索空间代价模型）→ 代码生成（VDBE 字节码）。受支持的 SQL 语法范围：
@@ -602,7 +619,9 @@ public type StepResult is
 
 ### 虚拟表提供程序 {#virtual-table-providers}
 
-提供程序实现来自 `core.database.sqlite.native.vtabs.protocol` 的 `VirtualTable`。其 `create` 和 `connect` 方法返回一个描述列、其亲和性以及哪些列是隐藏列的 `VtabSchema`。在 `best_index` 中，提供程序从 `IndexInfo` 读取约束和请求的排序方式。对于其接受的每个约束，它设置相应的 `constraint_usage` 条目。正数的 `arg_slot` 会向游标的 `filter` 方法分配一个从 1 开始的参数，零则表示不使用该约束。仅当游标自身会强制执行该约束时，才设置 `omit`。
+提供程序实现来自 `core.database.sqlite.native.vtabs.protocol` 的 `VirtualTable`。其 `create` 和 `connect` 方法返回一个描述列、其亲和性以及哪些列是隐藏列的 `VtabSchema`。在 `best_index` 中，提供程序从 `IndexInfo` 读取约束和请求的排序方式（使用 `vtabs.index_info` 中的辅助函数：`add_constraint`、`add_order_by`、`use_constraint`、`op_name` 与 `count_usable`）。对于其接受的每个约束，它设置相应的 `constraint_usage` 条目。正数的 `arg_slot` 会向游标的 `filter` 方法分配一个从 1 开始的参数，零则表示不使用该约束。仅当游标自身会强制执行该约束时，才设置 `omit`。
+
+`vtabs.registry` 维护按连接的模块绑定（`registry_with_builtins` 会预先注册 `dbstat`、`generate_series`、`pragma_table_info`、`pragma_index_list`、`pragma_index_info`、`pragma_foreign_key_list`、`json_each` 与 `json_tree`，并支持不区分大小写的 `find` 以及用户调用 `register` 注册）。内置虚拟表实现位于 `core.database.sqlite.native.vtabs` 下：`generate_series`（带隐藏列 `start`/`stop`/`step` 的升序/降序整数序列）、`csv`（RFC-4180 `parse_row_at`/`parse_all`、`options_tsv`、表头感知的 `infer_schema` 与 `CsvCursor`）、`dbstat`（逐页统计模式与游标）、`json_each`（直接子节点游标 `json_each` 与递归游标 `json_tree`）、`pragma_table`（面向自省 PRAGMA 的模式/游标包装器）以及 `rtree`（内存 N 维空间索引）。
 
 ## 可观测性 {#observability}
 
@@ -642,7 +661,7 @@ SQLite 字符串构建器按字节计数。如果一次追加将超出其限制�
 | **L2 Record**    | `record.vr`、`varint.vr`、`affinity.vr`、`collation.vr`、`type_coercion.vr`、`strict.vr` |
 | **L3 B-tree**    | `btree.vr`、`btree_ops.vr`、`cursor.vr`、`cursor_seek.vr`、`balance.vr`、`overflow.vr`、`page_layout.vr`、`record_compare.vr`、`integrity.vr` |
 | **L4 VDBE**      | `interpreter.vr`、`opcode.vr`、`program.vr`、`register.vr`、`optimizer.vr`、`cursor_table.vr`、`ssa/` |
-| **L5 SQL**       | `lexer.vr`、`parser/`、`ast.vr`、`resolver.vr`、`planner.vr`、`plan_passes.vr`、`cost_annotated.vr`、`codegen.vr`、`compile.vr` |
+| **L5 SQL**       | `lexer.vr`、`parser/`、`ast.vr`、`resolver.vr`、`planner.vr`、`access_planning.vr`、`plan_passes.vr`、`cost_annotated.vr`、`codegen.vr`、`compile.vr` |
 | **L6 Session**   | `connection.vr`、`statement.vr`、`statement_lifecycle.vr`、`sql_value.vr`、`sqlite_schema_parser.vr`、`statement_cache.vr`、`schema_cache.vr`、`row_store.vr`、`bridge.vr` |
 | **L7 API**       | `database.vr`、`transaction.vr`、`backup.vr`、`blob.vr`、`capability.vr`、`hooks.vr`、`hook_registry.vr`、`pragma_api.vr`、`typed_connection.vr` |
 

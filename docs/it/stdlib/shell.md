@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — scripting di shell tipizzato"
 description: "Il framework di scripting di shell tipizzato di Verum — letterali ShellCommand sh#\"...\", Executor con retry/timeout/cancellazione, composizione Pipeline e Transducer, DSL GitCmd/DockerCmd/KubectlCmd, descrittori di file e lock gestiti da CBGR, funzioni integrate pure, utilità di testo, prompt, avanzamento, segnali e helper per script."
 status: partial
-status_detail: "I test di conformità dell'interprete passano per core.shell.escape (complete) e suite parziali in core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker e dsl.kubectl). Executor, jobs, stream e i restanti sottomoduli runtime/interattivi restano non verificati; il dispatch DI con ambito di ShellContext è collegato in core.shell.exec, ShellCommand ed Executor."
+status_detail: "I test di conformità dell'interprete passano per core.shell.escape (complete) e suite parziali in core-tests/shell (command, context, permissions, result, signal, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker e dsl.kubectl). Executor, jobs, stream e i restanti sottomoduli runtime/interattivi restano non verificati; il dispatch DI con ambito di ShellContext è collegato in core.shell.exec, ShellCommand ed Executor."
 slug: "/it/docs/stdlib/shell"
 locale: "it"
 canonicalId: "stdlib/shell"
-canonicalSha256: "62048554fe69d567"
+canonicalSha256: "3217eb14c36199c1"
 ---
 
 # `core.shell` — scripting di shell tipizzato {#core-shell-typed-shell-scripting}
@@ -470,6 +470,8 @@ Chiama `background(command)` o `background_with_grace(command, grace)` all'inter
 | `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | Ignora `sig` durante `body`, quindi ripristina la disposizione |
 | `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | Ripristina la precedente disposizione del sistema operativo a `release()` o `Drop` |
 
+Passare un segnale non intercettabile (`Signal.Kill` o `Signal.Stop`) a `trap` o `SignalGuard.install` restituisce `Result.Err(SignalError.Uncatchable(sig))` senza modificare le disposizioni dei segnali di processo.
+
 ## Configurazione di script con tipi di raffinamento (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
 
 `core.shell.verify` fornisce atomi di configurazione analizzati che rifiutano gli input non validi con `ShellError.SpawnFailed`:
@@ -543,8 +545,10 @@ async fn main() {
 | `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `core.shell.signal` | **partial** | [core-tests/shell/signal](https://github.com/verum-lang/verum/tree/main/core-tests/shell/signal) |
+| `core.shell.transducer` | **partial** | [core-tests/shell/transducer](https://github.com/verum-lang/verum/tree/main/core-tests/shell/transducer) |
 | `core.shell.watch` | **partial** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
-| `exec`, `interactive`, `signal`, `transducer` | **unverified** | Nessuna directory di suite autonoma al momento |
+| `exec`, `interactive` | **unverified** | Nessuna directory di suite autonoma al momento |
 
 ## Vedi anche {#see-also}
 

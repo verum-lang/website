@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 型付きシェルスクリプト"
 description: "Verum の型付きシェルスクリプトフレームワーク — sh#\"...\" ShellCommand リテラル、リトライ・タイムアウト・キャンセル対応の Executor、Pipeline と Transducer の合成、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理 FD とロック、純粋組み込み関数、テキストユーティリティ、プロンプト、プログレス、シグナル、およびスクリプトヘルパー。"
 status: partial
-status_detail: "インタプリタ適合性テストは core.shell.escape（complete）および core-tests/shell の部分的スイート（command、context、permissions、result、builtins、glob、pipeline、progress、resources、script、text_utils、transducer、verify、watch、dsl.git、dsl.docker、および dsl.kubectl）で合格しています。executor、jobs、stream、および残りのランタイム／対話型サブモジュールは未検証のままです。スコープ付き ShellContext DI ディスパッチは core.shell.exec、ShellCommand、および Executor に配線されています。"
+status_detail: "インタプリタ適合性テストは core.shell.escape（complete）および core-tests/shell の部分的スイート（command、context、permissions、result、signal、builtins、glob、pipeline、progress、resources、script、text_utils、transducer、verify、watch、dsl.git、dsl.docker、および dsl.kubectl）で合格しています。executor、jobs、stream、および残りのランタイム／対話型サブモジュールは未検証のままです。スコープ付き ShellContext DI ディスパッチは core.shell.exec、ShellCommand、および Executor に配線されています。"
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "62048554fe69d567"
+canonicalSha256: "3217eb14c36199c1"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -470,6 +470,8 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | `body` の実行中 `sig` を無視し、その後設定を元に戻します |
 | `SignalGuard` | `affine`、`@must_consume`；`install(sig, handler) -> Result<SignalGuard, SignalError>`、`release(self)` | `release()` または `Drop` 時に以前の OS シグナル設定を復元します |
 
+捕捉不可能なシグナル（`Signal.Kill` または `Signal.Stop`）を `trap` または `SignalGuard.install` に渡すと、プロセスのシグナル設定を変更せずに `Result.Err(SignalError.Uncatchable(sig))` を返します。
+
 ## 篩型付きスクリプト設定（`core.shell.verify`） {#refinement-typed-script-configuration-core-shell-verify}
 
 `core.shell.verify` は不正な入力を `ShellError.SpawnFailed` で拒否するパース済み設定アトムを提供します：
@@ -543,8 +545,10 @@ async fn main() {
 | `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `core.shell.signal` | **partial** | [core-tests/shell/signal](https://github.com/verum-lang/verum/tree/main/core-tests/shell/signal) |
+| `core.shell.transducer` | **partial** | [core-tests/shell/transducer](https://github.com/verum-lang/verum/tree/main/core-tests/shell/transducer) |
 | `core.shell.watch` | **partial** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
-| `exec`, `interactive`, `signal`, `transducer` | **unverified** | 独立したスイートディレクトリはまだありません |
+| `exec`, `interactive` | **unverified** | 独立したスイートディレクトリはまだありません |
 
 ## 関連項目 {#see-also}
 

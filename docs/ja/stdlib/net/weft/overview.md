@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "Weft — 検証可能なサーバフレームワーク"
 description: "Service / Layer / Handler / Router、トランスポート、篩型ルート、スーパーバイザ統合、決定論的シミュレーション、WASM フィルタ、および SPIFFE アイデンティティ。"
 status: partial
-status_detail: "アンブレラの core-tests/net/weft および専用サブモジュールスイート（adaptive、arena_pool、backpressure、bufpool、connection、dst、error、h3_conversion、h3_priority、handler、health、listener、refined_routes、router、service、spiffe、transport）がインタプリタ下で通過しています。エンドツーエンドのネイティブリスナー／シャットダウンサービングおよび AOT パリティには個別の検証が必要です。"
+status_detail: "アンブレラの core-tests/net/weft および専用サブモジュールスイート（adaptive、arena_pool、backpressure、bufpool、connection、dst、error、h3_conversion、h3_priority、handler、health、http3、listener、refined_routes、router、service、spiffe、transport）がインタプリタ下で通過しています。エンドツーエンドのネイティブリスナー／シャットダウンサービングおよび AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "f4b52ae69690198a"
+canonicalSha256: "351229ea0169b284"
 slug: "/ja/docs/stdlib/net/weft/overview"
 ---
 

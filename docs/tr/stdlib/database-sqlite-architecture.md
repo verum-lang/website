@@ -2,11 +2,11 @@
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
 description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
-status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} ile vtabs/rtree/{bbox, node, query, tree} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} ile vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e8150662b7593c45"
+canonicalSha256: "a01c29cf9d1c22e5"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -452,6 +452,7 @@ codegen**.
 | `parser/token_stream.vr` | İleri bakışlı (lookahead) belirteç imleci |
 | `resolver.vr` | Ad çözümleme: sütun başvuruları, tablo takma adları, şema arama; yakınlıklar ve sütun türleriyle tam çözümlenmiş AST üretir |
 | `planner.vr` | Maliyet tabanlı planlayıcı. Dizin mi tarama mı, birleştirme sırası ve somutlaştırma stratejisini seçer. `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` kataloglarını yansıtır |
+| `access_planning.vr` | Rowid araması, dizin konumlandırma (index seek), aralık taraması, kapsayan tarama veya yeniden birleştirilmiş artık yüklemlerle tam tarama seçen saf yüklemden `AccessPlan`'a çözümleyici (`plan_access`, `full_scan_plan`, `RangeOp`) |
 | `plan_passes.vr` | Yerleşik `PlanNode` yeniden yazmaları (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) ve sabit nokta boru hattı çalıştırıcısı |
 | `cost_annotated.vr` | `PlanNode` ağaçlarına seçicilik ve satır tahminleri ekleyen maliyet ek açıklamalı plan sarmalayıcıları |
 | `codegen.vr` | Kod üreticisi. Çözümlenmiş AST'yi dolaşır ve yeri değiştirilebilir atlama hedefleriyle işlem kodları üretir |
@@ -996,6 +997,19 @@ duyarlı `WindowFn`'i (`RowNumber` ve `step_forward` ile `step_back`
 destekleyen kayan `WSum`) tanımlar; `loadable.LoadGate` ise Verum-cog
 uzantı giriş noktalarını açık bir etkinleştirme (opt-in) anahtarının
 arkasında denetler.
+
+Yerleşik SQL işlevleri L4/L5 ile yan yana `core.database.sqlite.native.builtins`
+altında yer alır: `registry` tek hat-kodu (wire-code) yetkilisidir
+(`ScalarKind`, `kind_code`/`kind_from_code`, `kind_from_name`, `Arity`,
+`AggregateKind`) ve `dispatch.eval_scalar`, VDBE `ScalarFn` işlem kodlarını
+nitelenmiş çağrılar aracılığıyla `aggregate_fns`, `window_fns` ve
+`json_fns`/`json_path` yanında `string_fns`, `numeric_fns`, `math_fns`,
+`meta_fns` ve `datetime_fns` içine yönlendirir. Derleme zamanı özellik
+anahtarları ve sürüm üstverisi `distribution/{version, features, manifest}`
+altında yer alır (`ENABLE_LOAD_EXTENSION` varsayılan olarak devre dışıdır);
+yerleşik sanal tablolar (`vtabs/{protocol, index_info, registry,
+generate_series, csv, dbstat, json_each, pragma_table, rtree}`) ise
+`Register` üzerinde eşzamanlı imleç protokolünü uygular.
 
 Uygulamalar ayrıca `core.database.sqlite.native.observability.registry`
 içinden bir `MetricRegistry` içine ölçümler kaydedebilir (`metric` içindeki

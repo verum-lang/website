@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、constraints、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs/rtree）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、builtins、constraints、distribution、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "930056ba19d2f52b"
+canonicalSha256: "80e82a755de6883e"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -571,6 +571,23 @@ public type StepResult is
 
 オプションの SSA パイプラインは `lift_vdbe_to_ssa(&program)` でレジスタプログラムを持ち上げ（lift）、`Result<SsaProgram, Text>` を返します。成功したプログラムは最適化したり、`lower_ssa_to_vdbe` に渡したりできます。分岐やループでは、レジスタ読み取りは実際にブロックに入ったエッジからの値を使用します。最初の書き込みより前に行われるレジスタ読み取りは、`VdbeState` の初期値を使用します。新しい状態はレジスタを SQL `NULL` に初期化し、実行前に `set_reg` で明示的な入力を与えることができます。位置パラメータのバインディングなど未対応の操作に遭遇した場合、リフティングは命令アドレスを伴うエラーを返します。
 
+### 組み込み SQL 関数およびディストリビューションメタデータ {#sqlite-builtins-and-distribution}
+
+`core.database.sqlite.native.builtins` は、SQLite の組み込み SQL 関数カタログを単一のワイヤコード権威（`builtins.registry`）とディスパッチャ（`builtins.dispatch.eval_scalar`）の背後に整理しています。
+
+| モジュール | カバレッジ |
+| --- | --- |
+| `builtins.registry` | `ScalarKind` のワイヤコード全単射（`kind_code` / `kind_from_code`）、大文字・小文字を区別しない `kind_from_name` エイリアス（`substring`、`power`、`ceiling`）、`Arity` 検証、および `AggregateKind` 分類体系 |
+| `builtins.dispatch` | 文字列、数値、数学、メタデータ、および日時ファミリーへ VDBE の `ScalarFn` オペコードをルーティングする `eval_scalar(&ScalarKind, &List<Register>) -> Result<Register, Text>`（`KNotLike` の反転および `KAbs` の `Int64.MIN` オーバーフローエラーを含む） |
+| `builtins.string_fns` | `length`、`lower`/`upper`、1 始まりの `substr`、1 引数および 2 引数の `trim`/`ltrim`/`rtrim`、`replace`、`instr`、`hex`/`unhex`、`unicode`/`char_from_codepoints`、`concat`/`concat_ws`、`sql_quote`、`like`（`ESCAPE` 付き）、`glob`、および `soundex` |
+| `builtins.numeric_fns` | `abs`、`round`、`sign`、`coalesce`、`ifnull`、`nullif`、スカラー `min_var`/`max_var`、`iif`、`RngState`（`random`/`random_blob`）、`zero_blob`、および `likely`/`unlikely`/`likelihood` |
+| `builtins.math_fns` | 定義域エラー時の `RNull` セマンティクスを備えた IEEE 数学組み込み関数（`pi`、`sqrt`、`ceil`、`floor`、`trunc`、`exp`、`ln`、`log`/`log2`/`log10`、`pow`、`modulo`、三角関数、逆三角関数、双曲線関数、`degrees`/`radians`） |
+| `builtins.aggregate_fns` & `builtins.window_fns` | `COUNT`、`SUM`、`AVG`、`MIN`、`MAX`、`TOTAL`、`GROUP_CONCAT`、`STRING_AGG` 向けの状態付きアキュムレータ、およびフレームウィンドウ関数（`ROW_NUMBER`、`RANK`、`DENSE_RANK`、`PERCENT_RANK`、`CUME_DIST`、`NTILE`、`LAG`、`LEAD`、`FIRST_VALUE`、`LAST_VALUE`、`NTH_VALUE`） |
+| `builtins.datetime_fns` & `builtins.meta_fns` | 先発グレゴリオ暦 `Calendar`／ユリウス日変換、ISO-8601 パース、`date_fn`/`time_fn`/`datetime_fn`/`julianday`/`unixepoch`/`strftime`/`timediff`、日付修飾子、`typeof_value`、バージョン文字列、および `MetaCtx` DML カウンタ |
+| `builtins.json_fns` & `builtins.json_path` | JSON1 パース／検証／抽出（`json_valid`、`json_canonical`、`json_type`、`json_array_length`、`json_extract`、`json_array`、`json_object`、`json_quote`）、パス文法（`parse_path`）、純粋ミューテータ（`SmSet`/`SmInsert`/`SmReplace`、`apply_remove`）、および RFC 7396 `apply_patch` |
+
+兄弟モジュールのビルドメタデータは `core.database.sqlite.native.distribution` 配下に配置されています：`version`（`DistributionVersion`、`loom_version`、`version_string`、`sqlite_version_compat`、`precedes`/`at_least`）、`features`（`FeatureFlag`、`loom_features`、`enabled_features`、大文字・小文字を区別しない `feature_enabled`/`feature_lookup`、`ENABLE_LOAD_EXTENSION` はデフォルトで無効）、および `manifest`（`BuildManifest`、`manifest_default`、`has_feature`、`one_line_summary`）。
+
 ## L5 — SQL フロントエンド {#l5-sql-frontend}
 
 古典的なパイプラインで構成されます：レキサー → パーサー → AST → リゾルバ（名前解決 + 型アフィニティ） → プランナー（探索空間コストモデル） → コード生成（VDBE バイトコード）。サポートされている SQL サーフェスは以下のとおりです。
@@ -601,7 +618,9 @@ public type StepResult is
 
 ### 仮想テーブルプロバイダー {#virtual-table-providers}
 
-プロバイダーは `core.database.sqlite.native.vtabs.protocol` の `VirtualTable` を実装します。`create` および `connect` メソッドは、列、そのアフィニティ、およびどの列が隠し列かを記述した `VtabSchema` を返します。`best_index` では、プロバイダーは `IndexInfo` から制約と要求された並び順を読み取ります。受理する各制約について、対応する `constraint_usage` エントリを設定します。正の `arg_slot` は、カーソルの `filter` メソッドへ渡される 1 始まりの引数を割り当てます。ゼロはその制約を未使用のままにします。`omit` はカーソル自身がその制約を強制する場合にのみ設定してください。
+プロバイダーは `core.database.sqlite.native.vtabs.protocol` の `VirtualTable` を実装します。`create` および `connect` メソッドは、列、そのアフィニティ、およびどの列が隠し列かを記述した `VtabSchema` を返します。`best_index` では、プロバイダーは `IndexInfo` から制約と要求された並び順を読み取ります（`vtabs.index_info` のヘルパー `add_constraint`、`add_order_by`、`use_constraint`、`op_name`、および `count_usable` を使用）。受理する各制約について、対応する `constraint_usage` エントリを設定します。正の `arg_slot` は、カーソルの `filter` メソッドへ渡される 1 始まりの引数を割り当てます。ゼロはその制約を未使用のままにします。`omit` はカーソル自身がその制約を強制する場合にのみ設定してください。
+
+`vtabs.registry` は接続ごとのモジュールバインディングを管理します（`registry_with_builtins` は `dbstat`、`generate_series`、`pragma_table_info`、`pragma_index_list`、`pragma_index_info`、`pragma_foreign_key_list`、`json_each`、および `json_tree` を事前登録し、大文字・小文字を区別しない `find` とユーザーによる `register` をサポートします）。組み込み仮想テーブル実装は `core.database.sqlite.native.vtabs` 配下に同梱されています：`generate_series`（隠し列 `start`/`stop`/`step` を持つ昇順／降順の整数列）、`csv`（RFC-4180 の `parse_row_at`/`parse_all`、`options_tsv`、ヘッダ対応の `infer_schema`、および `CsvCursor`）、`dbstat`（ページ単位統計のスキーマおよびカーソル）、`json_each`（直接の子要素を走査する `json_each` カーソルおよび再帰的な `json_tree` カーソル）、`pragma_table`（イントロスペクション PRAGMA 向けのスキーマ／カーソルラッパー）、および `rtree`（インメモリ N 次元空間インデックス）。
 
 ## 可観測性 {#observability}
 
@@ -641,7 +660,7 @@ SQLite 文字列ビルダーはバイト数をカウントします。追記に�
 | **L2 レコード**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
 | **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `record_compare.vr`, `integrity.vr` |
 | **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
-| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `access_planning.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
 | **L6 セッション**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `sql_value.vr`, `sqlite_schema_parser.vr`, `statement_cache.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
 | **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `capability.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 

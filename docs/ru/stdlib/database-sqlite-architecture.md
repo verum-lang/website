@@ -2,11 +2,11 @@
 title: Loom — углублённый разбор движка SQLite
 description: Поуровневая архитектура core.database.sqlite.native — от VFS до публичного API, с разбором по модулям, потоком данных и инвариантами уровней.
 status: partial
-status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, а также подсистемам alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} и vtabs/rtree/{bbox, node, query, tree}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
+status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, а также подсистемам alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} и vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e8150662b7593c45"
+canonicalSha256: "a01c29cf9d1c22e5"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -454,6 +454,7 @@ public type StepResult is
 | `parser/token_stream.vr` | Курсор токенов с опережающим просмотром |
 | `resolver.vr` | Разрешение имён: ссылки на столбцы, псевдонимы таблиц, поиск по схеме; порождает полностью разрешённое AST со сродством и типами столбцов |
 | `planner.vr` | Стоимостный планировщик. Выбирает индекс или сканирование, порядок соединений, стратегию материализации. Зеркалирует каталоги `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `access_planning.vr` | Чистый анализатор преобразования предикатов в `AccessPlan` (`plan_access`, `full_scan_plan`, `RangeOp`), выбирающий поиск по rowid, поиск по индексу, диапазонное сканирование, покрывающее сканирование или полное сканирование с повторно объединёнными остаточными предикатами |
 | `plan_passes.vr` | Встроенные переписывания `PlanNode` (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) и исполнитель конвейера до неподвижной точки |
 | `cost_annotated.vr` | Обёртки планов с аннотациями стоимости, прикрепляющие оценки селективности и числа строк к деревьям `PlanNode` |
 | `codegen.vr` | Генератор кода. Обходит разрешённое AST и порождает опкоды с перемещаемыми целями переходов |
@@ -987,6 +988,20 @@ BLOB по его индексу параметра, начиная с едини
 и скользящую `WSum` с поддержкой `step_forward` и `step_back`); а
 `loadable.LoadGate` защищает точки входа расширений Verum-cog за явным
 переключателем включения (opt-in).
+
+Встроенные функции SQL располагаются рядом с L4/L5 в
+`core.database.sqlite.native.builtins`: `registry` служит единым авторитетным
+источником кодов (wire-кодов) (`ScalarKind`, `kind_code`/`kind_from_code`,
+`kind_from_name`, `Arity`, `AggregateKind`), а `dispatch.eval_scalar`
+маршрутизирует опкоды VDBE `ScalarFn` через квалифицированные вызовы в
+`string_fns`, `numeric_fns`, `math_fns`, `meta_fns` и `datetime_fns` наряду с
+`aggregate_fns`, `window_fns` и `json_fns`/`json_path`. Переключатели
+возможностей этапа сборки и метаданные версий находятся в
+`distribution/{version, features, manifest}` (при этом `ENABLE_LOAD_EXTENSION`
+отключён по умолчанию), тогда как встроенные виртуальные таблицы
+(`vtabs/{protocol, index_info, registry, generate_series, csv, dbstat,
+json_each, pragma_table, rtree}`) реализуют синхронный протокол курсора поверх
+`Register`.
 
 Приложения также могут записывать измерения в `MetricRegistry` из
 `core.database.sqlite.native.observability.registry` (используя

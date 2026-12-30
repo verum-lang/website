@@ -3,10 +3,10 @@ sidebar_position: 1
 title: Weft — weryfikowalny framework serwerowy
 description: "Service / Layer / Handler / Router, transporty, trasy z typami uściślającymi, integracja z nadzorcą, deterministyczna symulacja, filtry WASM oraz tożsamość SPIFFE."
 status: partial
-status_detail: "Zestaw zbiorczy core-tests/net/weft oraz dedykowane zestawy podmodułów (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport) przechodzą w interpreterze; pełna natywna obsługa nasłuchu i zamykania oraz parytet AOT wymagają osobnej walidacji."
+status_detail: "Zestaw zbiorczy core-tests/net/weft oraz dedykowane zestawy podmodułów (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) przechodzą w interpreterze; pełna natywna obsługa nasłuchu i zamykania oraz parytet AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "f4b52ae69690198a"
+canonicalSha256: "351229ea0169b284"
 slug: "/pl/docs/stdlib/net/weft/overview"
 ---
 

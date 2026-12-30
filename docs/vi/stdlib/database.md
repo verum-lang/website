@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "930056ba19d2f52b"
+canonicalSha256: "80e82a755de6883e"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -887,6 +887,23 @@ vào tường minh trước khi thực thi. Quá trình nâng trả về lỗi k
 lệnh khi gặp một thao tác chưa được hỗ trợ, chẳng hạn liên kết tham số theo
 vị trí.
 
+### Các hàm SQL dựng sẵn và siêu dữ liệu phân phối {#sqlite-builtins-and-distribution}
+
+`core.database.sqlite.native.builtins` tổ chức danh mục hàm SQL dựng sẵn của SQLite đằng sau một nguồn thẩm quyền mã dây duy nhất (`builtins.registry`) và bộ điều phối (`builtins.dispatch.eval_scalar`):
+
+| Mô-đun | Phạm vi bao phủ |
+| --- | --- |
+| `builtins.registry` | Song ánh mã dây `ScalarKind` (`kind_code` / `kind_from_code`), các bí danh `kind_from_name` không phân biệt hoa thường (`substring`, `power`, `ceiling`), kiểm tra số lượng đối số `Arity` và phân loại `AggregateKind` |
+| `builtins.dispatch` | `eval_scalar(&ScalarKind, &List<Register>) -> Result<Register, Text>` định tuyến các opcode `ScalarFn` của VDBE qua các họ chuỗi, số học, toán học, siêu dữ liệu và ngày giờ (bao gồm phép đảo `KNotLike` và lỗi tràn `Int64.MIN` của `KAbs`) |
+| `builtins.string_fns` | `length`, `lower`/`upper`, `substr` đánh chỉ số từ 1, `trim`/`ltrim`/`rtrim` 1 và 2 đối số, `replace`, `instr`, `hex`/`unhex`, `unicode`/`char_from_codepoints`, `concat`/`concat_ws`, `sql_quote`, `like` (kèm `ESCAPE`), `glob` và `soundex` |
+| `builtins.numeric_fns` | `abs`, `round`, `sign`, `coalesce`, `ifnull`, `nullif`, hàm vô hướng `min_var`/`max_var`, `iif`, `RngState` (`random`/`random_blob`), `zero_blob` và `likely`/`unlikely`/`likelihood` |
+| `builtins.math_fns` | Các hàm toán học IEEE dựng sẵn (`pi`, `sqrt`, `ceil`, `floor`, `trunc`, `exp`, `ln`, `log`/`log2`/`log10`, `pow`, `modulo`, lượng giác, lượng giác ngược, hyperbolic, `degrees`/`radians`) với ngữ nghĩa trả về `RNull` khi gặp lỗi miền xác định |
+| `builtins.aggregate_fns` & `builtins.window_fns` | Bộ tích lũy có trạng thái cho `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `TOTAL`, `GROUP_CONCAT`, `STRING_AGG` và các hàm cửa sổ theo khung (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `PERCENT_RANK`, `CUME_DIST`, `NTILE`, `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE`, `NTH_VALUE`) |
+| `builtins.datetime_fns` & `builtins.meta_fns` | Chuyển đổi lịch Gregory đón trước (`Calendar`)/Julius, phân tích ISO-8601, `date_fn`/`time_fn`/`datetime_fn`/`julianday`/`unixepoch`/`strftime`/`timediff`, bộ điều chỉnh ngày giờ, `typeof_value`, chuỗi phiên bản và các bộ đếm DML `MetaCtx` |
+| `builtins.json_fns` & `builtins.json_path` | Phân tích/xác thực/trích xuất JSON1 (`json_valid`, `json_canonical`, `json_type`, `json_array_length`, `json_extract`, `json_array`, `json_object`, `json_quote`), văn phạm đường dẫn (`parse_path`), các hàm biến đổi thuần (`SmSet`/`SmInsert`/`SmReplace`, `apply_remove`) và `apply_patch` theo RFC 7396 |
+
+Siêu dữ liệu bản dựng anh em nằm dưới `core.database.sqlite.native.distribution`: `version` (`DistributionVersion`, `loom_version`, `version_string`, `sqlite_version_compat`, `precedes`/`at_least`), `features` (`FeatureFlag`, `loom_features`, `enabled_features`, `feature_enabled`/`feature_lookup` không phân biệt hoa thường, với `ENABLE_LOAD_EXTENSION` tắt theo mặc định) và `manifest` (`BuildManifest`, `manifest_default`, `has_feature`, `one_line_summary`).
+
 ## L5 — giao diện trước SQL {#l5-sql-frontend}
 
 Đường ống kinh điển: lexer → parser → AST → resolver (gắn tên + type
@@ -948,11 +965,27 @@ Một nhà cung cấp triển khai `VirtualTable` từ
 `core.database.sqlite.native.vtabs.protocol`. Các phương thức `create` và
 `connect` của nó trả về một `VtabSchema` mô tả các cột, affinity của chúng
 và những cột nào được ẩn. Trong `best_index`, nhà cung cấp đọc các ràng
-buộc và thứ tự yêu cầu từ `IndexInfo`. Đối với mỗi ràng buộc chấp nhận, nó
-đặt mục `constraint_usage` tương ứng. Giá trị `arg_slot` dương gán một đối
-số đánh số từ 1 cho phương thức `filter` của con trỏ. Giá trị 0 giữ nguyên
-ràng buộc ở trạng thái chưa dùng. Chỉ đặt `omit` khi bản thân con trỏ tự
-thực thi ràng buộc đó.
+buộc và thứ tự yêu cầu từ `IndexInfo` (sử dụng các hàm trợ giúp từ
+`vtabs.index_info`: `add_constraint`, `add_order_by`, `use_constraint`,
+`op_name` và `count_usable`). Đối với mỗi ràng buộc chấp nhận, nó đặt mục
+`constraint_usage` tương ứng. Giá trị `arg_slot` dương gán một đối số đánh
+số từ 1 cho phương thức `filter` của con trỏ. Giá trị 0 giữ nguyên ràng buộc
+ở trạng thái chưa dùng. Chỉ đặt `omit` khi bản thân con trỏ tự thực thi
+ràng buộc đó.
+
+`vtabs.registry` duy trì các liên kết mô-đun theo từng kết nối
+(`registry_with_builtins` đăng ký sẵn `dbstat`, `generate_series`,
+`pragma_table_info`, `pragma_index_list`, `pragma_index_info`,
+`pragma_foreign_key_list`, `json_each` và `json_tree`, đồng thời hỗ trợ
+`find` không phân biệt hoa thường cùng `register` của người dùng). Các
+triển khai bảng ảo dựng sẵn nằm dưới `core.database.sqlite.native.vtabs`:
+`generate_series` (dãy số nguyên tăng dần/giảm dần với các cột ẩn
+`start`/`stop`/`step`), `csv` (`parse_row_at`/`parse_all` theo RFC-4180,
+`options_tsv`, `infer_schema` nhận biết dòng tiêu đề và `CsvCursor`),
+`dbstat` (lược đồ và con trỏ thống kê theo từng trang), `json_each` (con
+trỏ con trực tiếp `json_each` và con trỏ đệ quy `json_tree`),
+`pragma_table` (các trình bao bọc lược đồ/con trỏ cho các PRAGMA tự khảo
+sát) và `rtree` (chỉ mục không gian N chiều trong bộ nhớ).
 
 ## Khả năng quan sát {#observability}
 
@@ -1004,7 +1037,7 @@ UTF-8 không hợp lệ.
 | **L2 Record**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
 | **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `record_compare.vr`, `integrity.vr` |
 | **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
-| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `access_planning.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
 | **L6 Session**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `sql_value.vr`, `sqlite_schema_parser.vr`, `statement_cache.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
 | **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `capability.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 

@@ -2,11 +2,11 @@
 title: "Loom — dogłębna analiza silnika SQLite"
 description: "Architektura poszczególnych warstw core.database.sqlite.native — od VFS po publiczne API, ze szczegółowym podziałem na moduły, przepływem danych i niezmiennikami warstw."
 status: partial
-status_detail: "Pierścień 5 (domain). Natywne warstwy SQLite od L0 do L7 mają pokrycie testami zgodności w interpreterze w zakresach l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} oraz w podsystemach alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} i vtabs/rtree/{bbox, node, query, tree}; pełna wielostronicowa trwałość pagera, odzyskiwanie z dysku na żywo oraz walidacja różnicowa SQL między silnikami pozostają częściowe."
+status_detail: "Pierścień 5 (domain). Natywne warstwy SQLite od L0 do L7 mają pokrycie testami zgodności w interpreterze w zakresach l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} oraz w podsystemach alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} i vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; pełna wielostronicowa trwałość pagera, odzyskiwanie z dysku na żywo oraz walidacja różnicowa SQL między silnikami pozostają częściowe."
 sidebar_position: 2
 locale: "pl"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e8150662b7593c45"
+canonicalSha256: "a01c29cf9d1c22e5"
 slug: "/pl/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -430,6 +430,7 @@ generator kodu**.
 | `parser/token_stream.vr` | Kursor tokenów z podglądem w przód |
 | `resolver.vr` | Rozwiązywanie nazw: odwołania do kolumn, aliasy tabel, wyszukiwanie w schemacie; wytwarza w pełni rozwiązane AST z powinowactwami i typami kolumn |
 | `planner.vr` | Planista kosztowy. Wybiera indeks względem pełnego skanu, kolejność złączeń, strategię materializacji. Odzwierciedla katalogi `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `access_planning.vr` | Czysty analizator predykatów do `AccessPlan` (`plan_access`, `full_scan_plan`, `RangeOp`) wybierający wyszukiwanie po rowid, wyszukiwanie w indeksie (index seek), skanowanie zakresu, skanowanie pokrywające (covering scan) lub pełny skan z ponownie złożonymi predykatami resztkowymi |
 | `plan_passes.vr` | Wbudowane przepisywania `PlanNode` (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) oraz wykonawca potoku do punktu stałego |
 | `cost_annotated.vr` | Opakowania planu z adnotacjami kosztu dołączające oszacowania selektywności i liczby wierszy do drzew `PlanNode` |
 | `codegen.vr` | Emiter kodu. Przechodzi rozwiązane AST i emituje kody operacji z relokowalnymi celami skoków |
@@ -933,6 +934,19 @@ znajdują się w `core.database.sqlite.native.ext`: `fn_flags` dostarcza
 świadome ramek `WindowFn` (`RowNumber` oraz przesuwne `WSum` obsługujące
 `step_forward` i `step_back`); a `loadable.LoadGate` zabezpiecza punkty wejścia
 rozszerzeń cogów Verum za pomocą jawnego przełącznika opt-in.
+
+Wbudowane funkcje SQL rezydują obok warstw L4/L5 w
+`core.database.sqlite.native.builtins`: `registry` stanowi jedyne źródło prawdy
+dla kodów wire (`ScalarKind`, `kind_code`/`kind_from_code`, `kind_from_name`,
+`Arity`, `AggregateKind`), a `dispatch.eval_scalar` kieruje kody operacji VDBE
+`ScalarFn` poprzez kwalifikowane wywołania do `string_fns`, `numeric_fns`,
+`math_fns`, `meta_fns` i `datetime_fns` obok `aggregate_fns`, `window_fns` oraz
+`json_fns`/`json_path`. Przełączniki funkcji czasu kompilacji i metadane wersji
+znajdują się w `distribution/{version, features, manifest}` (z flagą
+`ENABLE_LOAD_EXTENSION` wyłączoną domyślnie), natomiast wbudowane tabele
+wirtualne (`vtabs/{protocol, index_info, registry, generate_series, csv,
+dbstat, json_each, pragma_table, rtree}`) implementują synchroniczny protokół
+kursora na bazie `Register`.
 
 Aplikacje mogą również rejestrować pomiary w `MetricRegistry` z modułu
 `core.database.sqlite.native.observability.registry` (korzystając z

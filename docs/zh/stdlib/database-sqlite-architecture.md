@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流与层级不变量。"
 status: partial
-status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系统 alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy} 与 vtabs/rtree/{bbox, node, query, tree} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
+status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系统 alter/{delta, engine, op, validator}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、distribution/{features, manifest, version}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy} 与 vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e8150662b7593c45"
+canonicalSha256: "a01c29cf9d1c22e5"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -370,6 +370,7 @@ public type StepResult is
 | `parser/token_stream.vr` | 带前瞻（lookahead）的词元游标 |
 | `resolver.vr` | 名称解析：列引用、表别名、模式查找；产出带亲和性与列类型的完全解析 AST |
 | `planner.vr` | 基于代价的规划器。选择索引还是扫描、连接顺序、物化策略。镜像自目录 `where_loop_cost_model`、`subquery_materialization_api`、`automatic_index_pragma` |
+| `access_planning.vr` | 纯谓词到 `AccessPlan` 的分析器（`plan_access`、`full_scan_plan`、`RangeOp`），在重组残余谓词的同时选择 rowid 查找、索引定位、范围扫描、覆盖扫描或全表扫描 |
 | `plan_passes.vr` | 内置 `PlanNode` 重写（`flatten_project_chains`、`merge_filter_chains`、`limit_pushdown_unsorted`、`unwrap_distinct_unique`）与不动点流水线运行器 |
 | `cost_annotated.vr` | 带代价标注的计划包装器，为 `PlanNode` 树附加选择率与行数估计 |
 | `codegen.vr` | 代码发射器。遍历已解析的 AST，并发出带可重定位跳转目标的操作码 |
@@ -772,6 +773,8 @@ Lookaside 分配命中次数及两种未命中原因出现在其第二分量中�
 在 `session.combinator` 中，`invert` 会反转事件顺序并交换旧行值与新行值，而 `concat`、`strip_table` 和 `filter` 会在内存中对变更集进行组合、裁剪和谓词过滤。
 
 用户自定义 SQL 函数与可加载 cog 扩展位于 `core.database.sqlite.native.ext` 下：`fn_flags` 提供 `flags_default`、`flags_pure`（确定性 + 无害）和 `flags_random`（仅直接调用）；`scalar` 定义了 `ScalarFn` 和 `ClosureScalar`；`aggregate` 定义了带有关联 `type State` 的 `AggregateFn`（`CountAll`、`SumInt`、`MaxInt`、`Concat`）；`window` 定义了感知窗口帧的 `WindowFn`（`RowNumber` 以及支持 `step_forward` 和 `step_back` 的滑动 `WSum`）；`loadable.LoadGate` 则将 Verum-cog 扩展入口点置于显式启用开关之后。
+
+内置 SQL 函数与 L4/L5 并列，位于 `core.database.sqlite.native.builtins` 下：`registry` 是单一线编码权威（`ScalarKind`、`kind_code`/`kind_from_code`、`kind_from_name`、`Arity`、`AggregateKind`），`dispatch.eval_scalar` 通过限定调用将 VDBE `ScalarFn` 操作码路由至 `string_fns`、`numeric_fns`、`math_fns`、`meta_fns` 与 `datetime_fns`，并与 `aggregate_fns`、`window_fns` 以及 `json_fns`/`json_path` 协同工作。构建期特性开关与版本元数据位于 `distribution/{version, features, manifest}` 下（其中 `ENABLE_LOAD_EXTENSION` 默认禁用），而内置虚拟表（`vtabs/{protocol, index_info, registry, generate_series, csv, dbstat, json_each, pragma_table, rtree}`）则在 `Register` 之上实现了同步游标协议。
 
 应用程序还可以使用 `core.database.sqlite.native.observability.registry` 中的 `MetricRegistry` 记录测量值（搭配来自 `metric` 的 `MetricObsCounter`、`MetricObsGauge` 以及按延迟分桶的 `MetricObsHistogram`）。
 同级 `exporter` 模块提供 `prometheus()`（Prometheus 文本导出格式）、`json_lines()`（每个指标一行 JSON 对象，保留引号、反斜杠、控制字符和 Unicode），以及 `otlp()` / `otlp_export`（结构化的 `OtlpDataPoint` 记录）。

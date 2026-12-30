@@ -2,11 +2,11 @@
 title: "Loom — SQLite 엔진 심층 분석"
 description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름 및 계층 불변성을 제공합니다."
 status: partial
-status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} 및 vtabs/rtree/{bbox, node, query, tree} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
+status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} 및 vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e8150662b7593c45"
+canonicalSha256: "a01c29cf9d1c22e5"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -441,6 +441,7 @@ codegen**.
 | `parser/token_stream.vr` | 선행 탐색 토큰 커서 |
 | `resolver.vr` | 이름 해석: 컬럼 참조, 테이블 별칭, 스키마 조회; 친화도와 컬럼 타입이 포함된 완전히 해석된 AST 생성 |
 | `planner.vr` | 비용 기반 플래너. 인덱스 대 스캔, 조인 순서, 구체화 전략을 선택함. 카탈로그 `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma`를 미러링함 |
+| `access_planning.vr` | 순수 술어-대-`AccessPlan` 분석기(`plan_access`, `full_scan_plan`, `RangeOp`) — 재결합된 잔여 술어와 함께 rowid 조회, 인덱스 탐색(seek), 범위 스캔, 커버링 스캔 또는 전체 스캔을 선택함 |
 | `plan_passes.vr` | 내장 `PlanNode` 재작성(`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) 및 고정점 파이프라인 실행기 |
 | `cost_annotated.vr` | `PlanNode` 트리에 선택도와 행 수 추정치를 부착하는 비용 주석 플랜 래퍼 |
 | `codegen.vr` | 코드 방출기. 해석된 AST를 순회하며 재배치 가능한 점프 대상을 가진 옵코드를 방출함 |
@@ -953,6 +954,18 @@ macOS에서 네이티브 코드는 정수 값에 서브타입과 바인딩 플�
 `step_back`을 지원하는 슬라이딩 `WSum`)을 정의합니다.
 `loadable.LoadGate`는 Verum-cog 확장 진입점을 명시적 옵트인 스위치
 뒤에서 제어합니다.
+
+내장 SQL 함수는 L4/L5와 나란히 `core.database.sqlite.native.builtins`
+아래에 위치합니다. `registry`가 단일 와이어 코드 권한(`ScalarKind`,
+`kind_code`/`kind_from_code`, `kind_from_name`, `Arity`, `AggregateKind`)을
+담당하며, `dispatch.eval_scalar`는 VDBE `ScalarFn` 옵코드를 정규화된
+호출을 통해 `string_fns`, `numeric_fns`, `math_fns`, `meta_fns`,
+`datetime_fns`로 라우팅하고 `aggregate_fns`, `window_fns`,
+`json_fns`/`json_path`와 함께 동작합니다. 빌드 타임 기능 토글과 버전
+메타데이터는 `distribution/{version, features, manifest}` 아래에 위치하며
+(`ENABLE_LOAD_EXTENSION`은 기본 비활성화), 내장 가상 테이블(`vtabs/{protocol,
+index_info, registry, generate_series, csv, dbstat, json_each, pragma_table,
+rtree}`)은 `Register` 위에서 동기 커서 프로토콜을 구현합니다.
 
 애플리케이션은 `core.database.sqlite.native.observability.registry`의
 `MetricRegistry`에 측정값을 기록할 수도 있습니다(`metric`의

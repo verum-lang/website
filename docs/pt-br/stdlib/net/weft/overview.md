@@ -3,10 +3,10 @@ sidebar_position: 1
 title: Weft — framework de servidor verificável
 description: "Service / Layer / Handler / Router, transportes, rotas com tipos de refinamento, integração com supervisor, simulação determinística, filtros WASM e identidade SPIFFE."
 status: partial
-status_detail: "O guarda-chuva core-tests/net/weft e as suítes dedicadas de submódulos (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport) passam no interpretador; o atendimento nativo de ponta a ponta de listener/desligamento e a paridade AOT exigem validação separada."
+status_detail: "O guarda-chuva core-tests/net/weft e as suítes dedicadas de submódulos (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) passam no interpretador; o atendimento nativo de ponta a ponta de listener/desligamento e a paridade AOT exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "f4b52ae69690198a"
+canonicalSha256: "351229ea0169b284"
 slug: "/pt-br/docs/stdlib/net/weft/overview"
 ---
 

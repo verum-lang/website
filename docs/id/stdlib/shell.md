@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — skrip shell bertipe"
 description: "Kerangka kerja skrip shell bertipe milik Verum — literal ShellCommand sh#\"...\", Executor dengan percobaan ulang/batas waktu/batal, komposisi Pipeline dan Transducer, DSL GitCmd/DockerCmd/KubectlCmd, FD dan kunci yang dikelola CBGR, bawaan murni, utilitas teks, prompt, progres, sinyal, dan pembantu skrip."
 status: partial
-status_detail: "Uji kesesuaian interpreter lulus untuk core.shell.escape (complete) dan suite parsial dalam core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker, dan dsl.kubectl). Executor, jobs, stream, serta submodul runtime/interaktif lainnya tetap belum terverifikasi; pengiriman injeksi dependensi ShellContext bercakupan sudah tersambung ke core.shell.exec, ShellCommand, dan Executor."
+status_detail: "Uji kesesuaian interpreter lulus untuk core.shell.escape (complete) dan suite parsial dalam core-tests/shell (command, context, permissions, result, signal, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker, dan dsl.kubectl). Executor, jobs, stream, serta submodul runtime/interaktif lainnya tetap belum terverifikasi; pengiriman injeksi dependensi ShellContext bercakupan sudah tersambung ke core.shell.exec, ShellCommand, dan Executor."
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "62048554fe69d567"
+canonicalSha256: "3217eb14c36199c1"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -571,6 +571,8 @@ maupun `kill()` mengonsumsi pegangan; menunggu `JobWait` mengembalikan
 | `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | Mengabaikan `sig` selama `body`, lalu mengatur ulang disposisi |
 | `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | Memulihkan disposisi OS sebelumnya saat `release()` atau `Drop` |
 
+Meneruskan sinyal yang tidak dapat ditangkap (`Signal.Kill` atau `Signal.Stop`) ke `trap` atau `SignalGuard.install` mengembalikan `Result.Err(SignalError.Uncatchable(sig))` tanpa mengubah disposisi sinyal proses.
+
 ## Konfigurasi skrip bertipe penyempurnaan (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
 
 `core.shell.verify` menyediakan atom konfigurasi terurai yang menolak
@@ -645,8 +647,10 @@ async fn main() {
 | `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `core.shell.signal` | **partial** | [core-tests/shell/signal](https://github.com/verum-lang/verum/tree/main/core-tests/shell/signal) |
+| `core.shell.transducer` | **partial** | [core-tests/shell/transducer](https://github.com/verum-lang/verum/tree/main/core-tests/shell/transducer) |
 | `core.shell.watch` | **partial** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
-| `exec`, `interactive`, `signal`, `transducer` | **unverified** | Belum ada direktori suite mandiri |
+| `exec`, `interactive` | **unverified** | Belum ada direktori suite mandiri |
 
 ## Lihat juga {#see-also}
 

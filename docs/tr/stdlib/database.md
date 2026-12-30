@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "930056ba19d2f52b"
+canonicalSha256: "80e82a755de6883e"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -932,6 +932,23 @@ ilklendirir ve `set_reg` yürütmeden önce açık bir girdi sağlayabilir.
 Yükseltme işlemi, konumsal bir parametre bağlama gibi desteklenmeyen bir
 işlemle karşılaştığında yönerge adresiyle birlikte bir hata döndürür.
 
+### Yerleşik SQL işlevleri ve dağıtım üstverisi {#sqlite-builtins-and-distribution}
+
+`core.database.sqlite.native.builtins`, SQLite'ın yerleşik SQL işlev kataloğunu tek bir hat-kodu (wire-code) yetkilisi (`builtins.registry`) ve dağıtıcısı (`builtins.dispatch.eval_scalar`) arkasında düzenler:
+
+| Modül | Kapsam |
+| --- | --- |
+| `builtins.registry` | `ScalarKind` hat-kodu birebir eşlemesi (`kind_code` / `kind_from_code`), büyük/küçük harfe duyarsız `kind_from_name` takma adları (`substring`, `power`, `ceiling`), `Arity` doğrulaması ve `AggregateKind` sınıflandırması |
+| `builtins.dispatch` | `eval_scalar(&ScalarKind, &List<Register>) -> Result<Register, Text>` ile VDBE `ScalarFn` işlem kodlarını dizgi, sayısal, matematik, üstveri ve tarih/saat ailelerine yönlendirme (`KNotLike` terslemesi ve `KAbs` `Int64.MIN` taşma hataları dahil) |
+| `builtins.string_fns` | `length`, `lower`/`upper`, 1-tabanlı `substr`, 1 ve 2 argümanlı `trim`/`ltrim`/`rtrim`, `replace`, `instr`, `hex`/`unhex`, `unicode`/`char_from_codepoints`, `concat`/`concat_ws`, `sql_quote`, `like` (`ESCAPE` ile), `glob` ve `soundex` |
+| `builtins.numeric_fns` | `abs`, `round`, `sign`, `coalesce`, `ifnull`, `nullif`, skaler `min_var`/`max_var`, `iif`, `RngState` (`random`/`random_blob`), `zero_blob` ve `likely`/`unlikely`/`likelihood` |
+| `builtins.math_fns` | Tanım kümesi hatasında `RNull` anlambilimiyle IEEE matematik yerleşikleri (`pi`, `sqrt`, `ceil`, `floor`, `trunc`, `exp`, `ln`, `log`/`log2`/`log10`, `pow`, `modulo`, trigonometrik, ters trigonometrik, hiperbolik, `degrees`/`radians`) |
+| `builtins.aggregate_fns` ve `builtins.window_fns` | `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `TOTAL`, `GROUP_CONCAT`, `STRING_AGG` için durumlu biriktiriciler ve çerçeve pencere işlevleri (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `PERCENT_RANK`, `CUME_DIST`, `NTILE`, `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE`, `NTH_VALUE`) |
+| `builtins.datetime_fns` ve `builtins.meta_fns` | Proleptik Gregoryen `Calendar`/Jülyen dönüşümleri, ISO-8601 ayrıştırma, `date_fn`/`time_fn`/`datetime_fn`/`julianday`/`unixepoch`/`strftime`/`timediff`, tarih değiştiricileri, `typeof_value`, sürüm dizgileri ve `MetaCtx` DML sayaçları |
+| `builtins.json_fns` ve `builtins.json_path` | JSON1 ayrıştırma/doğrulama/çıkarma (`json_valid`, `json_canonical`, `json_type`, `json_array_length`, `json_extract`, `json_array`, `json_object`, `json_quote`), yol dilbilgisi (`parse_path`), saf değiştiriciler (`SmSet`/`SmInsert`/`SmReplace`, `apply_remove`) ve RFC 7396 `apply_patch` |
+
+Kardeş derleme üstverisi `core.database.sqlite.native.distribution` altında yer alır: `version` (`DistributionVersion`, `loom_version`, `version_string`, `sqlite_version_compat`, `precedes`/`at_least`), `features` (`FeatureFlag`, `loom_features`, `enabled_features`, büyük/küçük harfe duyarsız `feature_enabled`/`feature_lookup`, `ENABLE_LOAD_EXTENSION` varsayılan olarak kapalı) ve `manifest` (`BuildManifest`, `manifest_default`, `has_feature`, `one_line_summary`).
+
 ## L5 — SQL ön ucu {#l5-sql-frontend}
 
 Klasik ardışık düzen: sözcüksel çözümleyici → ayrıştırıcı → AST →
@@ -993,11 +1010,28 @@ Bir sağlayıcı `core.database.sqlite.native.vtabs.protocol` içinden
 `VirtualTable` protokolünü gerçekleştirir. `create` ve `connect`
 yöntemleri sütunları, yakınlıklarını ve hangi sütunların gizli olduğunu
 açıklayan bir `VtabSchema` döndürür. `best_index` içinde sağlayıcı
-`IndexInfo` yapısından kısıtlamaları ve istenen sıralamayı okur. Kabul
-ettiği her kısıtlama için karşılık gelen `constraint_usage` girdisini
-ayarlar. Pozitif bir `arg_slot`, imlecin `filter` yöntemine bir tabanlı
-bir argüman atar. Sıfır değeri kısıtlamayı kullanılmamış bırakır. Yalnızca
-imleç kısıtlamayı kendisi zorunlu kıldığında `omit` değerini ayarlayın.
+`IndexInfo` yapısından kısıtlamaları ve istenen sıralamayı okur
+(`vtabs.index_info` içindeki `add_constraint`, `add_order_by`,
+`use_constraint`, `op_name` ve `count_usable` yardımcılarını kullanarak).
+Kabul ettiği her kısıtlama için karşılık gelen `constraint_usage`
+girdisini ayarlar. Pozitif bir `arg_slot`, imlecin `filter` yöntemine
+bir tabanlı bir argüman atar. Sıfır değeri kısıtlamayı kullanılmamış
+bırakır. Yalnızca imleç kısıtlamayı kendisi zorunlu kıldığında `omit`
+değerini ayarlayın.
+
+`vtabs.registry` bağlantı başına modül bağlamalarını tutar
+(`registry_with_builtins`, `dbstat`, `generate_series`, `pragma_table_info`,
+`pragma_index_list`, `pragma_index_info`, `pragma_foreign_key_list`,
+`json_each` ve `json_tree` modüllerini önceden kaydeder; büyük/küçük harfe
+duyarsız `find` ile kullanıcı `register` çağrılarını destekler). Yerleşik
+sanal tablo uygulamaları `core.database.sqlite.native.vtabs` altında
+sunulur: `generate_series` (gizli `start`/`stop`/`step` sütunlarıyla
+artan/azalan tamsayı dizileri), `csv` (RFC-4180 `parse_row_at`/`parse_all`,
+`options_tsv`, başlık duyarlı `infer_schema` ve `CsvCursor`), `dbstat`
+(sayfa başına istatistik şeması ve imleci), `json_each` (`json_each`
+doğrudan alt öğe ve `json_tree` özyinelemeli imleçleri), `pragma_table`
+(içgözlem PRAGMA'ları için şema/imleç sarmalayıcıları) ve `rtree` (bellek
+içi N-boyutlu uzamsal dizin).
 
 ## Gözlemlenebilirlik {#observability}
 
@@ -1049,7 +1083,7 @@ için `finish` kullanın. Biriken baytları doğrular ve geçersiz UTF-8 için
 | **L2 Kayıt** | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
 | **L3 B-tree** | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `record_compare.vr`, `integrity.vr` |
 | **L4 VDBE** | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
-| **L5 SQL** | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
+| **L5 SQL** | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `access_planning.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
 | **L6 Oturum** | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `sql_value.vr`, `sqlite_schema_parser.vr`, `statement_cache.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
 | **L7 API** | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `capability.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 

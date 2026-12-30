@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 类型化 Shell 脚本编程"
 description: "Verum 的类型化 Shell 脚本框架 —— sh#\"...\" ShellCommand 字面量、支持重试/超时/取消的 Executor、Pipeline 与 Transducer 组合、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理的 FD 与锁、纯内置工具、文本工具、交互提示、进度条、信号与脚本辅助函数。"
 status: partial
-status_detail: "core.shell.escape（complete）及 core-tests/shell 中的 partial 测试套件（command、context、permissions、result、builtins、glob、pipeline、progress、resources、script、text_utils、transducer、verify、watch、dsl.git、dsl.docker 与 dsl.kubectl）均已通过解释器一致性测试。executor、jobs、stream 及剩余运行时/交互式子模块仍保持未验证状态；作用域化的 ShellContext 依赖注入分发已接入 core.shell.exec、ShellCommand 与 Executor。"
+status_detail: "core.shell.escape（complete）及 core-tests/shell 中的 partial 测试套件（command、context、permissions、result、signal、builtins、glob、pipeline、progress、resources、script、text_utils、transducer、verify、watch、dsl.git、dsl.docker 与 dsl.kubectl）均已通过解释器一致性测试。executor、jobs、stream 及剩余运行时/交互式子模块仍保持未验证状态；作用域化的 ShellContext 依赖注入分发已接入 core.shell.exec、ShellCommand 与 Executor。"
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "62048554fe69d567"
+canonicalSha256: "3217eb14c36199c1"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -470,6 +470,8 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | 在 `body` 执行期间忽略 `sig`，之后重置处理方式 |
 | `SignalGuard` | `affine`、`@must_consume`；`install(sig, handler) -> Result<SignalGuard, SignalError>`、`release(self)` | 在 `release()` 或 `Drop` 时恢复先前的操作系统信号处理方式 |
 
+向 `trap` 或 `SignalGuard.install` 传入不可捕获的信号（`Signal.Kill` 或 `Signal.Stop`）会返回 `Result.Err(SignalError.Uncatchable(sig))`，而不会修改进程信号处理方式。
+
 ## 精化类型化的脚本配置（`core.shell.verify`） {#refinement-typed-script-configuration-core-shell-verify}
 
 `core.shell.verify` 提供经过解析的配置原子类型，无效输入会以 `ShellError.SpawnFailed` 拒绝：
@@ -543,8 +545,10 @@ async fn main() {
 | `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
+| `core.shell.signal` | **partial** | [core-tests/shell/signal](https://github.com/verum-lang/verum/tree/main/core-tests/shell/signal) |
+| `core.shell.transducer` | **partial** | [core-tests/shell/transducer](https://github.com/verum-lang/verum/tree/main/core-tests/shell/transducer) |
 | `core.shell.watch` | **partial** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
-| `exec`、`interactive`、`signal`、`transducer` | **unverified** | 尚无独立测试套件目录 |
+| `exec`、`interactive` | **unverified** | 尚无独立测试套件目录 |
 
 ## 另请参阅 {#see-also}
 

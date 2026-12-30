@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "930056ba19d2f52b"
+canonicalSha256: "80e82a755de6883e"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -891,6 +891,23 @@ eksplisit sebelum eksekusi. Pengangkatan mengembalikan galat dengan alamat
 instruksi ketika menemui operasi yang tidak didukung, seperti pengikatan
 parameter posisional.
 
+### Fungsi SQL bawaan dan metadata distribusi {#sqlite-builtins-and-distribution}
+
+`core.database.sqlite.native.builtins` menyusun katalog fungsi SQL bawaan SQLite di balik satu otoritas kode-kabel tunggal (`builtins.registry`) dan penyalur (`builtins.dispatch.eval_scalar`):
+
+| Modul | Cakupan |
+| --- | --- |
+| `builtins.registry` | Bijeksi kode-kabel `ScalarKind` (`kind_code` / `kind_from_code`), alias `kind_from_name` tidak peka huruf besar/kecil (`substring`, `power`, `ceiling`), validasi `Arity`, dan taksonomi `AggregateKind` |
+| `builtins.dispatch` | `eval_scalar(&ScalarKind, &List<Register>) -> Result<Register, Text>` yang merutekan opcode `ScalarFn` VDBE lintas keluarga string, numerik, matematika, metadata, dan tanggal/waktu (termasuk pembalikan `KNotLike` dan galat luapan `Int64.MIN` pada `KAbs`) |
+| `builtins.string_fns` | `length`, `lower`/`upper`, `substr` berindeks-1, `trim`/`ltrim`/`rtrim` 1 dan 2 argumen, `replace`, `instr`, `hex`/`unhex`, `unicode`/`char_from_codepoints`, `concat`/`concat_ws`, `sql_quote`, `like` (dengan `ESCAPE`), `glob`, dan `soundex` |
+| `builtins.numeric_fns` | `abs`, `round`, `sign`, `coalesce`, `ifnull`, `nullif`, skalar `min_var`/`max_var`, `iif`, `RngState` (`random`/`random_blob`), `zero_blob`, dan `likely`/`unlikely`/`likelihood` |
+| `builtins.math_fns` | Bawaan matematika IEEE (`pi`, `sqrt`, `ceil`, `floor`, `trunc`, `exp`, `ln`, `log`/`log2`/`log10`, `pow`, `modulo`, trigonometri, trigonometri invers, hiperbolik, `degrees`/`radians`) dengan semantik `RNull` untuk galat domain |
+| `builtins.aggregate_fns` & `builtins.window_fns` | Akumulator berstatus untuk `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `TOTAL`, `GROUP_CONCAT`, `STRING_AGG`, serta fungsi jendela bingkai (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `PERCENT_RANK`, `CUME_DIST`, `NTILE`, `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE`, `NTH_VALUE`) |
+| `builtins.datetime_fns` & `builtins.meta_fns` | Konversi kalender Gregorian proleptik (`Calendar`)/Julian, penguraian ISO-8601, `date_fn`/`time_fn`/`datetime_fn`/`julianday`/`unixepoch`/`strftime`/`timediff`, pengubah tanggal, `typeof_value`, string versi, dan penghitung DML `MetaCtx` |
+| `builtins.json_fns` & `builtins.json_path` | Penguraian/validasi/ekstraksi JSON1 (`json_valid`, `json_canonical`, `json_type`, `json_array_length`, `json_extract`, `json_array`, `json_object`, `json_quote`), tata bahasa jalur (`parse_path`), mutator murni (`SmSet`/`SmInsert`/`SmReplace`, `apply_remove`), dan `apply_patch` RFC 7396 |
+
+Metadata build sejawat berada di bawah `core.database.sqlite.native.distribution`: `version` (`DistributionVersion`, `loom_version`, `version_string`, `sqlite_version_compat`, `precedes`/`at_least`), `features` (`FeatureFlag`, `loom_features`, `enabled_features`, `feature_enabled`/`feature_lookup` tidak peka huruf besar/kecil, dengan `ENABLE_LOAD_EXTENSION` nonaktif secara bawaan), serta `manifest` (`BuildManifest`, `manifest_default`, `has_feature`, `one_line_summary`).
+
 ## L5 — frontend SQL {#l5-sql-frontend}
 
 Pipeline klasik: lexer → parser → AST → resolver (pengikatan nama +
@@ -950,11 +967,26 @@ dilaporkan untuk baris tersebut.
 Penyedia mengimplementasikan `VirtualTable` dari `core.database.sqlite.native.vtabs.protocol`.
 Metode `create` dan `connect`-nya mengembalikan `VtabSchema` yang menjelaskan
 kolom, afinitasnya, dan kolom mana yang tersembunyi. Di dalam `best_index`,
-penyedia membaca batasan dan pengurutan yang diminta dari `IndexInfo`. Untuk
-setiap batasan yang diterimanya, penyedia menyetel entri `constraint_usage` yang
-sesuai. `arg_slot` positif menetapkan argumen berbasis-satu ke metode `filter`
-milik kursor. Nol membiarkan batasan tidak terpakai. Setel `omit` hanya ketika
-kursor menegakkan batasan itu sendiri.
+penyedia membaca batasan dan pengurutan yang diminta dari `IndexInfo`
+(menggunakan pembantu dari `vtabs.index_info`: `add_constraint`, `add_order_by`,
+`use_constraint`, `op_name`, dan `count_usable`). Untuk setiap batasan yang
+diterimanya, penyedia menyetel entri `constraint_usage` yang sesuai. `arg_slot`
+positif menetapkan argumen berbasis-satu ke metode `filter` milik kursor. Nol
+membiarkan batasan tidak terpakai. Setel `omit` hanya ketika kursor menegakkan
+batasan itu sendiri.
+
+`vtabs.registry` memelihara pengikatan modul per koneksi
+(`registry_with_builtins` mendaftarkan sebelumnya `dbstat`, `generate_series`,
+`pragma_table_info`, `pragma_index_list`, `pragma_index_info`,
+`pragma_foreign_key_list`, `json_each`, dan `json_tree`, serta mendukung `find`
+yang tidak peka huruf besar/kecil dan `register` pengguna). Implementasi tabel
+virtual bawaan disediakan di bawah `core.database.sqlite.native.vtabs`:
+`generate_series` (deret bilangan bulat naik/turun dengan kolom tersembunyi
+`start`/`stop`/`step`), `csv` (`parse_row_at`/`parse_all` RFC-4180,
+`options_tsv`, `infer_schema` sadar-header, dan `CsvCursor`), `dbstat` (skema
+dan kursor statistik per halaman), `json_each` (kursor anak langsung `json_each`
+dan kursor rekursif `json_tree`), `pragma_table` (pembungkus skema/kursor untuk
+PRAGMA introspeksi), serta `rtree` (indeks spasial N-dimensi dalam memori).
 
 ## Observabilitas {#observability}
 
@@ -1006,7 +1038,7 @@ untuk UTF-8 tidak valid.
 | **L2 Rekaman**   | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
 | **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `record_compare.vr`, `integrity.vr` |
 | **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
-| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `access_planning.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
 | **L6 Sesi**      | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `sql_value.vr`, `sqlite_schema_parser.vr`, `statement_cache.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
 | **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `capability.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 

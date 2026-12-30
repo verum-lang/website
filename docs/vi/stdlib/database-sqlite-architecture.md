@@ -2,11 +2,11 @@
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
 description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
-status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, và vtabs/rtree/{bbox, node, query, tree}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, và vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e8150662b7593c45"
+canonicalSha256: "a01c29cf9d1c22e5"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -419,6 +419,7 @@ codegen**.
 | `parser/token_stream.vr` | Con trỏ token nhìn trước (lookahead) |
 | `resolver.vr` | Phân giải tên: tham chiếu cột, bí danh bảng, tra cứu lược đồ; tạo ra AST đã phân giải đầy đủ kèm ái lực và kiểu cột |
 | `planner.vr` | Bộ lập kế hoạch dựa trên chi phí. Chọn dùng chỉ mục hay quét tuần tự, thứ tự nối, chiến lược hiện thực hóa. Phản chiếu các danh mục `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `access_planning.vr` | Bộ phân tích thuần từ vị từ sang `AccessPlan` (`plan_access`, `full_scan_plan`, `RangeOp`) lựa chọn tra cứu rowid, định vị chỉ mục (index seek), quét dải, quét phủ (covering scan) hoặc quét toàn bảng cùng các vị từ phần dư được tái tổ hợp |
 | `plan_passes.vr` | Các phép viết lại `PlanNode` tích hợp sẵn (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) và trình chạy đường ống điểm bất động |
 | `cost_annotated.vr` | Các trình bao bọc kế hoạch chú thích chi phí gắn độ chọn lọc và ước lượng số hàng vào các cây `PlanNode` |
 | `codegen.vr` | Bộ phát mã. Duyệt AST đã phân giải và phát ra các opcode với các đích nhảy có thể tái định vị |
@@ -914,6 +915,19 @@ nằm dưới `core.database.sqlite.native.ext`: `fn_flags` cung cấp
 nhận biết khung (`RowNumber` và `WSum` trượt hỗ trợ `step_forward` và
 `step_back`); và `loadable.LoadGate` bảo vệ các điểm nhập phần mở rộng
 Verum-cog đằng sau một công tắc bật tường minh (opt-in).
+
+Các hàm SQL dựng sẵn nằm song song với L4/L5 dưới
+`core.database.sqlite.native.builtins`: `registry` là nguồn thẩm quyền mã
+dây (wire-code) duy nhất (`ScalarKind`, `kind_code`/`kind_from_code`,
+`kind_from_name`, `Arity`, `AggregateKind`), và `dispatch.eval_scalar` định
+tuyến các opcode `ScalarFn` của VDBE thông qua các lời gọi đủ định danh vào
+`string_fns`, `numeric_fns`, `math_fns`, `meta_fns` và `datetime_fns` song
+hành cùng `aggregate_fns`, `window_fns` và `json_fns`/`json_path`. Các công
+tắc tính năng tại thời điểm biên dịch và siêu dữ liệu phiên bản nằm dưới
+`distribution/{version, features, manifest}` (với `ENABLE_LOAD_EXTENSION`
+tắt theo mặc định), trong khi các bảng ảo dựng sẵn (`vtabs/{protocol,
+index_info, registry, generate_series, csv, dbstat, json_each, pragma_table,
+rtree}`) triển khai giao thức con trỏ đồng bộ trên nền `Register`.
 
 Ứng dụng cũng có thể ghi nhận các phép đo trong một `MetricRegistry` từ
 `core.database.sqlite.native.observability.registry` (sử dụng `MetricObsCounter`,
