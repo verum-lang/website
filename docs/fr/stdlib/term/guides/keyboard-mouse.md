@@ -4,10 +4,10 @@ title: Clavier et souris
 description: "Gérer les entrées à chaque niveau — du filtrage de motifs sur KeyCode à la souris SGR."
 locale: "fr"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/fr/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "Guide sur la gestion du clavier et de la souris SGR dans core.term.event ; core-tests/term/event/{keys, types} restent non vérifiés dans INVENTORY.md."
+status: partial
+status_detail: "Guide sur la gestion du clavier et de la souris SGR dans core.term.event ; core-tests/term/event/{keys, types} réussissent sous l'interpréteur (partial), tandis que l'analyse d'entrées TTY en direct et la parité AOT native nécessitent une validation distincte."
 ---
 
 # Clavier et souris {#keyboard-mouse}

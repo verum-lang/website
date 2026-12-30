@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Listener — loop accept, penghentian dua fase, SO_REUSEPORT"
 description: "Listener TCP dengan loop accept bersama, protokol ConnectionRunner untuk varian HTTP/1.1 polos dan TLS, pengurasan anggun plus penghentian keras, isolasi tugas per koneksi, penegakan anggaran konkurensi."
-status: unverified
-status_detail: "Loop accept, ConnectionRunner, PlainHttp1Runner, pengurasan/penghentian dua fase, dan pengikatan SO_REUSEPORT diimplementasikan di core.net.weft.listener; penyajian native penuh dan siklus hidup penghentian memerlukan validasi terpisah."
+status: partial
+status_detail: "core-tests/net/weft/listener lulus di bawah interpreter, mencakup pembangun ListenerConfig, pelepasan drop RAII ConnectionLimiter, dan batas PerIpLimiter; penyajian soket native penuh dan penghentian mulus memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/id/docs/stdlib/net/weft/listener"
 ---
 

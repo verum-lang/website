@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "比較"
 description: "Ratatui、Textual、Ink、Bubble Tea と core.term との比較。"
-status: unverified
-status_detail: "core.term アーキテクチャの比較概要。サブモジュールごとの適合性は core.term のリファレンスページで追跡されています。"
+status: partial
+status_detail: "core.term アーキテクチャの比較概要です。core-tests/term の 33 スイートのうち 30 スイートがインタプリタ下で通過しています（raw/capabilities および app/accessibility は complete、app/command は stable、19 種類中 18 種類のウィジェットは partial）が、render/{diff, graphics} および widget/canvas は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "f723e0742a0855fb"
+canonicalSha256: "f8786fb9d7fc8d98"
 slug: "/ja/docs/stdlib/term/comparisons"
 ---
 

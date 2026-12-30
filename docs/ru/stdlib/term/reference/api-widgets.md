@@ -4,10 +4,10 @@ locale: "ru"
 title: "Справочник API — виджеты"
 description: "Полный справочник сигнатур всех виджетов модуля core.term.widget."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/ru/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "Все 19 встроенных виджетов реализованы в core.term.widget; наборы тестов виджетов в core-tests/term/widget/ в настоящее время не проверены в INVENTORY.md."
+status: partial
+status_detail: "18 из 19 встроенных виджетов проходят в интерпретаторе в core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}; widget/canvas остаётся непроверенным, а паритет нативного AOT отслеживается отдельно."
 ---
 
 # Справочник API — виджеты {#api-reference-widgets}

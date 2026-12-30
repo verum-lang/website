@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
 description: "輪詢 Weft 服務的就緒狀態、透過仿射 Permit 分派請求、組合借用中介軟體層，以及套用逐請求逾時限制。"
-status: unverified
-status_detail: "Service、Permit、Layer、ServiceBuilder、Identity 與 TimeoutLayer 皆已實作於 core.net.weft.{service, timeout}；INVENTORY.md 中目前沒有專屬的子模組一致性測試列。"
+status: partial
+status_detail: "core-tests/net/weft/service 已於直譯器下通過，涵蓋 ServiceBuilder、Identity、Layer.wrap 與 TimeoutLayer 建構；泛型 ServiceBuilder.layer 關聯型別分派與原生 AOT 一致性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "a2271df626c94dd4"
+canonicalSha256: "88e30493c896063f"
 slug: "/zh-tw/docs/stdlib/net/weft/service"
 ---
 

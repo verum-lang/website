@@ -4,10 +4,10 @@ title: Disposición
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — tres motores de disposición complementarios.
 locale: "es"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "d67c414fa57862cf"
+canonicalSha256: "6302d4432ed90953"
 slug: "/es/docs/stdlib/term/concepts/layout-system"
-status: unverified
-status_detail: "Guía conceptual de core.term.layout; core-tests/term/layout/constraint tiene cobertura parcial, mientras que las suites de rect, flex y grid siguen sin verificar."
+status: partial
+status_detail: "Guía conceptual de core.term.layout; core-tests/term/layout/{constraint, rect} pasan bajo el intérprete (partial), mientras que las suites dedicadas de flex y grid y la paridad nativa AOT se mantienen por separado."
 ---
 
 # Disposición {#layout}

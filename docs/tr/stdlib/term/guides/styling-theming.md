@@ -4,10 +4,10 @@ title: Stil ve temalar
 description: "16 renkli terminaller için renkler, niteleyiciler, temalar ve algısal alt örnekleme."
 locale: "tr"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/tr/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "core.term.style kılavuzu; core-tests/term/style/color yalnızca regresyon kapsamı taşırken modifier, theme ve profile paketleri doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.term.style kılavuzu; core-tests/term/style/color yorumlayıcı altında geçer (partial), modifier, theme ve profile paketleri ile yerel AOT denkliği ise ayrı doğrulama gerektirir."
 ---
 
 # Stil ve temalar {#styling-themes}

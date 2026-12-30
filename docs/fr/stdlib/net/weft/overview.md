@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: Weft — framework serveur vérifiable
 description: "Service / Layer / Handler / Router, transports, routes à types de raffinement, intégration au superviseur, simulation déterministe, filtres WASM et identité SPIFFE."
-status: regression-only
-status_detail: "Le chapeau core-tests/net/weft détient une couverture uniquement en régression ; les suites individuelles des sous-modules Weft restent non vérifiées, et le service natif de bout en bout (écouteur et arrêt) nécessite une validation distincte."
+status: partial
+status_detail: "La suite chapeau core-tests/net/weft et l'ensemble des 11 suites dédiées par sous-module (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) réussissent sous l'interpréteur ; le service natif de bout en bout (écouteur et arrêt) et la parité AOT nécessitent une validation distincte."
 locale: "fr"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/fr/docs/stdlib/net/weft/overview"
 ---
 
@@ -322,9 +322,11 @@ proprement les tâches enfants.
 
 ## État de conformité {#conformance-status}
 
-La suite chapeau Weft est suivie à
+La suite chapeau Weft et ses 11 suites par sous-module sont suivies sous
 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
-(**regression-only**). Voir le
+(**partial** — la conformité sous l'interpréteur réussit sur la suite chapeau
+et les suites par sous-module ; le service natif de bout en bout et la parité
+AOT nécessitent une validation distincte). Voir le
 [guide de vérification réseau](/fr/docs/verification/networking) pour les
 limites par backend et par protocole.
 

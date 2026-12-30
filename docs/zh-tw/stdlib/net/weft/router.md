@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Router — 基數樹分派器"
 description: "支援靜態、參數與萬用字元區段的基數樹 HTTP 路由、剝除前綴的子路由器巢狀組合、後備處理器與中介層包裝。"
-status: unverified
-status_detail: "基數樹路由、巢狀組合與後備分派皆已實作於 core.net.weft.router；INVENTORY.md 中尚無專用的逐子模組一致性列。"
+status: partial
+status_detail: "core-tests/net/weft/router 已於直譯器下通過，涵蓋靜態路由、:param 與 *wildcard 擷取、HTTP 方法區分、巢狀組合與後備處理；原生 AOT 一致性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/zh-tw/docs/stdlib/net/weft/router"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — 位元組雙向傳輸協定"
 description: "WeftTransport — 基於 List<Byte> 的抽象位元組雙向傳輸協定，具備可取消讀取、階段期限，以及 TcpStream 的具體實作。"
-status: unverified
-status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline 與 TcpStream 的具體實作位於 core.net.weft.transport；INVENTORY.md 中尚未設有專屬的子模組一致性項目。"
+status: partial
+status_detail: "core-tests/net/weft/transport 已於直譯器下通過，涵蓋 read_deadline、read_deadline_elapsed 邊界語意與 WeftReadError 格式化；實際通訊端 WeftTransport I/O 與原生 AOT 一致性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/zh-tw/docs/stdlib/net/weft/transport"
 ---
 

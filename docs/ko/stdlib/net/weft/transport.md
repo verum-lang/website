@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — 바이트 양방향 프로토콜"
 description: "WeftTransport — 취소 인식 읽기, 단계별 마감 시간 및 TcpStream 구체 구현을 지원하는 List<Byte> 기반 추상 바이트 양방향 프로토콜."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline 및 TcpStream 구체 구현은 core.net.weft.transport에 위치하며, INVENTORY.md에 하위 모듈별 전용 적합성 행이 없습니다."
+status: partial
+status_detail: "core-tests/net/weft/transport가 인터프리터에서 통과하며 read_deadline, read_deadline_elapsed 경계 의미론 및 WeftReadError 포매팅을 포괄합니다. 실제 소켓 WeftTransport I/O와 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/ko/docs/stdlib/net/weft/transport"
 ---
 

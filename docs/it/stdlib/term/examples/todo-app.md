@@ -4,10 +4,10 @@ title: App TODO
 description: Input, elenco, navigazione da tastiera, persistenza asincrona — un'app TODO completa.
 locale: "it"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "ea72eab7d32cfa68"
+canonicalSha256: "3bec7b522d25adca"
 slug: "/it/docs/stdlib/term/examples/todo-app"
-status: unverified
-status_detail: "Esempio guidato che combina widget di core.term e comandi asincroni; core-tests/term/app/command è stable mentre le suite Layer 5 per i widget e Layer 6 per il ciclo degli eventi rimangono non verificate in INVENTORY.md."
+status: partial
+status_detail: "Esempio guidato che combina widget di core.term e comandi asincroni; core-tests/term/app/command è stable e 18 suite di widget su 19 (tra cui list, input, block, paragraph) passano sotto l'interprete, mentre l'esecuzione del ciclo degli eventi su TTY reale richiede una validazione separata."
 ---
 
 # App TODO {#todo-app}

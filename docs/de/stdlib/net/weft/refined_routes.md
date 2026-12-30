@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "Pfadparameter validieren"
 description: "Prädikatsgeprüfte Extraktion von Ganzzahl- und Text-Pfadparametern mit PathRefinement<T>, eingebauten Regel-Fabriken und automatischen HTTP-400-Ablehnungen."
-status: unverified
-status_detail: "PathRefinement<T>, Regel-Fabriken und refined_path_int/refined_path_text sind in core.net.weft.refined_routes implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile pro Submodul."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes besteht unter dem Interpreter und deckt Extraktion und Ablehnungen für int_between, text_one_of, slug, refined_path_int sowie refined_path_text ab; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/de/docs/stdlib/net/weft/refined_routes"
 ---
 

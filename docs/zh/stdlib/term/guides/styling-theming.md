@@ -4,10 +4,10 @@ title: "样式与主题"
 description: "颜色、修饰符、主题，以及面向 16 色终端的感知降采样。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/zh/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "core.term.style 使用指南；core-tests/term/style/color 仅具有回归测试覆盖，而 modifier、theme 和 profile 测试套件仍处于未验证状态。"
+status: partial
+status_detail: "core.term.style 使用指南；core-tests/term/style/color 已在解释器下通过（partial），而 modifier、theme、profile 套件以及原生 AOT 对等性需要单独验证。"
 ---
 
 # 样式与主题 {#styling-themes}

@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — дуплексний байтовий протокол"
 description: "WeftTransport — абстрактний дуплексний байтовий протокол поверх List<Byte> із читанням із підтримкою скасування, дедлайнами фаз та конкретною реалізацією для TcpStream."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline та конкретна реалізація для TcpStream містяться в core.net.weft.transport; окремого рядка відповідності для підмодуля в INVENTORY.md немає."
+status: partial
+status_detail: "core-tests/net/weft/transport проходить в інтерпретаторі, охоплюючи read_deadline, граничну семантику read_deadline_elapsed і форматування WeftReadError; ввід-вивід WeftTransport через реальні сокети та паритет нативного AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/uk/docs/stdlib/net/weft/transport"
 ---
 

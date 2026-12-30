@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Model galat — IntoResponse, WeftError, ExtractRejection"
 description: "Galat bertipe yang selalu dirender melalui IntoResponse, dengan klasifikasi WeftErrorCategory lima sumbu yang menggerakkan middleware coba ulang, pemutus sirkuit, dan pelepasan beban."
-status: unverified
-status_detail: "IntoResponse, WeftError, WeftErrorCategory, dan ExtractRejection diimplementasikan di core.net.weft.error; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/error dan payung core-tests/net/weft lulus di bawah interpreter, mencakup WeftError, WeftErrorCategory, ExtractRejection, dan IntoResponse; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "6f129a162fc2cec6"
+canonicalSha256: "c1ab3baec1838ade"
 slug: "/id/docs/stdlib/net/weft/error"
 ---
 

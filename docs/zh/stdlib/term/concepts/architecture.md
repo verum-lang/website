@@ -4,10 +4,10 @@ title: 架构
 description: "Verum TUI 框架的七层架构及其设计原因。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/zh/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "core.term 的架构概念指南；各模块的一致性状态跟踪于 core.term 参考页面中。"
+status: partial
+status_detail: "core.term 的架构概念指南；第 0–6 层全部 33 个套件中有 30 个已在解释器下通过（raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，19 个组件中的 18 个为 partial），而 render/{diff, graphics} 与 widget/canvas 仍为 unverified。"
 ---
 
 # 架构 {#architecture}

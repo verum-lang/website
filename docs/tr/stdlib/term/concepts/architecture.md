@@ -4,10 +4,10 @@ title: Mimari
 description: "Verum TUI çatısının yedi katmanlı mimarisi ve bu şekilde düzenlenmesinin nedenleri."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/tr/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "core.term için mimari kavram kılavuzu; modül başına uyumluluk core.term başvuru sayfalarında takip edilmektedir."
+status: partial
+status_detail: "core.term için mimari kavram kılavuzu; Katman 0–6 genelindeki 33 paketten 30'u yorumlayıcı altında geçer (raw/capabilities ve app/accessibility complete, app/command stable, 19 bileşenden 18'i partial), render/{diff, graphics} ve widget/canvas ise doğrulanmamış durumdadır."
 ---
 
 # Mimari {#architecture}

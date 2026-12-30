@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "確定性模擬測試"
 description: "用於 Weft 伺服器的種子化時鐘、確定性偽亂數產生器、可注入錯誤的網路事件串流、確定性任務排程器與不變量檢查器。"
-status: unverified
-status_detail: "TestClock、SeededRng、SimNetworkConfig、NetworkEventStream、TaskSchedule、SimConfig 與 WeftSimulator 皆已實作於 core.net.weft.dst；INVENTORY.md 中尚無專用的逐子模組一致性列。"
+status: partial
+status_detail: "core-tests/net/weft/dst 已於直譯器下通過，涵蓋 TestClock 時間推進、SeededRng 決定性重播與 SimNetworkConfig 建構器；完整的多工模擬執行與原生 AOT 一致性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/zh-tw/docs/stdlib/net/weft/dst"
 ---
 

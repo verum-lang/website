@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: Yol parametrelerini doğrulama
 description: "PathRefinement<T>, yerleşik kural fabrikaları ve otomatik HTTP 400 retleri ile yüklem denetimli tamsayı ve metin yol parametresi çıkarımı."
-status: unverified
-status_detail: "PathRefinement<T>, kural fabrikaları ve refined_path_int/refined_path_text core.net.weft.refined_routes içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes yorumlayıcı altında geçer ve int_between, text_one_of, slug, refined_path_int ile refined_path_text çıkarma ve ret davranışlarını kapsar; yerel AOT denkliği ayrı olarak izlenir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/tr/docs/stdlib/net/weft/refined_routes"
 ---
 

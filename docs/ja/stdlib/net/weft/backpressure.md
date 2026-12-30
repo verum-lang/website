@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "バックプレッシャーと負荷制限"
 description: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、AdaptiveConcurrencyLayer (Vegas)、CoDelLayer（滞在時間アドミッション）、およびテナント公平 WfqLayer。"
-status: unverified
-status_detail: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、CoDelLayer、WfqLayer、および AdaptiveConcurrencyLayer は core.net.weft.{backpressure, adaptive} に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
+status: partial
+status_detail: "core-tests/net/weft/backpressure はインタプリタ下で通過し、RateLimitLayer のバースト枯渇、LoadShedLayer、CoDelLayer、ConcurrencyLimitLayer、および WfqLayer をカバーしています。AdaptiveConcurrencyLayer およびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/ja/docs/stdlib/net/weft/backpressure"
 ---
 

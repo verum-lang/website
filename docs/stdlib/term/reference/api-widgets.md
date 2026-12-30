@@ -2,8 +2,8 @@
 sidebar_position: 1
 title: API reference — widgets
 description: Full signature reference for every widget in core.term.widget.
-status: unverified
-status_detail: "All 19 built-in widgets are implemented in core.term.widget; widget test suites under core-tests/term/widget/ are currently unverified in INVENTORY.md."
+status: partial
+status_detail: "18 of 19 built-in widgets pass under the interpreter in core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}; widget/canvas remains unverified and native AOT parity is tracked separately."
 ---
 
 # API reference — widgets

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Listener — Accept-Schleife, zweiphasiges Herunterfahren, SO_REUSEPORT
 description: TCP-Listener mit gemeinsamer Accept-Schleife, ConnectionRunner-Protokoll für einfaches HTTP/1.1 und TLS-Varianten, geordnetes Leerlaufen (Drain) plus harter Stopp, Aufgabenisolation pro Verbindung, Durchsetzung von Nebenläufigkeitsbudgets.
-status: unverified
-status_detail: "Accept-Schleife, ConnectionRunner, PlainHttp1Runner, zweiphasiges Drain/Shutdown und SO_REUSEPORT-Bindung sind in core.net.weft.listener implementiert; vollständiger nativer Betrieb und Shutdown-Lebenszyklus erfordern eine gesonderte Validierung."
+status: partial
+status_detail: "core-tests/net/weft/listener besteht unter dem Interpreter und deckt ListenerConfig-Builder, RAII-Drop-Freigabe von ConnectionLimiter sowie PerIpLimiter-Obergrenzen ab; vollständiges natives Socket-Serving und geordnetes Herunterfahren erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/de/docs/stdlib/net/weft/listener"
 ---
 

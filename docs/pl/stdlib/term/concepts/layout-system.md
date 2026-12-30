@@ -4,10 +4,10 @@ title: Układ
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — trzy uzupełniające się silniki układu.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "d67c414fa57862cf"
+canonicalSha256: "6302d4432ed90953"
 slug: "/pl/docs/stdlib/term/concepts/layout-system"
-status: unverified
-status_detail: "Przewodnik koncepcyjny po core.term.layout; core-tests/term/layout/constraint ma częściowe pokrycie, podczas gdy zestawy rect, flex i grid pozostają niezweryfikowane."
+status: partial
+status_detail: "Przewodnik koncepcyjny po core.term.layout; core-tests/term/layout/{constraint, rect} przechodzą w interpreterze (partial), podczas gdy dedykowane zestawy flex i grid oraz parytet natywnego AOT pozostają osobne."
 ---
 
 # Układ {#layout}

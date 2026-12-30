@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: Weft — framework de servidor verificável
 description: "Service / Layer / Handler / Router, transportes, rotas com tipos de refinamento, integração com supervisor, simulação determinística, filtros WASM e identidade SPIFFE."
-status: regression-only
-status_detail: "O guarda-chuva core-tests/net/weft possui cobertura apenas de regressão; as suítes individuais dos submódulos Weft permanecem não verificadas, e o atendimento nativo de ponta a ponta de listener e desligamento exige validação separada."
+status: partial
+status_detail: "O guarda-chuva core-tests/net/weft e todas as 11 suítes dedicadas de submódulos (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) passam no interpretador; o atendimento nativo de ponta a ponta de listener/desligamento e a paridade AOT exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/pt-br/docs/stdlib/net/weft/overview"
 ---
 
@@ -311,9 +311,11 @@ requisição interrompam tarefas filhas de forma limpa.
 
 ## Status de conformidade {#conformance-status}
 
-A suíte guarda-chuva do Weft é rastreada em
+A suíte guarda-chuva do Weft e suas 11 suítes por submódulo são rastreadas em
 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
-(**regression-only**). Consulte o
+(**partial** — a conformidade no interpretador passa na suíte guarda-chuva e nas
+suítes por submódulo; o atendimento nativo de ponta a ponta e a paridade AOT
+exigem validação separada). Consulte o
 [guia de verificação de rede](/pt-br/docs/verification/networking) para limites
 por backend e por protocolo.
 

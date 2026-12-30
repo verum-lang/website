@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Router — radix ağacı dağıtıcısı"
 description: "Statik, parametreli ve joker kesimlerle radix ağacı HTTP yönlendirmesi, ön ek soyma ile alt yönlendirici yuvalama, geri dönüş işleyicileri ve ara katman sarmalama."
-status: unverified
-status_detail: "Radix ağacı yönlendirmesi, yuvalama ve geri dönüş dağıtımı core.net.weft.router içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/router yorumlayıcı altında geçer ve statik rotaları, :param ve *wildcard yakalamalarını, HTTP yöntem ayrımını, yuvalamayı ve geri dönüşleri kapsar; yerel AOT denkliği ayrı olarak izlenir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/tr/docs/stdlib/net/weft/router"
 ---
 

@@ -4,10 +4,10 @@ title: 组件目录
 description: "一览所有内置终端组件，并附带每个组件的最小示例。"
 locale: "zh"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "ccc1cd52a1557756"
+canonicalSha256: "24daee6c05b0ee70"
 slug: "/zh/docs/stdlib/term/widgets/overview"
-status: unverified
-status_detail: "core.term.widget 中 19 个内置组件的目录概览；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"
+status: partial
+status_detail: "core.term.widget 中 19 个内置组件的目录概览；19 个组件套件中有 18 个已在解释器下通过 core-tests/term/widget/*，而 widget/canvas 仍为 unverified，原生 AOT 对等性另行跟踪。"
 ---
 
 # 组件目录 {#widget-catalogue}

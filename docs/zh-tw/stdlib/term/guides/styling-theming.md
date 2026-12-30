@@ -4,10 +4,10 @@ title: 樣式與佈景主題
 description: 色彩、修飾符、佈景主題，以及針對 16 色終端機的感知降採樣。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/zh-tw/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "core.term.style 的使用指南；core-tests/term/style/color 僅具迴歸測試涵蓋率，而 modifier、theme 與 profile 測試套件仍未驗證。"
+status: partial
+status_detail: "core.term.style 的使用指南；core-tests/term/style/color 已於直譯器下通過（partial），而 modifier、theme 與 profile 測試套件以及原生 AOT 一致性需另行驗證。"
 ---
 
 # 樣式與佈景主題 {#styling-themes}

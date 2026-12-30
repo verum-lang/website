@@ -4,10 +4,10 @@ title: Application TODO
 description: "Saisie, liste, navigation au clavier, persistance asynchrone — une application TODO complète."
 locale: "fr"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "ea72eab7d32cfa68"
+canonicalSha256: "3bec7b522d25adca"
 slug: "/fr/docs/stdlib/term/examples/todo-app"
-status: unverified
-status_detail: "Exemple détaillé combinant les widgets et les commandes asynchrones de core.term ; core-tests/term/app/command est stable tandis que les suites Layer 5 widget et Layer 6 boucle d'événements restent non vérifiées dans INVENTORY.md."
+status: partial
+status_detail: "Exemple détaillé combinant les widgets et les commandes asynchrones de core.term ; core-tests/term/app/command est stable et 18 suites de widgets sur 19 (dont list, input, block, paragraph) réussissent sous l'interpréteur, tandis que l'exécution de la boucle d'événements sur TTY réel nécessite une validation distincte."
 ---
 
 # Application TODO {#todo-app}

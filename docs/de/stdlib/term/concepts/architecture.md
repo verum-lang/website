@@ -4,10 +4,10 @@ title: Architektur
 description: "Die siebenschichtige Architektur des Verum-TUI-Frameworks und warum sie so aufgebaut ist."
 locale: "de"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/de/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "Architektur-Konzeptleitfaden für core.term; die Konformität pro Modul wird auf den Referenzseiten zu core.term nachverfolgt."
+status: partial
+status_detail: "Architektur-Konzeptleitfaden für core.term; 30 von 33 Suiten über die Schichten 0–6 bestehen unter dem Interpreter (raw/capabilities und app/accessibility complete, app/command stable, 18 von 19 Widgets partial), während render/{diff, graphics} und widget/canvas unverifiziert bleiben."
 ---
 
 # Architektur {#architecture}

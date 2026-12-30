@@ -2,8 +2,8 @@
 sidebar_position: 1
 title: Counter
 description: The "hello world" of TEA — an interactive incrementing counter.
-status: unverified
-status_detail: "Walkthrough example using core.term.app and core.term.widget; core-tests/term/app/command is stable while Layer 5 widget and Layer 6 event-loop suites remain unverified in INVENTORY.md."
+status: partial
+status_detail: "Walkthrough example using core.term.app and core.term.widget; core-tests/term/app/command is stable and 18 of 19 widget suites pass under the interpreter, while live TTY event-loop execution requires separate validation."
 ---
 
 # Counter

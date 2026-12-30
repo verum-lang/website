@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "리스너 — 수락 루프, 2단계 종료, SO_REUSEPORT"
 description: "공유 수락 루프, 일반 HTTP/1.1 및 TLS 변형을 위한 ConnectionRunner 프로토콜, 우아한 드레인 및 강제 중지, 연결별 태스크 격리, 동시성 예산 강제를 갖춘 TCP 리스너."
-status: unverified
-status_detail: "수락 루프, ConnectionRunner, PlainHttp1Runner, 2단계 드레인/종료 및 SO_REUSEPORT 바인딩은 core.net.weft.listener에 구현되어 있습니다. 완전한 네이티브 서빙 및 종료 수명 주기는 별도의 검증이 필요합니다."
+status: partial
+status_detail: "core-tests/net/weft/listener가 인터프리터에서 통과하며 ListenerConfig 빌더, ConnectionLimiter RAII 드롭 해제 및 PerIpLimiter 상한을 포괄합니다. 완전한 네이티브 소켓 서빙과 정상 종료는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/ko/docs/stdlib/net/weft/listener"
 ---
 

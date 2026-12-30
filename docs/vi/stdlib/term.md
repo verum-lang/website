@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Khung TUI 7 tầng — I/O đầu cuối thô, sự kiện ANSI, màu sắc và kiểu dáng thích ứng, kết xuất đệm kép, bố cục ràng buộc/flex/lưới, 19 widget và runtime theo kiến trúc Elm."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên 19 trong số 22 bộ kiểm thử trong core-tests/term: raw/capabilities và app/accessibility ở trạng thái complete, app/command ở trạng thái stable, còn raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt và 7 bộ kiểm thử widget (block, dialog, list, notification, split, textarea, tree) mang độ bao phủ partial; render/diff, render/graphics và widget/canvas vẫn ở trạng thái unverified."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên 30 trong số 33 bộ kiểm thử trong core-tests/term: raw/capabilities và app/accessibility ở trạng thái complete, app/command ở trạng thái stable, còn raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt và 18 trong số 19 bộ kiểm thử widget (barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree) mang độ bao phủ partial; render/diff, render/graphics và widget/canvas vẫn ở trạng thái unverified."
 locale: "vi"
 canonicalId: "stdlib/term"
-canonicalSha256: "9e3ac0bb966c8100"
+canonicalSha256: "549f437adcc4ff08"
 slug: "/vi/docs/stdlib/term"
 ---
 
@@ -438,7 +438,7 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
 | `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
 | `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
-| `core.term.widget.{block, dialog, list, notification, split, textarea, tree}` | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.widget` (18 trong số 19 widget: `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
 | `core.term.render.{diff, graphics}` và `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Xem thêm {#see-also}

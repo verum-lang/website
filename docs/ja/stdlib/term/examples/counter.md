@@ -4,10 +4,10 @@ title: カウンタ
 description: "TEA の「Hello World」— 対話型のインクリメントカウンタ。"
 locale: "ja"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "701bedc38b91b734"
+canonicalSha256: "a970e3a6f63a2fc7"
 slug: "/ja/docs/stdlib/term/examples/counter"
-status: unverified
-status_detail: "core.term.app と core.term.widget を使用したウォークスルー例です。INVENTORY.md では core-tests/term/app/command は stable である一方、Layer 5 ウィジェットおよび Layer 6 イベントループスイートは未検証のままとなっています。"
+status: partial
+status_detail: "core.term.app と core.term.widget を使用したウォークスルー例です。core-tests/term/app/command は stable であり、19 個中 18 個のウィジェットスイートがインタプリタ下で通過していますが、ライブ TTY イベントループの実行には個別の検証が必要です。"
 ---
 
 # カウンタ {#counter}

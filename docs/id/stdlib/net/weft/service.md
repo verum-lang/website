@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Service / Layer / ServiceBuilder
 description: "Melakukan polling layanan Weft untuk kesiapan, mengirim permintaan dengan Permit afin, menyusun lapisan middleware peminjam, dan menerapkan batas waktu per permintaan."
-status: unverified
-status_detail: "Service, Permit, Layer, ServiceBuilder, Identity, dan TimeoutLayer telah diimplementasikan di core.net.weft.{service, timeout}; belum ada baris kesesuaian khusus per submodul di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/service lulus di bawah interpreter, mencakup konstruksi ServiceBuilder, Identity, Layer.wrap, dan TimeoutLayer; pengiriman tipe terkait generik ServiceBuilder.layer dan paritas AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "a2271df626c94dd4"
+canonicalSha256: "88e30493c896063f"
 slug: "/id/docs/stdlib/net/weft/service"
 ---
 

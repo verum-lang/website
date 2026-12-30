@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "SPIFFE ワークロードアイデンティティ"
 description: "Weft の TrustBundleProvider、SpiffeAuthLayer、純粋 Verum 製 JWT-SVID および X.509-SVID 検証器を設定し、HTTP 資格情報拒否を解釈し、Principal マッチングセマンティクスを検査します。"
-status: unverified
-status_detail: "SpiffeAuthLayer、TrustBundleProvider、Principal、AuthRejection、および純粋 Verum 製 JWT-SVID・X.509-SVID 暗号検証器 (validate_jwt_svid、validate_jwt_svid_at、validate_x509_svid、validate_x509_svid_at) は core.net.weft.spiffe に実装されていますが、INVENTORY.md に専用の適合性行はまだ存在しません。"
+status: partial
+status_detail: "core-tests/net/weft/spiffe はインタプリタ下で通過し、AuthMode、AuthRejection の HTTP マッピングおよび IntoResponse、ならびにフェイルクローズな JWT-SVID / X.509-SVID 検証器をカバーしています。エンドツーエンドの SPIRE ミドルウェアサービングおよびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "871982a9bcd8774c"
+canonicalSha256: "a0ecab74d1edc322"
 slug: "/ja/docs/stdlib/net/weft/spiffe"
 ---
 

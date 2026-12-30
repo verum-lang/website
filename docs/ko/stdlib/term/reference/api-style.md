@@ -4,10 +4,10 @@ title: "API 레퍼런스 — 스타일"
 description: "Color, Rgb, Hsl, Style, Modifier, Theme, ColorProfile 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9b56c44cd66d4ec4"
+canonicalSha256: "861e38a0714faa5c"
 slug: "/ko/docs/stdlib/term/reference/api-style"
-status: regression-only
-status_detail: "인터프리터 환경에서 core-tests/term/style/color는 회귀 테스트 전용 커버리지를 갖추고 있으며, modifier, theme, profile 스위트는 미검증 상태입니다."
+status: partial
+status_detail: "core-tests/term/style/color가 인터프리터에서 통과합니다(partial). modifier, theme, profile 스위트와 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 ---
 
 # API 레퍼런스 — 스타일 및 색상 {#api-reference-style-color}

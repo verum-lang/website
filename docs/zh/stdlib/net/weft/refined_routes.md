@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "验证路径参数"
 description: "使用 PathRefinement<T>、内置规则工厂与自动 HTTP 400 拒绝执行谓词检查的整数和文本路径参数提取。"
-status: unverified
-status_detail: "PathRefinement<T>、规则工厂以及 refined_path_int/refined_path_text 已在 core.net.weft.refined_routes 中实现；INVENTORY.md 中尚未为该子模块设立独立一致性行。"
+status: partial
+status_detail: "core-tests/net/weft/refined_routes 已在解释器下通过，涵盖 int_between、text_one_of、slug、refined_path_int 与 refined_path_text 的提取及拒绝行为；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/zh/docs/stdlib/net/weft/refined_routes"
 ---
 

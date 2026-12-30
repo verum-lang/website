@@ -2,8 +2,8 @@
 sidebar_position: 3
 title: Dashboard
 description: Live metrics dashboard with charts, async subscription streams, and split panes.
-status: unverified
-status_detail: "Walkthrough example using core.term layout, widgets, and subscriptions; core-tests/term/app/command is stable while Layer 5 widget and Layer 6 subscription/event-loop suites remain unverified in INVENTORY.md."
+status: partial
+status_detail: "Walkthrough example using core.term layout, widgets, and subscriptions; core-tests/term/app/command is stable, layout/{constraint, rect} and 18 of 19 widget suites pass under the interpreter, while live subscription and TTY event-loop execution require separate validation."
 ---
 
 # Dashboard

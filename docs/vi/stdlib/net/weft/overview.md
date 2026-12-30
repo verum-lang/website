@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — khung máy chủ có thể kiểm chứng"
 description: "Service / Layer / Handler / Router, tầng truyền tải, định tuyến theo kiểu tinh chỉnh, tích hợp bộ giám sát, mô phỏng tất định, bộ lọc WASM và định danh SPIFFE."
-status: regression-only
-status_detail: "Nhánh gộp core-tests/net/weft chỉ giữ mức bao phủ regression-only; các bộ kiểm thử mô-đun con riêng lẻ của Weft vẫn chưa được xác minh, và việc phục vụ listener/tắt máy đầu-cuối ở mã gốc cần xác thực riêng biệt."
+status: partial
+status_detail: "Bộ kiểm thử gộp core-tests/net/weft cùng toàn bộ 11 bộ kiểm thử mô-đun con chuyên biệt (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) vượt qua dưới trình thông dịch; việc phục vụ listener/tắt máy mã gốc đầu-cuối và tính tương đương AOT cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/vi/docs/stdlib/net/weft/overview"
 ---
 
@@ -269,7 +269,7 @@ Các kết nối được chấp nhận chạy trong các tác vụ riêng theo 
 
 ## Trạng thái tuân thủ {#conformance-status}
 
-Bộ kiểm thử gộp của Weft được theo dõi tại [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**regression-only**). Xem [hướng dẫn kiểm chứng mạng](/vi/docs/verification/networking) để biết các giới hạn theo từng backend và từng giao thức.
+Bộ kiểm thử gộp của Weft cùng 11 bộ kiểm thử theo từng mô-đun con được theo dõi trong [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**partial** — kiểm thử tuân thủ trên trình thông dịch vượt qua trên cả bộ kiểm thử gộp lẫn các bộ kiểm thử mô-đun con; việc phục vụ mã gốc đầu-cuối và tính tương đương AOT cần xác thực riêng biệt). Xem [hướng dẫn kiểm chứng mạng](/vi/docs/verification/networking) để biết các giới hạn theo từng backend và từng giao thức.
 
 ## Ghi chú mạng trình thông dịch Tầng 0 {#tier-0-interpreter-networking-note}
 

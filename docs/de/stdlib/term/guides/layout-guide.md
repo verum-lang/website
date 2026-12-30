@@ -4,10 +4,10 @@ title: Layout-Rezepte
 description: "Häufige Layout-Muster gelöst mit TermLayout, FlexLayout und GridLayout."
 locale: "de"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "299f5ff5344118b7"
+canonicalSha256: "985e477725afec53"
 slug: "/de/docs/stdlib/term/guides/layout-guide"
-status: unverified
-status_detail: "Leitfaden zu Layout-Rezepten für core.term.layout; core-tests/term/layout/constraint weist eine Teilabdeckung auf, während die Suiten rect, flex und grid weiterhin unverifiziert sind."
+status: partial
+status_detail: "Leitfaden zu Layout-Rezepten für core.term.layout; core-tests/term/layout/{constraint, rect} bestehen unter dem Interpreter (partial), während dedizierte Flex- und Grid-Suiten sowie native AOT-Parität gesondert bleiben."
 ---
 
 # Layout-Rezepte {#layout-recipes}

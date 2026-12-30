@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "Tekanan balik & pelepasan beban"
 description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (admisi waktu tinggal), dan WfqLayer yang adil bagi penyewa."
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer, dan AdaptiveConcurrencyLayer diimplementasikan dalam core.net.weft.{backpressure, adaptive}; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/backpressure lulus di bawah interpreter, mencakup pengurasan burst RateLimitLayer, LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer, dan WfqLayer; AdaptiveConcurrencyLayer dan paritas AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/id/docs/stdlib/net/weft/backpressure"
 ---
 

@@ -4,10 +4,10 @@ title: Aplikacja TODO
 description: Pole wprowadzania tekstu, lista, nawigacja klawiaturą, asynchroniczne zapisywanie — kompletna aplikacja TODO.
 locale: "pl"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "ea72eab7d32cfa68"
+canonicalSha256: "3bec7b522d25adca"
 slug: "/pl/docs/stdlib/term/examples/todo-app"
-status: unverified
-status_detail: "Szczegółowy przykład łączący widżety core.term z poleceniami asynchronicznymi; core-tests/term/app/command ma status stable, natomiast zestawy widżetów Layer 5 i pętli zdarzeń Layer 6 pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Szczegółowy przykład łączący widżety core.term z poleceniami asynchronicznymi; core-tests/term/app/command ma status stable, a 18 z 19 zestawów widżetów (w tym list, input, block, paragraph) przechodzi w interpreterze, podczas gdy wykonywanie pętli zdarzeń na żywym TTY wymaga osobnej walidacji."
 ---
 
 # Aplikacja TODO {#todo-app}

@@ -4,10 +4,10 @@ title: Contador
 description: "O 'olá, mundo' da TEA — um contador incremental interativo."
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "701bedc38b91b734"
+canonicalSha256: "a970e3a6f63a2fc7"
 slug: "/pt-br/docs/stdlib/term/examples/counter"
-status: unverified
-status_detail: "Exemplo guiado usando core.term.app e core.term.widget; core-tests/term/app/command está stable enquanto as suítes de widgets da Camada 5 e de loop de eventos da Camada 6 permanecem não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Exemplo guiado usando core.term.app e core.term.widget; core-tests/term/app/command é stable e 18 das 19 suítes de widgets passam no interpretador, enquanto a execução do loop de eventos em TTY ao vivo exige validação separada."
 ---
 
 # Contador {#counter}

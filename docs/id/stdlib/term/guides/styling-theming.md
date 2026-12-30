@@ -4,10 +4,10 @@ title: Penggayaan & tema
 description: Warna, pengubah (modifier), tema, dan penurunan sampel perseptual untuk terminal 16 warna.
 locale: "id"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/id/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "Panduan core.term.style; core-tests/term/style/color hanya memiliki cakupan regresi, sedangkan suite modifier, theme, dan profile masih belum terverifikasi."
+status: partial
+status_detail: "Panduan core.term.style; core-tests/term/style/color lulus di bawah interpreter (partial), sedangkan suite modifier, theme, dan profile serta paritas AOT native memerlukan validasi terpisah."
 ---
 
 # Penggayaan & tema {#styling-themes}

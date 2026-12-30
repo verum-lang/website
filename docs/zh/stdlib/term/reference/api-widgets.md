@@ -4,10 +4,10 @@ title: "API 参考 — 组件"
 description: "core.term.widget 中全部组件的完整签名参考。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/zh/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "core.term.widget 中已实现全部 19 个内置组件；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"
+status: partial
+status_detail: "19 个内置组件中有 18 个已在解释器下通过 core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}；widget/canvas 仍为 unverified，原生 AOT 对等性另行跟踪。"
 ---
 
 # API 参考 — 组件 {#api-reference-widgets}

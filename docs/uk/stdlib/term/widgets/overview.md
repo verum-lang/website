@@ -4,10 +4,10 @@ title: Каталог віджетів
 description: "Усі вбудовані віджети з першого погляду з мінімальним прикладом для кожного."
 locale: "uk"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "ccc1cd52a1557756"
+canonicalSha256: "24daee6c05b0ee70"
 slug: "/uk/docs/stdlib/term/widgets/overview"
-status: unverified
-status_detail: "Каталог 19 вбудованих віджетів у core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
+status: partial
+status_detail: "Каталог 19 вбудованих віджетів у core.term.widget; 18 із 19 наборів віджетів проходять в інтерпретаторі в core-tests/term/widget/*, тоді як widget/canvas залишається неперевіреним, а паритет нативного AOT відстежується окремо."
 ---
 
 # Каталог віджетів {#widget-catalogue}

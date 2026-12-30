@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
 description: "Опитуйте сервіс Weft на готовність, диспетчеризуйте запити за допомогою афінного Permit, компонуйте шари проміжного ПЗ із запозиченням та застосовуйте позапитні тайм-аути."
-status: unverified
-status_detail: "Service, Permit, Layer, ServiceBuilder, Identity та TimeoutLayer реалізовані в core.net.weft.{service, timeout}; у INVENTORY.md немає окремого рядка відповідності для цього підмодуля."
+status: partial
+status_detail: "core-tests/net/weft/service проходить в інтерпретаторі, охоплюючи ServiceBuilder, Identity, Layer.wrap і конструювання TimeoutLayer; узагальнена диспетчеризація асоційованих типів у ServiceBuilder.layer та паритет нативного AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "a2271df626c94dd4"
+canonicalSha256: "88e30493c896063f"
 slug: "/uk/docs/stdlib/net/weft/service"
 ---
 

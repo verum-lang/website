@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — verifizierbares Server-Framework"
 description: "Service / Layer / Handler / Router, Transporte, Routen mit Verfeinerungstypen, Supervisor-Integration, deterministische Simulation, WASM-Filter und SPIFFE-Identität."
-status: regression-only
-status_detail: "Die Umbrella-Suite core-tests/net/weft besitzt Regression-only-Abdeckung; einzelne Weft-Untermodulsuiten bleiben unverifiziert, und ein durchgängiger nativer Listener-/Shutdown-Betrieb erfordert eine gesonderte Validierung."
+status: partial
+status_detail: "Die Umbrella-Suite core-tests/net/weft und alle 11 dedizierten Untermodulsuiten (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) bestehen unter dem Interpreter; durchgängiger nativer Listener-/Shutdown-Betrieb und AOT-Parität erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/de/docs/stdlib/net/weft/overview"
 ---
 
@@ -308,9 +308,11 @@ ausführt, sodass Anfragefristen Kind-Tasks sauber unterbrechen.
 
 ## Konformitätsstatus {#conformance-status}
 
-Die Weft-Umbrella-Suite wird unter
+Die Weft-Umbrella-Suite und ihre 11 Untermodulsuiten werden unter
 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
-geführt (**regression-only**). Siehe den
+geführt (**partial** — die Interpreter-Konformität besteht für die Umbrella-
+und die Untermodulsuiten; durchgängiges natives Serving und AOT-Parität
+erfordern eine gesonderte Validierung). Siehe den
 [Leitfaden zur Netzwerkverifikation](/de/docs/verification/networking) für
 Backend- und Protokoll-spezifische Einschränkungen.
 

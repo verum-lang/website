@@ -4,10 +4,10 @@ title: Pętla zdarzeń
 description: "Jak zdarzenia przepływają z termios do update i jak wracają polecenia asynchroniczne."
 locale: "pl"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "0d1529a97fe1c12a"
+canonicalSha256: "3f47f7f8137b9321"
 slug: "/pl/docs/stdlib/term/concepts/event-loop"
-status: unverified
-status_detail: "Przewodnik koncepcyjny po pętli zdarzeń core.term; zestawy testów zgodności modułów event i app pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Przewodnik koncepcyjny po pętli zdarzeń core.term; core-tests/term/app/command ma status stable, core-tests/term/app/accessibility ma status complete, a core-tests/term/event/{keys, types} oraz app/prompt przechodzą w interpreterze (partial), podczas gdy pełne działanie pętli na żywym TTY wymaga osobnej walidacji."
 ---
 
 # Pętla zdarzeń {#the-event-loop}

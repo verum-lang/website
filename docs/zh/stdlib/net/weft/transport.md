@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — 字节双工协议"
 description: "WeftTransport —— 基于 List<Byte> 的抽象字节双工协议，支持取消感知读取、阶段截止时间，并提供 TcpStream 具体实现。"
-status: unverified
-status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline 与 TcpStream 具体实现位于 core.net.weft.transport；INVENTORY.md 中尚无单独的子模块一致性条目。"
+status: partial
+status_detail: "core-tests/net/weft/transport 已在解释器下通过，涵盖 read_deadline、read_deadline_elapsed 边界语义以及 WeftReadError 格式化；真实套接字 WeftTransport I/O 与原生 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/zh/docs/stdlib/net/weft/transport"
 ---
 

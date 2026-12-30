@@ -4,10 +4,10 @@ title: 布局食谱
 description: 使用 TermLayout、FlexLayout 与 GridLayout 解决常见布局模式。
 locale: "zh"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "299f5ff5344118b7"
+canonicalSha256: "985e477725afec53"
 slug: "/zh/docs/stdlib/term/guides/layout-guide"
-status: unverified
-status_detail: "core.term.layout 常用布局方案指南；core-tests/term/layout/constraint 已有部分覆盖，而 rect、flex 和 grid 测试套件仍处于未验证状态。"
+status: partial
+status_detail: "core.term.layout 常用布局方案指南；core-tests/term/layout/{constraint, rect} 已在解释器下通过（partial），而专用的 flex 与 grid 套件以及原生 AOT 对等性仍另行跟踪。"
 ---
 
 # 布局食谱 {#layout-recipes}

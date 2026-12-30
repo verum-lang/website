@@ -4,10 +4,10 @@ title: "API başvurusu — olaylar"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser ve Modifiers olay türleri ile akışları."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "55e18813ed3398fc"
+canonicalSha256: "ccb4b7506d360e84"
 slug: "/tr/docs/stdlib/term/reference/api-event"
-status: unverified
-status_detail: "Olay türleri, ANSI InputParser ve senkron/asenkron olay akışları core.term.event içinde uygulanmıştır; core-tests/term/event/{keys, types} INVENTORY.md'de doğrulanmamış durumdadır."
+status: partial
+status_detail: "core-tests/term/event/{keys, types} yorumlayıcı altında geçer (partial); canlı ANSI InputParser ve asenkron TTY olay akışları ayrı doğrulama gerektirir."
 ---
 
 # API başvurusu — olaylar {#api-reference-events}

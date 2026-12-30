@@ -4,10 +4,10 @@ title: 아키텍처
 description: Verum TUI 프레임워크의 7계층 아키텍처와 이러한 구조로 설계된 이유를 설명합니다.
 locale: "ko"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/ko/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "core.term의 아키텍처 개념 가이드이며, 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적됩니다."
+status: partial
+status_detail: "core.term의 아키텍처 개념 가이드입니다. 계층 0–6 전반의 33개 스위트 중 30개가 인터프리터에서 통과하며(raw/capabilities 및 app/accessibility complete, app/command stable, 19개 위젯 중 18개 partial), render/{diff, graphics}와 widget/canvas는 여전히 unverified 상태입니다."
 ---
 
 # 아키텍처 {#architecture}

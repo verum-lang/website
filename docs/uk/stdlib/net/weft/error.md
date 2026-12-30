@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Модель помилок — IntoResponse, WeftError, ExtractRejection"
 description: "Типізовані помилки, що завжди формують відповідь через IntoResponse, із п’ятивісною класифікацією WeftErrorCategory для керування політиками повторних спроб, запобіжників і скидання навантаження."
-status: unverified
-status_detail: "IntoResponse, WeftError, WeftErrorCategory і ExtractRejection реалізовано в core.net.weft.error; окремого рядка відповідності для підмодуля в INVENTORY.md наразі немає."
+status: partial
+status_detail: "core-tests/net/weft/error та парасольковий набір core-tests/net/weft проходять в інтерпретаторі, охоплюючи WeftError, WeftErrorCategory, ExtractRejection і IntoResponse; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "6f129a162fc2cec6"
+canonicalSha256: "c1ab3baec1838ade"
 slug: "/uk/docs/stdlib/net/weft/error"
 ---
 

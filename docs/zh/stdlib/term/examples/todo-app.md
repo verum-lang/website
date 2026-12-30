@@ -4,10 +4,10 @@ title: "TODO 应用"
 description: "输入、列表、键盘导航、异步持久化——一个完整的 TODO 应用。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "ea72eab7d32cfa68"
+canonicalSha256: "3bec7b522d25adca"
 slug: "/zh/docs/stdlib/term/examples/todo-app"
-status: unverified
-status_detail: "结合 core.term 组件与异步命令的分步示例；core-tests/term/app/command 为 stable，而 Layer 5 组件与 Layer 6 事件循环测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
+status: partial
+status_detail: "结合 core.term 组件与异步命令的分步示例；core-tests/term/app/command 为 stable，且 19 个组件套件中的 18 个（包括 list、input、block、paragraph）已在解释器下通过，而实时 TTY 事件循环执行需要单独验证。"
 ---
 
 # TODO 应用 {#todo-app}

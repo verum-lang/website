@@ -4,10 +4,10 @@ title: イベントループ
 description: termios から update へのイベントの流れと、非同期コマンドの往復処理の仕組み。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "0d1529a97fe1c12a"
+canonicalSha256: "3f47f7f8137b9321"
 slug: "/ja/docs/stdlib/term/concepts/event-loop"
-status: unverified
-status_detail: "core.term イベントループの概念ガイドです。INVENTORY.md では event および app の適合性スイートが未検証のままとなっています。"
+status: partial
+status_detail: "core.term イベントループの概念ガイドです。core-tests/term/app/command は stable、core-tests/term/app/accessibility は complete であり、core-tests/term/event/{keys, types} および app/prompt はインタプリタ下で通過しています（partial）。一方、完全なライブ TTY ループの実行には個別の検証が必要です。"
 ---
 
 # イベントループ {#the-event-loop}

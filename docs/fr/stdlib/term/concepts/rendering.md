@@ -4,10 +4,10 @@ title: Rendu
 description: "Cellules, tampons, calcul de différences, sortie synchronisée — comment une trame devient des octets pour le terminal."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/fr/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "Guide conceptuel de core.term.render ; core-tests/term/render/{diff, graphics, viewport} restent non vérifiés dans INVENTORY.md."
+status: partial
+status_detail: "Guide conceptuel de core.term.render ; core-tests/term/render/viewport et le rendu de widgets sur Buffer sans terminal réussissent sous l'interpréteur (partial), tandis que core-tests/term/render/{diff, graphics} restent non vérifiés."
 ---
 
 # Rendu {#rendering}

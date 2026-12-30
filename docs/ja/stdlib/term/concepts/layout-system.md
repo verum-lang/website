@@ -4,10 +4,10 @@ title: レイアウト
 description: Rect、LayoutConstraint、FlexLayout、GridLayout — 相互補完的な 3 つのレイアウトエンジン。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "d67c414fa57862cf"
+canonicalSha256: "6302d4432ed90953"
 slug: "/ja/docs/stdlib/term/concepts/layout-system"
-status: unverified
-status_detail: "core.term.layout の概念ガイドです。core-tests/term/layout/constraint は部分的にカバーされていますが、rect、flex、grid スイートは未検証のままとなっています。"
+status: partial
+status_detail: "core.term.layout の概念ガイドです。core-tests/term/layout/{constraint, rect} はインタプリタ下で通過しています（partial）が、専用の flex および grid スイートならびにネイティブ AOT パリティは別途扱われています。"
 ---
 
 # レイアウト {#layout}

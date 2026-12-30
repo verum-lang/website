@@ -4,10 +4,10 @@ title: Renderowanie
 description: Komórki, bufory, diff, wyjście zsynchronizowane — jak klatka staje się bajtami terminala.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/pl/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "Przewodnik koncepcyjny po core.term.render; core-tests/term/render/{diff, graphics, viewport} pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Przewodnik koncepcyjny po core.term.render; core-tests/term/render/viewport oraz bezekranowe (headless) renderowanie widżetów do Buffer przechodzą w interpreterze (partial), podczas gdy core-tests/term/render/{diff, graphics} pozostają niezweryfikowane."
 ---
 
 # Renderowanie {#rendering}

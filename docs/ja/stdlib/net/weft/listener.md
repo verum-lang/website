@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "リスナー — accept ループ、2フェーズシャットダウン、SO_REUSEPORT"
 description: "共有 accept ループを備えた TCP リスナー、プレーン HTTP/1.1 および TLS バリアント向けの ConnectionRunner プロトコル、グレースフルドレインとハードストップ、コネクション単位のタスク分離、同時接続数バジェットの強制。"
-status: unverified
-status_detail: "accept ループ、ConnectionRunner、PlainHttp1Runner、2フェーズのドレイン／シャットダウン、および SO_REUSEPORT バインドが core.net.weft.listener に実装されています。完全なネイティブサービングおよびシャットダウンのライフサイクルには別途検証が必要です。"
+status: partial
+status_detail: "core-tests/net/weft/listener はインタプリタ下で通過し、ListenerConfig ビルダー、ConnectionLimiter の RAII ドロップ解放、および PerIpLimiter 上限をカバーしています。完全なネイティブソケットサービングおよびグレースフルシャットダウンには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/ja/docs/stdlib/net/weft/listener"
 ---
 

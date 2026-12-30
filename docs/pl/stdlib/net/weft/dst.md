@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "Deterministyczne testowanie symulacyjne"
 description: "Zegar z ziarnem, deterministyczny generator PRNG, strumień zdarzeń sieciowych ze wstrzykiwaniem błędów, deterministyczne planisty zadań oraz weryfikator niezmienników dla serwerów Weft."
-status: unverified
-status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig oraz WeftSimulator są zaimplementowane w core.net.weft.dst; w INVENTORY.md nie ma dedykowanego wiersza zgodności dla tego podmodułu."
+status: partial
+status_detail: "core-tests/net/weft/dst przechodzi w interpreterze, obejmując przesuwanie TestClock, deterministyczne odtwarzanie SeededRng oraz budowniczych SimNetworkConfig; pełne wykonywanie wielozadaniowych symulacji oraz parytet natywnego AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/pl/docs/stdlib/net/weft/dst"
 ---
 

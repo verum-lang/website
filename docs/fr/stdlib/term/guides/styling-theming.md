@@ -4,10 +4,10 @@ title: Styles et thèmes
 description: "Couleurs, modificateurs, thèmes et sous-échantillonnage perceptuel pour les terminaux 16 couleurs."
 locale: "fr"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/fr/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "Guide de core.term.style ; core-tests/term/style/color ne comporte qu'une couverture de non-régression tandis que les suites modifier, theme et profile restent non vérifiées."
+status: partial
+status_detail: "Guide de core.term.style ; core-tests/term/style/color réussit sous l'interpréteur (partial), tandis que les suites modifier, theme et profile ainsi que la parité AOT native nécessitent une validation distincte."
 ---
 
 # Styles et thèmes {#styling-themes}

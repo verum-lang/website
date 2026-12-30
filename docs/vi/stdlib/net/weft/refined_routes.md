@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "Kiểm tra tham số đường dẫn"
 description: "Trích xuất tham số đường dẫn kiểu số nguyên và văn bản có kiểm tra vị từ với PathRefinement<T>, các hàm tạo quy tắc dựng sẵn và tự động từ chối bằng HTTP 400."
-status: unverified
-status_detail: "PathRefinement<T>, các hàm tạo quy tắc và refined_path_int/refined_path_text đã được triển khai trong core.net.weft.refined_routes; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes vượt qua dưới trình thông dịch, bao phủ việc trích xuất và từ chối cho int_between, text_one_of, slug, refined_path_int và refined_path_text; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/vi/docs/stdlib/net/weft/refined_routes"
 ---
 

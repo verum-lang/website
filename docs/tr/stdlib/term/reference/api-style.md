@@ -4,10 +4,10 @@ title: "API başvurusu — stil"
 description: "Color, Rgb, Hsl, Style, Modifier, Theme ve ColorProfile türleri."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9b56c44cd66d4ec4"
+canonicalSha256: "861e38a0714faa5c"
 slug: "/tr/docs/stdlib/term/reference/api-style"
-status: regression-only
-status_detail: "core-tests/term/style/color yorumlayıcı altında yalnızca regresyon kapsamı taşımaktadır; modifier, theme ve profile paketleri doğrulanmamış durumdadır."
+status: partial
+status_detail: "core-tests/term/style/color yorumlayıcı altında geçer (partial); modifier, theme ve profile paketleri ile yerel AOT denkliği ayrı doğrulama gerektirir."
 ---
 
 # API başvurusu — stil ve renk {#api-reference-style-color}

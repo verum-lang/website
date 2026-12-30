@@ -4,10 +4,10 @@ title: Счётчик
 description: "«Hello world» архитектуры TEA — интерактивный счётчик с инкрементом."
 locale: "ru"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "701bedc38b91b734"
+canonicalSha256: "a970e3a6f63a2fc7"
 slug: "/ru/docs/stdlib/term/examples/counter"
-status: unverified
-status_detail: "Пошаговый пример с использованием core.term.app и core.term.widget; core-tests/term/app/command стабилен, тогда как наборы тестов виджетов Layer 5 и цикла событий Layer 6 остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Пошаговый пример с использованием core.term.app и core.term.widget; core-tests/term/app/command стабилен, а 18 из 19 наборов виджетов проходят в интерпретаторе, тогда как выполнение цикла событий в живом TTY требует отдельной валидации."
 ---
 
 # Счётчик {#counter}

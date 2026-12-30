@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: Contropressione e load shedding
 description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (ammissione per tempo di permanenza) e WfqLayer equo per tenant."
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer e AdaptiveConcurrencyLayer sono implementati in core.net.weft.{backpressure, adaptive}; non esiste alcuna riga di conformità dedicata per sottomodulo in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/backpressure passa sotto l'interprete coprendo l'esaurimento del burst in RateLimitLayer, LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer e WfqLayer; AdaptiveConcurrencyLayer e la parità AOT nativa richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/it/docs/stdlib/net/weft/backpressure"
 ---
 

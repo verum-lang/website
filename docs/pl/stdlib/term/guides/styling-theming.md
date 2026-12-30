@@ -4,10 +4,10 @@ title: Stylowanie i motywy
 description: Kolory, modyfikatory, motywy oraz percepcyjne próbkowanie w dół dla terminali 16-kolorowych.
 locale: "pl"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/pl/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "Przewodnik po core.term.style; core-tests/term/style/color ma wyłącznie pokrycie regresyjne, podczas gdy zestawy modifier, theme i profile pozostają niezweryfikowane."
+status: partial
+status_detail: "Przewodnik po core.term.style; core-tests/term/style/color przechodzi w interpreterze (partial), podczas gdy zestawy modifier, theme i profile oraz parytet natywnego AOT wymagają osobnej walidacji."
 ---
 
 # Stylowanie i motywy {#styling-themes}

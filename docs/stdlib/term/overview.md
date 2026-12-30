@@ -3,7 +3,7 @@ sidebar_position: 1
 title: Overview
 description: The Verum TUI framework — seven layers from raw terminal to application runtime.
 status: partial
-status_detail: "core-tests/term/raw/capabilities and core-tests/term/app/accessibility are complete, core-tests/term/app/command is stable, core-tests/term/raw/escape and core-tests/term/layout/constraint have partial coverage, and core-tests/term/style/color has regression-only coverage under the interpreter; remaining TUI submodules are unverified."
+status_detail: "30 of 33 suites in core-tests/term pass under the interpreter: raw/capabilities and app/accessibility are complete, app/command is stable, and raw/{escape, mod}, style/color, event/{keys, types}, layout/{constraint, rect}, render/viewport, app/prompt, and 18 of 19 widget suites carry partial coverage; render/{diff, graphics} and widget/canvas remain unverified."
 ---
 
 # `core.term` — Terminal / TUI framework

@@ -4,10 +4,10 @@ sidebar_position: 1
 title: "Довідник API — віджети"
 description: "Повний довідник сигнатур для кожного віджета в core.term.widget."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/uk/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "Усі 19 вбудованих віджетів реалізовані в core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
+status: partial
+status_detail: "18 із 19 вбудованих віджетів проходять в інтерпретаторі в core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}; widget/canvas залишається неперевіреним, а паритет нативного AOT відстежується окремо."
 ---
 
 # Довідник API — віджети {#api-reference-widgets}

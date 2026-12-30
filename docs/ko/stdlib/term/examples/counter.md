@@ -4,10 +4,10 @@ title: 카운터
 description: "TEA의 \"Hello World\" — 대화형 증감 카운터 예제입니다."
 locale: "ko"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "701bedc38b91b734"
+canonicalSha256: "a970e3a6f63a2fc7"
 slug: "/ko/docs/stdlib/term/examples/counter"
-status: unverified
-status_detail: "core.term.app 및 core.term.widget을 사용하는 단계별 예제입니다. core-tests/term/app/command는 stable 상태이지만, Layer 5 위젯 및 Layer 6 이벤트 루프 스위트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
+status: partial
+status_detail: "core.term.app 및 core.term.widget을 사용하는 단계별 예제입니다. core-tests/term/app/command는 stable 상태이며 19개 위젯 스위트 중 18개가 인터프리터에서 통과하고, 실시간 TTY 이벤트 루프 실행은 별도의 검증이 필요합니다."
 ---
 
 # 카운터 {#counter}

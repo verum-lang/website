@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — protocole duplex d’octets"
 description: "WeftTransport — protocole duplex d’octets abstrait sur List<Byte> avec lectures sensibles à l’annulation, échéances de phase et implémentation concrète pour TcpStream."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline et l’implémentation concrète pour TcpStream vivent dans core.net.weft.transport ; aucune ligne de conformité dédiée par sous-module n’existe dans INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/transport réussit sous l'interpréteur en couvrant read_deadline, la sémantique aux bornes de read_deadline_elapsed et le formatage de WeftReadError ; les E/S WeftTransport sur sockets réels et la parité AOT native nécessitent une validation distincte."
 locale: "fr"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/fr/docs/stdlib/net/weft/transport"
 ---
 

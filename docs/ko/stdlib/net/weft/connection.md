@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "연결 — HTTP/1.1 파이프라인"
 description: "청크 입력 디코딩, 단계별 마감 시한, 페이로드 크기 상한, 드레인 인식 연결 종료 협상 및 모든 읽기 시 취소 처리를 갖춘 연결별 HTTP/1.1 keep-alive 루프."
-status: unverified
-status_detail: "HTTP/1.1 keep-alive, 청크 입력 디코딩, 마감 시한 및 취소 훅이 core.net.weft.connection에 구현되어 있습니다. INVENTORY.md에 별도의 하위 모듈별 적합성 행은 없습니다."
+status: partial
+status_detail: "core-tests/net/weft/connection이 인터프리터에서 통과하며 ConnectionConfig 기본값/복제 및 ConnError 변형을 포괄합니다. 종단 간 HTTP/1.1 서빙과 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/ko/docs/stdlib/net/weft/connection"
 ---
 

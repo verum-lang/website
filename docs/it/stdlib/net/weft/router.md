@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Router — dispatcher ad albero radix"
 description: "Routing HTTP su albero radix con segmenti statici, parametrici e wildcard, annidamento di sub-router con rimozione del prefisso, handler di fallback e wrapping con middleware."
-status: unverified
-status_detail: "Routing su albero radix, annidamento e dispatch di fallback sono implementati in core.net.weft.router; non esiste alcuna riga di conformità dedicata per sottomodulo in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/router passa sotto l'interprete coprendo rotte statiche, catture :param e *wildcard, discriminazione dei metodi HTTP, annidamento e fallback; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/it/docs/stdlib/net/weft/router"
 ---
 

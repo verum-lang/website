@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — kerangka kerja server yang dapat diverifikasi"
 description: "Service / Layer / Handler / Router, transport, rute bertipe penyempurnaan, integrasi supervisor, simulasi deterministik, filter WASM, dan identitas SPIFFE."
-status: regression-only
-status_detail: "Payung core-tests/net/weft menyimpan cakupan khusus-regresi; suite submodul Weft individual masih belum terverifikasi, dan penyajian listener/penghentian native ujung-ke-ujung memerlukan validasi terpisah."
+status: partial
+status_detail: "Payung core-tests/net/weft dan seluruh 11 suite submodul khusus (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) lulus di bawah interpreter; penyajian listener/penghentian native ujung-ke-ujung dan paritas AOT memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/id/docs/stdlib/net/weft/overview"
 ---
 
@@ -302,10 +302,7 @@ secara bersih.
 
 ## Status kesesuaian {#conformance-status}
 
-Suite payung Weft dilacak di
-[core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
-(**regression-only**). Lihat [panduan verifikasi jejaring](/id/docs/verification/networking)
-untuk batasan per backend dan per protokol.
+Suite payung Weft beserta 11 suite per-submodulnya dilacak di bawah [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**partial** — kesesuaian interpreter lulus pada suite payung maupun suite per-submodul; penyajian native ujung-ke-ujung dan paritas AOT memerlukan validasi terpisah). Lihat [panduan verifikasi jejaring](/id/docs/verification/networking) untuk batasan per backend dan per protokol.
 
 ## Catatan jejaring interpreter Tingkat-0 {#tier-0-interpreter-networking-note}
 

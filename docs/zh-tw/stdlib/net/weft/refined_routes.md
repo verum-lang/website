@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "驗證路徑參數"
 description: "透過 PathRefinement<T> 進行述詞檢查的整數與文字路徑參數擷取、內建規則工廠函式，以及自動產生的 HTTP 400 拒絕回應。"
-status: unverified
-status_detail: "PathRefinement<T>、規則工廠函式與 refined_path_int/refined_path_text 已實作於 core.net.weft.refined_routes；INVENTORY.md 中尚未設有個別子模組的一致性列。"
+status: partial
+status_detail: "core-tests/net/weft/refined_routes 已於直譯器下通過，涵蓋 int_between、text_one_of、slug、refined_path_int 與 refined_path_text 的擷取與拒絕處理；原生 AOT 一致性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/zh-tw/docs/stdlib/net/weft/refined_routes"
 ---
 

@@ -4,10 +4,10 @@ title: Teclado y ratón
 description: Gestión de la entrada a todos los niveles — desde coincidencia de patrones con KeyCode hasta ratón SGR.
 locale: "es"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/es/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "Guía sobre el manejo de teclado y ratón SGR en core.term.event; core-tests/term/event/{keys, types} siguen sin verificar en INVENTORY.md."
+status: partial
+status_detail: "Guía sobre el manejo de teclado y ratón SGR en core.term.event; core-tests/term/event/{keys, types} pasan bajo el intérprete (partial), mientras que el análisis de entrada en TTY real y la paridad nativa AOT requieren validación por separado."
 ---
 
 # Teclado y ratón {#keyboard-mouse}

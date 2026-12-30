@@ -2,8 +2,8 @@
 sidebar_position: 1
 title: Weft — verifiable server framework
 description: Service / Layer / Handler / Router, transports, refinement-typed routes, supervisor integration, deterministic simulation, WASM filters, and SPIFFE identity.
-status: regression-only
-status_detail: "Umbrella core-tests/net/weft holds regression-only coverage; individual Weft submodule suites remain unverified, and end-to-end native listener/shutdown serving requires separate validation."
+status: partial
+status_detail: "Umbrella core-tests/net/weft and all 11 dedicated submodule suites (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) pass under the interpreter; end-to-end native listener/shutdown serving and AOT parity require separate validation."
 ---
 
 # `core.net.weft` — Weft Server Framework
@@ -265,7 +265,7 @@ Accepted connections run in spawned per-connection tasks that share the listener
 
 ## Conformance status
 
-The Weft umbrella suite is tracked at [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**regression-only**). See the [networking verification guide](/docs/verification/networking) for per-backend and per-protocol limits.
+The Weft umbrella suite and its 11 per-submodule suites are tracked under [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**partial** — interpreter conformance passes across umbrella and per-submodule suites; end-to-end native serving and AOT parity require separate validation). See the [networking verification guide](/docs/verification/networking) for per-backend and per-protocol limits.
 
 ## Tier-0 interpreter networking note
 

@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "连接 —— HTTP/1.1 流水线"
 description: "单连接 HTTP/1.1 保活循环，支持分块输入解码、阶段截止时间、载荷大小上限、感知排空的连接关闭协商以及每次读取时的取消检查。"
-status: unverified
-status_detail: "HTTP/1.1 保活、分块输入解码、截止时间与取消钩子已在 core.net.weft.connection 中实现；INVENTORY.md 中暂无独立的逐子模块一致性记录行。"
+status: partial
+status_detail: "core-tests/net/weft/connection 已在解释器下通过，涵盖 ConnectionConfig 默认值/克隆以及 ConnError 变体；端到端 HTTP/1.1 服务与原生 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/zh/docs/stdlib/net/weft/connection"
 ---
 

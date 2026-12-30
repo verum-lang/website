@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "Connection — đường ống HTTP/1.1"
 description: "Vòng lặp keep-alive HTTP/1.1 cho từng kết nối với giải mã đầu vào chunked, thời hạn theo giai đoạn, giới hạn kích thước tải trọng, thương lượng đóng kết nối có nhận biết xả tải và hủy bỏ trên mọi thao tác đọc."
-status: unverified
-status_detail: "Vòng lặp keep-alive HTTP/1.1, giải mã đầu vào chunked, thời hạn và các hook hủy bỏ đã được cài đặt trong core.net.weft.connection; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/connection vượt qua dưới trình thông dịch, bao phủ các giá trị mặc định/nhân bản ConnectionConfig và các biến thể ConnError; việc phục vụ HTTP/1.1 đầu-cuối và tính tương đương AOT gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/vi/docs/stdlib/net/weft/connection"
 ---
 

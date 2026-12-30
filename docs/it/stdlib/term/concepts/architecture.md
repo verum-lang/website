@@ -4,10 +4,10 @@ title: Architettura
 description: L'architettura a sette livelli del framework TUI di Verum e il perché di questa organizzazione.
 locale: "it"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/it/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "Guida concettuale all'architettura di core.term; la conformità per modulo è tracciata nelle pagine di riferimento di core.term."
+status: partial
+status_detail: "Guida concettuale all'architettura di core.term; 30 suite su 33 nei Livelli 0–6 passano sotto l'interprete (raw/capabilities e app/accessibility complete, app/command stable, 18 widget su 19 partial), mentre render/{diff, graphics} e widget/canvas rimangono non verificate."
 ---
 
 # Architettura {#architecture}

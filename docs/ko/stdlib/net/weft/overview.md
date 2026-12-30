@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — 검증 가능한 서버 프레임워크"
 description: "Service / Layer / Handler / Router, 전송 계층, 정제 타입 라우트, 슈퍼바이저 통합, 결정론적 시뮬레이션, WASM 필터 및 SPIFFE 신원."
-status: regression-only
-status_detail: "엄브렐러 core-tests/net/weft는 regression-only 범위만 보유하고 있습니다. 개별 Weft 하위 모듈 스위트는 아직 미검증(unverified) 상태이며, 종단 간 네이티브 리스너/종료(shutdown) 서빙은 별도의 검증이 필요합니다."
+status: partial
+status_detail: "엄브렐러 core-tests/net/weft와 11개 전용 하위 모듈 스위트 전체(backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport)가 인터프리터에서 통과합니다. 종단 간 네이티브 리스너/종료 서빙과 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/ko/docs/stdlib/net/weft/overview"
 ---
 
@@ -309,8 +309,8 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 
 ## 적합성 상태 {#conformance-status}
 
-Weft 엄브렐러 스위트는 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
-(**regression-only**)에서 추적됩니다. 백엔드별 및 프로토콜별 제한 사항은
+Weft 엄브렐러 스위트와 11개 하위 모듈별 스위트는 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
+하위에서 추적됩니다(**partial** — 인터프리터 적합성 테스트가 엄브렐러 및 하위 모듈별 스위트 전반에서 통과하며, 종단 간 네이티브 서빙과 AOT 동등성은 별도의 검증이 필요합니다). 백엔드별 및 프로토콜별 제한 사항은
 [네트워킹 검증 가이드](/ko/docs/verification/networking)를 참고하십시오.
 
 ## Tier-0 인터프리터 네트워킹 참고 사항 {#tier-0-interpreter-networking-note}

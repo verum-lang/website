@@ -2,8 +2,8 @@
 sidebar_position: 11
 title: SPIFFE workload identity
 description: Configure Weft's TrustBundleProvider, SpiffeAuthLayer, pure-Verum JWT-SVID and X.509-SVID validators, HTTP credential rejections, and Principal matching semantics.
-status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection, and pure-Verum JWT-SVID and X.509-SVID cryptographic validators (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) are implemented in core.net.weft.spiffe; no dedicated conformance row exists in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/spiffe passes under the interpreter covering AuthMode, AuthRejection HTTP mappings and IntoResponse, and fail-closed JWT-SVID / X.509-SVID validators; end-to-end SPIRE middleware serving and native AOT parity require separate validation."
 ---
 
 # `core.net.weft.spiffe`

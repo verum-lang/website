@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — protokol dupleks-bita"
 description: "WeftTransport — protokol dupleks-bita abstrak di atas List<Byte> dengan pembacaan sadar-pembatalan, tenggat fase, dan implementasi konkret TcpStream."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline, dan implementasi konkret TcpStream berada di core.net.weft.transport; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/transport lulus di bawah interpreter, mencakup read_deadline, semantik batas read_deadline_elapsed, dan pemformatan WeftReadError; I/O WeftTransport soket langsung dan paritas AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/id/docs/stdlib/net/weft/transport"
 ---
 

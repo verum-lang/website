@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: Confronto
 description: Come core.term si confronta con Ratatui, Textual, Ink e Bubble Tea.
-status: unverified
-status_detail: "Panoramica comparativa dell'architettura di core.term; la conformità per singolo sottomodulo è tracciata nelle pagine di riferimento di core.term."
+status: partial
+status_detail: "Panoramica comparativa dell'architettura di core.term; 30 suite su 33 in core-tests/term passano sotto l'interprete (raw/capabilities e app/accessibility complete, app/command stable, 18 widget su 19 partial), mentre render/{diff, graphics} e widget/canvas rimangono non verificate."
 locale: "it"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "f723e0742a0855fb"
+canonicalSha256: "f8786fb9d7fc8d98"
 slug: "/it/docs/stdlib/term/comparisons"
 ---
 

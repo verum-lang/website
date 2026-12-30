@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "Pengujian Simulasi Deterministik"
 description: "Jam berbenih, PRNG deterministik, aliran kejadian jaringan dengan injeksi kesalahan, penjadwal tugas deterministik, dan pemeriksa invarian untuk server Weft."
-status: unverified
-status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig, dan WeftSimulator diimplementasikan dalam core.net.weft.dst; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/dst lulus di bawah interpreter, mencakup kemajuan TestClock, pemutaran ulang deterministik SeededRng, dan pembangun SimNetworkConfig; eksekusi simulasi multi-tugas penuh dan paritas AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/id/docs/stdlib/net/weft/dst"
 ---
 

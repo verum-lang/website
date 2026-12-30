@@ -4,10 +4,10 @@ title: Sayaç
 description: "TEA'nın \"merhaba dünya\" örneği — etkileşimli artan bir sayaç."
 locale: "tr"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "701bedc38b91b734"
+canonicalSha256: "a970e3a6f63a2fc7"
 slug: "/tr/docs/stdlib/term/examples/counter"
-status: unverified
-status_detail: "core.term.app ve core.term.widget kullanan adım adım örnek; core-tests/term/app/command stable durumdadır, Layer 5 bileşen ve Layer 6 olay döngüsü paketleri ise INVENTORY.md'de doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.term.app ve core.term.widget kullanan adım adım örnek; core-tests/term/app/command stable durumundadır ve 19 bileşen paketinden 18'i yorumlayıcı altında geçer, canlı TTY olay döngüsü yürütmesi ise ayrı doğrulama gerektirir."
 ---
 
 # Sayaç {#counter}

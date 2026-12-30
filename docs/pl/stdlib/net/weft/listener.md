@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Listener — pętla accept, dwufazowe zamykanie, SO_REUSEPORT"
 description: "Nasłuch TCP ze współdzieloną pętlą accept, protokołem ConnectionRunner dla wariantów zwykłego HTTP/1.1 i TLS, łagodnym opróżnianiem oraz twardym zatrzymaniem, izolacją zadań dla pojedynczego połączenia oraz egzekwowaniem budżetu współbieżności."
-status: unverified
-status_detail: "Pętla accept, ConnectionRunner, PlainHttp1Runner, dwufazowe opróżnianie/zamykanie oraz wiązanie SO_REUSEPORT są zaimplementowane w core.net.weft.listener; pełny cykl natywnego serwowania i zamykania wymaga osobnej walidacji."
+status: partial
+status_detail: "core-tests/net/weft/listener przechodzi w interpreterze, obejmując budowniczych ListenerConfig, zwalnianie RAII przy porzuceniu ConnectionLimiter oraz limity PerIpLimiter; pełna natywna obsługa gniazd i łagodne zamykanie wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/pl/docs/stdlib/net/weft/listener"
 ---
 

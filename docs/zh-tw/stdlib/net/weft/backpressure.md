@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "背壓與負載卸載"
 description: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、AdaptiveConcurrencyLayer（Vegas）、CoDelLayer（駐留時間准入）與租戶公平 WfqLayer。"
-status: unverified
-status_detail: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、CoDelLayer、WfqLayer 與 AdaptiveConcurrencyLayer 皆已實作於 core.net.weft.{backpressure, adaptive}；INVENTORY.md 中尚無專用的逐子模組一致性列。"
+status: partial
+status_detail: "core-tests/net/weft/backpressure 已於直譯器下通過，涵蓋 RateLimitLayer 突發耗盡、LoadShedLayer、CoDelLayer、ConcurrencyLimitLayer 與 WfqLayer；AdaptiveConcurrencyLayer 與原生 AOT 一致性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/zh-tw/docs/stdlib/net/weft/backpressure"
 ---
 

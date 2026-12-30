@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "エラーモデル — IntoResponse、WeftError、ExtractRejection"
 description: "常に IntoResponse を通じてレンダリングされる型付きエラー。リトライ、サーキットブレーカ、およびロードシェディングミドルウェアを駆動する 5 軸の WeftErrorCategory 分類を備えます。"
-status: unverified
-status_detail: "IntoResponse、WeftError、WeftErrorCategory、および ExtractRejection は core.net.weft.error に実装されています。INVENTORY.md にはサブモジュール別の専用適合性行がありません。"
+status: partial
+status_detail: "core-tests/net/weft/error およびアンブレラの core-tests/net/weft はインタプリタ下で通過し、WeftError、WeftErrorCategory、ExtractRejection、および IntoResponse をカバーしています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "6f129a162fc2cec6"
+canonicalSha256: "c1ab3baec1838ade"
 slug: "/ja/docs/stdlib/net/weft/error"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "경로 매개변수 검증"
 description: "PathRefinement<T>, 내장 규칙 팩토리 및 자동 HTTP 400 거부 응답을 사용한 술어 검사 기반 정수·텍스트 경로 매개변수 추출입니다."
-status: unverified
-status_detail: "PathRefinement<T>, 규칙 팩토리 및 refined_path_int/refined_path_text가 core.net.weft.refined_routes에 구현되어 있습니다. INVENTORY.md에 하위 모듈별 전용 적합성 행은 존재하지 않습니다."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes가 인터프리터에서 통과하며 int_between, text_one_of, slug, refined_path_int 및 refined_path_text 추출과 거부를 포괄합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/ko/docs/stdlib/net/weft/refined_routes"
 ---
 

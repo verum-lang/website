@@ -4,10 +4,10 @@ title: "API referansı — bileşenler"
 description: "core.term.widget içindeki her bileşen (widget) için eksiksiz imza referansı."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/tr/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "19 yerleşik widget'ın tamamı core.term.widget içinde uygulanmıştır; core-tests/term/widget/ altındaki widget test paketleri şu anda INVENTORY.md'de doğrulanmamış durumdadır."
+status: partial
+status_detail: "19 yerleşik widget'tan 18'i core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree} içinde yorumlayıcı altında geçer; widget/canvas doğrulanmamış durumdadır ve yerel AOT denkliği ayrı olarak izlenir."
 ---
 
 # API referansı — bileşenler {#api-reference-widgets}

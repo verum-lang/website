@@ -4,10 +4,10 @@ title: Kiến trúc
 description: Kiến trúc bảy tầng của khung TUI Verum và lý do thiết kế theo cấu trúc đó.
 locale: "vi"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/vi/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "Hướng dẫn khái niệm kiến trúc cho core.term; mức độ tuân thủ theo từng mô-đun được theo dõi trên các trang tham chiếu của core.term."
+status: partial
+status_detail: "Hướng dẫn khái niệm kiến trúc cho core.term; 30 trong số 33 bộ kiểm thử trên các Tầng 0–6 vượt qua dưới trình thông dịch (raw/capabilities và app/accessibility complete, app/command stable, 18 trong số 19 widget partial), trong khi render/{diff, graphics} và widget/canvas vẫn chưa được xác minh."
 ---
 
 # Kiến trúc {#architecture}

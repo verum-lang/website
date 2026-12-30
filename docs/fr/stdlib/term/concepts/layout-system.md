@@ -4,10 +4,10 @@ title: Mise en page
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — trois moteurs de mise en page complémentaires.
 locale: "fr"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "d67c414fa57862cf"
+canonicalSha256: "6302d4432ed90953"
 slug: "/fr/docs/stdlib/term/concepts/layout-system"
-status: unverified
-status_detail: "Guide conceptuel de core.term.layout ; core-tests/term/layout/constraint dispose d'une couverture partielle tandis que les suites rect, flex et grid restent non vérifiées."
+status: partial
+status_detail: "Guide conceptuel de core.term.layout ; core-tests/term/layout/{constraint, rect} réussissent sous l'interpréteur (partial), tandis que les suites dédiées flex et grid ainsi que la parité AOT native restent suivies séparément."
 ---
 
 # Mise en page {#layout}

@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Router — dispatcher pohon radix"
 description: "Perutean HTTP pohon radix dengan segmen statis, berparameter, dan wildcard, penyarangan sub-router pemangkas prefiks, penangan cadangan, dan pembungkusan middleware."
-status: unverified
-status_detail: "Perutean pohon radix, penyarangan, dan pengiriman cadangan diimplementasikan dalam core.net.weft.router; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/router lulus di bawah interpreter, mencakup rute statis, penangkapan :param dan *wildcard, pembedaan metode HTTP, penyarangan, dan cadangan (fallback); paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/id/docs/stdlib/net/weft/router"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: SPIFFE iş yükü kimliği
 description: "Weft'in TrustBundleProvider, SpiffeAuthLayer, saf Verum JWT-SVID ve X.509-SVID doğrulayıcılarını yapılandırın, HTTP kimlik bilgisi retlerini yorumlayın ve Principal eşleme semantiğini inceleyin."
-status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection ve saf Verum JWT-SVID ile X.509-SVID kriptografik doğrulayıcıları (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) core.net.weft.spiffe içinde uygulanmıştır; INVENTORY.md üzerinde ayrı bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/spiffe yorumlayıcı altında geçer ve AuthMode, AuthRejection HTTP eşlemeleri ile IntoResponse ve kapalı hata veren (fail-closed) JWT-SVID / X.509-SVID doğrulayıcılarını kapsar; uçtan uca SPIRE ara katman sunumu ve yerel AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "871982a9bcd8774c"
+canonicalSha256: "a0ecab74d1edc322"
 slug: "/tr/docs/stdlib/net/weft/spiffe"
 ---
 

@@ -4,10 +4,10 @@ title: "Katalog widżetów"
 description: "Przegląd wszystkich wbudowanych widżetów wraz z minimalnym przykładem dla każdego z nich."
 locale: "pl"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "ccc1cd52a1557756"
+canonicalSha256: "24daee6c05b0ee70"
 slug: "/pl/docs/stdlib/term/widgets/overview"
-status: unverified
-status_detail: "Katalog 19 wbudowanych widżetów w core.term.widget; zestawy testów widżetów w core-tests/term/widget/ są obecnie niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Katalog 19 wbudowanych widżetów w core.term.widget; 18 z 19 zestawów widżetów przechodzi w interpreterze w core-tests/term/widget/*, podczas gdy widget/canvas pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
 ---
 
 # Katalog widżetów {#widget-catalogue}

@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
 description: "Weft 서비스의 준비 상태를 폴링하고, 아핀 Permit으로 요청을 디스패치하며, 참조 대여 미들웨어 레이어를 합성하고, 요청별 타임아웃을 적용합니다."
-status: unverified
-status_detail: "Service, Permit, Layer, ServiceBuilder, Identity 및 TimeoutLayer는 core.net.weft.{service, timeout}에 구현되어 있습니다. INVENTORY.md에 별도의 하위 모듈별 적합성 행은 없습니다."
+status: partial
+status_detail: "core-tests/net/weft/service가 인터프리터에서 통과하며 ServiceBuilder, Identity, Layer.wrap 및 TimeoutLayer 생성을 포괄합니다. 제네릭 ServiceBuilder.layer 연관 타입 디스패치와 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "a2271df626c94dd4"
+canonicalSha256: "88e30493c896063f"
 slug: "/ko/docs/stdlib/net/weft/service"
 ---
 

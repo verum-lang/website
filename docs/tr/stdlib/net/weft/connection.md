@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "Connection — HTTP/1.1 ardışık düzeni"
 description: "Parçalı girdi kod çözme, aşama son süreleri, yük boyutu üst sınırı, boşaltma duyarlı bağlantı kapatma uzlaşması ve her okumada iptal ile bağlantı başına HTTP/1.1 keep-alive döngüsü."
-status: unverified
-status_detail: "HTTP/1.1 keep-alive, parçalı girdi kod çözme, son süreler ve iptal kancaları core.net.weft.connection içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/connection yorumlayıcı altında geçer ve ConnectionConfig varsayılanları/klonlaması ile ConnError varyantlarını kapsar; uçtan uca HTTP/1.1 sunumu ve yerel AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/tr/docs/stdlib/net/weft/connection"
 ---
 

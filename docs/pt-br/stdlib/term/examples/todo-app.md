@@ -4,10 +4,10 @@ title: Aplicação TODO
 description: Entrada de texto, lista, navegação por teclado, persistência assíncrona — uma aplicação TODO completa.
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "ea72eab7d32cfa68"
+canonicalSha256: "3bec7b522d25adca"
 slug: "/pt-br/docs/stdlib/term/examples/todo-app"
-status: unverified
-status_detail: "Exemplo guiado combinando widgets e comandos assíncronos de core.term; core-tests/term/app/command está stable enquanto as suítes de widgets da Camada 5 e de loop de eventos da Camada 6 permanecem não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Exemplo guiado combinando widgets e comandos assíncronos de core.term; core-tests/term/app/command é stable e 18 das 19 suítes de widgets (incluindo list, input, block, paragraph) passam no interpretador, enquanto a execução do loop de eventos em TTY ao vivo exige validação separada."
 ---
 
 # Aplicação TODO {#todo-app}

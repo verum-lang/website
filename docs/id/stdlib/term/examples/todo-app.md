@@ -4,10 +4,10 @@ title: Aplikasi TODO
 description: Input, daftar, navigasi papan ketik, persistensi asinkron — aplikasi TODO yang lengkap.
 locale: "id"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "ea72eab7d32cfa68"
+canonicalSha256: "3bec7b522d25adca"
 slug: "/id/docs/stdlib/term/examples/todo-app"
-status: unverified
-status_detail: "Contoh langkah demi langkah yang menggabungkan widget dan perintah asinkron pada core.term; core-tests/term/app/command berstatus stable sementara suite widget Layer 5 dan suite event-loop Layer 6 masih unverified di INVENTORY.md."
+status: partial
+status_detail: "Contoh langkah demi langkah yang menggabungkan widget dan perintah asinkron pada core.term; core-tests/term/app/command berstatus stable dan 18 dari 19 suite widget (termasuk list, input, block, paragraph) lulus di bawah interpreter, sementara eksekusi event-loop TTY langsung memerlukan validasi terpisah."
 ---
 
 # Aplikasi TODO {#todo-app}

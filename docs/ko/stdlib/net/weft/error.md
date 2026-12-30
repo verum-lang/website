@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "오류 모델 — IntoResponse, WeftError, ExtractRejection"
 description: "항상 IntoResponse를 통해 렌더링되는 타입 지정 오류와, 재시도·서킷 브레이커·부하 차단 미들웨어를 구동하는 5축 WeftErrorCategory 분류 체계입니다."
-status: unverified
-status_detail: "IntoResponse, WeftError, WeftErrorCategory 및 ExtractRejection이 core.net.weft.error에 구현되어 있습니다. INVENTORY.md에 하위 모듈별 전용 적합성 행은 존재하지 않습니다."
+status: partial
+status_detail: "core-tests/net/weft/error 및 엄브렐러 core-tests/net/weft가 인터프리터에서 통과하며 WeftError, WeftErrorCategory, ExtractRejection 및 IntoResponse를 포괄합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "6f129a162fc2cec6"
+canonicalSha256: "c1ab3baec1838ade"
 slug: "/ko/docs/stdlib/net/weft/error"
 ---
 

@@ -4,10 +4,10 @@ title: Компоновка
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — три взаимодополняющих движка компоновки.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "d67c414fa57862cf"
+canonicalSha256: "6302d4432ed90953"
 slug: "/ru/docs/stdlib/term/concepts/layout-system"
-status: unverified
-status_detail: "Концептуальное руководство по core.term.layout; core-tests/term/layout/constraint имеет частичное покрытие, тогда как наборы тестов rect, flex и grid остаются непроверенными."
+status: partial
+status_detail: "Концептуальное руководство по core.term.layout; core-tests/term/layout/{constraint, rect} проходят в интерпретаторе (частичное покрытие), тогда как отдельные наборы тестов flex и grid, а также паритет нативного AOT отслеживаются отдельно."
 ---
 
 # Компоновка {#layout}

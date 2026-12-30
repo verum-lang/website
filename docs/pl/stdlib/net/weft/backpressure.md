@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "Przeciwciśnienie i zrzucanie obciążenia"
 description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (dopuszczenie na podstawie czasu przebywania) oraz sprawiedliwa względem najemców warstwa WfqLayer."
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer oraz AdaptiveConcurrencyLayer są zaimplementowane w core.net.weft.{backpressure, adaptive}; w INVENTORY.md nie ma dedykowanego wiersza zgodności dla tego podmodułu."
+status: partial
+status_detail: "core-tests/net/weft/backpressure przechodzi w interpreterze, obejmując wyczerpywanie puli impulsowej (burst) RateLimitLayer, LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer oraz WfqLayer; AdaptiveConcurrencyLayer i parytet natywnego AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/pl/docs/stdlib/net/weft/backpressure"
 ---
 

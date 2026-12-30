@@ -4,10 +4,10 @@ title: Bàn phím & chuột
 description: "Xử lý đầu vào ở mọi cấp độ — từ khớp mẫu KeyCode đến chuột SGR."
 locale: "vi"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/vi/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "Hướng dẫn xử lý bàn phím và chuột SGR trong core.term.event; core-tests/term/event/{keys, types} vẫn chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "Hướng dẫn xử lý bàn phím và chuột SGR trong core.term.event; core-tests/term/event/{keys, types} vượt qua dưới trình thông dịch (partial), trong khi việc phân tích đầu vào TTY trực tiếp và tính tương đương AOT gốc cần xác thực riêng biệt."
 ---
 
 # Bàn phím & chuột {#keyboard-mouse}

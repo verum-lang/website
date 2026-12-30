@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "백프레셔 및 부하 차단"
 description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer(Vegas), CoDelLayer(체류 시간 수락 제어) 및 테넌트 공정 WfqLayer."
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer 및 AdaptiveConcurrencyLayer가 core.net.weft.{backpressure, adaptive}에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
+status: partial
+status_detail: "core-tests/net/weft/backpressure가 인터프리터에서 통과하며 RateLimitLayer 버스트 소진, LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer 및 WfqLayer를 포괄합니다. AdaptiveConcurrencyLayer와 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/ko/docs/stdlib/net/weft/backpressure"
 ---
 

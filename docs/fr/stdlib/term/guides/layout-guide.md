@@ -4,10 +4,10 @@ title: Recettes de mise en page
 description: Motifs de mise en page courants résolus avec TermLayout, FlexLayout et GridLayout.
 locale: "fr"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "299f5ff5344118b7"
+canonicalSha256: "985e477725afec53"
 slug: "/fr/docs/stdlib/term/guides/layout-guide"
-status: unverified
-status_detail: "Guide des recettes de mise en page de core.term.layout ; core-tests/term/layout/constraint dispose d'une couverture partielle tandis que les suites rect, flex et grid restent non vérifiées."
+status: partial
+status_detail: "Guide des recettes de mise en page de core.term.layout ; core-tests/term/layout/{constraint, rect} réussissent sous l'interpréteur (partial), tandis que les suites dédiées flex et grid ainsi que la parité AOT native restent suivies séparément."
 ---
 
 # Recettes de mise en page {#layout-recipes}

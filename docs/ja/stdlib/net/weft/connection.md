@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "Connection — HTTP/1.1 パイプライン"
 description: "チャンク入力のデコード、フェーズデッドライン、ペイロードサイズ上限、ドレイン対応の connection-close ネゴシエーション、およびすべての読み取りにおけるキャンセルを備えた、接続単位の HTTP/1.1 keep-alive ループ。"
-status: unverified
-status_detail: "HTTP/1.1 keep-alive、チャンク入力のデコード、デッドライン、およびキャンセルフックは core.net.weft.connection に実装されています。INVENTORY.md には専用のサブモジュール別適合性行は存在しません。"
+status: partial
+status_detail: "core-tests/net/weft/connection はインタプリタ下で通過し、ConnectionConfig のデフォルト値／クローンおよび ConnError バリアントをカバーしています。エンドツーエンドの HTTP/1.1 サービングおよびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/ja/docs/stdlib/net/weft/connection"
 ---
 

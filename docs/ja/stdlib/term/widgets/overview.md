@@ -4,10 +4,10 @@ title: "ウィジェットカタログ"
 description: "すべての組み込みウィジェットの概要と最小使用例の一覧。"
 locale: "ja"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "ccc1cd52a1557756"
+canonicalSha256: "24daee6c05b0ee70"
 slug: "/ja/docs/stdlib/term/widgets/overview"
-status: unverified
-status_detail: "core.term.widget にある 19 種類の組み込みウィジェットのカタログです。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
+status: partial
+status_detail: "core.term.widget にある 19 種類の組み込みウィジェットのカタログです。core-tests/term/widget/* において 19 個中 18 個のウィジェットスイートがインタプリタ下で通過していますが、widget/canvas は未検証のままであり、ネイティブ AOT パリティは別途追跡されています。"
 ---
 
 # ウィジェットカタログ {#widget-catalogue}

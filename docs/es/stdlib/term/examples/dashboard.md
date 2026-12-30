@@ -4,10 +4,10 @@ title: Panel de métricas
 description: Panel de métricas en vivo con gráficos, flujos de suscripción asíncronos y paneles divididos.
 locale: "es"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "3f8c1241edcb73ae"
+canonicalSha256: "c8aaab00aa748064"
 slug: "/es/docs/stdlib/term/examples/dashboard"
-status: unverified
-status_detail: "Ejemplo guiado con layout, widgets y suscripciones de core.term; core-tests/term/app/command es stable mientras que las suites de widgets de Capa 5 y de suscripciones/bucle de eventos de Capa 6 siguen unverified en INVENTORY.md."
+status: partial
+status_detail: "Ejemplo guiado con layout, widgets y suscripciones de core.term; core-tests/term/app/command es stable, layout/{constraint, rect} y 18 de 19 suites de widgets pasan bajo el intérprete, mientras que la ejecución en vivo de suscripciones y del bucle de eventos TTY requiere validación por separado."
 ---
 
 # Panel de métricas {#dashboard}

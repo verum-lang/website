@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Mô hình lỗi — IntoResponse, WeftError, ExtractRejection"
 description: "Lỗi định kiểu luôn kết xuất qua IntoResponse, với phân loại năm trục WeftErrorCategory điều khiển middleware thử lại, cầu dao ngắt mạch và xả tải."
-status: unverified
-status_detail: "IntoResponse, WeftError, WeftErrorCategory và ExtractRejection đã được triển khai trong core.net.weft.error; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/error và bộ kiểm thử gộp core-tests/net/weft vượt qua dưới trình thông dịch, bao phủ WeftError, WeftErrorCategory, ExtractRejection và IntoResponse; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "6f129a162fc2cec6"
+canonicalSha256: "c1ab3baec1838ade"
 slug: "/vi/docs/stdlib/net/weft/error"
 ---
 

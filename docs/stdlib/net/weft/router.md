@@ -2,8 +2,8 @@
 sidebar_position: 4
 title: Router — radix-tree dispatcher
 description: Radix-tree HTTP routing with static, parameterized, and wildcard segments, prefix-stripping sub-router nesting, fallback handlers, and middleware wrapping.
-status: unverified
-status_detail: "Radix-tree routing, nesting, and fallback dispatch are implemented in core.net.weft.router; no dedicated per-submodule conformance row exists in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/router passes under the interpreter covering static routes, :param and *wildcard captures, HTTP method discrimination, nesting, and fallbacks; native AOT parity is tracked separately."
 ---
 
 # `core.net.weft.router`

@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "Ідентичність робочих навантажень SPIFFE"
 description: "Налаштуйте TrustBundleProvider і SpiffeAuthLayer у Weft, чисті Verum-валідатори JWT-SVID і X.509-SVID, HTTP-відмови в облікових даних та семантику зіставлення Principal."
-status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection і чисті Verum-криптографічні валідатори JWT-SVID та X.509-SVID (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) реалізовані в core.net.weft.spiffe; окремого рядка відповідності в INVENTORY.md немає."
+status: partial
+status_detail: "core-tests/net/weft/spiffe проходить в інтерпретаторі, охоплюючи AuthMode, відображення AuthRejection на HTTP та IntoResponse, а також валідатори JWT-SVID / X.509-SVID із поведінкою fail-closed; наскрізне обслуговування проміжного ПЗ SPIRE та паритет нативного AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "871982a9bcd8774c"
+canonicalSha256: "a0ecab74d1edc322"
 slug: "/uk/docs/stdlib/net/weft/spiffe"
 ---
 

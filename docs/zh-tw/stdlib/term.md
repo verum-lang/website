@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term — 終端機與 TUI 框架"
 description: "七層式 TUI 框架 — 原始終端機 I/O、ANSI 事件、自適應色彩與樣式、雙緩衝區渲染、約束／彈性／網格版面配置、19 種小工具與 Elm 架構執行期。"
 status: partial
-status_detail: "直譯器一致性測試已於 core-tests/term 的 22 個測試套件中通過 19 個：raw/capabilities 與 app/accessibility 為 complete，app/command 為 stable，raw/{escape,mod}、style/color、event/{keys,types}、layout/{constraint,rect}、render/viewport、app/prompt 以及 7 個小工具測試套件（block、dialog、list、notification、split、textarea、tree）具備 partial 涵蓋範圍；render/diff、render/graphics 與 widget/canvas 仍為 unverified。"
+status_detail: "直譯器一致性測試已於 core-tests/term 的 33 個測試套件中通過 30 個：raw/capabilities 與 app/accessibility 為 complete，app/command 為 stable，raw/{escape,mod}、style/color、event/{keys,types}、layout/{constraint,rect}、render/viewport、app/prompt 以及 19 個小工具測試套件中的 18 個（barchart、block、dialog、dropdown、gauge、input、list、menu、notification、paragraph、scrollbar、sparkline、spinner、split、table、tabs、textarea、tree）具備 partial 涵蓋範圍；render/diff、render/graphics 與 widget/canvas 仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term"
-canonicalSha256: "9e3ac0bb966c8100"
+canonicalSha256: "549f437adcc4ff08"
 slug: "/zh-tw/docs/stdlib/term"
 ---
 
@@ -438,7 +438,7 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
 | `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
 | `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
-| `core.term.widget.{block, dialog, list, notification, split, textarea, tree}` | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.widget`（19 種小工具中的 18 種：`barchart`、`block`、`dialog`、`dropdown`、`gauge`、`input`、`list`、`menu`、`notification`、`paragraph`、`scrollbar`、`sparkline`、`spinner`、`split`、`table`、`tabs`、`textarea`、`tree`） | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
 | `core.term.render.{diff, graphics}` 與 `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## 另請參閱 {#see-also}

@@ -4,10 +4,10 @@ title: キーボードとマウス
 description: あらゆるレベルでの入力処理 — KeyCode のパターンマッチから SGR マウスまで。
 locale: "ja"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/ja/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "core.term.event におけるキーボードおよび SGR マウス処理のガイドです。INVENTORY.md では core-tests/term/event/{keys, types} が未検証のままとなっています。"
+status: partial
+status_detail: "core.term.event におけるキーボードおよび SGR マウス処理のガイドです。core-tests/term/event/{keys, types} はインタプリタ下で通過しています（partial）が、ライブ TTY 入力のパースおよびネイティブ AOT パリティには個別の検証が必要です。"
 ---
 
 # キーボードとマウス {#keyboard-mouse}

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Listener — boucle d’acceptation, arrêt en deux phases, SO_REUSEPORT
 description: Écouteur TCP avec boucle d’acceptation partagée, protocole ConnectionRunner pour HTTP/1.1 en clair et variantes TLS, drainage progressif et arrêt brutal, isolation des tâches par connexion, application du budget de concurrence.
-status: unverified
-status_detail: "La boucle d’acceptation, ConnectionRunner, PlainHttp1Runner, le drainage/arrêt en deux phases et la liaison SO_REUSEPORT sont implémentés dans core.net.weft.listener ; le service complet en natif et le cycle de vie d’arrêt nécessitent une validation distincte."
+status: partial
+status_detail: "core-tests/net/weft/listener réussit sous l'interpréteur en couvrant les constructeurs de ListenerConfig, la libération RAII à la destruction de ConnectionLimiter et les plafonds de PerIpLimiter ; le service complet sur sockets natifs et l'arrêt gracieux nécessitent une validation distincte."
 locale: "fr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/fr/docs/stdlib/net/weft/listener"
 ---
 

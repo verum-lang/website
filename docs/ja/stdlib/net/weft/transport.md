@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "トランスポート — バイト全二重プロトコル"
 description: "WeftTransport — キャンセル対応の読み取り、フェーズデッドライン、および TcpStream に対する具象実装を備えた、List<Byte> ベースの抽象バイト全二重プロトコル。"
-status: unverified
-status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline、および TcpStream 具象実装は core.net.weft.transport に配置されています。INVENTORY.md にはサブモジュール別の専用適合性行はまだ存在しません。"
+status: partial
+status_detail: "core-tests/net/weft/transport はインタプリタ下で通過し、read_deadline、read_deadline_elapsed の境界セマンティクス、および WeftReadError のフォーマットをカバーしています。ライブソケットの WeftTransport I/O およびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/ja/docs/stdlib/net/weft/transport"
 ---
 

@@ -4,10 +4,10 @@ title: Aperçu
 description: "Le framework TUI de Verum — sept couches du terminal brut au moteur d’exécution applicatif."
 locale: "fr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "bd8fc2a88b6b025e"
+canonicalSha256: "7ca7887dd8117203"
 slug: "/fr/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term/raw/capabilities et core-tests/term/app/accessibility sont complete, core-tests/term/app/command est stable, core-tests/term/raw/escape et core-tests/term/layout/constraint disposent d'une couverture partielle, et core-tests/term/style/color ne comporte qu'une couverture de non-régression sous l'interpréteur ; les autres sous-modules TUI ne sont pas vérifiés."
+status_detail: "30 suites sur 33 dans core-tests/term réussissent sous l'interpréteur : raw/capabilities et app/accessibility sont complete, app/command est stable, et raw/{escape, mod}, style/color, event/{keys, types}, layout/{constraint, rect}, render/viewport, app/prompt ainsi que 18 suites de widgets sur 19 disposent d'une couverture partielle ; render/{diff, graphics} et widget/canvas restent non vérifiés."
 ---
 
 # `core.term` — Framework de terminal / TUI {#core-term-terminal-tui-framework}

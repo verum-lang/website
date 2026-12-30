@@ -2,8 +2,8 @@
 sidebar_position: 1
 title: Architecture
 description: The seven-layer architecture of the Verum TUI framework and why it's organised that way.
-status: unverified
-status_detail: "Architectural concept guide for core.term; per-module conformance is tracked on the core.term reference pages."
+status: partial
+status_detail: "Architectural concept guide for core.term; 30 of 33 suites across Layers 0–6 pass under the interpreter (raw/capabilities and app/accessibility complete, app/command stable, 18 of 19 widgets partial), while render/{diff, graphics} and widget/canvas remain unverified."
 ---
 
 # Architecture

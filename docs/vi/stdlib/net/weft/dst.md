@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "Kiểm thử mô phỏng tất định (DST)"
 description: "Đồng hồ có hạt giống, PRNG tất định, luồng sự kiện mạng tiêm lỗi, bộ lập lịch tác vụ tất định và trình kiểm tra bất biến cho máy chủ Weft."
-status: unverified
-status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig và WeftSimulator đã được cài đặt trong core.net.weft.dst; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/dst vượt qua dưới trình thông dịch, bao phủ việc tịnh tiến TestClock, phát lại tất định SeededRng và các trình dựng SimNetworkConfig; việc thực thi mô phỏng đa tác vụ đầy đủ và tính tương đương AOT gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/vi/docs/stdlib/net/weft/dst"
 ---
 

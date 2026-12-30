@@ -4,10 +4,10 @@ locale: "es"
 title: "Referencia de API — widgets"
 description: "Referencia completa de firmas para cada widget de core.term.widget."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/es/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "Los 19 widgets integrados están implementados en core.term.widget; las suites de pruebas de widgets en core-tests/term/widget/ figuran actualmente sin verificar en INVENTORY.md."
+status: partial
+status_detail: "18 de 19 widgets integrados pasan bajo el intérprete en core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}; widget/canvas permanece unverified y la paridad nativa AOT se rastrea por separado."
 ---
 
 # Referencia de API — widgets {#api-reference-widgets}

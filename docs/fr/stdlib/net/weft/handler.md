@@ -4,10 +4,10 @@ title: Gestionnaire et extracteurs FromRequest
 description: WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest et extracteurs intégrés, dont PathParam<T>, QueryParam<T>, BodyBytes, BodyText et Json<T>.
 locale: "fr"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "e77f3b36162f003e"
+canonicalSha256: "76743905849caa4b"
 slug: "/fr/docs/stdlib/net/weft/handler"
-status: unverified
-status_detail: "WeftRequest, Handler, Middleware, Next affine, catch_panic, FromRequest et les extracteurs Json<T> sont implémentés dans core.net.weft.{handler, json_extractor} ; aucune ligne de conformité dédiée par sous-module n'existe dans INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/handler et la suite chapeau core-tests/net/weft (json_extractor_test, middleware_test, response_test) réussissent sous l'interpréteur ; la parité AOT native est suivie séparément."
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor` {#core-net-weft-handler-core-net-weft-jsonextractor}

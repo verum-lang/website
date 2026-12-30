@@ -4,10 +4,10 @@ title: 렌더링
 description: "셀, 버퍼, diff, 동기화 출력 — 프레임이 터미널 바이트로 변환되는 과정입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/ko/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "core.term.render 개념 가이드이며, core-tests/term/render/{diff, graphics, viewport}는 INVENTORY.md에서 미검증 상태입니다."
+status: partial
+status_detail: "core.term.render 개념 가이드입니다. core-tests/term/render/viewport 및 헤드리스 Buffer 위젯 렌더링이 인터프리터에서 통과하며(partial), core-tests/term/render/{diff, graphics}는 여전히 unverified 상태입니다."
 ---
 
 # 렌더링 {#rendering}

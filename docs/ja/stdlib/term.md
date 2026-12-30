@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "7 層構成の TUI フレームワーク — raw 端末 I/O、ANSI イベント、適応型カラーとスタイル、ダブルバッファレンダリング、制約／Flex／グリッドレイアウト、19 種類のウィジェット、および Elm アーキテクチャランタイム。"
 status: partial
-status_detail: "core-tests/term の 22 スイートのうち 19 スイートでインタープリタ適合性テストが通過しています：raw/capabilities および app/accessibility は complete、app/command は stable、raw/{escape,mod}、style/color、event/{keys,types}、layout/{constraint,rect}、render/viewport、app/prompt、および 7 つのウィジェットスイート（block、dialog、list、notification、split、textarea、tree）は partial カバレッジを持ち、render/diff、render/graphics、および widget/canvas は引き続き unverified です。"
+status_detail: "core-tests/term の 33 スイートのうち 30 スイートでインタープリタ適合性テストが通過しています：raw/capabilities および app/accessibility は complete、app/command は stable、raw/{escape,mod}、style/color、event/{keys,types}、layout/{constraint,rect}、render/viewport、app/prompt、および 19 個中 18 個のウィジェットスイート（barchart、block、dialog、dropdown、gauge、input、list、menu、notification、paragraph、scrollbar、sparkline、spinner、split、table、tabs、textarea、tree）は partial カバレッジを持ち、render/diff、render/graphics、および widget/canvas は引き続き unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "9e3ac0bb966c8100"
+canonicalSha256: "549f437adcc4ff08"
 slug: "/ja/docs/stdlib/term"
 ---
 
@@ -438,7 +438,7 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
 | `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
 | `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
-| `core.term.widget.{block, dialog, list, notification, split, textarea, tree}` | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.widget`（19 種類中 18 種類のウィジェット：`barchart`、`block`、`dialog`、`dropdown`、`gauge`、`input`、`list`、`menu`、`notification`、`paragraph`、`scrollbar`、`sparkline`、`spinner`、`split`、`table`、`tabs`、`textarea`、`tree`） | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
 | `core.term.render.{diff, graphics}` および `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## 関連項目 {#see-also}

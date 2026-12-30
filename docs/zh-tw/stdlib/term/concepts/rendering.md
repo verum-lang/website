@@ -4,10 +4,10 @@ title: "繪製"
 description: "儲存格、緩衝區、差異比對、同步輸出 — 單一影格如何轉換為終端機位元組。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/zh-tw/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "core.term.render 的概念指南；core-tests/term/render/{diff, graphics, viewport} 於 INVENTORY.md 中仍未驗證。"
+status: partial
+status_detail: "core.term.render 的概念指南；core-tests/term/render/viewport 與無頭 Buffer 元件渲染已於直譯器下通過（partial），而 core-tests/term/render/{diff, graphics} 仍為 unverified。"
 ---
 
 # 繪製 {#rendering}

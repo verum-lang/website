@@ -4,10 +4,10 @@ title: Architecture
 description: "L’architecture en sept couches du framework TUI de Verum et les raisons de cette organisation."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/fr/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "Guide conceptuel d'architecture pour core.term ; la conformité par module est suivie sur les pages de référence de core.term."
+status: partial
+status_detail: "Guide conceptuel d'architecture pour core.term ; 30 suites sur 33 couvrant les couches 0 à 6 réussissent sous l'interpréteur (raw/capabilities et app/accessibility complete, app/command stable, 18 widgets sur 19 partial), tandis que render/{diff, graphics} et widget/canvas restent non vérifiés."
 ---
 
 # Architecture {#architecture}

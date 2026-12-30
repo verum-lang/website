@@ -4,10 +4,10 @@ title: Dokumentacja API — zdarzenia
 description: "Typy i strumienie zdarzeń: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, Modifiers."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "55e18813ed3398fc"
+canonicalSha256: "ccb4b7506d360e84"
 slug: "/pl/docs/stdlib/term/reference/api-event"
-status: unverified
-status_detail: "Typy zdarzeń, parser ANSI InputParser oraz synchroniczne i asynchroniczne strumienie zdarzeń są zaimplementowane w core.term.event; core-tests/term/event/{keys, types} pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "core-tests/term/event/{keys, types} przechodzą w interpreterze (partial); działający na żywo parser ANSI InputParser oraz asynchroniczne strumienie zdarzeń TTY wymagają osobnej walidacji."
 ---
 
 # Dokumentacja API — zdarzenia {#api-reference-events}

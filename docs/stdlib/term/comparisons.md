@@ -2,8 +2,8 @@
 sidebar_position: 6
 title: Comparison
 description: How core.term stacks up against Ratatui, Textual, Ink and Bubble Tea.
-status: unverified
-status_detail: "Comparative overview of the core.term architecture; per-submodule conformance is tracked on the core.term reference pages."
+status: partial
+status_detail: "Comparative overview of the core.term architecture; 30 of 33 suites in core-tests/term pass under the interpreter (raw/capabilities and app/accessibility complete, app/command stable, 18 of 19 widgets partial), while render/{diff, graphics} and widget/canvas remain unverified."
 ---
 
 # Comparison with other TUI frameworks

@@ -4,10 +4,10 @@ title: "仪表盘"
 description: "包含图表、异步订阅流和分割窗格的实时指标仪表盘。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "3f8c1241edcb73ae"
+canonicalSha256: "c8aaab00aa748064"
 slug: "/zh/docs/stdlib/term/examples/dashboard"
-status: unverified
-status_detail: "使用 core.term 布局、组件与订阅的分步示例；core-tests/term/app/command 为 stable，而 Layer 5 组件与 Layer 6 订阅/事件循环测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
+status: partial
+status_detail: "使用 core.term 布局、组件与订阅的分步示例；core-tests/term/app/command 为 stable，layout/{constraint, rect} 以及 19 个组件套件中的 18 个已在解释器下通过，而实时订阅与 TTY 事件循环执行需要单独验证。"
 ---
 
 # 仪表盘 {#dashboard}

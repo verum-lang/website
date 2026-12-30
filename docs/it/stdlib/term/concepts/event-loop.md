@@ -4,10 +4,10 @@ title: Il ciclo degli eventi
 description: "Come gli eventi fluiscono da termios fino a update e come i comandi asincroni completano il ciclo di ritorno."
 locale: "it"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "0d1529a97fe1c12a"
+canonicalSha256: "3f47f7f8137b9321"
 slug: "/it/docs/stdlib/term/concepts/event-loop"
-status: unverified
-status_detail: "Guida concettuale all'event loop di core.term; le suite di conformità di event e app rimangono non verificate in INVENTORY.md."
+status: partial
+status_detail: "Guida concettuale all'event loop di core.term; core-tests/term/app/command è stable, core-tests/term/app/accessibility è complete, e core-tests/term/event/{keys, types} e app/prompt passano sotto l'interprete (partial), mentre l'esecuzione completa del ciclo su TTY reale richiede una validazione separata."
 ---
 
 # Il ciclo degli eventi {#the-event-loop}

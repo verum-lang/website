@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "SPIFFE 워크로드 신원"
 description: "Weft의 TrustBundleProvider, SpiffeAuthLayer, 순수 Verum JWT-SVID 및 X.509-SVID 검증기, HTTP 자격 증명 거부를 구성하고, Principal 매칭 의미론을 살펴봅니다."
-status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection 및 순수 Verum JWT-SVID와 X.509-SVID 암호화 검증기(validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at)가 core.net.weft.spiffe에 구현되어 있습니다. INVENTORY.md에 전용 적합성 행은 아직 없습니다."
+status: partial
+status_detail: "core-tests/net/weft/spiffe가 인터프리터에서 통과하며 AuthMode, AuthRejection HTTP 매핑 및 IntoResponse, 그리고 fail-closed JWT-SVID / X.509-SVID 검증기를 포괄합니다. 종단 간 SPIRE 미들웨어 서빙과 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "871982a9bcd8774c"
+canonicalSha256: "a0ecab74d1edc322"
 slug: "/ko/docs/stdlib/net/weft/spiffe"
 ---
 

@@ -4,10 +4,10 @@ title: Styling & Themes
 description: "Farben, Modifikatoren, Themes und wahrnehmungsgerechtes Downsampling für 16-Farben-Terminals."
 locale: "de"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/de/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "Leitfaden zu core.term.style; core-tests/term/style/color besitzt nur eine Regressionsabdeckung, während die Suiten modifier, theme und profile weiterhin unverifiziert sind."
+status: partial
+status_detail: "Leitfaden zu core.term.style; core-tests/term/style/color besteht unter dem Interpreter (partial), während die Suiten modifier, theme und profile sowie native AOT-Parität eine gesonderte Validierung erfordern."
 ---
 
 # Styling & Themes {#styling-themes}

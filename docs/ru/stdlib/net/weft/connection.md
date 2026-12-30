@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "Connection — конвейер HTTP/1.1"
 description: "Посоединенный цикл keep-alive HTTP/1.1 с декодированием входящего chunked-кодирования, фазовыми дедлайнами, ограничением размера полезной нагрузки, согласованием закрытия соединения при дренировании и отменой на каждом чтении."
-status: unverified
-status_detail: "Механизмы keep-alive HTTP/1.1, декодирования входящего chunked-кодирования, дедлайнов и хуков отмены реализованы в core.net.weft.connection; отдельная строка соответствия для этого подмодуля в INVENTORY.md отсутствует."
+status: partial
+status_detail: "core-tests/net/weft/connection проходит в интерпретаторе, покрывая значения по умолчанию и клонирование ConnectionConfig, а также варианты ConnError; сквозное обслуживание HTTP/1.1 и паритет нативного AOT требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/ru/docs/stdlib/net/weft/connection"
 ---
 

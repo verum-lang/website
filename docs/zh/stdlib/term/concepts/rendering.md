@@ -4,10 +4,10 @@ title: "渲染"
 description: "单元格、缓冲区、差分算法、同步输出——一帧如何变成终端字节流。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/zh/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "core.term.render 的概念指南；core-tests/term/render/{diff, graphics, viewport} 在 INVENTORY.md 中仍处于未验证状态。"
+status: partial
+status_detail: "core.term.render 的概念指南；core-tests/term/render/viewport 与无头 Buffer 组件渲染已在解释器下通过（partial），而 core-tests/term/render/{diff, graphics} 仍为 unverified。"
 ---
 
 # 渲染 {#rendering}

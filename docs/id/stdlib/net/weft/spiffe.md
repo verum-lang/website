@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "Identitas beban kerja SPIFFE"
 description: "Mengonfigurasi TrustBundleProvider dan SpiffeAuthLayer milik Weft, validator JWT-SVID dan X.509-SVID Verum murni, penolakan kredensial HTTP, serta semantik pencocokan Principal."
-status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection, serta validator kriptografis JWT-SVID dan X.509-SVID Verum murni (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) diimplementasikan dalam core.net.weft.spiffe; belum ada baris kesesuaian khusus di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/spiffe lulus di bawah interpreter, mencakup AuthMode, pemetaan HTTP AuthRejection dan IntoResponse, serta validator JWT-SVID / X.509-SVID yang fail-closed; penyajian middleware SPIRE ujung-ke-ujung dan paritas AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "871982a9bcd8774c"
+canonicalSha256: "a0ecab74d1edc322"
 slug: "/id/docs/stdlib/net/weft/spiffe"
 ---
 

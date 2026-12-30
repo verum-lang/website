@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: Validation des paramètres de chemin
 description: "Extraction de paramètres de chemin entiers et textuels vérifiée par prédicat avec PathRefinement<T>, fabriques de règles intégrées et rejets HTTP 400 automatiques."
-status: unverified
-status_detail: "PathRefinement<T>, les fabriques de règles et refined_path_int/refined_path_text sont implémentés dans core.net.weft.refined_routes ; aucune ligne de conformité dédiée par sous-module n'existe dans INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes réussit sous l'interpréteur en couvrant l'extraction et les rejets de int_between, text_one_of, slug, refined_path_int et refined_path_text ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/fr/docs/stdlib/net/weft/refined_routes"
 ---
 

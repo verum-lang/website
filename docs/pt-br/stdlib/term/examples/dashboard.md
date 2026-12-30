@@ -4,10 +4,10 @@ title: Painel
 description: Painel de métricas em tempo real com gráficos, streams de assinatura assíncronos e painéis divididos.
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "3f8c1241edcb73ae"
+canonicalSha256: "c8aaab00aa748064"
 slug: "/pt-br/docs/stdlib/term/examples/dashboard"
-status: unverified
-status_detail: "Exemplo guiado usando layout, widgets e subscriptions de core.term; core-tests/term/app/command está stable enquanto as suítes de widgets da Camada 5 e de assinaturas/loop de eventos da Camada 6 permanecem não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Exemplo guiado usando layout, widgets e subscriptions de core.term; core-tests/term/app/command é stable, layout/{constraint, rect} e 18 das 19 suítes de widgets passam no interpretador, enquanto a execução ao vivo de subscriptions e do loop de eventos TTY exige validação separada."
 ---
 
 # Painel {#dashboard}

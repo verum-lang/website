@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Router — 기수 트리 디스패처"
 description: "정적, 매개변수 및 와일드카드 세그먼트, 접두사 제거 하위 라우터 중첩, 폴백 핸들러 및 미들웨어 래핑을 지원하는 기수 트리 기반 HTTP 라우팅."
-status: unverified
-status_detail: "기수 트리 라우팅, 중첩 및 폴백 디스패치가 core.net.weft.router에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
+status: partial
+status_detail: "core-tests/net/weft/router가 인터프리터에서 통과하며 정적 라우트, :param 및 *wildcard 캡처, HTTP 메서드 구분, 중첩 및 폴백을 포괄합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/ko/docs/stdlib/net/weft/router"
 ---
 

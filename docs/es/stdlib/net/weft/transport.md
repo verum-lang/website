@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: Transporte — protocolo dúplex de bytes
 description: "WeftTransport — protocolo dúplex de bytes abstracto sobre List<Byte> con lecturas conscientes de cancelación, plazos límite por fase e implementación concreta para TcpStream."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline y la implementación concreta para TcpStream residen en core.net.weft.transport; no existe ninguna fila de conformidad dedicada por submódulo en INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/transport pasa bajo el intérprete cubriendo read_deadline, la semántica de límites de read_deadline_elapsed y el formato de WeftReadError; la E/S de WeftTransport en sockets reales y la paridad nativa AOT requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/es/docs/stdlib/net/weft/transport"
 ---
 

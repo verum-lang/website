@@ -4,10 +4,10 @@ title: Estilização e temas
 description: Cores, modificadores, temas e redução perceptual para terminais de 16 cores.
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/pt-br/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "Guia para core.term.style; core-tests/term/style/color conta apenas com cobertura de regressão, enquanto as suítes modifier, theme e profile permanecem não verificadas."
+status: partial
+status_detail: "Guia para core.term.style; core-tests/term/style/color passa no interpretador (partial), enquanto as suítes modifier, theme e profile e a paridade AOT nativa exigem validação separada."
 ---
 
 # Estilização e temas {#styling-themes}

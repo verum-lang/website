@@ -4,10 +4,10 @@ title: La boucle d'événements
 description: "Comment les événements circulent depuis termios jusqu'à update, et comment les commandes asynchrones effectuent le trajet retour."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "0d1529a97fe1c12a"
+canonicalSha256: "3f47f7f8137b9321"
 slug: "/fr/docs/stdlib/term/concepts/event-loop"
-status: unverified
-status_detail: "Guide conceptuel de la boucle d'événements de core.term ; les suites de conformité event et app restent non vérifiées dans INVENTORY.md."
+status: partial
+status_detail: "Guide conceptuel de la boucle d'événements de core.term ; core-tests/term/app/command est stable, core-tests/term/app/accessibility est complete, et core-tests/term/event/{keys, types} ainsi que app/prompt réussissent sous l'interpréteur (partial), tandis que l'exécution complète de la boucle sur TTY réel nécessite une validation distincte."
 ---
 
 # La boucle d'événements {#the-event-loop}

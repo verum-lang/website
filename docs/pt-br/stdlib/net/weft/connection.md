@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: Connection — pipeline HTTP/1.1
 description: "Laço keep-alive HTTP/1.1 por conexão com decodificação de entrada em blocos (chunked), prazos por fase, limite de tamanho de carga útil, negociação de encerramento de conexão ciente de drenagem e cancelamento em cada leitura."
-status: unverified
-status_detail: "Keep-alive HTTP/1.1, decodificação de entrada em blocos (chunked), prazos e ganchos de cancelamento estão implementados em core.net.weft.connection; não há nenhuma linha dedicada por submódulo em INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/connection passa no interpretador cobrindo padrões e clonagem de ConnectionConfig e variantes de ConnError; o atendimento HTTP/1.1 de ponta a ponta e a paridade AOT nativa exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/pt-br/docs/stdlib/net/weft/connection"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Oyente — bucle de aceptación, apagado en dos fases, SO_REUSEPORT"
 description: "Oyente TCP con bucle de aceptación compartido, protocolo ConnectionRunner para HTTP/1.1 plano y variantes TLS, drenaje ordenado más detención forzosa, aislamiento de tareas por conexión y cumplimiento de presupuesto de concurrencia."
-status: unverified
-status_detail: "El bucle de aceptación, ConnectionRunner, PlainHttp1Runner, el drenaje/apagado en dos fases y el enlace con SO_REUSEPORT están implementados en core.net.weft.listener; el servicio completo en nativo y el ciclo de vida de apagado requieren validación por separado."
+status: partial
+status_detail: "core-tests/net/weft/listener pasa bajo el intérprete cubriendo los constructores de ListenerConfig, la liberación RAII al descartar en ConnectionLimiter y los límites de PerIpLimiter; el servicio completo de sockets nativos y el apagado elegante requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/es/docs/stdlib/net/weft/listener"
 ---
 

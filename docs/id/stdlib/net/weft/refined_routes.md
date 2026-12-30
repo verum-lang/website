@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "Memvalidasi parameter jalur"
 description: "Ekstraksi parameter jalur bilangan bulat dan teks terperiksa-predikat dengan PathRefinement<T>, pabrik aturan bawaan, serta penolakan HTTP 400 otomatis."
-status: unverified
-status_detail: "PathRefinement<T>, pabrik aturan, dan refined_path_int/refined_path_text diimplementasikan di core.net.weft.refined_routes; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes lulus di bawah interpreter, mencakup ekstraksi dan penolakan int_between, text_one_of, slug, refined_path_int, dan refined_path_text; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/id/docs/stdlib/net/weft/refined_routes"
 ---
 

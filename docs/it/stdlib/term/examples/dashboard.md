@@ -4,10 +4,10 @@ title: Dashboard
 description: Dashboard delle metriche in tempo reale con grafici, flussi di sottoscrizione asincroni e pannelli divisi.
 locale: "it"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "3f8c1241edcb73ae"
+canonicalSha256: "c8aaab00aa748064"
 slug: "/it/docs/stdlib/term/examples/dashboard"
-status: unverified
-status_detail: "Esempio guidato con layout, widget e subscription di core.term; core-tests/term/app/command è stable mentre le suite Layer 5 per i widget e Layer 6 per subscription e ciclo degli eventi rimangono non verificate in INVENTORY.md."
+status: partial
+status_detail: "Esempio guidato con layout, widget e subscription di core.term; core-tests/term/app/command è stable, layout/{constraint, rect} e 18 suite di widget su 19 passano sotto l'interprete, mentre l'esecuzione dal vivo delle subscription e del ciclo degli eventi su TTY richiede una validazione separata."
 ---
 
 # Dashboard {#dashboard}

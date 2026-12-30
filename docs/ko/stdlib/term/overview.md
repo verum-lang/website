@@ -4,10 +4,10 @@ title: "개요"
 description: "원시 터미널부터 애플리케이션 런타임까지 7개 계층으로 구성된 Verum TUI 프레임워크를 소개합니다."
 locale: "ko"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "bd8fc2a88b6b025e"
+canonicalSha256: "7ca7887dd8117203"
 slug: "/ko/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term/raw/capabilities와 core-tests/term/app/accessibility는 complete 상태이고, core-tests/term/app/command는 stable 상태이며, 인터프리터 환경에서 core-tests/term/raw/escape 및 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 갖추고 있습니다. 나머지 TUI 하위 모듈은 미검증 상태입니다."
+status_detail: "core-tests/term의 33개 스위트 중 30개가 인터프리터에서 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{escape, mod}, style/color, event/{keys, types}, layout/{constraint, rect}, render/viewport, app/prompt 및 19개 위젯 스위트 중 18개는 partial 커버리지를 보유합니다. render/{diff, graphics}와 widget/canvas는 여전히 unverified 상태입니다."
 ---
 
 # `core.term` — 터미널 / TUI 프레임워크 {#core-term-terminal-tui-framework}

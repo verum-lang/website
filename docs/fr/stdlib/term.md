@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Framework TUI en sept couches — E/S brutes de terminal, événements ANSI, couleurs et styles adaptatifs, rendu à double tampon, mise en page par contraintes/flex/grille, 19 widgets et runtime d'architecture Elm."
 status: partial
-status_detail: "Les tests de conformité sous l’interpréteur réussissent sur 19 suites sur 22 dans core-tests/term : raw/capabilities et app/accessibility sont complete, app/command est stable, et raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt ainsi que 7 suites de widgets (block, dialog, list, notification, split, textarea, tree) disposent d’une couverture partielle ; render/diff, render/graphics et widget/canvas restent non vérifiés."
+status_detail: "Les tests de conformité sous l’interpréteur réussissent sur 30 suites sur 33 dans core-tests/term : raw/capabilities et app/accessibility sont complete, app/command est stable, et raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt ainsi que 18 suites de widgets sur 19 (barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree) disposent d’une couverture partielle ; render/diff, render/graphics et widget/canvas restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/term"
-canonicalSha256: "9e3ac0bb966c8100"
+canonicalSha256: "549f437adcc4ff08"
 slug: "/fr/docs/stdlib/term"
 ---
 
@@ -438,7 +438,7 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
 | `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
 | `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
-| `core.term.widget.{block, dialog, list, notification, split, textarea, tree}` | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.widget` (18 widgets sur 19 : `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
 | `core.term.render.{diff, graphics}` et `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Voir aussi {#see-also}

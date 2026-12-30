@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — framework de servidor verificable"
 description: "Service / Layer / Handler / Router, transportes, rutas con tipos de refinamiento, integración con supervisores, simulación determinista, filtros WASM e identidad SPIFFE."
-status: regression-only
-status_detail: "El módulo paraguas core-tests/net/weft mantiene cobertura solo de regresión; las suites individuales de submódulos de Weft permanecen sin verificar, y el servicio de oyente y apagado nativo de extremo a extremo requiere validación por separado."
+status: partial
+status_detail: "La suite paraguas core-tests/net/weft y las 11 suites dedicadas de submódulos (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) pasan bajo el intérprete; el servicio nativo de extremo a extremo del oyente y apagado y la paridad AOT requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/es/docs/stdlib/net/weft/overview"
 ---
 
@@ -323,9 +323,11 @@ limpiamente las tareas hijas.
 
 ## Estado de conformidad {#conformance-status}
 
-La suite paraguas de Weft se registra en
+La suite paraguas de Weft y sus 11 suites por submódulo se registran en
 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
-(**regression-only**). Consulte la
+(**partial** — la conformidad en el intérprete pasa tanto en la suite paraguas
+como en las suites por submódulo; el servicio nativo de extremo a extremo y la
+paridad AOT requieren validación por separado). Consulte la
 [guía de verificación de red](/es/docs/verification/networking) para conocer los
 límites por backend y por protocolo.
 

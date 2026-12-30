@@ -4,10 +4,10 @@ title: "API リファレンス — ウィジェット"
 description: "core.term.widget に含まれる全ウィジェットの完全なシグネチャリファレンス。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/ja/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "全 19 種類の組み込みウィジェットは core.term.widget に実装されています。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
+status: partial
+status_detail: "core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree} において、19 種類中 18 種類の組み込みウィジェットがインタプリタ下で通過しています。widget/canvas は未検証のままであり、ネイティブ AOT パリティは別途追跡されています。"
 ---
 
 # API リファレンス — ウィジェット {#api-reference-widgets}

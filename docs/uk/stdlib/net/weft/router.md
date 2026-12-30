@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Router — диспетчер на основі префіксного дерева"
 description: "HTTP-маршрутизація на основі префіксного дерева (radix tree) зі статичними, параметризованими та wildcard-сегментами, вкладеними підмаршрутизаторами зі зрізанням префікса, резервними обробниками та обгортанням посередницьким ПЗ."
-status: unverified
-status_detail: "Маршрутизація на префіксному дереві, вкладеність і резервна диспетчеризація реалізовані в core.net.weft.router; окремого рядка відповідності для цього підмодуля в INVENTORY.md немає."
+status: partial
+status_detail: "core-tests/net/weft/router проходить в інтерпретаторі, охоплюючи статичні маршрути, захоплення :param і *wildcard, розрізнення методів HTTP, вкладеність та резервні обробники; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/uk/docs/stdlib/net/weft/router"
 ---
 

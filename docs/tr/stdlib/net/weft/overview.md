@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — doğrulanabilir sunucu çatısı"
 description: "Service / Layer / Handler / Router, aktarımlar, iyileştirme türleriyle tanımlı rotalar, gözetmen entegrasyonu, deterministik simülasyon, WASM filtreleri ve SPIFFE kimliği."
-status: regression-only
-status_detail: "Şemsiye core-tests/net/weft yalnızca gerileme (regression-only) kapsamı taşır; tekil Weft alt modül paketleri henüz doğrulanmamıştır ve uçtan uca yerel dinleyici/kapatma sunumu ayrı doğrulama gerektirir."
+status: partial
+status_detail: "Şemsiye core-tests/net/weft ve 11 özel alt modül paketinin tamamı (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) yorumlayıcı altında geçer; uçtan uca yerel dinleyici/kapatma sunumu ve AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/tr/docs/stdlib/net/weft/overview"
 ---
 
@@ -269,7 +269,7 @@ Kabul edilen bağlantılar, her okuma son süresi boyunca dinleyicinin `Cancella
 
 ## Uyumluluk durumu {#conformance-status}
 
-Weft şemsiye paketi [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**yalnızca gerileme**) adresinde izlenir. Arka uç başına ve protokol başına sınırlar için [ağ doğrulama kılavuzuna](/tr/docs/verification/networking) bakın.
+Weft şemsiye paketi ve 11 alt modül paketi [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) altında izlenir (**partial** — yorumlayıcı uyumluluğu şemsiye ve alt modül paketlerinde geçer; uçtan uca yerel sunum ve AOT denkliği ayrı doğrulama gerektirir). Arka uç başına ve protokol başına sınırlar için [ağ doğrulama kılavuzuna](/tr/docs/verification/networking) bakın.
 
 ## Katman 0 yorumlayıcı ağ iletişimi notu {#tier-0-interpreter-networking-note}
 

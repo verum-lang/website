@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Listener — laço de aceitação, encerramento em duas fases, SO_REUSEPORT
 description: Listener TCP com laço de aceitação compartilhado, protocolo ConnectionRunner para HTTP/1.1 simples e variantes TLS, drenagem graciosa mais parada rígida, isolamento de tarefas por conexão e imposição de orçamento de concorrência.
-status: unverified
-status_detail: "O laço de aceitação, ConnectionRunner, PlainHttp1Runner, drenagem/encerramento em duas fases e vinculação com SO_REUSEPORT estão implementados em core.net.weft.listener; o atendimento nativo completo e o ciclo de vida de encerramento exigem validação separada."
+status: partial
+status_detail: "core-tests/net/weft/listener passa no interpretador cobrindo builders de ListenerConfig, liberação RAII no drop de ConnectionLimiter e limites de PerIpLimiter; o atendimento nativo completo em sockets e o desligamento gracioso exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/pt-br/docs/stdlib/net/weft/listener"
 ---
 

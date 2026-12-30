@@ -4,10 +4,10 @@ title: Рендеринг
 description: Ячейки, буферы, вычисление различий, синхронизированный вывод — как кадр превращается в байты терминала.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/ru/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "Концептуальное руководство по core.term.render; core-tests/term/render/{diff, graphics, viewport} остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Концептуальное руководство по core.term.render; core-tests/term/render/viewport и безэкранный рендеринг виджетов в Buffer проходят в интерпретаторе (частичное покрытие), тогда как core-tests/term/render/{diff, graphics} остаются непроверенными."
 ---
 
 # Рендеринг {#rendering}

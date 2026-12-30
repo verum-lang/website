@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "Định danh khối lượng công việc SPIFFE"
 description: "Cấu hình TrustBundleProvider, SpiffeAuthLayer, các trình xác thực JWT-SVID và X.509-SVID thuần Verum của Weft, các từ chối thông tin xác thực HTTP và ngữ nghĩa khớp của Principal."
-status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection và các trình xác thực mật mã JWT-SVID và X.509-SVID thuần Verum (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) đã được cài đặt trong core.net.weft.spiffe; chưa có hàng tuân thủ riêng trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/spiffe vượt qua dưới trình thông dịch, bao phủ AuthMode, ánh xạ HTTP của AuthRejection và IntoResponse, cùng các trình xác thực JWT-SVID / X.509-SVID thất bại theo hướng đóng (fail-closed); việc phục vụ middleware SPIRE đầu-cuối và tính tương đương AOT gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "871982a9bcd8774c"
+canonicalSha256: "a0ecab74d1edc322"
 slug: "/vi/docs/stdlib/net/weft/spiffe"
 ---
 

@@ -4,10 +4,10 @@ title: "API リファレンス — イベント"
 description: "Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser、Modifiers。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "55e18813ed3398fc"
+canonicalSha256: "ccb4b7506d360e84"
 slug: "/ja/docs/stdlib/term/reference/api-event"
-status: unverified
-status_detail: "Event 型、ANSI InputParser、および同期／非同期イベントストリームは core.term.event に実装されています。INVENTORY.md では core-tests/term/event/{keys, types} が未検証のままとなっています。"
+status: partial
+status_detail: "core-tests/term/event/{keys, types} はインタプリタ下で通過しています（partial）。ライブ ANSI InputParser および非同期 TTY イベントストリームには個別の検証が必要です。"
 ---
 
 # API リファレンス — イベント {#api-reference-events}

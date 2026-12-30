@@ -4,10 +4,10 @@ title: Цикл событий
 description: Как события проходят путь от termios до update и как асинхронные команды возвращаются обратно.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "0d1529a97fe1c12a"
+canonicalSha256: "3f47f7f8137b9321"
 slug: "/ru/docs/stdlib/term/concepts/event-loop"
-status: unverified
-status_detail: "Концептуальное руководство по циклу событий core.term; наборы тестов соответствия для event и app остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Концептуальное руководство по циклу событий core.term; core-tests/term/app/command стабилен, core-tests/term/app/accessibility имеет полный охват, а core-tests/term/event/{keys, types} и app/prompt проходят в интерпретаторе (частичное покрытие), тогда как полноценное выполнение цикла в живом TTY требует отдельной валидации."
 ---
 
 # Цикл событий {#the-event-loop}

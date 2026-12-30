@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: "SPIFFE 工作负载身份"
 description: "配置 Weft 的 TrustBundleProvider、SpiffeAuthLayer、纯 Verum JWT-SVID 与 X.509-SVID 验证器、HTTP 凭据拒绝响应，并检查 Principal 匹配语义。"
-status: unverified
-status_detail: "SpiffeAuthLayer、TrustBundleProvider、Principal、AuthRejection 以及纯 Verum JWT-SVID 和 X.509-SVID 密码学验证器（validate_jwt_svid、validate_jwt_svid_at、validate_x509_svid、validate_x509_svid_at）已在 core.net.weft.spiffe 中实现；INVENTORY.md 中尚无专用一致性状态行。"
+status: partial
+status_detail: "core-tests/net/weft/spiffe 已在解释器下通过，涵盖 AuthMode、AuthRejection 的 HTTP 映射与 IntoResponse，以及失效关闭（fail-closed）的 JWT-SVID / X.509-SVID 验证器；端到端 SPIRE 中间件服务与原生 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "871982a9bcd8774c"
+canonicalSha256: "a0ecab74d1edc322"
 slug: "/zh/docs/stdlib/net/weft/spiffe"
 ---
 

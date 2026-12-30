@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — 可驗證的伺服器框架"
 description: "Service / Layer / Handler / Router、傳輸層、精化型別路由、監督者整合、確定性模擬、WASM 過濾器與 SPIFFE 身分驗證。"
-status: regression-only
-status_detail: "core-tests/net/weft 總覽測試套件僅具備 regression-only 覆蓋；個別 Weft 子模組測試套件仍為 unverified，且端對端原生監聽器／關閉服務仍需另行驗證。"
+status: partial
+status_detail: "core-tests/net/weft 總覽套件與全部 11 個專屬子模組測試套件（backpressure、connection、dst、error、handler、listener、refined_routes、router、service、spiffe、transport）已於直譯器下通過；端對端原生監聽器／關閉服務與 AOT 一致性仍需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/zh-tw/docs/stdlib/net/weft/overview"
 ---
 
@@ -269,7 +269,7 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 
 ## 一致性狀態 {#conformance-status}
 
-Weft 總覽套件追蹤於 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)（**regression-only**）。個別後端與協定的限制請參閱[網路驗證指南](/zh-tw/docs/verification/networking)。
+Weft 總覽套件及其 11 個逐子模組套件皆追蹤於 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)（**partial** — 直譯器一致性測試已通過總覽套件與各子模組套件；端對端原生服務與 AOT 一致性仍需另行驗證）。個別後端與協定的限制請參閱[網路驗證指南](/zh-tw/docs/verification/networking)。
 
 ## Tier-0 直譯器網路備註 {#tier-0-interpreter-networking-note}
 

@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: Connessione — pipeline HTTP/1.1
 description: Ciclo keep-alive HTTP/1.1 per connessione con decodifica dell'input chunked, scadenze di fase, limite alla dimensione del payload, negoziazione della chiusura consapevole del drenaggio e cancellazione a ogni lettura.
-status: unverified
-status_detail: "Keep-alive HTTP/1.1, decodifica dell'input chunked, scadenze e hook di cancellazione sono implementati in core.net.weft.connection; non esiste una riga di conformità dedicata per sottomodulo in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/connection passa sotto l'interprete coprendo i valori predefiniti e la clonazione di ConnectionConfig e le varianti di ConnError; il servizio HTTP/1.1 end-to-end e la parità AOT nativa richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/it/docs/stdlib/net/weft/connection"
 ---
 

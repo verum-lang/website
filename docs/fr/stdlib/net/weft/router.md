@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: Router — répartiteur par arbre radix
 description: Routage HTTP par arbre radix avec segments statiques, paramétrés et génériques, imbrication de sous-routeurs avec suppression de préfixe, gestionnaires de repli et enveloppement par intergiciels.
-status: unverified
-status_detail: "Le routage par arbre radix, l’imbrication et la répartition de repli sont implémentés dans core.net.weft.router ; aucune ligne de conformité par sous-module dédiée n’existe dans INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/router réussit sous l'interpréteur en couvrant les routes statiques, les captures :param et *wildcard, la discrimination par méthode HTTP, l'imbrication et les gestionnaires de repli ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/fr/docs/stdlib/net/weft/router"
 ---
 

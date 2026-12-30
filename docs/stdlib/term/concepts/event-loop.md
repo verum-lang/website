@@ -2,8 +2,8 @@
 sidebar_position: 3
 title: The event loop
 description: How events flow from termios up to update, and how async commands round-trip back.
-status: unverified
-status_detail: "Conceptual guide to the core.term event loop; event and app conformance suites remain unverified in INVENTORY.md."
+status: partial
+status_detail: "Conceptual guide to the core.term event loop; core-tests/term/app/command is stable, core-tests/term/app/accessibility is complete, and core-tests/term/event/{keys, types} and app/prompt pass under the interpreter (partial), while full live TTY loop execution requires separate validation."
 ---
 
 # The event loop

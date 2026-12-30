@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "Geri basınç ve yük atma"
 description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (bekleme süresi kabulü) ve kiracı adil WfqLayer."
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer ve AdaptiveConcurrencyLayer core.net.weft.{backpressure, adaptive} içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/backpressure yorumlayıcı altında geçer ve RateLimitLayer patlama (burst) tüketimi, LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer ve WfqLayer bileşenlerini kapsar; AdaptiveConcurrencyLayer ve yerel AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/tr/docs/stdlib/net/weft/backpressure"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Router — bộ điều phối cây radix"
 description: "Định tuyến HTTP theo cây radix với các phân đoạn tĩnh, tham số và ký tự đại diện, lồng bộ định tuyến con có cắt tiền tố, handler dự phòng và bọc middleware."
-status: unverified
-status_detail: "Định tuyến cây radix, lồng ghép và điều phối dự phòng được cài đặt trong core.net.weft.router; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/router vượt qua dưới trình thông dịch, bao phủ các tuyến tĩnh, bắt tham số :param và ký tự đại diện *wildcard, phân biệt phương thức HTTP, lồng ghép và dự phòng; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/vi/docs/stdlib/net/weft/router"
 ---
 

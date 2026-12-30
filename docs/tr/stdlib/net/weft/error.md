@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Hata modeli — IntoResponse, WeftError, ExtractRejection"
 description: "Her zaman IntoResponse üzerinden işlenen türlendirilmiş hatalar; yeniden deneme, devre kesici ve yük atma ara yazılımlarını yönlendiren beş eksenli WeftErrorCategory sınıflandırması."
-status: unverified
-status_detail: "IntoResponse, WeftError, WeftErrorCategory ve ExtractRejection core.net.weft.error içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/error ve şemsiye core-tests/net/weft yorumlayıcı altında geçer ve WeftError, WeftErrorCategory, ExtractRejection ile IntoResponse türlerini kapsar; yerel AOT denkliği ayrı olarak izlenir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "6f129a162fc2cec6"
+canonicalSha256: "c1ab3baec1838ade"
 slug: "/tr/docs/stdlib/net/weft/error"
 ---
 

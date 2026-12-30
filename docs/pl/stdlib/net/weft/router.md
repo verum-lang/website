@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: Router — dyspozytor oparty na drzewie radix
 description: "Routing HTTP na drzewie radix z segmentami statycznymi, parametrowymi i wieloznacznymi, zagnieżdżaniem podrouterów z usuwaniem prefiksu, handlerami awaryjnymi oraz opakowywaniem warstwami middleware."
-status: unverified
-status_detail: "Routing na drzewie radix, zagnieżdżanie oraz rozsyłanie awaryjne są zaimplementowane w core.net.weft.router; w INVENTORY.md nie ma dedykowanego wiersza zgodności dla tego podmodułu."
+status: partial
+status_detail: "core-tests/net/weft/router przechodzi w interpreterze, obejmując trasy statyczne, przechwytywanie :param i *wildcard, rozróżnianie metod HTTP, zagnieżdżanie oraz trasy awaryjne (fallback); parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/pl/docs/stdlib/net/weft/router"
 ---
 

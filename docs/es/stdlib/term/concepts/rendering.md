@@ -4,10 +4,10 @@ title: Renderizado
 description: Celdas, búferes, diferencias, salida sincronizada — cómo un fotograma se convierte en bytes de terminal.
 locale: "es"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/es/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "Guía conceptual de core.term.render; core-tests/term/render/{diff, graphics, viewport} siguen sin verificar en INVENTORY.md."
+status: partial
+status_detail: "Guía conceptual de core.term.render; core-tests/term/render/viewport y el renderizado de widgets en Buffer sin pantalla (headless) pasan bajo el intérprete (partial), mientras que core-tests/term/render/{diff, graphics} permanecen unverified."
 ---
 
 # Renderizado {#rendering}

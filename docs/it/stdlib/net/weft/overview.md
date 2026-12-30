@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — framework server verificabile"
 description: "Service / Layer / Handler / Router, trasporti, rotte con tipi di raffinamento, integrazione del supervisore, simulazione deterministica, filtri WASM e identità SPIFFE."
-status: regression-only
-status_detail: "La suite ombrello core-tests/net/weft mantiene una copertura solo di regressione; le singole suite dei sottomoduli Weft restano non verificate e il servizio end-to-end nativo di listener/arresto richiede una validazione separata."
+status: partial
+status_detail: "La suite ombrello core-tests/net/weft e tutte le 11 suite dedicate dei sottomoduli (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) passano sotto l'interprete; il servizio end-to-end nativo di listener/arresto e la parità AOT richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/it/docs/stdlib/net/weft/overview"
 ---
 
@@ -269,7 +269,7 @@ Le connessioni accettate vengono eseguite in task per connessione generati che c
 
 ## Stato di conformità {#conformance-status}
 
-La suite ombrello di Weft è tracciata presso [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**regression-only**). Vedi la [guida alla verifica del networking](/it/docs/verification/networking) per i limiti per backend e per protocollo.
+La suite ombrello di Weft e le sue 11 suite per sottomodulo sono tracciate sotto [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**partial** — la conformità nell'interprete passa nella suite ombrello e nelle suite per sottomodulo; il servizio nativo end-to-end e la parità AOT richiedono una validazione separata). Vedi la [guida alla verifica del networking](/it/docs/verification/networking) per i limiti per backend e per protocollo.
 
 ## Nota sul networking nell'interprete di Livello 0 {#tier-0-interpreter-networking-note}
 

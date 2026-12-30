@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Listener — kabul döngüsü, iki aşamalı kapatma, SO_REUSEPORT"
 description: "Paylaşılan kabul döngüsüne sahip TCP dinleyici, düz HTTP/1.1 ve TLS varyantları için ConnectionRunner protokolü, zarif boşaltma ve sert durdurma, bağlantı başına görev yalıtımı, eşzamanlılık bütçesi uygulaması."
-status: unverified
-status_detail: "Kabul döngüsü, ConnectionRunner, PlainHttp1Runner, iki aşamalı boşaltma/kapatma ve SO_REUSEPORT bağlaması core.net.weft.listener içinde gerçekleştirilmiştir; tam yerel sunum ve kapatma yaşam döngüsü ayrı doğrulama gerektirir."
+status: partial
+status_detail: "core-tests/net/weft/listener yorumlayıcı altında geçer ve ListenerConfig oluşturucuları, ConnectionLimiter RAII bırakma (drop) serbest bırakması ile PerIpLimiter üst sınırlarını kapsar; tam yerel soket sunumu ve düzgün kapatma ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/tr/docs/stdlib/net/weft/listener"
 ---
 

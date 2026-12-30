@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
 description: "Thăm dò mức sẵn sàng của một dịch vụ Weft, điều phối yêu cầu với Permit affine, lắp ghép các lớp middleware mượn tham chiếu và áp dụng thời hạn cho từng yêu cầu."
-status: unverified
-status_detail: "Service, Permit, Layer, ServiceBuilder, Identity và TimeoutLayer đã được cài đặt trong core.net.weft.{service, timeout}; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/service vượt qua dưới trình thông dịch, bao phủ việc khởi tạo ServiceBuilder, Identity, Layer.wrap và TimeoutLayer; điều phối kiểu liên kết tổng quát của ServiceBuilder.layer và tính tương đương AOT gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "a2271df626c94dd4"
+canonicalSha256: "88e30493c896063f"
 slug: "/vi/docs/stdlib/net/weft/service"
 ---
 

@@ -4,10 +4,10 @@ title: Layout
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout: tre motori di layout complementari."
 locale: "it"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "d67c414fa57862cf"
+canonicalSha256: "6302d4432ed90953"
 slug: "/it/docs/stdlib/term/concepts/layout-system"
-status: unverified
-status_detail: "Guida concettuale a core.term.layout; core-tests/term/layout/constraint ha copertura parziale, mentre le suite rect, flex e grid rimangono non verificate."
+status: partial
+status_detail: "Guida concettuale a core.term.layout; core-tests/term/layout/{constraint, rect} passano sotto l'interprete (partial), mentre le suite dedicate per flex e grid e la parità AOT nativa restano separate."
 ---
 
 # Layout {#layout}

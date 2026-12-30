@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: Karşılaştırma
 description: "core.term modülünün Ratatui, Textual, Ink ve Bubble Tea ile karşılaştırması."
-status: unverified
-status_detail: "core.term mimarisine karşılaştırmalı genel bakış; alt modül bazındaki uyumluluk core.term başvuru sayfalarında izlenmektedir."
+status: partial
+status_detail: "core.term mimarisine karşılaştırmalı genel bakış; core-tests/term içindeki 33 paketten 30'u yorumlayıcı altında geçer (raw/capabilities ve app/accessibility complete, app/command stable, 19 bileşenden 18'i partial), render/{diff, graphics} ve widget/canvas ise doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "f723e0742a0855fb"
+canonicalSha256: "f8786fb9d7fc8d98"
 slug: "/tr/docs/stdlib/term/comparisons"
 ---
 

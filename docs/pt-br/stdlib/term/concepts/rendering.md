@@ -4,10 +4,10 @@ title: Renderização
 description: Células, buffers, diff, saída sincronizada — como um frame se torna bytes de terminal.
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/pt-br/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "Guia conceitual de core.term.render; core-tests/term/render/{diff, graphics, viewport} permanecem não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Guia conceitual de core.term.render; core-tests/term/render/viewport e a renderização headless de widgets em Buffer passam no interpretador (partial), enquanto core-tests/term/render/{diff, graphics} permanecem não verificadas."
 ---
 
 # Renderização {#rendering}

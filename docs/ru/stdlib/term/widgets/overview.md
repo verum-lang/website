@@ -4,10 +4,10 @@ title: Каталог виджетов
 description: "Все встроенные виджеты в одном обзоре с минимальным примером для каждого."
 locale: "ru"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "ccc1cd52a1557756"
+canonicalSha256: "24daee6c05b0ee70"
 slug: "/ru/docs/stdlib/term/widgets/overview"
-status: unverified
-status_detail: "Каталог 19 встроенных виджетов в core.term.widget; наборы тестов виджетов в core-tests/term/widget/ в настоящее время не проверены в INVENTORY.md."
+status: partial
+status_detail: "Каталог 19 встроенных виджетов в core.term.widget; 18 из 19 наборов виджетов проходят в интерпретаторе в core-tests/term/widget/*, тогда как widget/canvas остаётся непроверенным, а паритет нативного AOT отслеживается отдельно."
 ---
 
 # Каталог виджетов {#widget-catalogue}

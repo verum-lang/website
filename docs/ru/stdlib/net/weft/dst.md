@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "Детерминированное симуляционное тестирование"
 description: "Детерминированные часы с зерном, детерминированный ГПСЧ, поток сетевых событий с инъекцией сбоев, детерминированные планировщики задач и проверка инвариантов для серверов Weft."
-status: unverified
-status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig и WeftSimulator реализованы в core.net.weft.dst; отдельная строка соответствия подмодуля в INVENTORY.md отсутствует."
+status: partial
+status_detail: "core-tests/net/weft/dst проходит в интерпретаторе, покрывая продвижение TestClock, детерминированное воспроизведение SeededRng и строители SimNetworkConfig; полноценное многозадачное выполнение симуляции и паритет нативного AOT требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/ru/docs/stdlib/net/weft/dst"
 ---
 

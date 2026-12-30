@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: Convalida dei parametri di percorso
 description: Estrazione di parametri di percorso interi e testuali con controllo tramite predicati mediante PathRefinement<T>, factory di regole integrate e rifiuti automatici HTTP 400.
-status: unverified
-status_detail: "PathRefinement<T>, le factory delle regole e refined_path_int/refined_path_text sono implementati in core.net.weft.refined_routes; in INVENTORY.md non esiste una riga di conformità dedicata per sottomodulo."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes passa sotto l'interprete coprendo l'estrazione e i rifiuti di int_between, text_one_of, slug, refined_path_int e refined_path_text; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/it/docs/stdlib/net/weft/refined_routes"
 ---
 

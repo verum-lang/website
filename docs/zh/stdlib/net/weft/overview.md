@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — 可验证服务器框架"
 description: "Service / Layer / Handler / Router、传输层、精化类型化路由、监督树集成、确定性仿真、WASM 过滤器与 SPIFFE 身份。"
-status: regression-only
-status_detail: "伞状套件 core-tests/net/weft 持有 regression-only 覆盖；各个 Weft 子模块套件在清单中仍为 unverified，端到端原生监听与关闭服务需要单独验证。"
+status: partial
+status_detail: "伞状套件 core-tests/net/weft 以及全部 11 个专用子模块套件（backpressure、connection、dst、error、handler、listener、refined_routes、router、service、spiffe、transport）已在解释器下通过；端到端原生监听与关闭服务以及 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/zh/docs/stdlib/net/weft/overview"
 ---
 
@@ -269,7 +269,7 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 
 ## 一致性状态 {#conformance-status}
 
-Weft 伞状测试套件位于 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)（**regression-only**）。有关各后端和各协议的限制，请参阅[网络验证指南](/zh/docs/verification/networking)。
+Weft 伞状测试套件及其 11 个逐子模块套件均在 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) 下跟踪（**partial** —— 解释器一致性测试已通过伞状套件及各子模块套件；端到端原生服务与 AOT 对等性需要单独验证）。有关各后端和各协议的限制，请参阅[网络验证指南](/zh/docs/verification/networking)。
 
 ## Tier-0 解释器网络说明 {#tier-0-interpreter-networking-note}
 

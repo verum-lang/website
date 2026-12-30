@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Listener — 接收循环、两阶段关闭、SO_REUSEPORT
 description: 具有共享接收循环的 TCP 监听器、面向纯 HTTP/1.1 与 TLS 变体的 ConnectionRunner 协议、优雅排空加硬停止、单连接任务隔离以及并发预算强制执行。
-status: unverified
-status_detail: "接收循环、ConnectionRunner、PlainHttp1Runner、两阶段排空/关闭以及 SO_REUSEPORT 绑定已在 core.net.weft.listener 中实现；完整的原生服务与关闭生命周期仍需单独验证。"
+status: partial
+status_detail: "core-tests/net/weft/listener 已在解释器下通过，涵盖 ListenerConfig 构建器、ConnectionLimiter RAII 析构释放与 PerIpLimiter 上限控制；完整的原生套接字服务与优雅关闭需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/zh/docs/stdlib/net/weft/listener"
 ---
 

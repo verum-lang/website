@@ -4,10 +4,10 @@ title: Dokumentacja API — style
 description: "Typy Color, Rgb, Hsl, Style, Modifier, Theme i ColorProfile."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9b56c44cd66d4ec4"
+canonicalSha256: "861e38a0714faa5c"
 slug: "/pl/docs/stdlib/term/reference/api-style"
-status: regression-only
-status_detail: "core-tests/term/style/color ma wyłącznie pokrycie regresyjne w interpreterze; zestawy modifier, theme i profile pozostają niezweryfikowane."
+status: partial
+status_detail: "core-tests/term/style/color przechodzi w interpreterze (partial); zestawy modifier, theme i profile oraz parytet natywnego AOT wymagają osobnej walidacji."
 ---
 
 # Dokumentacja API — style i kolory {#api-reference-style-color}

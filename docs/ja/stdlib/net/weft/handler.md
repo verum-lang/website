@@ -4,10 +4,10 @@ title: "ハンドラと FromRequest エクストラクタ"
 description: "WeftRequest、Handler、Middleware、Next、catch_panic、FromRequest、および PathParam<T>、QueryParam<T>、BodyBytes、BodyText、Json<T> などの組み込みエクストラクタ。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "e77f3b36162f003e"
+canonicalSha256: "76743905849caa4b"
 slug: "/ja/docs/stdlib/net/weft/handler"
-status: unverified
-status_detail: "WeftRequest、Handler、Middleware、アフィン型 Next、catch_panic、FromRequest、および Json<T> エクストラクタは core.net.weft.{handler, json_extractor} に実装されており、INVENTORY.md にはサブモジュールごとの個別の適合性行はありません。"
+status: partial
+status_detail: "core-tests/net/weft/handler およびアンブレラの core-tests/net/weft（json_extractor_test、middleware_test、response_test）はインタプリタ下で通過しています。ネイティブ AOT パリティは別途追跡されています。"
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor` {#core-net-weft-handler-core-net-weft-jsonextractor}

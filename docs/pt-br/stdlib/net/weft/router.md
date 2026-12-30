@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: Roteador — despachante em árvore radix
 description: Roteamento HTTP em árvore radix com segmentos estáticos, parametrizados e curinga, aninhamento de sub-roteadores com remoção de prefixo, manipuladores de fallback e encapsulamento de middleware.
-status: unverified
-status_detail: "Roteamento em árvore radix, aninhamento e despacho de fallback estão implementados em core.net.weft.router; não existe nenhuma linha de conformidade dedicada por submódulo em INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/router passa no interpretador cobrindo rotas estáticas, capturas de :param e *wildcard, discriminação de métodos HTTP, aninhamento e fallbacks; a paridade AOT nativa é rastreada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/pt-br/docs/stdlib/net/weft/router"
 ---
 

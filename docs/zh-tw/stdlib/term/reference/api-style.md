@@ -4,10 +4,10 @@ title: API 參考 — 樣式
 description: "樣式與色彩 API 參考：Color、Rgb、Hsl、Style、Modifier、Theme、ColorProfile。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9b56c44cd66d4ec4"
+canonicalSha256: "861e38a0714faa5c"
 slug: "/zh-tw/docs/stdlib/term/reference/api-style"
-status: regression-only
-status_detail: "在直譯器下，core-tests/term/style/color 僅具迴歸測試涵蓋率；modifier、theme 與 profile 測試套件仍未驗證。"
+status: partial
+status_detail: "core-tests/term/style/color 已於直譯器下通過（partial）；modifier、theme 與 profile 測試套件以及原生 AOT 一致性需另行驗證。"
 ---
 
 # API 參考 — 樣式與色彩 {#api-reference-style-color}

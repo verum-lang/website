@@ -4,10 +4,10 @@ title: "Рендеринг"
 description: "Клітинки, буфери, дифування, синхронізований вивід — як кадр перетворюється на байти термінала."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/uk/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "Концептуальний посібник із core.term.render; набори тестів core-tests/term/render/{diff, graphics, viewport} залишаються неперевіреними в INVENTORY.md."
+status: partial
+status_detail: "Концептуальний посібник із core.term.render; core-tests/term/render/viewport і безекранний рендеринг віджетів у Buffer проходять в інтерпретаторі (partial), тоді як core-tests/term/render/{diff, graphics} залишаються неперевіреними."
 ---
 
 # Рендеринг {#rendering}

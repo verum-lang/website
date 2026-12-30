@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "Зворотний тиск і скидання навантаження"
 description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (допуск за часом перебування) та справедливий між орендарями WfqLayer."
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer та AdaptiveConcurrencyLayer реалізовані в core.net.weft.{backpressure, adaptive}; окремого рядка відповідності для цього підмодуля в INVENTORY.md немає."
+status: partial
+status_detail: "core-tests/net/weft/backpressure проходить в інтерпретаторі, охоплюючи вичерпання сплесків RateLimitLayer, а також LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer і WfqLayer; AdaptiveConcurrencyLayer та паритет нативного AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/uk/docs/stdlib/net/weft/backpressure"
 ---
 

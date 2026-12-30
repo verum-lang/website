@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "決定論的シミュレーションテスト"
 description: "Weft サーバー向けのシード付きクロック、決定論的 PRNG、フォールト注入型ネットワークイベントストリーム、決定論的タスクスケジューラ、および不変条件チェッカ。"
-status: unverified
-status_detail: "TestClock、SeededRng、SimNetworkConfig、NetworkEventStream、TaskSchedule、SimConfig、および WeftSimulator は core.net.weft.dst に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
+status: partial
+status_detail: "core-tests/net/weft/dst はインタプリタ下で通過し、TestClock の進行、SeededRng の決定論的リプレイ、および SimNetworkConfig ビルダーをカバーしています。完全なマルチタスクシミュレーション実行およびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/ja/docs/stdlib/net/weft/dst"
 ---
 

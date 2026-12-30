@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Service / Layer / ServiceBuilder
 description: "Bir Weft servisini hazırlık için yoklayın, afin Permit ile istek gönderin, ödünç alan ara katman katmanlarını birleştirin ve istek başına zaman aşımları uygulayın."
-status: unverified
-status_detail: "Service, Permit, Layer, ServiceBuilder, Identity ve TimeoutLayer core.net.weft.{service, timeout} içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/service yorumlayıcı altında geçer ve ServiceBuilder, Identity, Layer.wrap ile TimeoutLayer oluşturmasını kapsar; genel ServiceBuilder.layer ilişkili tür dağıtımı ve yerel AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "a2271df626c94dd4"
+canonicalSha256: "88e30493c896063f"
 slug: "/tr/docs/stdlib/net/weft/service"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: Router — Radix-Baum-Dispatcher
 description: "HTTP-Routing über Radix-Baum mit statischen, parametrisierten und Wildcard-Segmenten, Sub-Router-Verschachtelung mit Präfixentfernung, Fallback-Handlern und Middleware-Wrapping."
-status: unverified
-status_detail: "Radix-Baum-Routing, Verschachtelung und Fallback-Dispatching sind in core.net.weft.router implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
+status: partial
+status_detail: "core-tests/net/weft/router besteht unter dem Interpreter und deckt statische Routen, :param- und *wildcard-Erfassungen, HTTP-Methodenunterscheidung, Verschachtelung sowie Fallbacks ab; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/de/docs/stdlib/net/weft/router"
 ---
 

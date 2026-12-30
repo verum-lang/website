@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "Connection — alur HTTP/1.1"
 description: "Loop keep-alive HTTP/1.1 per koneksi dengan dekode masukan chunked, tenggat waktu fase, batas ukuran muatan, negosiasi penutupan koneksi sadar-pengurasan, dan pembatalan pada setiap pembacaan."
-status: unverified
-status_detail: "Keep-alive HTTP/1.1, dekode masukan chunked, tenggat waktu, dan hook pembatalan telah diimplementasikan di core.net.weft.connection; tidak ada baris kesesuaian khusus per submodul di INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/connection lulus di bawah interpreter, mencakup nilai bawaan/kloning ConnectionConfig dan varian ConnError; penyajian HTTP/1.1 ujung-ke-ujung dan paritas AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/id/docs/stdlib/net/weft/connection"
 ---
 

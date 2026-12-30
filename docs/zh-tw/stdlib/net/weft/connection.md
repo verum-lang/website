@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "連線 — HTTP/1.1 管線"
 description: "每連線 HTTP/1.1 持續連線迴圈，具備分塊輸入解碼、階段期限、負載大小上限、感知排空的連線關閉協商，以及每次讀取時的取消檢查。"
-status: unverified
-status_detail: "HTTP/1.1 持續連線、分塊輸入解碼、期限與取消掛勾皆已實作於 core.net.weft.connection；INVENTORY.md 中目前沒有專屬的子模組一致性測試列。"
+status: partial
+status_detail: "core-tests/net/weft/connection 已於直譯器下通過，涵蓋 ConnectionConfig 預設值／複製與 ConnError 變體；端對端 HTTP/1.1 服務與原生 AOT 一致性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/zh-tw/docs/stdlib/net/weft/connection"
 ---
 

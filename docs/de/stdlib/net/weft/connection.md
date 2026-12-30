@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "Connection — HTTP/1.1-Pipeline"
 description: "Verbindungsbezogene HTTP/1.1-Keep-Alive-Schleife mit Chunked-Eingabedekodierung, Phasenfristen, Nutzlast-Obergrenze, Drain-bewusster Connection-Close-Aushandlung und Abbruchprüfung bei jedem Lesevorgang."
-status: unverified
-status_detail: "HTTP/1.1-Keep-Alive, Chunked-Eingabedekodierung, Fristen und Abbruch-Hooks sind in core.net.weft.connection implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile für dieses Untermodul."
+status: partial
+status_detail: "core-tests/net/weft/connection besteht unter dem Interpreter und deckt Standardwerte/Klonen von ConnectionConfig sowie ConnError-Varianten ab; durchgängiges HTTP/1.1-Serving und native AOT-Parität erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/de/docs/stdlib/net/weft/connection"
 ---
 

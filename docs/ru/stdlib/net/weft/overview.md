@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — верифицируемый серверный фреймворк"
 description: "Service / Layer / Handler / Router, транспорты, маршруты с типами-уточнениями, интеграция с супервизором, детерминированное симуляционное тестирование, WASM-фильтры и идентичность SPIFFE."
-status: regression-only
-status_detail: "Зонтичный набор core-tests/net/weft содержит покрытие уровня regression-only; наборы тестов отдельных подмодулей Weft остаются непроверенными, а сквозное нативное обслуживание слушателя и завершения работы требует отдельной валидации."
+status: partial
+status_detail: "Зонтичный набор core-tests/net/weft и все 11 отдельных наборов подмодулей (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) проходят в интерпретаторе; сквозное нативное обслуживание слушателя и завершения работы, а также паритет AOT требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/ru/docs/stdlib/net/weft/overview"
 ---
 
@@ -318,9 +318,11 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 
 ## Статус соответствия {#conformance-status}
 
-Зонтичный набор тестов Weft отслеживается в
+Зонтичный набор тестов Weft и 11 наборов отдельных подмодулей отслеживаются в
 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
-(**regression-only**). Ограничения по бэкендам и протоколам см. в
+(**partial** — тесты соответствия в интерпретаторе проходят по зонтичному набору
+и всем наборам подмодулей; сквозное нативное обслуживание и паритет AOT требуют
+отдельной валидации). Ограничения по бэкендам и протоколам см. в
 [руководстве по верификации сетевой подсистемы](/ru/docs/verification/networking).
 
 ## Примечание о работе сети в интерпретаторе Уровня 0 {#tier-0-interpreter-networking-note}

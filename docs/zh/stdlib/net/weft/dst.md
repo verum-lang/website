@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "确定性仿真测试"
 description: "为 Weft 服务端提供带种子的时钟、确定性伪随机数生成器、支持故障注入的网络事件流、确定性任务调度器以及不变量检查器。"
-status: unverified
-status_detail: "TestClock、SeededRng、SimNetworkConfig、NetworkEventStream、TaskSchedule、SimConfig 与 WeftSimulator 已在 core.net.weft.dst 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
+status: partial
+status_detail: "core-tests/net/weft/dst 已在解释器下通过，涵盖 TestClock 推进、SeededRng 确定性重放以及 SimNetworkConfig 构建器；完整的多任务仿真执行与原生 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/zh/docs/stdlib/net/weft/dst"
 ---
 

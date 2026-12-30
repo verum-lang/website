@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: Contre-pression et délestage
 description: ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (admission par temps de séjour) et WfqLayer équitable entre locataires.
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer et AdaptiveConcurrencyLayer sont implémentés dans core.net.weft.{backpressure, adaptive} ; aucune ligne de conformité par sous-module dédiée n’existe dans INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/backpressure réussit sous l'interpréteur en couvrant l'épuisement de rafale de RateLimitLayer, LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer et WfqLayer ; AdaptiveConcurrencyLayer et la parité AOT native nécessitent une validation distincte."
 locale: "fr"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/fr/docs/stdlib/net/weft/backpressure"
 ---
 

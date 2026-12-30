@@ -4,10 +4,10 @@ title: "儀表板"
 description: "包含圖表、非同步訂閱串流與分割窗格的即時指標儀表板。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "3f8c1241edcb73ae"
+canonicalSha256: "c8aaab00aa748064"
 slug: "/zh-tw/docs/stdlib/term/examples/dashboard"
-status: unverified
-status_detail: "使用 core.term 版面配置、元件與訂閱機制的步驟教學範例；core-tests/term/app/command 為 stable，而 Layer 5 小工具與 Layer 6 訂閱／事件迴圈測試套件於 INVENTORY.md 中仍為 unverified。"
+status: partial
+status_detail: "使用 core.term 版面配置、元件與訂閱機制的步驟教學範例；core-tests/term/app/command 為 stable，layout/{constraint, rect} 與 19 個元件測試套件中的 18 個已於直譯器下通過，而即時訂閱與 TTY 事件迴圈執行需另行驗證。"
 ---
 
 # 儀表板 {#dashboard}

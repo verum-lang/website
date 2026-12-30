@@ -4,10 +4,10 @@ title: "Tham chiếu API — sự kiện"
 description: "Các kiểu Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser và Modifiers."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "55e18813ed3398fc"
+canonicalSha256: "ccb4b7506d360e84"
 slug: "/vi/docs/stdlib/term/reference/api-event"
-status: unverified
-status_detail: "Các kiểu sự kiện, ANSI InputParser và luồng sự kiện đồng bộ/bất đồng bộ đã được triển khai trong core.term.event; core-tests/term/event/{keys, types} vẫn chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/term/event/{keys, types} vượt qua dưới trình thông dịch (partial); ANSI InputParser trực tiếp và các luồng sự kiện TTY bất đồng bộ cần xác thực riêng biệt."
 ---
 
 # Tham chiếu API — sự kiện {#api-reference-events}

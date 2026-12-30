@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Listener — ciclo di accept, arresto in due fasi, SO_REUSEPORT
 description: Listener TCP con ciclo di accept condiviso, protocollo ConnectionRunner per varianti HTTP/1.1 in chiaro e TLS, drenaggio graduale più arresto immediato, isolamento per task di connessione e applicazione del budget di concorrenza.
-status: unverified
-status_detail: "Il ciclo di accept, ConnectionRunner, PlainHttp1Runner, il drenaggio/arresto in due fasi e il binding SO_REUSEPORT sono implementati in core.net.weft.listener; il servizio nativo completo e il ciclo di vita dell'arresto richiedono una validazione separata."
+status: partial
+status_detail: "core-tests/net/weft/listener passa sotto l'interprete coprendo i builder di ListenerConfig, il rilascio RAII al drop di ConnectionLimiter e i limiti di PerIpLimiter; il servizio nativo completo su socket e l'arresto controllato richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/it/docs/stdlib/net/weft/listener"
 ---
 

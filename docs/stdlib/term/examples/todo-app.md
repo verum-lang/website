@@ -2,8 +2,8 @@
 sidebar_position: 2
 title: TODO app
 description: Input, list, keyboard navigation, async persistence — a complete TODO.
-status: unverified
-status_detail: "Walkthrough example combining core.term widgets and async commands; core-tests/term/app/command is stable while Layer 5 widget and Layer 6 event-loop suites remain unverified in INVENTORY.md."
+status: partial
+status_detail: "Walkthrough example combining core.term widgets and async commands; core-tests/term/app/command is stable and 18 of 19 widget suites (including list, input, block, paragraph) pass under the interpreter, while live TTY event-loop execution requires separate validation."
 ---
 
 # TODO app

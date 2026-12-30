@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "Connection — potok HTTP/1.1"
 description: "Pętla keep-alive HTTP/1.1 dla pojedynczego połączenia z dekodowaniem wejścia chunked, terminami faz, limitem rozmiaru ładunku, negocjacją zamykania połączenia świadomą opróżniania oraz anulowaniem przy każdym odczycie."
-status: unverified
-status_detail: "Obsługa keep-alive HTTP/1.1, dekodowanie wejścia chunked, terminy faz oraz punkty zaczepienia anulowania są zaimplementowane w core.net.weft.connection; w INVENTORY.md nie ma osobnego wiersza zgodności dla tego podmodułu."
+status: partial
+status_detail: "core-tests/net/weft/connection przechodzi w interpreterze, obejmując wartości domyślne i klonowanie ConnectionConfig oraz warianty ConnError; pełna obsługa HTTP/1.1 end-to-end oraz parytet natywnego AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/pl/docs/stdlib/net/weft/connection"
 ---
 

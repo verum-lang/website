@@ -2,8 +2,8 @@
 sidebar_position: 2
 title: Styling & themes
 description: Colors, modifiers, themes, and perceptual downsampling for 16-color terminals.
-status: unverified
-status_detail: "Guide to core.term.style; core-tests/term/style/color carries regression-only coverage while modifier, theme, and profile suites remain unverified."
+status: partial
+status_detail: "Guide to core.term.style; core-tests/term/style/color passes under the interpreter (partial), while modifier, theme, and profile suites and native AOT parity require separate validation."
 ---
 
 # Styling & themes

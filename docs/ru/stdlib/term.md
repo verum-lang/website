@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Семиуровневый TUI-фреймворк — низкоуровневый ввод-вывод терминала, события ANSI, адаптивные цвета и стили, рендеринг с двойной буферизацией, компоновка на ограничениях/flex/grid, 19 виджетов и среда выполнения в архитектуре Elm."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят в 19 из 22 наборов в core-tests/term: raw/capabilities и app/accessibility имеют полный охват, app/command стабилен, а raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt и 7 наборов виджетов (block, dialog, list, notification, split, textarea, tree) имеют частичное покрытие; render/diff, render/graphics и widget/canvas остаются непроверенными."
+status_detail: "Тесты соответствия в интерпретаторе проходят в 30 из 33 наборов в core-tests/term: raw/capabilities и app/accessibility имеют полный охват, app/command стабилен, а raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt и 18 из 19 наборов виджетов (barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree) имеют частичное покрытие; render/diff, render/graphics и widget/canvas остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/term"
-canonicalSha256: "9e3ac0bb966c8100"
+canonicalSha256: "549f437adcc4ff08"
 slug: "/ru/docs/stdlib/term"
 ---
 
@@ -438,7 +438,7 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
 | `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
 | `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
-| `core.term.widget.{block, dialog, list, notification, split, textarea, tree}` | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.widget` (18 из 19 виджетов: `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
 | `core.term.render.{diff, graphics}` и `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## См. также {#see-also}

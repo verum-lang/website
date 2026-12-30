@@ -4,10 +4,10 @@ title: "Handler ve FromRequest çıkarıcıları"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest ve PathParam<T>, QueryParam<T>, BodyBytes, BodyText ile Json<T> dahil yerleşik çıkarıcılar."
 locale: "tr"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "e77f3b36162f003e"
+canonicalSha256: "76743905849caa4b"
 slug: "/tr/docs/stdlib/net/weft/handler"
-status: unverified
-status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest ve Json<T> çıkarıcıları core.net.weft.{handler, json_extractor} içinde uygulanmıştır; INVENTORY.md'de alt modül başına özel bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/handler ve şemsiye core-tests/net/weft (json_extractor_test, middleware_test, response_test) yorumlayıcı altında geçer; yerel AOT denkliği ayrı olarak izlenir."
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor` {#core-net-weft-handler-core-net-weft-jsonextractor}

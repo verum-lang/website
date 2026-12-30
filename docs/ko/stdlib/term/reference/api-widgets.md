@@ -4,10 +4,10 @@ title: "API 레퍼런스 — 위젯"
 description: "core.term.widget에 포함된 모든 위젯의 전체 시그니처 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/ko/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "19개의 내장 위젯이 모두 core.term.widget에 구현되어 있으며, core-tests/term/widget/ 하위의 위젯 테스트 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
+status: partial
+status_detail: "19개 내장 위젯 중 18개가 core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}에서 인터프리터 테스트를 통과합니다. widget/canvas는 여전히 unverified 상태이며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 ---
 
 # API 레퍼런스 — 위젯 {#api-reference-widgets}

@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — giao thức song công theo byte"
 description: "WeftTransport — giao thức song công theo byte trừu tượng trên List<Byte> hỗ trợ đọc có thể hủy, hạn chót theo giai đoạn và bản triển khai cụ thể cho TcpStream."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline và bản triển khai cụ thể cho TcpStream nằm trong core.net.weft.transport; chưa có dòng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/transport vượt qua dưới trình thông dịch, bao phủ read_deadline, ngữ nghĩa biên của read_deadline_elapsed và định dạng WeftReadError; I/O WeftTransport trên socket thực và tính tương đương AOT gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/vi/docs/stdlib/net/weft/transport"
 ---
 

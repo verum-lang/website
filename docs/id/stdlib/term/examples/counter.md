@@ -4,10 +4,10 @@ title: Penghitung
 description: "\"Hello world\" dari TEA — penghitung interaktif yang bertambah."
 locale: "id"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "701bedc38b91b734"
+canonicalSha256: "a970e3a6f63a2fc7"
 slug: "/id/docs/stdlib/term/examples/counter"
-status: unverified
-status_detail: "Contoh langkah demi langkah yang menggunakan core.term.app dan core.term.widget; core-tests/term/app/command berstatus stable sementara suite widget Layer 5 dan suite event-loop Layer 6 masih unverified di INVENTORY.md."
+status: partial
+status_detail: "Contoh langkah demi langkah yang menggunakan core.term.app dan core.term.widget; core-tests/term/app/command berstatus stable dan 18 dari 19 suite widget lulus di bawah interpreter, sementara eksekusi event-loop TTY langsung memerlukan validasi terpisah."
 ---
 
 # Penghitung {#counter}

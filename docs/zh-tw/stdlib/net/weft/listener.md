@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "監聽器 — 接受迴圈、兩階段關閉、SO_REUSEPORT"
 description: "具備共用接受迴圈的 TCP 監聽器、支援純文字 HTTP/1.1 與 TLS 變體的 ConnectionRunner 協定、優雅排空與強制停止、每連線任務隔離，以及並行預算強制執行。"
-status: unverified
-status_detail: "接受迴圈、ConnectionRunner、PlainHttp1Runner、兩階段排空／關閉與 SO_REUSEPORT 綁定皆已實作於 core.net.weft.listener；完整的原生服務與關閉生命週期仍須另行驗證。"
+status: partial
+status_detail: "core-tests/net/weft/listener 已於直譯器下通過，涵蓋 ListenerConfig 建構器、ConnectionLimiter RAII 釋放與 PerIpLimiter 上限控制；完整的原生通訊端服務與優雅關閉仍須另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/zh-tw/docs/stdlib/net/weft/listener"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Маршрутизатор (Router) — диспетчер на базе радикс-дерева"
 description: "HTTP-маршрутизация на базе радикс-дерева со статическими, параметризованными и подстановочными сегментами, вложением подмаршрутизаторов с удалением префикса, резервными обработчиками и оборачиванием в middleware."
-status: unverified
-status_detail: "Маршрутизация на радикс-дереве, вложение и резервная диспетчеризация реализованы в core.net.weft.router; отдельная строка соответствия подмодуля в INVENTORY.md отсутствует."
+status: partial
+status_detail: "core-tests/net/weft/router проходит в интерпретаторе, покрывая статические маршруты, захваты :param и *wildcard, различение методов HTTP, вложенность и резервные обработчики; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/ru/docs/stdlib/net/weft/router"
 ---
 

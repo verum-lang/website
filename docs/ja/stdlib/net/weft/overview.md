@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — 検証可能なサーバフレームワーク"
 description: "Service / Layer / Handler / Router、トランスポート、篩型ルート、スーパーバイザ統合、決定論的シミュレーション、WASM フィルタ、および SPIFFE アイデンティティ。"
-status: regression-only
-status_detail: "アンブレラの core-tests/net/weft は regression-only カバレッジを保持しています。個々の Weft サブモジュールスイートは未検証のままであり、エンドツーエンドのネイティブリスナー／シャットダウンサービングには個別の検証が必要です。"
+status: partial
+status_detail: "アンブレラの core-tests/net/weft および 11 個の専用サブモジュールスイートすべて（backpressure、connection、dst、error、handler、listener、refined_routes、router、service、spiffe、transport）がインタプリタ下で通過しています。エンドツーエンドのネイティブリスナー／シャットダウンサービングおよび AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/ja/docs/stdlib/net/weft/overview"
 ---
 
@@ -269,7 +269,7 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 
 ## 適合性ステータス {#conformance-status}
 
-Weft アンブレラスイートは [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)（**regression-only**）で追跡されています。バックエンドごと・プロトコルごとの制限については、[ネットワーキング検証ガイド](/ja/docs/verification/networking) を参照してください。
+Weft アンブレラスイートとその 11 個のサブモジュール別スイートは [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)（**partial** — インタプリタ適合性テストはアンブレラおよびサブモジュール別スイート全体で通過しています。エンドツーエンドのネイティブサービングおよび AOT パリティには個別の検証が必要です）配下で追跡されています。バックエンドごと・プロトコルごとの制限については、[ネットワーキング検証ガイド](/ja/docs/verification/networking) を参照してください。
 
 ## Tier-0 インタプリタのネットワーキングに関する注記 {#tier-0-interpreter-networking-note}
 

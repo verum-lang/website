@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "So sánh"
 description: "Cách core.term so sánh với Ratatui, Textual, Ink và Bubble Tea."
-status: unverified
-status_detail: "Tổng quan so sánh về kiến trúc core.term; mức độ tuân thủ từng mô-đun con được theo dõi trên các trang tham chiếu của core.term."
+status: partial
+status_detail: "Tổng quan so sánh về kiến trúc core.term; 30 trong số 33 bộ kiểm thử trong core-tests/term vượt qua dưới trình thông dịch (raw/capabilities và app/accessibility complete, app/command stable, 18 trong số 19 widget partial), trong khi render/{diff, graphics} và widget/canvas vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "f723e0742a0855fb"
+canonicalSha256: "f8786fb9d7fc8d98"
 slug: "/vi/docs/stdlib/term/comparisons"
 ---
 

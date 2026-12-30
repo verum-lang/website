@@ -2,11 +2,11 @@
 sidebar_position: 11
 title: Tożsamość obciążenia SPIFFE
 description: "Konfiguracja TrustBundleProvider i SpiffeAuthLayer w Weft, kryptograficznych walidatorów JWT-SVID i X.509-SVID w czystym Verum, odrzuceń poświadczeń HTTP oraz semantyki dopasowywania Principal."
-status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection oraz kryptograficzne walidatory JWT-SVID i X.509-SVID w czystym Verum (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) są zaimplementowane w core.net.weft.spiffe; w INVENTORY.md nie ma dedykowanego wiersza zgodności."
+status: partial
+status_detail: "core-tests/net/weft/spiffe przechodzi w interpreterze, obejmując AuthMode, mapowania HTTP i IntoResponse dla AuthRejection oraz walidatory JWT-SVID / X.509-SVID typu fail-closed; pełna obsługa middleware SPIRE end-to-end oraz parytet natywnego AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "871982a9bcd8774c"
+canonicalSha256: "a0ecab74d1edc322"
 slug: "/pl/docs/stdlib/net/weft/spiffe"
 ---
 

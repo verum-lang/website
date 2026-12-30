@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Listener — цикл прийняття, двоетапне завершення роботи, SO_REUSEPORT"
 description: "TCP-слухач зі спільним циклом прийняття, протокол ConnectionRunner для звичайного HTTP/1.1 та TLS-варіантів, плавне дренування з жорсткою зупинкою, ізоляція завдань на кожне з'єднання, контроль бюджету конкурентності."
-status: unverified
-status_detail: "Цикл прийняття, ConnectionRunner, PlainHttp1Runner, двоетапне дренування/завершення роботи та прив'язка SO_REUSEPORT реалізовані в core.net.weft.listener; повноцінне нативне обслуговування та життєвий цикл завершення роботи потребують окремої валідації."
+status: partial
+status_detail: "core-tests/net/weft/listener проходить в інтерпретаторі, охоплюючи будівники ListenerConfig, RAII-звільнення при знищенні в ConnectionLimiter і ліміти PerIpLimiter; повноцінне нативне обслуговування сокетів і плавне завершення роботи потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/uk/docs/stdlib/net/weft/listener"
 ---
 

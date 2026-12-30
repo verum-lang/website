@@ -4,10 +4,10 @@ title: "API 参考 —— 事件"
 description: "Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser 与 Modifiers。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "55e18813ed3398fc"
+canonicalSha256: "ccb4b7506d360e84"
 slug: "/zh/docs/stdlib/term/reference/api-event"
-status: unverified
-status_detail: "core.term.event 中已实现事件类型、ANSI InputParser 以及同步/异步事件流；core-tests/term/event/{keys, types} 在 INVENTORY.md 中仍处于未验证状态。"
+status: partial
+status_detail: "core-tests/term/event/{keys, types} 已在解释器下通过（partial）；实时 ANSI InputParser 与异步 TTY 事件流需要单独验证。"
 ---
 
 # API 参考 —— 事件 {#api-reference-events}

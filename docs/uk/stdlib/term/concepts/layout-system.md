@@ -4,10 +4,10 @@ title: Компонування
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — три взаємодоповнювальні рушії компонування.
 locale: "uk"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "d67c414fa57862cf"
+canonicalSha256: "6302d4432ed90953"
 slug: "/uk/docs/stdlib/term/concepts/layout-system"
-status: unverified
-status_detail: "Концептуальний посібник із core.term.layout; core-tests/term/layout/constraint має часткове покриття, тоді як набори тестів rect, flex та grid залишаються неперевіреними."
+status: partial
+status_detail: "Концептуальний посібник із core.term.layout; core-tests/term/layout/{constraint, rect} проходять в інтерпретаторі (partial), тоді як окремі набори тестів flex і grid та паритет нативного AOT відстежуються окремо."
 ---
 
 # Компонування {#layout}

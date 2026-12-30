@@ -4,10 +4,10 @@ title: Olay döngüsü
 description: "Olayların termios'tan update'e akışı ve async komutların gidiş-dönüş yolu."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "0d1529a97fe1c12a"
+canonicalSha256: "3f47f7f8137b9321"
 slug: "/tr/docs/stdlib/term/concepts/event-loop"
-status: unverified
-status_detail: "core.term olay döngüsüne yönelik kavramsal kılavuz; event ve app uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.term olay döngüsüne yönelik kavramsal kılavuz; core-tests/term/app/command stable, core-tests/term/app/accessibility complete durumundadır ve core-tests/term/event/{keys, types} ile app/prompt yorumlayıcı altında geçer (partial), tam canlı TTY döngüsü yürütmesi ise ayrı doğrulama gerektirir."
 ---
 
 # Olay döngüsü {#the-event-loop}

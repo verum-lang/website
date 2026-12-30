@@ -4,10 +4,10 @@ title: Klawiatura i mysz
 description: "Obsługa danych wejściowych na każdym poziomie — od dopasowania wzorców KeyCode po mysz SGR."
 locale: "pl"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/pl/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "Przewodnik po obsłudze klawiatury i myszy SGR w core.term.event; core-tests/term/event/{keys, types} pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Przewodnik po obsłudze klawiatury i myszy SGR w core.term.event; core-tests/term/event/{keys, types} przechodzą w interpreterze (partial), podczas gdy parsowanie wejścia na żywym TTY oraz parytet natywnego AOT wymagają osobnej walidacji."
 ---
 
 # Klawiatura i mysz {#keyboard-mouse}

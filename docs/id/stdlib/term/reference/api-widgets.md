@@ -4,10 +4,10 @@ title: "Referensi API — widget"
 description: "Referensi tanda tangan lengkap untuk setiap widget dalam core.term.widget."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/id/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "Seluruh 19 widget bawaan telah diimplementasikan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "18 dari 19 widget bawaan lulus di bawah interpreter dalam core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}; widget/canvas masih belum terverifikasi dan paritas AOT native dilacak secara terpisah."
 ---
 
 # Referensi API — widget {#api-reference-widgets}

@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Router — 基数树派发器"
 description: "基于基数树的 HTTP 路由，支持静态、参数化与通配符片段、带前缀剥离的子路由器嵌套、回退处理器以及中间件包装。"
-status: unverified
-status_detail: "基数树路由、嵌套与回退分派已在 core.net.weft.router 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
+status: partial
+status_detail: "core-tests/net/weft/router 已在解释器下通过，涵盖静态路由、:param 与 *wildcard 捕获、HTTP 方法区分、嵌套路由以及回退处理器；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/zh/docs/stdlib/net/weft/router"
 ---
 

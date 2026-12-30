@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "比較"
 description: "core.term 與 Ratatui、Textual、Ink 及 Bubble Tea 的比較。"
-status: unverified
-status_detail: "core.term 架構的比較概觀；逐子模組的一致性追蹤位於 core.term 參考頁面。"
+status: partial
+status_detail: "core.term 架構的比較概觀；core-tests/term 的 33 個測試套件中有 30 個已於直譯器下通過（raw/capabilities 與 app/accessibility 為 complete、app/command 為 stable、19 個元件中的 18 個為 partial），而 render/{diff, graphics} 與 widget/canvas 仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "f723e0742a0855fb"
+canonicalSha256: "f8786fb9d7fc8d98"
 slug: "/zh-tw/docs/stdlib/term/comparisons"
 ---
 

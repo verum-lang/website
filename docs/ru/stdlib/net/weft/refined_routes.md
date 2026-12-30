@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "Валидация параметров пути"
 description: "Извлечение целочисленных и текстовых параметров пути с проверкой предикатов через PathRefinement<T>, встроенные фабрики правил и автоматический отказ с HTTP 400."
-status: unverified
-status_detail: "PathRefinement<T>, фабрики правил и refined_path_int/refined_path_text реализованы в core.net.weft.refined_routes; в INVENTORY.md отсутствует отдельная строка соответствия для этого подмодуля."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes проходит в интерпретаторе, покрывая извлечение и отклонения для int_between, text_one_of, slug, refined_path_int и refined_path_text; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/ru/docs/stdlib/net/weft/refined_routes"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: Teste de Simulação Determinística
 description: Relógio com semente, PRNG determinístico, fluxo de eventos de rede com injeção de falhas, escalonadores determinísticos de tarefas e verificador de invariantes para servidores Weft.
-status: unverified
-status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig e WeftSimulator estão implementados em core.net.weft.dst; não existe nenhuma linha de conformidade dedicada por submódulo em INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/dst passa no interpretador cobrindo o avanço de TestClock, a reprodução determinística de SeededRng e os builders de SimNetworkConfig; a execução completa de simulação multitarefa e a paridade AOT nativa exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/pt-br/docs/stdlib/net/weft/dst"
 ---
 

@@ -4,10 +4,10 @@ title: Огляд
 description: TUI-фреймворк Verum — сім рівнів від сирого термінала до середовища виконання застосунку.
 locale: "uk"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "bd8fc2a88b6b025e"
+canonicalSha256: "7ca7887dd8117203"
 slug: "/uk/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term/raw/capabilities та core-tests/term/app/accessibility мають статус complete, core-tests/term/app/command має статус stable, core-tests/term/raw/escape та core-tests/term/layout/constraint мають статус partial, а core-tests/term/style/color має покриття regression-only під інтерпретатором; решта підмодулів TUI залишаються зі статусом unverified."
+status_detail: "30 із 33 наборів у core-tests/term проходять в інтерпретаторі: raw/capabilities та app/accessibility мають статус complete, app/command має статус stable, а raw/{escape, mod}, style/color, event/{keys, types}, layout/{constraint, rect}, render/viewport, app/prompt і 18 із 19 наборів віджетів мають часткове покриття (partial); render/{diff, graphics} та widget/canvas залишаються зі статусом unverified."
 ---
 
 # `core.term` — фреймворк термінала / TUI {#core-term-terminal-tui-framework}

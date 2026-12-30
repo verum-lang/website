@@ -4,10 +4,10 @@ title: Архитектура
 description: Семиуровневая архитектура TUI-фреймворка Verum и причины такой организации.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/ru/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "Архитектурное концептуальное руководство по core.term; соответствие по отдельным модулям отслеживается на справочных страницах core.term."
+status: partial
+status_detail: "Архитектурное концептуальное руководство по core.term; 30 из 33 наборов уровней 0–6 проходят в интерпретаторе (raw/capabilities и app/accessibility — полный охват, app/command — стабилен, 18 из 19 виджетов — частичное покрытие), тогда как render/{diff, graphics} и widget/canvas остаются непроверенными."
 ---
 
 # Архитектура {#architecture}

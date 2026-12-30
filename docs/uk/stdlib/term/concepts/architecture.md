@@ -4,10 +4,10 @@ title: "Архітектура"
 description: "Семирівнева архітектура TUI-фреймворку Verum і чому вона організована саме так."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/uk/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "Архітектурний концептуальний посібник для core.term; відповідність за окремими модулями відстежується на довідкових сторінках core.term."
+status: partial
+status_detail: "Архітектурний концептуальний посібник для core.term; 30 із 33 наборів для рівнів 0–6 проходять в інтерпретаторі (raw/capabilities і app/accessibility — complete, app/command — stable, 18 із 19 віджетів — partial), тоді як render/{diff, graphics} та widget/canvas залишаються неперевіреними."
 ---
 
 # Архітектура {#architecture}

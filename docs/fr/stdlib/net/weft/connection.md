@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: Connexion — pipeline HTTP/1.1
 description: Boucle keep-alive HTTP/1.1 par connexion avec décodage d’entrée en morceaux, échéances de phase, plafond de taille de charge utile, négociation de fermeture sensible à la vidange et annulation à chaque lecture.
-status: unverified
-status_detail: "La boucle keep-alive HTTP/1.1, le décodage d'entrée en morceaux, les échéances et les crochets d'annulation sont implémentés dans core.net.weft.connection ; aucune ligne dédiée par sous-module n'existe dans INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/connection réussit sous l'interpréteur en couvrant les valeurs par défaut et le clonage de ConnectionConfig ainsi que les variantes de ConnError ; le service HTTP/1.1 de bout en bout et la parité AOT native nécessitent une validation distincte."
 locale: "fr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/fr/docs/stdlib/net/weft/connection"
 ---
 

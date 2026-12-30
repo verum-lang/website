@@ -4,10 +4,10 @@ title: Клавиатура и мышь
 description: Обработка ввода на всех уровнях — от сопоставления KeyCode до событий мыши SGR.
 locale: "ru"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/ru/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "Руководство по обработке клавиатуры и SGR-событий мыши в core.term.event; core-tests/term/event/{keys, types} остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Руководство по обработке клавиатуры и SGR-событий мыши в core.term.event; core-tests/term/event/{keys, types} проходят в интерпретаторе (частичное покрытие), тогда как разбор живого ввода TTY и паритет нативного AOT требуют отдельной валидации."
 ---
 
 # Клавиатура и мышь {#keyboard-mouse}

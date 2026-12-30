@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: 비교
 description: "core.term이 Ratatui, Textual, Ink, Bubble Tea와 비교해 어떤 특징을 가지는지 설명합니다."
-status: unverified
-status_detail: "core.term 아키텍처에 대한 비교 개요이며, 하위 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적합니다."
+status: partial
+status_detail: "core.term 아키텍처에 대한 비교 개요입니다. core-tests/term의 33개 스위트 중 30개가 인터프리터에서 통과하며(raw/capabilities 및 app/accessibility complete, app/command stable, 19개 위젯 중 18개 partial), render/{diff, graphics}와 widget/canvas는 여전히 unverified 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "f723e0742a0855fb"
+canonicalSha256: "f8786fb9d7fc8d98"
 slug: "/ko/docs/stdlib/term/comparisons"
 ---
 

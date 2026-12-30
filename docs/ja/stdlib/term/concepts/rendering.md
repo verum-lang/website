@@ -4,10 +4,10 @@ title: 描画
 description: セル、バッファ、差分計算、同期出力 — 1 つのフレームが端末バイト列になるまで。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/ja/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "core.term.render の概念ガイドです。INVENTORY.md では core-tests/term/render/{diff, graphics, viewport} が未検証のままとなっています。"
+status: partial
+status_detail: "core.term.render の概念ガイドです。core-tests/term/render/viewport およびヘッドレス Buffer へのウィジェットレンダリングはインタプリタ下で通過しています（partial）が、core-tests/term/render/{diff, graphics} は未検証のままです。"
 ---
 
 # 描画 {#rendering}

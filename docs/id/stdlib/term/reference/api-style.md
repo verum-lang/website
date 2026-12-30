@@ -4,10 +4,10 @@ title: "Referensi API — gaya"
 description: "Tipe Color, Rgb, Hsl, Style, Modifier, Theme, dan ColorProfile."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9b56c44cd66d4ec4"
+canonicalSha256: "861e38a0714faa5c"
 slug: "/id/docs/stdlib/term/reference/api-style"
-status: regression-only
-status_detail: "core-tests/term/style/color hanya memiliki cakupan regresi pada interpreter; suite modifier, theme, dan profile masih belum terverifikasi."
+status: partial
+status_detail: "core-tests/term/style/color lulus di bawah interpreter (partial); suite modifier, theme, dan profile serta paritas AOT native memerlukan validasi terpisah."
 ---
 
 # Referensi API — gaya & warna {#api-reference-style-color}

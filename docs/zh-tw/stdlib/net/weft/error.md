@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "錯誤模型 — IntoResponse、WeftError、ExtractRejection"
 description: "必定能透過 IntoResponse 轉譯為回應的具型別錯誤，並以五軸 WeftErrorCategory 分類驅動重試、斷路器與負載卸載中介軟體。"
-status: unverified
-status_detail: "IntoResponse、WeftError、WeftErrorCategory 與 ExtractRejection 已實作於 core.net.weft.error；INVENTORY.md 中尚未設有個別子模組的一致性列。"
+status: partial
+status_detail: "core-tests/net/weft/error 與總覽套件 core-tests/net/weft 已於直譯器下通過，涵蓋 WeftError、WeftErrorCategory、ExtractRejection 與 IntoResponse；原生 AOT 一致性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "6f129a162fc2cec6"
+canonicalSha256: "c1ab3baec1838ade"
 slug: "/zh-tw/docs/stdlib/net/weft/error"
 ---
 

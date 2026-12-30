@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Enrutador — despachador en árbol radix"
 description: Enrutamiento HTTP en árbol radix con segmentos estáticos, parametrizados y comodín, anidamiento de subenrutadores con eliminación de prefijo, manejadores de respaldo y envoltura de middleware.
-status: unverified
-status_detail: "El enrutamiento en árbol radix, el anidamiento y el despacho de respaldo están implementados en core.net.weft.router; no existe una fila de conformidad dedicada por submódulo en INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/router pasa bajo el intérprete cubriendo rutas estáticas, capturas :param y *wildcard, discriminación de métodos HTTP, anidamiento y respaldos; la paridad nativa AOT se rastrea por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/es/docs/stdlib/net/weft/router"
 ---
 

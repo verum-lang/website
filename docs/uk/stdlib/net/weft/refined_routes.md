@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "Валідація параметрів шляху"
 description: "Перевіряйте цілочисельні й текстові параметри шляху за предикатами за допомогою PathRefinement<T>, вбудованих фабрик правил та автоматичних відмов HTTP 400."
-status: unverified
-status_detail: "PathRefinement<T>, фабрики правил і refined_path_int/refined_path_text реалізовано в core.net.weft.refined_routes; окремого рядка відповідності для підмодуля в INVENTORY.md наразі немає."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes проходить в інтерпретаторі, охоплюючи видобування та відхилення для int_between, text_one_of, slug, refined_path_int і refined_path_text; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/uk/docs/stdlib/net/weft/refined_routes"
 ---
 

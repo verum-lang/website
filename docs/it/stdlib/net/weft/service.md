@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
 description: "Esegue il polling di un servizio Weft per verificarne la disponibilità, invia richieste con un Permit affine, compone layer middleware che prendono riferimenti in prestito e applica timeout per singola richiesta."
-status: unverified
-status_detail: "Service, Permit, Layer, ServiceBuilder, Identity e TimeoutLayer sono implementati in core.net.weft.{service, timeout}; non esiste una riga di conformità dedicata per sottomodulo in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/service passa sotto l'interprete coprendo ServiceBuilder, Identity, Layer.wrap e la costruzione di TimeoutLayer; il dispatch generico sui tipi associati in ServiceBuilder.layer e la parità AOT nativa richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "a2271df626c94dd4"
+canonicalSha256: "88e30493c896063f"
 slug: "/it/docs/stdlib/net/weft/service"
 ---
 

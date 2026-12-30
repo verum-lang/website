@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: Validación de parámetros de ruta
 description: Extracción de parámetros de ruta enteros y de texto comprobados por predicados con PathRefinement<T>, factorías de reglas integradas y rechazos HTTP 400 automáticos.
-status: unverified
-status_detail: "PathRefinement<T>, las factorías de reglas y refined_path_int/refined_path_text están implementados en core.net.weft.refined_routes; no existe una fila dedicada por submódulo en INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes pasa bajo el intérprete cubriendo la extracción y los rechazos de int_between, text_one_of, slug, refined_path_int y refined_path_text; la paridad nativa AOT se rastrea por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/es/docs/stdlib/net/weft/refined_routes"
 ---
 

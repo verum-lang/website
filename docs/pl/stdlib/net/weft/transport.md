@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — protokół dupleksu bajtowego"
 description: "WeftTransport — abstrakcyjny protokół dupleksu bajtowego nad List<Byte> z odczytami świadomymi anulowania, terminami fazowymi oraz konkretną implementacją TcpStream."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline oraz konkretna implementacja TcpStream znajdują się w core.net.weft.transport; w INVENTORY.md nie istnieje dedykowany wiersz zgodności dla tego podmodułu."
+status: partial
+status_detail: "core-tests/net/weft/transport przechodzi w interpreterze, obejmując read_deadline, semantykę brzegową read_deadline_elapsed oraz formatowanie WeftReadError; operacje we/wy WeftTransport na rzeczywistych gniazdach oraz parytet natywnego AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/pl/docs/stdlib/net/weft/transport"
 ---
 

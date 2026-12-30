@@ -2,8 +2,8 @@
 sidebar_position: 9
 title: Transport — byte-duplex protocol
 description: WeftTransport — abstract byte-duplex protocol over List<Byte> with cancellation-aware reads, phase deadlines, and concrete TcpStream implementation.
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline, and the concrete TcpStream implementation live in core.net.weft.transport; no dedicated per-submodule conformance row exists in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/transport passes under the interpreter covering read_deadline, read_deadline_elapsed boundary semantics, and WeftReadError formatting; live socket WeftTransport I/O and native AOT parity require separate validation."
 ---
 
 # `core.net.weft.transport`

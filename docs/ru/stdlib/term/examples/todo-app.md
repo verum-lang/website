@@ -4,10 +4,10 @@ title: Приложение TODO
 description: Ввод текста, список, навигация с клавиатуры, асинхронное сохранение — законченное приложение TODO.
 locale: "ru"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "ea72eab7d32cfa68"
+canonicalSha256: "3bec7b522d25adca"
 slug: "/ru/docs/stdlib/term/examples/todo-app"
-status: unverified
-status_detail: "Пошаговый пример, объединяющий виджеты и асинхронные команды core.term; core-tests/term/app/command стабилен, тогда как наборы тестов виджетов Layer 5 и цикла событий Layer 6 остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Пошаговый пример, объединяющий виджеты и асинхронные команды core.term; core-tests/term/app/command стабилен, а 18 из 19 наборов виджетов (включая list, input, block, paragraph) проходят в интерпретаторе, тогда как выполнение цикла событий в живом TTY требует отдельной валидации."
 ---
 
 # Приложение TODO {#todo-app}

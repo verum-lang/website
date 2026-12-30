@@ -4,10 +4,10 @@ title: "アーキテクチャ"
 description: "Verum TUI フレームワークの 7 層アーキテクチャと、その構成理由。"
 locale: "ja"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/ja/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "core.term のアーキテクチャ概念ガイドです。モジュールごとの適合性は core.term リファレンスページで追跡されています。"
+status: partial
+status_detail: "core.term のアーキテクチャ概念ガイドです。レイヤー 0–6 にわたる 33 スイートのうち 30 スイートがインタプリタ下で通過しています（raw/capabilities および app/accessibility は complete、app/command は stable、19 種類中 18 種類のウィジェットは partial）が、render/{diff, graphics} および widget/canvas は未検証のままです。"
 ---
 
 # アーキテクチャ {#architecture}

@@ -4,10 +4,10 @@ title: "Dokumentacja API — widżety"
 description: "Pełna dokumentacja sygnatur każdego widżetu w core.term.widget."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/pl/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "Wszystkie 19 wbudowanych widżetów jest zaimplementowanych w core.term.widget; zestawy testów widżetów w core-tests/term/widget/ są obecnie niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "18 z 19 wbudowanych widżetów przechodzi w interpreterze w core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}; widget/canvas pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
 ---
 
 # Dokumentacja API — widżety {#api-reference-widgets}

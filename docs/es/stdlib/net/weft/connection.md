@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "Conexión — tubería HTTP/1.1"
 description: "Bucle keep-alive HTTP/1.1 por conexión con decodificación fragmentada de entrada, plazos límite por fase, límite de tamaño de carga útil, negociación de cierre de conexión consciente del drenado y cancelación en cada lectura."
-status: unverified
-status_detail: "La tubería keep-alive HTTP/1.1, la decodificación fragmentada de entrada, los plazos límite y los ganchos de cancelación están implementados en core.net.weft.connection; no existe una fila dedicada por submódulo en INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/connection pasa bajo el intérprete cubriendo los valores por defecto y la clonación de ConnectionConfig y las variantes de ConnError; el servicio HTTP/1.1 de extremo a extremo y la paridad nativa AOT requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/es/docs/stdlib/net/weft/connection"
 ---
 

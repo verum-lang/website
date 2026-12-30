@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term (터미널)"
 description: "7계층 TUI 프레임워크 — 원시 터미널 I/O, ANSI 이벤트, 적응형 색상 및 스타일, 이중 버퍼 렌더링, 제약/플렉스/그리드 레이아웃, 19개 위젯 및 Elm 아키텍처 런타임."
 status: partial
-status_detail: "core-tests/term의 22개 스위트 중 19개에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt 및 7개 위젯 스위트(block, dialog, list, notification, split, textarea, tree)는 partial 커버리지를 보유합니다. render/diff, render/graphics 및 widget/canvas는 여전히 unverified 상태입니다."
+status_detail: "core-tests/term의 33개 스위트 중 30개에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt 및 19개 위젯 스위트 중 18개(barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree)는 partial 커버리지를 보유합니다. render/diff, render/graphics 및 widget/canvas는 여전히 unverified 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "9e3ac0bb966c8100"
+canonicalSha256: "549f437adcc4ff08"
 slug: "/ko/docs/stdlib/term"
 ---
 
@@ -457,7 +457,7 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
 | `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
 | `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
-| `core.term.widget.{block, dialog, list, notification, split, textarea, tree}` | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.widget` (19개 위젯 중 18개: `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
 | `core.term.render.{diff, graphics}` 및 `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## 참고 항목 {#see-also}

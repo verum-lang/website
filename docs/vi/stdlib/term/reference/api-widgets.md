@@ -4,10 +4,10 @@ title: Tham chiếu API — widget
 description: "Tham chiếu đầy đủ chữ ký cho mọi widget trong core.term.widget."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/vi/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "Toàn bộ 19 widget tích hợp sẵn đã được triển khai trong core.term.widget; các bộ kiểm thử widget dưới core-tests/term/widget/ hiện chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "18 trong số 19 widget tích hợp sẵn vượt qua dưới trình thông dịch trong core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}; widget/canvas vẫn chưa được xác minh và tính tương đương AOT gốc được theo dõi riêng."
 ---
 
 # Tham chiếu API — widget {#api-reference-widgets}

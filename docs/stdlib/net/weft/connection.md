@@ -2,8 +2,8 @@
 sidebar_position: 8
 title: Connection — HTTP/1.1 pipeline
 description: Per-connection HTTP/1.1 keep-alive loop with chunked input decoding, phase deadlines, payload-size cap, drain-aware connection-close negotiation, and cancellation on every read.
-status: unverified
-status_detail: "HTTP/1.1 keep-alive, chunked input decoding, deadlines, and cancellation hooks are implemented in core.net.weft.connection; no dedicated per-submodule conformance row exists in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/connection passes under the interpreter covering ConnectionConfig defaults/cloning and ConnError variants; end-to-end HTTP/1.1 serving and native AOT parity require separate validation."
 ---
 
 # `core.net.weft.connection`

@@ -4,10 +4,10 @@ title: Arsitektur
 description: Arsitektur tujuh lapisan dari kerangka kerja TUI Verum dan alasan pengorganisasiannya.
 locale: "id"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/id/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "Panduan konsep arsitektur untuk core.term; konformans per modul dilacak di halaman referensi core.term."
+status: partial
+status_detail: "Panduan konsep arsitektur untuk core.term; 30 dari 33 suite di seluruh Lapisan 0–6 lulus di bawah interpreter (raw/capabilities dan app/accessibility complete, app/command stable, 18 dari 19 widget partial), sementara render/{diff, graphics} dan widget/canvas masih belum terverifikasi."
 ---
 
 # Arsitektur {#architecture}

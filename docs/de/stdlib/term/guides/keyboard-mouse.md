@@ -4,10 +4,10 @@ title: Tastatur & Maus
 description: "Eingaben auf jeder Ebene verarbeiten — vom KeyCode-Pattern-Match bis zur SGR-Maus."
 locale: "de"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/de/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "Leitfaden zur Tastatur- und SGR-Mausbehandlung in core.term.event; core-tests/term/event/{keys, types} sind in INVENTORY.md weiterhin unverifiziert."
+status: partial
+status_detail: "Leitfaden zur Tastatur- und SGR-Mausbehandlung in core.term.event; core-tests/term/event/{keys, types} bestehen unter dem Interpreter (partial), während Live-TTY-Eingabeparsing und native AOT-Parität eine gesonderte Validierung erfordern."
 ---
 
 # Tastatur & Maus {#keyboard-mouse}

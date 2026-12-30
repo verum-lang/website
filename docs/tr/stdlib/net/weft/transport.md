@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — çift yönlü bayt protokolü"
 description: "WeftTransport — iptal duyarlı okumalar, aşama son süreleri ve somut TcpStream uygulamasıyla List<Byte> üzerinde soyut çift yönlü bayt protokolü."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline ve somut TcpStream uygulaması core.net.weft.transport içinde yer alır; INVENTORY.md dosyasında alt modül başına özel bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/transport yorumlayıcı altında geçer ve read_deadline, read_deadline_elapsed sınır semantiği ile WeftReadError biçimlendirmesini kapsar; canlı soket WeftTransport G/Ç'si ve yerel AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/tr/docs/stdlib/net/weft/transport"
 ---
 

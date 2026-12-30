@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Transport — Byte-Duplex-Protokoll"
 description: "WeftTransport — abstraktes Byte-Duplex-Protokoll über List<Byte> mit abbruchbewussten Lesevorgängen, Phasenfristen und konkreter Implementierung für TcpStream."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline und die konkrete Implementierung für TcpStream liegen in core.net.weft.transport; in INVENTORY.md existiert noch keine eigene Konformitätszeile pro Submodul."
+status: partial
+status_detail: "core-tests/net/weft/transport besteht unter dem Interpreter und deckt read_deadline, die Grenzsemantik von read_deadline_elapsed sowie die Formatierung von WeftReadError ab; Live-Socket-E/A über WeftTransport und native AOT-Parität erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/de/docs/stdlib/net/weft/transport"
 ---
 

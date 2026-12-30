@@ -2,11 +2,11 @@
 sidebar_position: 8
 title: "З'єднання — конвеєр HTTP/1.1"
 description: "Поз'єднаннєвий цикл keep-alive для HTTP/1.1 із декодуванням вхідних чанків, дедлайнами фаз, обмеженням розміру корисного навантаження, узгодженням закриття з'єднання з урахуванням дренування та скасуванням на кожному читанні."
-status: unverified
-status_detail: "HTTP/1.1 keep-alive, декодування вхідних чанків, дедлайни та перехоплення скасування реалізовані в core.net.weft.connection; у INVENTORY.md немає окремого рядка відповідності для цього підмодуля."
+status: partial
+status_detail: "core-tests/net/weft/connection проходить в інтерпретаторі, охоплюючи типові значення та клонування ConnectionConfig, а також варіанти ConnError; наскрізне обслуговування HTTP/1.1 та паритет нативного AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "8e405784ec34e6ac"
+canonicalSha256: "c5329aaaa3d7f25d"
 slug: "/uk/docs/stdlib/net/weft/connection"
 ---
 

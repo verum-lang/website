@@ -4,10 +4,10 @@ title: Çizim (Rendering)
 description: "Hücreler, arabellekler, fark (diff), senkronize çıktı — bir çerçevenin terminal baytlarına dönüşümü."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "95fea388c1789947"
+canonicalSha256: "995e73b8c6d65679"
 slug: "/tr/docs/stdlib/term/concepts/rendering"
-status: unverified
-status_detail: "core.term.render için kavramsal kılavuz; core-tests/term/render/{diff, graphics, viewport} INVENTORY.md'de doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.term.render için kavramsal kılavuz; core-tests/term/render/viewport ve ekransız (headless) Buffer bileşen işlemesi yorumlayıcı altında geçer (partial), core-tests/term/render/{diff, graphics} ise doğrulanmamış durumdadır."
 ---
 
 # Çizim (Rendering) {#rendering}

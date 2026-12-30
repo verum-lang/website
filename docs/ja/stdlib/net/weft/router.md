@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "ルータ — 基数木ディスパッチャ"
 description: "静的・パラメータ付き・ワイルドカードセグメント、プレフィックス除去を伴うサブルータのネスト、フォールバックハンドラ、およびミドルウェアラッピングを備えた基数木 HTTP ルーティング。"
-status: unverified
-status_detail: "基数木ルーティング、ネスト、およびフォールバックディスパッチは core.net.weft.router に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
+status: partial
+status_detail: "core-tests/net/weft/router はインタプリタ下で通過し、静的ルート、:param および *wildcard キャプチャ、HTTP メソッドの判別、ネスト、およびフォールバックをカバーしています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "53df57ab3dca411f"
+canonicalSha256: "de30b8963b056c93"
 slug: "/ja/docs/stdlib/net/weft/router"
 ---
 

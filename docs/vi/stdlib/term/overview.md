@@ -4,10 +4,10 @@ title: Tổng quan
 description: "Khung làm việc TUI của Verum — bảy tầng từ terminal thô đến runtime ứng dụng."
 locale: "vi"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "bd8fc2a88b6b025e"
+canonicalSha256: "7ca7887dd8117203"
 slug: "/vi/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term/raw/capabilities và core-tests/term/app/accessibility đã complete, core-tests/term/app/command ở mức stable, core-tests/term/raw/escape và core-tests/term/layout/constraint có độ bao phủ partial, và core-tests/term/style/color có độ bao phủ regression-only dưới trình thông dịch; các mô-đun con TUI còn lại ở trạng thái unverified."
+status_detail: "30 trong số 33 bộ kiểm thử trong core-tests/term vượt qua dưới trình thông dịch: raw/capabilities và app/accessibility ở trạng thái complete, app/command ở trạng thái stable, còn raw/{escape, mod}, style/color, event/{keys, types}, layout/{constraint, rect}, render/viewport, app/prompt và 18 trong số 19 bộ kiểm thử widget mang độ bao phủ partial; render/{diff, graphics} và widget/canvas vẫn ở trạng thái unverified."
 ---
 
 # `core.term` — Khung làm việc Terminal / TUI {#core-term-terminal-tui-framework}

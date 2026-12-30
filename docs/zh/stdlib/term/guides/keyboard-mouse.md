@@ -4,10 +4,10 @@ title: "键盘与鼠标"
 description: "在各个层级处理输入——从 KeyCode 模式匹配到 SGR 鼠标事件。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/zh/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "core.term.event 键盘与 SGR 鼠标处理指南；core-tests/term/event/{keys, types} 在 INVENTORY.md 中仍处于未验证状态。"
+status: partial
+status_detail: "core.term.event 键盘与 SGR 鼠标处理指南；core-tests/term/event/{keys, types} 已在解释器下通过（partial），而实时 TTY 输入解析与原生 AOT 对等性需要单独验证。"
 ---
 
 # 键盘与鼠标 {#keyboard-mouse}

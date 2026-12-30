@@ -2,11 +2,11 @@
 sidebar_position: 9
 title: "Транспорт — двунаправленный байтовый протокол"
 description: "WeftTransport — абстрактный двунаправленный байтовый протокол поверх List<Byte> с чтением, поддерживающим отмену, фазовыми дедлайнами и конкретной реализацией для TcpStream."
-status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline и конкретная реализация TcpStream находятся в core.net.weft.transport; в INVENTORY.md отсутствует отдельная строка соответствия для этого подмодуля."
+status: partial
+status_detail: "core-tests/net/weft/transport проходит в интерпретаторе, покрывая read_deadline, граничную семантику read_deadline_elapsed и форматирование WeftReadError; ввод-вывод WeftTransport по реальным сокетам и паритет нативного AOT требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "65ea56499762ae98"
+canonicalSha256: "ef30631607e4ed63"
 slug: "/ru/docs/stdlib/net/weft/transport"
 ---
 

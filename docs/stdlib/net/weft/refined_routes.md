@@ -2,8 +2,8 @@
 sidebar_position: 7
 title: Validating path parameters
 description: Predicate-checked integer and text path parameter extraction with PathRefinement<T>, built-in rule factories, and automatic HTTP 400 rejections.
-status: unverified
-status_detail: "PathRefinement<T>, rule factories, and refined_path_int/refined_path_text are implemented in core.net.weft.refined_routes; no dedicated per-submodule conformance row exists in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes passes under the interpreter covering int_between, text_one_of, slug, refined_path_int, and refined_path_text extraction and rejections; native AOT parity is tracked separately."
 ---
 
 # `core.net.weft.refined_routes`

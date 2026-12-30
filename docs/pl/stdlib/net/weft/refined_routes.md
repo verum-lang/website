@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "Walidacja parametrów ścieżki"
 description: "Ekstrakcja całkowitoliczbowych i tekstowych parametrów ścieżki sprawdzana predykatami za pomocą PathRefinement<T>, wbudowanych fabryk reguł oraz automatycznego odrzucania kodem HTTP 400."
-status: unverified
-status_detail: "PathRefinement<T>, fabryki reguł oraz refined_path_int/refined_path_text są zaimplementowane w core.net.weft.refined_routes; w INVENTORY.md nie istnieje osobny wiersz zgodności dla tego podmodułu."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes przechodzi w interpreterze, obejmując ekstrakcję oraz odrzucenia dla int_between, text_one_of, slug, refined_path_int i refined_path_text; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/pl/docs/stdlib/net/weft/refined_routes"
 ---
 

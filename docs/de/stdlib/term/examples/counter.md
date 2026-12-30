@@ -4,10 +4,10 @@ title: Zähler
 description: "Das „Hello World“ von TEA — ein interaktiver hochzählender Zähler."
 locale: "de"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "701bedc38b91b734"
+canonicalSha256: "a970e3a6f63a2fc7"
 slug: "/de/docs/stdlib/term/examples/counter"
-status: unverified
-status_detail: "Praxisbeispiel mit core.term.app und core.term.widget; core-tests/term/app/command ist stable, während die Layer-5-Widget- und Layer-6-Event-Loop-Suiten in INVENTORY.md weiterhin unverified sind."
+status: partial
+status_detail: "Praxisbeispiel mit core.term.app und core.term.widget; core-tests/term/app/command ist stable und 18 von 19 Widget-Suiten bestehen unter dem Interpreter, während die Ausführung der Live-TTY-Ereignisschleife eine gesonderte Validierung erfordert."
 ---
 
 # Zähler {#counter}

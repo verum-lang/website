@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: Weft — weryfikowalny framework serwerowy
 description: "Service / Layer / Handler / Router, transporty, trasy z typami uściślającymi, integracja z nadzorcą, deterministyczna symulacja, filtry WASM oraz tożsamość SPIFFE."
-status: regression-only
-status_detail: "Zestaw zbiorczy core-tests/net/weft ma pokrycie wyłącznie regresyjne (regression-only); zestawy poszczególnych podmodułów Weft pozostają niezweryfikowane, a pełna natywna obsługa nasłuchu i zamykania wymaga osobnej walidacji."
+status: partial
+status_detail: "Zestaw zbiorczy core-tests/net/weft oraz wszystkie 11 dedykowanych zestawów podmodułów (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) przechodzą w interpreterze; pełna natywna obsługa nasłuchu i zamykania oraz parytet AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/pl/docs/stdlib/net/weft/overview"
 ---
 
@@ -291,7 +291,7 @@ Zaakceptowane połączenia działają w uruchamianych zadaniach na połączenie,
 
 ## Stan zgodności {#conformance-status}
 
-Zestaw zbiorczy Weft jest śledzony w [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**regression-only**). Zobacz [przewodnik weryfikacji sieciowej](/pl/docs/verification/networking), aby poznać ograniczenia dla poszczególnych backendów i protokołów.
+Zestaw zbiorczy Weft oraz jego 11 zestawów dla poszczególnych podmodułów są śledzone w [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**partial** — testy zgodności w interpreterze przechodzą w zestawie zbiorczym i zestawach podmodułów; pełna natywna obsługa end-to-end i parytet AOT wymagają osobnej walidacji). Zobacz [przewodnik weryfikacji sieciowej](/pl/docs/verification/networking), aby poznać ograniczenia dla poszczególnych backendów i protokołów.
 
 ## Uwaga dotycząca sieci w interpreterze Poziomu 0 {#tier-0-interpreter-networking-note}
 

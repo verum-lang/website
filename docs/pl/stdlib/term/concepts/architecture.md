@@ -4,10 +4,10 @@ title: Architektura
 description: Siedmiowarstwowa architektura szkieletu TUI w języku Verum i powody takiego podziału.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e5079003ea152a50"
+canonicalSha256: "f40e9d8da41fc97b"
 slug: "/pl/docs/stdlib/term/concepts/architecture"
-status: unverified
-status_detail: "Przewodnik po koncepcjach architektonicznych core.term; zgodność poszczególnych modułów jest śledzona na stronach referencyjnych core.term."
+status: partial
+status_detail: "Przewodnik po koncepcjach architektonicznych core.term; 30 z 33 zestawów w Warstwach 0–6 przechodzi w interpreterze (raw/capabilities i app/accessibility complete, app/command stable, 18 z 19 widżetów partial), podczas gdy render/{diff, graphics} oraz widget/canvas pozostają niezweryfikowane."
 ---
 
 # Architektura {#architecture}

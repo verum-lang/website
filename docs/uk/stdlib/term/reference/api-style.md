@@ -4,10 +4,10 @@ title: "Довідник API — стиль"
 description: "Типи Color, Rgb, Hsl, Style, Modifier, Theme та ColorProfile."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9b56c44cd66d4ec4"
+canonicalSha256: "861e38a0714faa5c"
 slug: "/uk/docs/stdlib/term/reference/api-style"
-status: regression-only
-status_detail: "core-tests/term/style/color має лише регресійне покриття під інтерпретатором; набори тестів modifier, theme та profile залишаються неперевіреними."
+status: partial
+status_detail: "core-tests/term/style/color проходить в інтерпретаторі (partial); набори тестів modifier, theme і profile та паритет нативного AOT потребують окремої валідації."
 ---
 
 # Довідник API — стиль і колір {#api-reference-style-color}

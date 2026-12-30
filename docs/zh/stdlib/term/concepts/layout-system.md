@@ -4,10 +4,10 @@ title: 布局系统
 description: Rect、LayoutConstraint、FlexLayout、GridLayout——三种互补的布局引擎。
 locale: "zh"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "d67c414fa57862cf"
+canonicalSha256: "6302d4432ed90953"
 slug: "/zh/docs/stdlib/term/concepts/layout-system"
-status: unverified
-status_detail: "core.term.layout 的概念指南；core-tests/term/layout/constraint 已有部分覆盖，而 rect、flex 和 grid 测试套件仍处于未验证状态。"
+status: partial
+status_detail: "core.term.layout 的概念指南；core-tests/term/layout/{constraint, rect} 已在解释器下通过（partial），而专用的 flex 与 grid 套件以及原生 AOT 对等性仍另行跟踪。"
 ---
 
 # 布局系统 {#layout}

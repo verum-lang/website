@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "Belirlenimli Benzetim Testi"
 description: "Weft sunucuları için tohumlanmış saat, belirlenimli PRNG, hata enjeksiyonlu ağ olay akışı, belirlenimli görev zamanlayıcıları ve değişmez denetleyicisi."
-status: unverified
-status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig ve WeftSimulator core.net.weft.dst içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
+status: partial
+status_detail: "core-tests/net/weft/dst yorumlayıcı altında geçer ve TestClock ilerlemesi, SeededRng deterministik yeniden oynatma ile SimNetworkConfig oluşturucularını kapsar; tam çok görevli simülasyon yürütmesi ve yerel AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/tr/docs/stdlib/net/weft/dst"
 ---
 

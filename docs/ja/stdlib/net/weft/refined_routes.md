@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "パスパラメータの検証"
 description: "PathRefinement<T>、組み込みルールファクトリ、および自動 HTTP 400 拒否を備えた、述語検査付きの整数・テキストパスパラメータ抽出。"
-status: unverified
-status_detail: "PathRefinement<T>、ルールファクトリ、および refined_path_int/refined_path_text は core.net.weft.refined_routes に実装されています。INVENTORY.md にはサブモジュール別の専用適合性行がありません。"
+status: partial
+status_detail: "core-tests/net/weft/refined_routes はインタプリタ下で通過し、int_between、text_one_of、slug、refined_path_int、および refined_path_text の抽出と拒否をカバーしています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/ja/docs/stdlib/net/weft/refined_routes"
 ---
 

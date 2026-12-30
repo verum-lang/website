@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "Validação de parâmetros de rota"
 description: "Extração de parâmetros de caminho inteiros e textuais verificados por predicados com PathRefinement<T>, fábricas de regras integradas e rejeições automáticas HTTP 400."
-status: unverified
-status_detail: "PathRefinement<T>, fábricas de regras e refined_path_int/refined_path_text estão implementados em core.net.weft.refined_routes; não existe linha de conformidade dedicada por submódulo em INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/refined_routes passa no interpretador cobrindo extração e rejeições de int_between, text_one_of, slug, refined_path_int e refined_path_text; a paridade AOT nativa é rastreada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "709ba59cc3285997"
+canonicalSha256: "1a20a3e7319b7d6a"
 slug: "/pt-br/docs/stdlib/net/weft/refined_routes"
 ---
 

@@ -2,8 +2,8 @@
 sidebar_position: 5
 title: Listener — accept loop, two-phase shutdown, SO_REUSEPORT
 description: TCP listener with shared accept loop, ConnectionRunner protocol for plain HTTP/1.1 and TLS variants, graceful drain plus hard-stop, per-connection task isolation, concurrency budget enforcement.
-status: unverified
-status_detail: "Accept loop, ConnectionRunner, PlainHttp1Runner, two-phase drain/shutdown, and SO_REUSEPORT binding are implemented in core.net.weft.listener; full native serving and shutdown lifecycle require separate validation."
+status: partial
+status_detail: "core-tests/net/weft/listener passes under the interpreter covering ListenerConfig builders, ConnectionLimiter RAII drop release, and PerIpLimiter caps; full native socket serving and graceful shutdown require separate validation."
 ---
 
 # `core.net.weft.listener`

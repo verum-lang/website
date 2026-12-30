@@ -4,10 +4,10 @@ title: Stili e temi
 description: "Colori, modificatori, temi e riduzione cromatica percettiva per terminali a 16 colori."
 locale: "it"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "cc3e63e6d54e0f53"
+canonicalSha256: "41fab901441cd7c5"
 slug: "/it/docs/stdlib/term/guides/styling-theming"
-status: unverified
-status_detail: "Guida a core.term.style; core-tests/term/style/color ha copertura solo di regressione, mentre le suite modifier, theme e profile rimangono non verificate."
+status: partial
+status_detail: "Guida a core.term.style; core-tests/term/style/color passa sotto l'interprete (partial), mentre le suite modifier, theme e profile e la parità AOT nativa richiedono una validazione separata."
 ---
 
 # Stili e temi {#styling-themes}

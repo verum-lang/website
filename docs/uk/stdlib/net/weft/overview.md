@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "Weft — верифікований серверний фреймворк"
 description: "Service / Layer / Handler / Router, транспорти, маршрути з типами-уточненнями, інтеграція із супервізором, детерміністичне симулювання, фільтри WASM та ідентичність SPIFFE."
-status: regression-only
-status_detail: "Парасольковий набір core-tests/net/weft має покриття лише для регресій (regression-only); окремі набори підмодулів Weft залишаються неверифікованими, а наскрізне нативне обслуговування слухача та завершення роботи потребує окремої валідації."
+status: partial
+status_detail: "Парасольковий набір core-tests/net/weft і всі 11 окремих наборів підмодулів (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) проходять в інтерпретаторі; наскрізне нативне обслуговування слухача й завершення роботи та паритет AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "fea2c4151150013e"
+canonicalSha256: "98495ab042aa90aa"
 slug: "/uk/docs/stdlib/net/weft/overview"
 ---
 
@@ -269,7 +269,7 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 
 ## Статус відповідності {#conformance-status}
 
-Парасольковий набір тестів Weft відстежується в [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**regression-only**). Обмеження за бекендами та протоколами дивіться в [посібнику з верифікації мережі](/uk/docs/verification/networking).
+Парасольковий набір тестів Weft і 11 наборів окремих підмодулів відстежуються в [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**partial** — тести відповідності в інтерпретаторі проходять у парасольковому наборі та всіх наборах підмодулів; наскрізне нативне обслуговування й паритет AOT потребують окремої валідації). Обмеження за бекендами та протоколами дивіться в [посібнику з верифікації мережі](/uk/docs/verification/networking).
 
 ## Примітка щодо мережі інтерпретатора Рівня 0 {#tier-0-interpreter-networking-note}
 

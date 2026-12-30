@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Fehlermodell — IntoResponse, WeftError, ExtractRejection"
 description: "Typisierte Fehler, die stets über IntoResponse gerendert werden, mit einer fünfachsigen WeftErrorCategory-Klassifikation für Retry-, Circuit-Breaker- und Lastabwurf-Middleware."
-status: unverified
-status_detail: "IntoResponse, WeftError, WeftErrorCategory und ExtractRejection sind in core.net.weft.error implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile pro Submodul."
+status: partial
+status_detail: "core-tests/net/weft/error und die Umbrella-Suite core-tests/net/weft bestehen unter dem Interpreter und decken WeftError, WeftErrorCategory, ExtractRejection sowie IntoResponse ab; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "6f129a162fc2cec6"
+canonicalSha256: "c1ab3baec1838ade"
 slug: "/de/docs/stdlib/net/weft/error"
 ---
 

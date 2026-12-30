@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "Backpressure & Lastabwurf"
 description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (Verweilzeit-Zulassung) und mandantenfähiger WfqLayer."
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer und AdaptiveConcurrencyLayer sind in core.net.weft.{backpressure, adaptive} implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
+status: partial
+status_detail: "core-tests/net/weft/backpressure besteht unter dem Interpreter und deckt Burst-Erschöpfung in RateLimitLayer, LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer sowie WfqLayer ab; AdaptiveConcurrencyLayer und native AOT-Parität erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/de/docs/stdlib/net/weft/backpressure"
 ---
 

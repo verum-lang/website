@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Listener — vòng lặp chấp nhận, tắt hai pha, SO_REUSEPORT"
 description: "Bộ lắng nghe TCP với vòng lặp chấp nhận dùng chung, giao thức ConnectionRunner cho các biến thể HTTP/1.1 thuần và TLS, xả tải êm dịu kèm dừng cứng, cô lập tác vụ theo kết nối và thực thi ngân sách đồng thời."
-status: unverified
-status_detail: "Vòng lặp chấp nhận, ConnectionRunner, PlainHttp1Runner, xả tải/tắt máy chủ hai pha và gắn kết SO_REUSEPORT đã được triển khai trong core.net.weft.listener; việc phục vụ đầy đủ và vòng đời tắt máy chủ ở mã gốc cần được xác thực riêng."
+status: partial
+status_detail: "core-tests/net/weft/listener vượt qua dưới trình thông dịch, bao phủ các trình dựng ListenerConfig, giải phóng khi hủy RAII của ConnectionLimiter và giới hạn PerIpLimiter; việc phục vụ socket mã gốc đầy đủ và tắt máy êm ái cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "c03e03229773164a"
+canonicalSha256: "3fe75b77d41f3cd1"
 slug: "/vi/docs/stdlib/net/weft/listener"
 ---
 

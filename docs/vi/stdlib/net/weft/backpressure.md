@@ -2,11 +2,11 @@
 sidebar_position: 10
 title: "Áp lực ngược & xả tải"
 description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (kiểm soát tiếp nhận theo thời gian lưu trú) và WfqLayer công bằng theo tenant."
-status: unverified
-status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer và AdaptiveConcurrencyLayer được cài đặt trong core.net.weft.{backpressure, adaptive}; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/backpressure vượt qua dưới trình thông dịch, bao phủ cạn kiệt burst của RateLimitLayer, LoadShedLayer, CoDelLayer, ConcurrencyLimitLayer và WfqLayer; AdaptiveConcurrencyLayer và tính tương đương AOT gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ee57b7fb2ebf74f8"
+canonicalSha256: "3674ea7b9e025613"
 slug: "/vi/docs/stdlib/net/weft/backpressure"
 ---
 

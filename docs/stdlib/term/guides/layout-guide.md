@@ -2,8 +2,8 @@
 sidebar_position: 3
 title: Layout recipes
 description: Common layout patterns solved with TermLayout, FlexLayout, and GridLayout.
-status: unverified
-status_detail: "Guide to core.term.layout recipes; core-tests/term/layout/constraint has partial coverage while rect, flex, and grid suites remain unverified."
+status: partial
+status_detail: "Guide to core.term.layout recipes; core-tests/term/layout/{constraint, rect} pass under the interpreter (partial), while dedicated flex and grid suites and native AOT parity remain separate."
 ---
 
 # Layout recipes

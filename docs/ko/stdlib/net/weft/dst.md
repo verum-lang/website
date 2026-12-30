@@ -2,11 +2,11 @@
 sidebar_position: 12
 title: "결정론적 시뮬레이션 테스팅"
 description: "Weft 서버를 위한 시드 기반 클록, 결정론적 PRNG, 장애 주입 네트워크 이벤트 스트림, 결정론적 태스크 스케줄러 및 불변식 검사기."
-status: unverified
-status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig 및 WeftSimulator가 core.net.weft.dst에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
+status: partial
+status_detail: "core-tests/net/weft/dst가 인터프리터에서 통과하며 TestClock 시간 진행, SeededRng 결정적 재현 및 SimNetworkConfig 빌더를 포괄합니다. 전체 다중 태스크 시뮬레이션 실행과 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "adbeb79b3d3f1f5c"
+canonicalSha256: "12e0652e5b161db1"
 slug: "/ko/docs/stdlib/net/weft/dst"
 ---
 

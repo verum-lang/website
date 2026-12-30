@@ -4,10 +4,10 @@ title: Papan ketik & tetikus
 description: Menangani masukan di setiap lapisan — dari pencocokan pola KeyCode hingga tetikus SGR.
 locale: "id"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "6981e7ad0fa9205b"
+canonicalSha256: "fa3cbab54158e0cb"
 slug: "/id/docs/stdlib/term/guides/keyboard-mouse"
-status: unverified
-status_detail: "Panduan penanganan keyboard dan mouse SGR di core.term.event; core-tests/term/event/{keys, types} masih belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "Panduan penanganan keyboard dan mouse SGR di core.term.event; core-tests/term/event/{keys, types} lulus di bawah interpreter (partial), sementara penguraian masukan TTY langsung dan paritas AOT native memerlukan validasi terpisah."
 ---
 
 # Papan ketik & tetikus {#keyboard-mouse}

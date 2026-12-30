@@ -4,10 +4,10 @@ title: Die Event-Loop
 description: "Wie Ereignisse von termios bis zu update fließen und wie asynchrone Commands wieder zurückkehren."
 locale: "de"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "0d1529a97fe1c12a"
+canonicalSha256: "3f47f7f8137b9321"
 slug: "/de/docs/stdlib/term/concepts/event-loop"
-status: unverified
-status_detail: "Konzeptleitfaden zur Ereignisschleife von core.term; die Konformitätssuiten für event und app sind in INVENTORY.md weiterhin unverifiziert."
+status: partial
+status_detail: "Konzeptleitfaden zur Ereignisschleife von core.term; core-tests/term/app/command ist stable, core-tests/term/app/accessibility ist complete, und core-tests/term/event/{keys, types} sowie app/prompt bestehen unter dem Interpreter (partial), während die vollständige Ausführung der Live-TTY-Schleife eine gesonderte Validierung erfordert."
 ---
 
 # Die Event-Loop {#the-event-loop}

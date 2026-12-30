@@ -4,10 +4,10 @@ title: ダッシュボード
 description: チャート、非同期サブスクリプションストリーム、分割ペインを備えたライブメトリクスダッシュボード。
 locale: "ja"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "3f8c1241edcb73ae"
+canonicalSha256: "c8aaab00aa748064"
 slug: "/ja/docs/stdlib/term/examples/dashboard"
-status: unverified
-status_detail: "core.term のレイアウト、ウィジェット、サブスクリプションを使用したウォークスルー例です。INVENTORY.md では core-tests/term/app/command は stable である一方、Layer 5 ウィジェットおよび Layer 6 サブスクリプション／イベントループスイートは未検証のままとなっています。"
+status: partial
+status_detail: "core.term のレイアウト、ウィジェット、サブスクリプションを使用したウォークスルー例です。core-tests/term/app/command は stable であり、layout/{constraint, rect} および 19 個中 18 個のウィジェットスイートがインタプリタ下で通過していますが、ライブサブスクリプションおよび TTY イベントループの実行には個別の検証が必要です。"
 ---
 
 # ダッシュボード {#dashboard}

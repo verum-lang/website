@@ -4,10 +4,10 @@ title: "API 參考 — 元件"
 description: "core.term.widget 中每個元件的完整簽章參考。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "852dd69adc3bba46"
+canonicalSha256: "8cef2bd2f2e751ec"
 slug: "/zh-tw/docs/stdlib/term/reference/api-widgets"
-status: unverified
-status_detail: "所有 19 個內建元件均已於 core.term.widget 實作；core-tests/term/widget/ 下的元件測試套件目前於 INVENTORY.md 中尚未驗證。"
+status: partial
+status_detail: "19 個內建元件中有 18 個已於直譯器下通過 core-tests/term/widget/{barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree}；widget/canvas 仍為 unverified，原生 AOT 一致性另行追蹤。"
 ---
 
 # API 參考 — 元件 {#api-reference-widgets}

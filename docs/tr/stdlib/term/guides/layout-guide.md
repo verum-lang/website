@@ -4,10 +4,10 @@ title: Yerleşim tarifleri
 description: "TermLayout, FlexLayout ve GridLayout ile çözülen yaygın yerleşim kalıpları."
 locale: "tr"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "299f5ff5344118b7"
+canonicalSha256: "985e477725afec53"
 slug: "/tr/docs/stdlib/term/guides/layout-guide"
-status: unverified
-status_detail: "core.term.layout reçeteleri kılavuzu; core-tests/term/layout/constraint kısmi kapsama sahipken rect, flex ve grid paketleri doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.term.layout reçeteleri kılavuzu; core-tests/term/layout/{constraint, rect} yorumlayıcı altında geçer (partial), özel flex ve grid paketleri ile yerel AOT denkliği ise ayrı tutulmaktadır."
 ---
 
 # Yerleşim tarifleri {#layout-recipes}

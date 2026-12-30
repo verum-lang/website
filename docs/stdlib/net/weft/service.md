@@ -2,8 +2,8 @@
 sidebar_position: 2
 title: Service / Layer / ServiceBuilder
 description: Poll a Weft service for readiness, dispatch requests with an affine Permit, compose borrowing middleware layers, and apply per-request timeouts.
-status: unverified
-status_detail: "Service, Permit, Layer, ServiceBuilder, Identity, and TimeoutLayer are implemented in core.net.weft.{service, timeout}; no dedicated per-submodule conformance row exists in INVENTORY.md."
+status: partial
+status_detail: "core-tests/net/weft/service passes under the interpreter covering ServiceBuilder, Identity, Layer.wrap, and TimeoutLayer construction; generic ServiceBuilder.layer associated-type dispatch and native AOT parity require separate validation."
 ---
 
 # `core.net.weft.service` & `core.net.weft.timeout`
