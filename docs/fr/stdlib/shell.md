@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — scripts shell typés"
 description: "Framework de scripts shell typés de Verum — littéraux ShellCommand sh#\"...\", Executor avec tentatives/délai/annulation, composition Pipeline et Transducer, DSL GitCmd/DockerCmd/KubectlCmd, descripteurs de fichiers et verrous gérés par CBGR, utilitaires intégrés purs, outils textuels, invites, progression, signaux et utilitaires de script."
 status: partial
-status_detail: "Les tests de conformité de l'interpréteur réussissent pour core.shell.escape (complete) et 16 suites partielles dans core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker et dsl.kubectl). Executor, jobs, stream et les autres sous-modules d'exécution et d'interaction restent non vérifiés ; la répartition par injection de dépendances de portée de ShellContext est câblée dans core.shell.exec, ShellCommand et Executor."
+status_detail: "Les tests de conformité de l'interpréteur réussissent pour core.shell.escape (complete) et des suites partielles dans core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker et dsl.kubectl). Executor, jobs, stream et les autres sous-modules d'exécution et d'interaction restent non vérifiés ; la répartition par injection de dépendances de portée de ShellContext est câblée dans core.shell.exec, ShellCommand et Executor."
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}

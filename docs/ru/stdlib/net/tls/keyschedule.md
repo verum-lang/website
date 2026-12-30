@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "Расписание ключей TLS 1.3 (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret и типизированная цепочка EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret."
 status: partial
-status_detail: "Набор core-tests/net/tls13/keyschedule проходит в интерпретаторе, охватывая кодирование HKDF-Expand-Label, Derive-Secret, вывод цепочки EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key и ротацию KeyUpdate для SHA-256 и SHA-384; паритет нативного AOT отслеживается отдельно."
+status_detail: "Набор core-tests/net/tls13/keyschedule и выделенные наборы подмодулей keyschedule/{hkdf_label, derive_secret, schedule} проходят в интерпретаторе, охватывая кодирование HKDF-Expand-Label, Derive-Secret, вывод цепочки EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key и ротацию KeyUpdate для SHA-256 и SHA-384; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0174547dba58af43"
+canonicalSha256: "4175920701b5a0a0"
 slug: "/ru/docs/stdlib/net/tls/keyschedule"
 ---
 

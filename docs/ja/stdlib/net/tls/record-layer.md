@@ -3,10 +3,10 @@ sidebar_position: 5
 title: "TLS 1.3 レコード層 (RFC 8446 §5)"
 description: "外側平文フレーミング、内側平文パディング、AEAD のシール／オープン、シーケンスカウンタの単調性、およびハンドシェイクフラグメント再構築。"
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type およびアンブレラの core-tests/net/tls13 スイートはインタープリタ環境で合格しています。AeadState および完全なレコード層フレーミングのネイティブ AOT パリティは個別に追跡されています。"
+status_detail: "すべての core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} スイートおよびアンブレラの core-tests/net/tls13 スイートはインタープリタ環境で合格しており、TlsPlaintext/TLSInnerPlaintext フレーミング、AES-128-GCM および ChaCha20-Poly1305 における AeadState のシール／オープンと改ざん拒否、seal_all、ならびに HandshakeReassembler を網羅しています。ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/ja/docs/stdlib/net/tls/record-layer"
 ---
 

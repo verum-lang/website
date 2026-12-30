@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC tarafı Diakrisis icraları"
 description: "AC/OC ikiliğinin Bağımlılık-Merkezli (DC) yarısı: ε-ilkelleri, eklemlemeler, icralar, ayar kanonikleştirmesi, Kleisli monadları, sınırlı ludics ve tutarlılık izleme."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core.action modülünün 9 alt modülünün tamamında (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy ve yedi monad paketi: candidates, exception, nondeterm, probability, pure, quantum, writer) geçer; gauge ve verify ayrıca yerel LLVM kanıtına sahiptir. monads/io ve monads/reader_state işlev işaretçisi etki sınırları nedeniyle engellenmiş durumdadır."
+status_detail: "Yorumlayıcı uyumluluk testleri core.action modülünün tüm alt modüllerinde (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy ve monad paketleri: candidates, exception, nondeterm, probability, pure, quantum, reader, state, writer) geçer; gauge ve verify ayrıca yerel LLVM kanıtına sahiptir. İşlev işaretçileri üzerindeki bind birleştiricileri etki sınırı kısıtlamalarına tabi olmayı sürdürmektedir."
 slug: "/tr/docs/stdlib/action"
 locale: "tr"
 canonicalId: "stdlib/action"
-canonicalSha256: "bd9f2b03483f3c60"
+canonicalSha256: "0ebb53968438168a"
 ---
 
 # `core.action` — DC tarafı Diakrisis icraları {#core-action-the-dc-side-diakrisis-enactments}

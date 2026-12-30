@@ -3,10 +3,10 @@ sidebar_position: 15
 title: Primitive di autenticazione
 description: JWT, COSE, TOTP/HOTP, hashing delle password (Argon2id e PBKDF2), generazione di token, HPKE e alberi di Merkle
 status: partial
-status_detail: "Anello 5 (domain). Le suite di conformità nell'interprete passano per core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; la parità AOT nativa è tracciata separatamente."
+status_detail: "Anello 5 (domain) e Anello 5.5 (verificatori della supply chain). Le suite di conformità nell'interprete passano per core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify} e i sottomoduli x509; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/it/docs/stdlib/security/auth-primitives"
 ---
 

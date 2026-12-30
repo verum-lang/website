@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
-status_detail: "Ring 5 (domain)。通用的 error、types、migrations、arena、capability、check_codegen、copy_metrics、pool_impl、pool_supervisor、query、retry、schema 与 schema_diff 套件以及部分 MySQL/PostgreSQL 线协议与认证模块在 core-tests/database 中具备解释器测试覆盖；原生 SQLite 引擎及实时多后端路径仍处于部分覆盖或未验证状态。"
+status_detail: "Ring 5 (domain)。通用的 error、types、migrations、arena、capability、check_codegen、copy_metrics、db_handle、pool、pool_impl、pool_supervisor、query、retry、retry_run、schema 与 schema_diff 套件以及部分 MySQL/PostgreSQL 线协议与认证模块在 core-tests/database 中具备解释器测试覆盖；原生 SQLite 引擎及实时多后端路径仍处于部分覆盖或未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "f5645dc0f90a02e1"
+canonicalSha256: "db641f356cefb20b"
 slug: "/zh/docs/stdlib/database"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 15
 title: "Kimlik doğrulama temelleri"
 description: "JWT, COSE, TOTP/HOTP, parola özetleme (Argon2id ve PBKDF2), belirteç üretimi, HPKE ve Merkle ağaçları"
 status: partial
-status_detail: "Halka 5 (domain). Yorumlayıcı uyumluluk paketleri core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle} genelinde geçer; yerel AOT eşliği ayrı olarak takip edilir."
+status_detail: "Halka 5 (domain) ve Halka 5.5 (tedarik zinciri doğrulayıcıları). Yorumlayıcı uyumluluk paketleri core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify} ve x509 alt modülleri genelinde geçer; yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/tr/docs/stdlib/security/auth-primitives"
 ---
 

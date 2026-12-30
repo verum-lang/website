@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Bắt tay TLS 1.3 (RFC 8446 §4)"
 description: "Máy trạng thái bắt tay phía máy khách và máy chủ định kiểu trạng thái, bố cục thông điệp, gộp băm bản ghi tiến trình và xác minh vé phiên."
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption} và bộ kiểm thử tổng thể tls13 đạt dưới trình thông dịch; core-tests/net/tls13/handshake/client_sm vẫn chưa được xác minh và mức tương đương AOT gốc được theo dõi riêng."
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay} và bộ kiểm thử tổng thể tls13 đạt dưới trình thông dịch; core-tests/net/tls13/handshake/client_sm vẫn chưa được xác minh và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6fcf8b7f502b512d"
+canonicalSha256: "9c8ec1e71a6205c5"
 slug: "/vi/docs/stdlib/net/tls/handshake"
 ---
 

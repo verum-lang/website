@@ -3,10 +3,10 @@ sidebar_position: 5
 title: "Warstwa rekordów TLS 1.3 (RFC 8446 §5)"
 description: "Zewnętrzne ramkowanie tekstu jawnego, dopełnianie wewnętrznego tekstu jawnego, pieczętowanie/otwieranie AEAD, monotoniczność licznika sekwencji oraz ponowne składanie fragmentów uzgadniania."
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type oraz zbiorczy zestaw core-tests/net/tls13 przechodzą w interpreterze; parytet natywnego AOT dla AeadState i pełnego ramkowania warstwy rekordów jest śledzony osobno."
+status_detail: "Wszystkie zestawy core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} oraz zbiorczy zestaw core-tests/net/tls13 przechodzą w interpreterze, obejmując ramkowanie TlsPlaintext/TLSInnerPlaintext, pieczętowanie/otwieranie oraz odrzucanie manipulacji w AeadState dla AES-128-GCM i ChaCha20-Poly1305, seal_all oraz HandshakeReassembler; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/pl/docs/stdlib/net/tls/record-layer"
 ---
 

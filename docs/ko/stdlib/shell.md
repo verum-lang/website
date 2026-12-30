@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 타입 안전 셸 스크립팅"
 description: "Verum의 타입 안전 셸 스크립팅 프레임워크 — sh#\"...\" ShellCommand 리터럴, 재시도/타임아웃/취소를 지원하는 Executor, Pipeline 및 Transducer 합성, GitCmd/DockerCmd/KubectlCmd DSL, CBGR 관리 FD 및 잠금, 순수 내장 유틸리티, 텍스트 유틸리티, 프롬프트, 진행률, 시그널 및 스크립트 도우미."
 status: partial
-status_detail: "core.shell.escape(complete) 및 core-tests/shell의 16개 부분(partial) 스위트(command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker 및 dsl.kubectl)에서 인터프리터 적합성 테스트가 통과합니다. executor, jobs, stream 및 나머지 런타임/대화형 하위 모듈은 미검증 상태로 유지되며, 스코프 지정된 ShellContext DI 디스패치가 core.shell.exec, ShellCommand 및 Executor에 연결되어 있습니다."
+status_detail: "core.shell.escape(complete) 및 core-tests/shell의 부분(partial) 스위트(command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker 및 dsl.kubectl)에서 인터프리터 적합성 테스트가 통과합니다. executor, jobs, stream 및 나머지 런타임/대화형 하위 모듈은 미검증 상태로 유지되며, 스코프 지정된 ShellContext DI 디스패치가 core.shell.exec, ShellCommand 및 Executor에 연결되어 있습니다."
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}

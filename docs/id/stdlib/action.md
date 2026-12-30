@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — enaktmen Diakrisis sisi-DC"
 description: "Paruh Berpusat-Dependensi (DC) dari dualitas AC/OC: primitif-ε, artikulasi, enaktmen, kanonikalisasi gauge, monad Kleisli, ludik terbatas, dan pemantauan koherensi."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 9 submodul core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy, dan tujuh rangkaian monad: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge dan verify juga membawa bukti LLVM natif. monads/io dan monads/reader_state masih terblokir pada batasan efek penunjuk fungsi."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh submodul core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy, dan rangkaian monad: candidates, exception, nondeterm, probability, pure, quantum, reader, state, writer); gauge dan verify juga membawa bukti LLVM natif. Kombinator bind atas penunjuk fungsi tetap tunduk pada pembatasan batas efek."
 slug: "/id/docs/stdlib/action"
 locale: "id"
 canonicalId: "stdlib/action"
-canonicalSha256: "bd9f2b03483f3c60"
+canonicalSha256: "0ebb53968438168a"
 ---
 
 # `core.action` — enaktmen Diakrisis sisi-DC {#core-action-the-dc-side-diakrisis-enactments}

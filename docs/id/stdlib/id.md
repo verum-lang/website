@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — pengidentifikasi unik"
 description: "Generator, pengurai, dan panduan pemilihan pengidentifikasi UUID (v4 dan v7), ULID, NanoID, dan Snowflake 64-bit."
 status: partial
-status_detail: "Rangkaian penguraian, tata letak, implementasi protokol (Eq/Ord/Clone/Display/Debug), dan generator UUID, ULID, NanoID, dan Snowflake memiliki cakupan interpreter parsial di seluruh core-tests/base/{uuid,ulid,nanoid,snowflake} dan core-tests/id/{protocols,nanoid,snowflake}; paritas AOT native masih dalam pelacakan."
+status_detail: "Rangkaian penguraian, tata letak, implementasi protokol (Eq/Ord/Clone/Display/Debug), dan generator UUID, ULID, NanoID, dan Snowflake memiliki cakupan interpreter parsial di seluruh core-tests/base/{uuid,ulid,nanoid,snowflake} dan seluruh rangkaian core-tests/id/{protocols,nanoid,snowflake,ulid,uuid}; paritas AOT native masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/id"
-canonicalSha256: "5eae748cbe3a5507"
+canonicalSha256: "ba7306cc70b04193"
 slug: "/id/docs/stdlib/id"
 ---
 

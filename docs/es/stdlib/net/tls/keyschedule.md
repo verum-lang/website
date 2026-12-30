@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "Esquema de claves de TLS 1.3 (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret y la cadena tipada EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret."
 status: partial
-status_detail: "core-tests/net/tls13/keyschedule pasa bajo el intérprete cubriendo la codificación HKDF-Expand-Label, Derive-Secret, la derivación EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key y la rotación KeyUpdate en SHA-256 y SHA-384; la paridad con AOT nativo se sigue por separado."
+status_detail: "core-tests/net/tls13/keyschedule y las suites dedicadas de submódulos keyschedule/{hkdf_label, derive_secret, schedule} pasan bajo el intérprete cubriendo la codificación HKDF-Expand-Label, Derive-Secret, la derivación EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key y la rotación KeyUpdate en SHA-256 y SHA-384; la paridad con AOT nativo se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0174547dba58af43"
+canonicalSha256: "4175920701b5a0a0"
 slug: "/es/docs/stdlib/net/tls/keyschedule"
 ---
 

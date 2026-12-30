@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — realizacje Diakrisis po stronie DC"
 description: "Połowa zorientowana na zależności (DC) w dualności AC/OC: prymitywy ε, artykulacje, realizacje, kanonizacja cechowania, monady Kleisliego, ograniczona ludyka oraz monitorowanie spójności."
 status: partial
-status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 9 podmodułach core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy oraz siedem zestawów monad: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge i verify mają również natywne potwierdzenie LLVM. monads/io i monads/reader_state pozostają zablokowane na ograniczeniach efektów wskaźników funkcji."
+status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich podmodułach core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy oraz zestawach monad: candidates, exception, nondeterm, probability, pure, quantum, reader, state, writer); gauge i verify mają również natywne potwierdzenie LLVM. Kombinatory bind na wskaźnikach funkcji pozostają objęte ograniczeniami efektów."
 slug: "/pl/docs/stdlib/action"
 locale: "pl"
 canonicalId: "stdlib/action"
-canonicalSha256: "bd9f2b03483f3c60"
+canonicalSha256: "0ebb53968438168a"
 ---
 
 # `core.action` — realizacje Diakrisis po stronie DC {#core-action-the-dc-side-diakrisis-enactments}

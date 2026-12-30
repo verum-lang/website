@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — visão geral"
 description: "Primitivas de segurança de Verum — criptografia, PKI, verificação da cadeia de suprimentos, tags de classificação em tempo de execução, regiões, controle de permissões, identidade de carga de trabalho e segredos."
 status: partial
-status_detail: "Abrange o Anel 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), o Anel 5 (segurança de domínio) e o Anel 5.5 (clientes de integração). As suítes de conformidade no interpretador passam em aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, primitivas de autenticação (jwt, cose, otp, password_hash, token, hpke, merkle), submódulos x509, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa e encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test e zk.stark.verifier permanecem não verificados, e a paridade com AOT nativo é acompanhada separadamente."
+status_detail: "Abrange o Anel 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), o Anel 5 (segurança de domínio) e o Anel 5.5 (clientes de integração). As suítes de conformidade no interpretador passam em aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, primitivas de autenticação (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, submódulos x509 (incluindo ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa e encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test e zk.stark.verifier permanecem não verificados, e a paridade com AOT nativo é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/pt-br/docs/stdlib/security/overview"
 ---
 
@@ -250,7 +250,7 @@ de primitivas do Anel 1.5:
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Parcial | A verificação (`core/security/sig/rsa.vr`) possui cobertura parcial em dois níveis; a cifragem OAEP reside em `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Verum puro | Implementações FIPS 203, FIPS 204 e FIPS 205 em Verum puro sob `core/security/pq/`. |
 | Halo2 + KZG10 e STARK + FRI | Verum puro | Motores em Verum puro sob `core/security/zk/halo2/` e `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Parcial | Módulos em Verum puro sob `core/security/`; as suítes de conformidade no interpretador passam para submódulos `x509`, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` e `provenance`, enquanto `sigstore/rekor`, `webauthn/types` e `x509/validity_test` permanecem não verificados. |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Parcial | Módulos em Verum puro sob `core/security/`; as suítes de conformidade no interpretador passam para submódulos `x509` (incluindo `ext/key_usage`, `name`, `ocsp`, `path_building`, `path_validation`, `sct`, `server_identity`, `spki`, `time`, `trust_store`), `tuf.{canonical, repository, role_verify}`, `sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`, `transparency_log`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` e `provenance`, enquanto `sigstore/rekor`, `webauthn/types` e `x509/validity_test` permanecem não verificados. |
 | Labels / JWT / Primitivas de autenticação | Parcial | As suítes de conformidade no interpretador passam para `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` e `regions`; a paridade com AOT nativo requer validação separada. |
 
 ## Veja também {#see-also}

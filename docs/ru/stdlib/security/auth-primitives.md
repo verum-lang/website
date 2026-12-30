@@ -3,10 +3,10 @@ sidebar_position: 15
 title: Примитивы аутентификации
 description: JWT, COSE, TOTP/HOTP, хеширование паролей (Argon2id и PBKDF2), генерация токенов, HPKE и деревья Меркла
 status: partial
-status_detail: "Кольцо 5 (domain). Наборы тестов соответствия в интерпретаторе проходят для core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; паритет нативного AOT отслеживается отдельно."
+status_detail: "Кольцо 5 (domain) и Кольцо 5.5 (верификаторы цепочки поставок). Наборы тестов соответствия в интерпретаторе проходят для core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify} и подмодулей x509; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/ru/docs/stdlib/security/auth-primitives"
 ---
 

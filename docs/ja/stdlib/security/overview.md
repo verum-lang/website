@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — 概要"
 description: "Verum のセキュリティプリミティブ — 暗号技術、PKI、サプライチェーン検証、実行時分類タグ、リージョン、権限ゲーティング、ワークロードアイデンティティ、およびシークレット。"
 status: partial
-status_detail: "Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（ドメインセキュリティ）、および Ring 5.5（統合クライアント）にまたがります。インタプリタ適合性スイートは aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、認証プリミティブ（jwt、cose、otp、password_hash、token、hpke、merkle）、x509 サブモジュール、tuf、sigstore.{fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.core_protocol、aws_credentials、permission、labels、regions、sig.rsa、および encrypt.rsa_oaep で合格しています。kdf.argon2、sigstore.rekor、util.zeroize、webauthn.types、x509 validity_test、および zk.stark.verifier は未検証のままであり、ネイティブ AOT パリティは個別に追跡されています。"
+status_detail: "Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（ドメインセキュリティ）、および Ring 5.5（統合クライアント）にまたがります。インタプリタ適合性スイートは aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、認証プリミティブ（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 サブモジュール（ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store を含む）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa、および encrypt.rsa_oaep で合格しています。kdf.argon2、sigstore.rekor、util.zeroize、webauthn.types、x509 validity_test、および zk.stark.verifier は未検証のままであり、ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/ja/docs/stdlib/security/overview"
 ---
 
@@ -211,7 +211,7 @@ QUIC によってネゴシエートされるすべての TLS 1.3 暗号スイー
 | RSA（PKCS#1 v1.5 / PSS / OAEP） | Partial | 検証（`core/security/sig/rsa.vr`）は部分的な両 Tier カバレッジを持ち、OAEP 暗号化は `core/security/encrypt/rsa_oaep.vr` に配置。 |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | `core/security/pq/` 配下の FIPS 203、FIPS 204、および FIPS 205 純粋 Verum 実装。 |
 | Halo2 + KZG10 & STARK + FRI | Pure Verum | `core/security/zk/halo2/` および `core/security/zk/stark/` 配下の純粋 Verum エンジン。 |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Partial | `core/security/` 配下の純粋 Verum モジュール；インタプリタ適合性スイートは `x509` サブモジュール、`tuf`、`sigstore.{fulcio, types, verify}`、`webauthn.{attestation, authenticator_data, cose_key}`、`oidc`、および `provenance` で合格していますが、`sigstore/rekor`、`webauthn/types`、および `x509/validity_test` は未検証のままです。 |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Partial | `core/security/` 配下の純粋 Verum モジュール；インタプリタ適合性スイートは `x509` サブモジュール（`ext/key_usage`、`name`、`ocsp`、`path_building`、`path_validation`、`sct`、`server_identity`、`spki`、`time`、`trust_store` を含む）、`tuf.{canonical, repository, role_verify}`、`sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`、`transparency_log`、`webauthn.{attestation, authenticator_data, cose_key}`、`oidc`、および `provenance` で合格していますが、`sigstore/rekor`、`webauthn/types`、および `x509/validity_test` は未検証のままです。 |
 | Labels / JWT / 認証プリミティブ | Partial | インタプリタ適合性スイートは `labels`、`jwt`、`cose`、`otp`、`password_hash`、`token`、`hpke`、`merkle`、`permission`、および `regions` で合格しています；ネイティブ AOT パリティには個別の検証が必要です。 |
 
 ## 関連項目 {#see-also}

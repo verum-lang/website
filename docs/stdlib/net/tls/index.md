@@ -3,7 +3,7 @@ sidebar_position: 1
 title: core.net.tls13 — TLS 1.3
 description: Pure-Verum implementation of RFC 8446, RFC 8449, and RFC 8879 with typed handshake phases, linear HKDF key schedule, and pure-Verum X25519/Ed25519 primitives.
 status: partial
-status_detail: "Codepoint submodules (alert, cipher_suite, named_group, sig_scheme, version) are stable under the interpreter; umbrella tls13, cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption}, keyschedule, and record.content_type suites pass under the interpreter (partial), while handshake.client_sm remains unverified."
+status_detail: "Codepoint submodules (alert, cipher_suite, named_group, sig_scheme, version) are stable under the interpreter; umbrella tls13, cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext}, and session.state suites pass under the interpreter (partial), while handshake.client_sm remains unverified."
 ---
 
 # `core.net.tls13` — TLS 1.3
@@ -195,10 +195,11 @@ After receiving the client's `Finished`, a server may issue one or more `NewSess
 | `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
 | `core.net.tls13.cert_compress` | **partial** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
 | `core.net.tls13.error` | **partial** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
-| `core.net.tls13.handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
 | `core.net.tls13.handshake.client_sm` | **unverified** | [core-tests/net/tls13/handshake/client_sm](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake/client_sm) |
-| `core.net.tls13.keyschedule` | **partial** | [core-tests/net/tls13/keyschedule](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/keyschedule) |
-| `core.net.tls13.record.content_type` | **partial** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
+| `core.net.tls13.keyschedule` & `keyschedule.{derive_secret, hkdf_label, schedule}` | **partial** | [core-tests/net/tls13/keyschedule](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/keyschedule) |
+| `core.net.tls13.record.{aead, content_type, fragment, plaintext}` | **partial** | [core-tests/net/tls13/record](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record) |
+| `core.net.tls13.session.state` | **partial** | [core-tests/net/tls13/session/state](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/session/state) |
 
 ## See also
 

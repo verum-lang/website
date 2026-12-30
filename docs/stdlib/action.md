@@ -3,7 +3,7 @@ sidebar_position: 25
 title: "core.action — DC-side Diakrisis enactments"
 description: "The Dependency-Centric half of the AC/OC duality: ε-primitives, articulations, enactments, gauge canonicalisation, Kleisli monads, bounded ludics, and coherence monitoring."
 status: partial
-status_detail: "Interpreter conformance tests pass across all 9 submodules of core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy, and seven monad suites: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge and verify also carry native LLVM evidence. monads/io and monads/reader_state remain blocked on function-pointer effect bounds."
+status_detail: "Interpreter conformance tests pass across all submodules of core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy, and monad suites: candidates, exception, nondeterm, probability, pure, quantum, reader, state, writer); gauge and verify also carry native LLVM evidence. Bind combinators over function pointers remain subject to effect-bound restrictions."
 slug: /docs/stdlib/action
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — Übersicht"
 description: "Sicherheitsprimitive von Verum — Kryptografie, PKI, Lieferkettenverifikation, Laufzeit-Klassifikations-Tags, Regionen, Berechtigungsprüfung, Workload-Identität und Secrets."
 status: partial
-status_detail: "Umspannt Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (Domänensicherheit) und Ring 5.5 (Integrations-Clients). Interpreter-Konformitätssuiten bestehen für aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, Auth-Primitive (jwt, cose, otp, password_hash, token, hpke, merkle), x509-Submodule, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa und encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test und zk.stark.verifier bleiben unverifiziert, und die native AOT-Parität wird separat nachverfolgt."
+status_detail: "Umspannt Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (Domänensicherheit) und Ring 5.5 (Integrations-Clients). Interpreter-Konformitätssuiten bestehen für aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, Auth-Primitive (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509-Submodule (einschließlich ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa und encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test und zk.stark.verifier bleiben unverifiziert, und die native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/de/docs/stdlib/security/overview"
 ---
 
@@ -251,7 +251,7 @@ Ring-1.5-Primitiven zusammen:
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Teilweise | Die Verifikation (`core/security/sig/rsa.vr`) verfügt über teilweise Dual-Tier-Abdeckung; OAEP-Verschlüsselung liegt in `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Reines Verum | Implementierungen in reinem Verum gemäß FIPS 203, FIPS 204 und FIPS 205 unter `core/security/pq/`. |
 | Halo2 + KZG10 & STARK + FRI | Reines Verum | Engines in reinem Verum unter `core/security/zk/halo2/` und `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Teilweise | Module in reinem Verum unter `core/security/`; Interpreter-Konformitätssuiten bestehen für `x509`-Submodule, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` und `provenance`, während `sigstore/rekor`, `webauthn/types` und `x509/validity_test` unverifiziert bleiben. |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Teilweise | Module in reinem Verum unter `core/security/`; Interpreter-Konformitätssuiten bestehen für `x509`-Submodule (einschließlich `ext/key_usage`, `name`, `ocsp`, `path_building`, `path_validation`, `sct`, `server_identity`, `spki`, `time`, `trust_store`), `tuf.{canonical, repository, role_verify}`, `sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`, `transparency_log`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` und `provenance`, während `sigstore/rekor`, `webauthn/types` und `x509/validity_test` unverifiziert bleiben. |
 | Labels / JWT / Auth-Primitive | Teilweise | Interpreter-Konformitätssuiten bestehen für `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` und `regions`; native AOT-Parität erfordert eine separate Validierung. |
 
 ## Siehe auch {#see-also}

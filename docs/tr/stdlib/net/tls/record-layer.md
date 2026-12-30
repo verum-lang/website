@@ -3,10 +3,10 @@ sidebar_position: 5
 title: "TLS 1.3 kayıt katmanı (RFC 8446 §5)"
 description: "Dış düz metin çerçeveleme, iç düz metin dolgusu, AEAD mühürleme/açma, sıra sayacı monotonluğu ve el sıkışma parçası yeniden birleştirme."
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type ve şemsiye core-tests/net/tls13 paketi yorumlayıcı altında geçer; AeadState ve tam kayıt katmanı çerçevelemesi için yerel AOT eşliği ayrı olarak takip edilir."
+status_detail: "Tüm core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} paketleri ve şemsiye core-tests/net/tls13 paketi; TlsPlaintext/TLSInnerPlaintext çerçevelemesi, AES-128-GCM ve ChaCha20-Poly1305 AeadState mühürleme/açma ve tahrifat reddi, seal_all ile HandshakeReassembler kapsamıyla yorumlayıcı altında geçer; yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/tr/docs/stdlib/net/tls/record-layer"
 ---
 

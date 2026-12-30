@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "TLS 1.3 キースケジュール（RFC 8446 §7）"
 description: "HKDF-Expand-Label、Derive-Secret、および型付き EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret チェーン。"
 status: partial
-status_detail: "core-tests/net/tls13/keyschedule はインタープリタ環境で合格しており、HKDF-Expand-Label エンコーディング、Derive-Secret、EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret の導出、derive_keys、finished_key、および SHA-256 と SHA-384 にわたる KeyUpdate ローテーションを網羅しています。ネイティブ AOT パリティは個別に追跡されています。"
+status_detail: "core-tests/net/tls13/keyschedule および専用のサブモジュールスイート keyschedule/{hkdf_label, derive_secret, schedule} はインタープリタ環境で合格しており、HKDF-Expand-Label エンコーディング、Derive-Secret、EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret の導出、derive_keys、finished_key、および SHA-256 と SHA-384 にわたる KeyUpdate ローテーションを網羅しています。ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0174547dba58af43"
+canonicalSha256: "4175920701b5a0a0"
 slug: "/ja/docs/stdlib/net/tls/keyschedule"
 ---
 

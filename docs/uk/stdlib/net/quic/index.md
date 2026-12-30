@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.quic — транспорт QUIC v1"
 description: "Реалізація RFC 9000, RFC 9001 та RFC 9002 чистою мовою Verum із типізованими фазами з’єднання, UDP-помпами з підтримкою скасування та змінним керуванням перевантаженням."
 status: partial
-status_detail: "Модулі версіонування, ідентифікаторів з’єднання та помилок стабільні під інтерпретатором; парасольковий набір QUIC разом із ack_ranges, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.abstraction, api.{client, stream} і connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} мають часткове покриття, тоді як connection_sm.aead залишається неперевіреним."
+status_detail: "Модулі версіонування, ідентифікаторів з’єднання та помилок стабільні під інтерпретатором; парасольковий набір QUIC разом із ack_ranges, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io}, api.{client, server, stream} і connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} мають часткове покриття, тоді як connection_sm.aead залишається неперевіреним."
 locale: "uk"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "300fc2b24e7fae1e"
+canonicalSha256: "b0735fd51acb9d24"
 slug: "/uk/docs/stdlib/net/quic"
 ---
 
@@ -236,7 +236,7 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{ack_ranges, packet, stream, transport_params, recovery, recovery.rtt, recovery.cc.new_reno, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.abstraction, api.{client, stream}}` і `connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{ack_ranges, packet, stream, transport_params, recovery, recovery.rtt, recovery.cc.new_reno, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io}, api.{client, server, stream}}` і `connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.quic.connection_sm.aead` | **unverified** | [core-tests/net/quic/connection_sm/aead](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_sm/aead) |
 
 ## Див. також {#see-also}

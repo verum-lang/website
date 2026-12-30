@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — tổng quan"
 description: "Các nguyên thủy bảo mật của Verum — mật mã học, PKI, xác minh chuỗi cung ứng, thẻ phân loại thời gian chạy, vùng nhớ, cổng kiểm soát quyền, danh tính khối lượng công việc và bí mật."
 status: partial
-status_detail: "Trải dài từ Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bảo mật miền), đến Ring 5.5 (máy khách tích hợp). Các bộ kiểm thử tuân thủ trên trình thông dịch đạt cho aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, các nguyên thủy xác thực (jwt, cose, otp, password_hash, token, hpke, merkle), các mô-đun con x509, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa và encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test và zk.stark.verifier vẫn chưa được xác minh, và mức tương đương AOT gốc được theo dõi riêng."
+status_detail: "Trải dài từ Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bảo mật miền), đến Ring 5.5 (máy khách tích hợp). Các bộ kiểm thử tuân thủ trên trình thông dịch đạt cho aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, các nguyên thủy xác thực (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, các mô-đun con x509 (bao gồm ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa và encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test và zk.stark.verifier vẫn chưa được xác minh, và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/vi/docs/stdlib/security/overview"
 ---
 
@@ -247,7 +247,7 @@ thủy ở Ring 1.5:
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Một phần | Phần xác minh (`core/security/sig/rsa.vr`) có mức bao phủ hai tầng một phần; mã hóa OAEP nằm trong `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Thuần Verum | Các cài đặt thuần Verum theo FIPS 203, FIPS 204 và FIPS 205 dưới `core/security/pq/`. |
 | Halo2 + KZG10 & STARK + FRI | Thuần Verum | Các bộ máy thuần Verum dưới `core/security/zk/halo2/` và `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Một phần | Các mô-đun thuần Verum dưới `core/security/`; các bộ kiểm thử tuân thủ trên trình thông dịch đạt cho các mô-đun con `x509`, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` và `provenance`, trong khi `sigstore/rekor`, `webauthn/types` và `x509/validity_test` vẫn chưa được xác minh. |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Một phần | Các mô-đun thuần Verum dưới `core/security/`; các bộ kiểm thử tuân thủ trên trình thông dịch đạt cho các mô-đun con `x509` (bao gồm `ext/key_usage`, `name`, `ocsp`, `path_building`, `path_validation`, `sct`, `server_identity`, `spki`, `time`, `trust_store`), `tuf.{canonical, repository, role_verify}`, `sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`, `transparency_log`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` và `provenance`, trong khi `sigstore/rekor`, `webauthn/types` và `x509/validity_test` vẫn chưa được xác minh. |
 | Labels / JWT / Nguyên thủy xác thực | Một phần | Các bộ kiểm thử tuân thủ trên trình thông dịch đạt cho `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` và `regions`; mức tương đương AOT gốc cần được xác thực riêng. |
 
 ## Xem thêm {#see-also}

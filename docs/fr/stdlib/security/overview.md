@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — vue d'ensemble"
 description: "Primitives de sécurité de Verum — cryptographie, PKI, vérification de la chaîne logistique, étiquettes de classification à l'exécution, régions, contrôle de permissions, identité de charge de travail et secrets."
 status: partial
-status_detail: "Couvre l'Anneau 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), l'Anneau 5 (sécurité de domaine) et l'Anneau 5.5 (clients d'intégration). Les suites de conformité de l'interpréteur réussissent pour aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, les primitives d'authentification (jwt, cose, otp, password_hash, token, hpke, merkle), les sous-modules x509, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa et encrypt.rsa_oaep ; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test et zk.stark.verifier restent non vérifiés, et la parité AOT native est suivie séparément."
+status_detail: "Couvre l'Anneau 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), l'Anneau 5 (sécurité de domaine) et l'Anneau 5.5 (clients d'intégration). Les suites de conformité de l'interpréteur réussissent pour aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, les primitives d'authentification (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, les sous-modules x509 (dont ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa et encrypt.rsa_oaep ; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test et zk.stark.verifier restent non vérifiés, et la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/fr/docs/stdlib/security/overview"
 ---
 
@@ -253,7 +253,7 @@ Chaque suite cryptographique TLS 1.3 négociée par QUIC se compose directement
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Partiel | La vérification (`core/security/sig/rsa.vr`) dispose d'une couverture partielle sur les deux niveaux ; le chiffrement OAEP réside dans `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Verum pur | Implémentations FIPS 203, FIPS 204 et FIPS 205 en Verum pur sous `core/security/pq/`. |
 | Halo2 + KZG10 et STARK + FRI | Verum pur | Moteurs en Verum pur sous `core/security/zk/halo2/` et `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Partiel | Modules en Verum pur sous `core/security/` ; les suites de conformité de l'interpréteur réussissent pour les sous-modules `x509`, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` et `provenance`, tandis que `sigstore/rekor`, `webauthn/types` et `x509/validity_test` restent non vérifiés. |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Partiel | Modules en Verum pur sous `core/security/` ; les suites de conformité de l'interpréteur réussissent pour les sous-modules `x509` (dont `ext/key_usage`, `name`, `ocsp`, `path_building`, `path_validation`, `sct`, `server_identity`, `spki`, `time`, `trust_store`), `tuf.{canonical, repository, role_verify}`, `sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`, `transparency_log`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` et `provenance`, tandis que `sigstore/rekor`, `webauthn/types` et `x509/validity_test` restent non vérifiés. |
 | Labels / JWT / Primitives d'authentification | Partiel | Les suites de conformité de l'interpréteur réussissent pour `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` et `regions` ; la parité AOT native nécessite une validation séparée. |
 
 ## Voir aussi {#see-also}

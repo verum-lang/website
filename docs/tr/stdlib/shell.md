@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — tür güvenli kabuk betikleme"
 description: "Verum'un tür güvenli kabuk betikleme çerçevesi — sh#\"...\" ShellCommand sabitleri, yeniden deneme/zaman aşımı/iptal destekli Executor, Pipeline ve Transducer bileşimi, GitCmd/DockerCmd/KubectlCmd DSL'leri, CBGR yönetimli dosya tanımlayıcıları ve kilitler, saf yerleşikler, metin araçları, istemler, ilerleme, sinyaller ve betik yardımcıları."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve core-tests/shell içindeki 16 kısmi paket (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker ve dsl.kubectl) için geçer. Executor, jobs, stream ve kalan çalışma zamanı/etkileşimli alt modüller doğrulanmamış durumdadır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
+status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve core-tests/shell içindeki kısmi paketler (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker ve dsl.kubectl) için geçer. Executor, jobs, stream ve kalan çalışma zamanı/etkileşimli alt modüller doğrulanmamış durumdadır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}

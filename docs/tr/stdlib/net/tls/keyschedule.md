@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "TLS 1.3 anahtar takvimi (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret ve türlendirilmiş EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret zinciri."
 status: partial
-status_detail: "core-tests/net/tls13/keyschedule; SHA-256 ve SHA-384 genelinde HKDF-Expand-Label kodlaması, Derive-Secret, EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret türetimi, derive_keys, finished_key ve KeyUpdate döndürmesini kapsayarak yorumlayıcı altında geçer; yerel AOT eşliği ayrı olarak takip edilir."
+status_detail: "core-tests/net/tls13/keyschedule ve özel alt modül paketleri keyschedule/{hkdf_label, derive_secret, schedule}; SHA-256 ve SHA-384 genelinde HKDF-Expand-Label kodlaması, Derive-Secret, EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret türetimi, derive_keys, finished_key ve KeyUpdate döndürmesini kapsayarak yorumlayıcı altında geçer; yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0174547dba58af43"
+canonicalSha256: "4175920701b5a0a0"
 slug: "/tr/docs/stdlib/net/tls/keyschedule"
 ---
 

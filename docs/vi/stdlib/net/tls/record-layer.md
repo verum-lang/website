@@ -3,10 +3,10 @@ sidebar_position: 5
 title: "Tầng bản ghi TLS 1.3 (RFC 8446 §5)"
 description: "Đóng khung bản rõ ngoài, đệm bản rõ trong, niêm phong/mở AEAD, tính đơn điệu của bộ đếm tuần tự và lắp ghép lại phân mảnh bắt tay."
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type và bộ kiểm thử tổng thể core-tests/net/tls13 đạt dưới trình thông dịch; mức tương đương AOT gốc cho AeadState và đóng khung đầy đủ tầng bản ghi được theo dõi riêng."
+status_detail: "Toàn bộ các bộ kiểm thử core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} và bộ kiểm thử tổng thể core-tests/net/tls13 đạt dưới trình thông dịch, bao phủ đóng khung TlsPlaintext/TLSInnerPlaintext, niêm phong/mở và từ chối giả mạo trên AeadState cho AES-128-GCM và ChaCha20-Poly1305, seal_all và HandshakeReassembler; mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/vi/docs/stdlib/net/tls/record-layer"
 ---
 

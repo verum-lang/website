@@ -3,7 +3,7 @@ sidebar_position: 5
 title: TLS 1.3 record layer (RFC 8446 §5)
 description: Outer plaintext framing, inner plaintext padding, AEAD seal/open, sequence-counter monotonicity, and handshake fragment reassembly.
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type and the umbrella core-tests/net/tls13 suite pass under the interpreter; native AOT parity for AeadState and full record-layer framing is tracked separately."
+status_detail: "All core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} suites and the umbrella core-tests/net/tls13 suite pass under the interpreter covering TlsPlaintext/TLSInnerPlaintext framing, AES-128-GCM and ChaCha20-Poly1305 AeadState seal/open and tamper rejection, seal_all, and HandshakeReassembler; native AOT parity is tracked separately."
 ---
 
 # TLS 1.3 record layer — RFC 8446 §5

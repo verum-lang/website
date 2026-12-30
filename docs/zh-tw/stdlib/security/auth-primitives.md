@@ -3,10 +3,10 @@ sidebar_position: 15
 title: "驗證原語"
 description: "JWT、COSE、TOTP/HOTP、密碼雜湊（Argon2id 與 PBKDF2）、權杖產生、HPKE 與 Merkle 樹"
 status: partial
-status_detail: "Ring 5（領域層）。直譯器一致性測試套件已全面通過 core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}；原生 AOT 對等性另行追蹤。"
+status_detail: "Ring 5（領域層）與 Ring 5.5（供應鏈驗證器）。直譯器一致性測試套件已全面通過 core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}、sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}、tuf/{canonical, repository, role_verify} 與 x509 子模組；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/zh-tw/docs/stdlib/security/auth-primitives"
 ---
 

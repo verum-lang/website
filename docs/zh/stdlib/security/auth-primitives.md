@@ -3,10 +3,10 @@ sidebar_position: 15
 title: 身份认证原语
 description: "JWT、COSE、TOTP/HOTP、密码哈希（Argon2id 与 PBKDF2）、令牌生成、HPKE 与 Merkle 树"
 status: partial
-status_detail: "Ring 5（domain）。解释器一致性测试套件已通过 core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}；原生 AOT 对等性另行跟踪。"
+status_detail: "Ring 5（domain）与 Ring 5.5（供应链验证器）。解释器一致性测试套件已通过 core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}、sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}、tuf/{canonical, repository, role_verify} 与 x509 子模块；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/zh/docs/stdlib/security/auth-primitives"
 ---
 

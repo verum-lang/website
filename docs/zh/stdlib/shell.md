@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 类型化 Shell 脚本编程"
 description: "Verum 的类型化 Shell 脚本框架 —— sh#\"...\" ShellCommand 字面量、支持重试/超时/取消的 Executor、Pipeline 与 Transducer 组合、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理的 FD 与锁、纯内置工具、文本工具、交互提示、进度条、信号与脚本辅助函数。"
 status: partial
-status_detail: "core.shell.escape（complete）及 core-tests/shell 中的 16 个 partial 测试套件（command、context、permissions、result、builtins、glob、pipeline、progress、resources、script、text_utils、verify、watch、dsl.git、dsl.docker 与 dsl.kubectl）均已通过解释器一致性测试。executor、jobs、stream 及剩余运行时/交互式子模块仍保持未验证状态；作用域化的 ShellContext 依赖注入分发已接入 core.shell.exec、ShellCommand 与 Executor。"
+status_detail: "core.shell.escape（complete）及 core-tests/shell 中的 partial 测试套件（command、context、permissions、result、builtins、glob、pipeline、progress、resources、script、text_utils、transducer、verify、watch、dsl.git、dsl.docker 与 dsl.kubectl）均已通过解释器一致性测试。executor、jobs、stream 及剩余运行时/交互式子模块仍保持未验证状态；作用域化的 ShellContext 依赖注入分发已接入 core.shell.exec、ShellCommand 与 Executor。"
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}

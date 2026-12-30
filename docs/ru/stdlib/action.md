@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — акты исполнения стороны DC в Diakrisis"
 description: "Зависимостно-центричная (DC) половина дуальности AC/OC: ε-примитивы, артикуляции, акты исполнения, калибровочная канонизация, монады Клейсли, ограниченная людика и мониторинг когерентности."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят по всем 9 подмодулям core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy и семь наборов монад: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge и verify также имеют подтверждение на нативном LLVM. monads/io и monads/reader_state остаются заблокированными из-за ограничений эффектов для указателей на функции."
+status_detail: "Тесты соответствия в интерпретаторе проходят по всем подмодулям core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy и наборам монад: candidates, exception, nondeterm, probability, pure, quantum, reader, state, writer); gauge и verify также имеют подтверждение на нативном LLVM. Комбинаторы bind над указателями на функции по-прежнему подвержены ограничениям границ эффектов."
 slug: "/ru/docs/stdlib/action"
 locale: "ru"
 canonicalId: "stdlib/action"
-canonicalSha256: "bd9f2b03483f3c60"
+canonicalSha256: "0ebb53968438168a"
 ---
 
 # `core.action` — акты исполнения стороны DC в Diakrisis {#core-action-the-dc-side-diakrisis-enactments}

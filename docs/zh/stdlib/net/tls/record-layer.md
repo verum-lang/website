@@ -3,10 +3,10 @@ sidebar_position: 5
 title: "TLS 1.3 记录层（RFC 8446 §5）"
 description: "外层明文分帧、内层明文填充、AEAD 封装/解封、序列号单调递增以及握手分片重组。"
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type 与伞形 core-tests/net/tls13 测试套件在解释器下通过；AeadState 与完整记录层成帧的原生 AOT 对等性另行跟踪。"
+status_detail: "core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} 全部测试套件与伞形 core-tests/net/tls13 测试套件在解释器下通过，覆盖 TlsPlaintext/TLSInnerPlaintext 分帧、AES-128-GCM 与 ChaCha20-Poly1305 的 AeadState 封装/解封及篡改拒绝、seal_all 以及 HandshakeReassembler；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/zh/docs/stdlib/net/tls/record-layer"
 ---
 

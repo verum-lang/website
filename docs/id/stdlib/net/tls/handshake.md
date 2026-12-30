@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Jabat tangan TLS 1.3 (RFC 8446 §4)"
 description: "Mesin status jabat tangan klien dan server bertipe, tata letak pesan, pelipatan transkrip, dan verifikasi tiket sesi."
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption} dan suite payung tls13 lulus di bawah interpreter; core-tests/net/tls13/handshake/client_sm masih belum terverifikasi, dan kesetaraan AOT native dilacak secara terpisah."
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay} dan suite payung tls13 lulus di bawah interpreter; core-tests/net/tls13/handshake/client_sm masih belum terverifikasi, dan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6fcf8b7f502b512d"
+canonicalSha256: "9c8ec1e71a6205c5"
 slug: "/id/docs/stdlib/net/tls/handshake"
 ---
 

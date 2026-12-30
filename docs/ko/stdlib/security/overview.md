@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — 개요"
 description: "Verum의 보안 프리미티브 — 암호화, PKI, 공급망 검증, 런타임 분류 태그, 리전, 권한 게이팅, 워크로드 신원 및 비밀 정보 관리."
 status: partial
-status_detail: "Ring 1.5(aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5(도메인 보안) 및 Ring 5.5(통합 클라이언트)를 아우릅니다. aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, 인증 프리미티브(jwt, cose, otp, password_hash, token, hpke, merkle), x509 하위 모듈, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa 및 encrypt.rsa_oaep 전반에서 인터프리터 적합성 스위트가 통과합니다. kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test 및 zk.stark.verifier는 미검증 상태로 남아 있으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "Ring 1.5(aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5(도메인 보안) 및 Ring 5.5(통합 클라이언트)를 아우릅니다. aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, 인증 프리미티브(jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509 하위 모듈(ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store 포함), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa 및 encrypt.rsa_oaep 전반에서 인터프리터 적합성 스위트가 통과합니다. kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test 및 zk.stark.verifier는 미검증 상태로 남아 있으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/ko/docs/stdlib/security/overview"
 ---
 
@@ -242,7 +242,7 @@ QUIC이 협상하는 모든 TLS 1.3 암호 스위트는 Ring 1.5 프리미티브
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Partial | 검증(`core/security/sig/rsa.vr`)은 부분 이중 계층 커버리지를 보유하며, OAEP 암호화는 `core/security/encrypt/rsa_oaep.vr`에 있습니다. |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | `core/security/pq/` 아래의 FIPS 203, FIPS 204, FIPS 205 순수 Verum 구현. |
 | Halo2 + KZG10 & STARK + FRI | Pure Verum | `core/security/zk/halo2/` 및 `core/security/zk/stark/` 아래의 순수 Verum 엔진. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Partial | `core/security/` 아래의 순수 Verum 모듈입니다. `x509` 하위 모듈, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` 및 `provenance`의 인터프리터 적합성 스위트가 통과하며, `sigstore/rekor`, `webauthn/types` 및 `x509/validity_test`는 미검증 상태로 남아 있습니다. |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Partial | `core/security/` 아래의 순수 Verum 모듈입니다. `x509` 하위 모듈(`ext/key_usage`, `name`, `ocsp`, `path_building`, `path_validation`, `sct`, `server_identity`, `spki`, `time`, `trust_store` 포함), `tuf.{canonical, repository, role_verify}`, `sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`, `transparency_log`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` 및 `provenance`의 인터프리터 적합성 스위트가 통과하며, `sigstore/rekor`, `webauthn/types` 및 `x509/validity_test`는 미검증 상태로 남아 있습니다. |
 | Labels / JWT / 인증 프리미티브 | Partial | `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` 및 `regions`의 인터프리터 적합성 스위트가 통과하며, 네이티브 AOT 동등성은 별도 검증이 필요합니다. |
 
 ## 함께 보기 {#see-also}

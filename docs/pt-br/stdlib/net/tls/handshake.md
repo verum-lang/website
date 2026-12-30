@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Handshake TLS 1.3 (RFC 8446 §4)"
 description: "Máquinas de estados tipadas do handshake de cliente e servidor, layouts de mensagens, dobra de transcrição e verificação de tíquetes de sessão."
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption} e a suíte guarda-chuva tls13 passam sob o interpretador; core-tests/net/tls13/handshake/client_sm permanece não verificada e a paridade com AOT nativo é acompanhada separadamente."
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay} e a suíte guarda-chuva tls13 passam sob o interpretador; core-tests/net/tls13/handshake/client_sm permanece não verificada e a paridade com AOT nativo é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6fcf8b7f502b512d"
+canonicalSha256: "9c8ec1e71a6205c5"
 slug: "/pt-br/docs/stdlib/net/tls/handshake"
 ---
 

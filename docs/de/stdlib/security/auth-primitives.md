@@ -3,10 +3,10 @@ sidebar_position: 15
 title: "Auth-Primitive"
 description: "JWT, COSE, TOTP/HOTP, Passwort-Hashing (Argon2id und PBKDF2), Token-Generierung, HPKE und Merkle-Bäume"
 status: partial
-status_detail: "Ring 5 (domain). Interpreter-Konformitätssuiten bestehen für core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; die native AOT-Parität wird separat nachverfolgt."
+status_detail: "Ring 5 (domain) und Ring 5.5 (Lieferketten-Verifizierer). Interpreter-Konformitätssuiten bestehen für core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify} sowie x509-Submodule; die native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/de/docs/stdlib/security/auth-primitives"
 ---
 

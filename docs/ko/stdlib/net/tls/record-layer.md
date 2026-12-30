@@ -3,10 +3,10 @@ sidebar_position: 5
 title: "TLS 1.3 레코드 계층 (RFC 8446 §5)"
 description: "외부 평문 프레이밍, 내부 평문 패딩, AEAD 봉인/열기, 시퀀스 카운터 단조성 및 핸드셰이크 조각 재조립입니다."
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type 및 통합 core-tests/net/tls13 스위트가 인터프리터에서 통과합니다. AeadState 및 전체 레코드 계층 프레이밍의 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} 전체 스위트와 통합 core-tests/net/tls13 스위트가 인터프리터에서 통과하며, TlsPlaintext/TLSInnerPlaintext 프레이밍, AES-128-GCM 및 ChaCha20-Poly1305 AeadState 봉인/열기와 변조 거부, seal_all, 그리고 HandshakeReassembler를 다룹니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/ko/docs/stdlib/net/tls/record-layer"
 ---
 

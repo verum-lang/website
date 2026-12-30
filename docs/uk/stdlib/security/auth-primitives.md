@@ -3,10 +3,10 @@ sidebar_position: 15
 title: "Примітиви автентифікації"
 description: "JWT, COSE, TOTP/HOTP, хешування паролів (Argon2id та PBKDF2), генерація токенів, HPKE та дерева Меркла"
 status: partial
-status_detail: "Кільце 5 (domain). Набори тестів відповідності в інтерпретаторі проходять для core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; паритет нативного AOT відстежується окремо."
+status_detail: "Кільце 5 (domain) і Кільце 5.5 (верифікатори ланцюга постачання). Набори тестів відповідності в інтерпретаторі проходять для core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify} та підмодулів x509; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/uk/docs/stdlib/security/auth-primitives"
 ---
 

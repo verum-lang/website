@@ -3,7 +3,7 @@ sidebar_position: 4
 title: TLS 1.3 key schedule (RFC 8446 §7)
 description: HKDF-Expand-Label, Derive-Secret, and the typed EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret chain.
 status: partial
-status_detail: "core-tests/net/tls13/keyschedule passes under the interpreter covering HKDF-Expand-Label encoding, Derive-Secret, EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret derivation, derive_keys, finished_key, and KeyUpdate rotation across SHA-256 and SHA-384; native AOT parity is tracked separately."
+status_detail: "core-tests/net/tls13/keyschedule and dedicated submodule suites keyschedule/{hkdf_label, derive_secret, schedule} pass under the interpreter covering HKDF-Expand-Label encoding, Derive-Secret, EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret derivation, derive_keys, finished_key, and KeyUpdate rotation across SHA-256 and SHA-384; native AOT parity is tracked separately."
 ---
 
 # TLS 1.3 key schedule — RFC 8446 §7

@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — scripting di shell tipizzato"
 description: "Il framework di scripting di shell tipizzato di Verum — letterali ShellCommand sh#\"...\", Executor con retry/timeout/cancellazione, composizione Pipeline e Transducer, DSL GitCmd/DockerCmd/KubectlCmd, descrittori di file e lock gestiti da CBGR, funzioni integrate pure, utilità di testo, prompt, avanzamento, segnali e helper per script."
 status: partial
-status_detail: "I test di conformità dell'interprete passano per core.shell.escape (complete) e 16 suite parziali in core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker e dsl.kubectl). Executor, jobs, stream e i restanti sottomoduli runtime/interattivi restano non verificati; il dispatch DI con ambito di ShellContext è collegato in core.shell.exec, ShellCommand ed Executor."
+status_detail: "I test di conformità dell'interprete passano per core.shell.escape (complete) e suite parziali in core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker e dsl.kubectl). Executor, jobs, stream e i restanti sottomoduli runtime/interattivi restano non verificati; il dispatch DI con ambito di ShellContext è collegato in core.shell.exec, ShellCommand ed Executor."
 slug: "/it/docs/stdlib/shell"
 locale: "it"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — scripting di shell tipizzato {#core-shell-typed-shell-scripting}

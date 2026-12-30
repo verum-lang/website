@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — 고유 식별자"
 description: "UUID(v4 및 v7), ULID, NanoID 및 64비트 Snowflake 식별자 생성기, 파서 및 선택 가이드입니다."
 status: partial
-status_detail: "UUID, ULID, NanoID 및 Snowflake 파싱, 레이아웃, 프로토콜 구현(Eq/Ord/Clone/Display/Debug) 및 생성기 스위트는 core-tests/base/{uuid,ulid,nanoid,snowflake}와 core-tests/id/{protocols,nanoid,snowflake} 전반에서 부분적인 인터프리터 커버리지를 갖추고 있으며, 네이티브 AOT 동등성은 계속 추적 중입니다."
+status_detail: "UUID, ULID, NanoID 및 Snowflake 파싱, 레이아웃, 프로토콜 구현(Eq/Ord/Clone/Display/Debug) 및 생성기 스위트는 core-tests/base/{uuid,ulid,nanoid,snowflake}와 모든 core-tests/id/{protocols,nanoid,snowflake,ulid,uuid} 스위트 전반에서 부분적인 인터프리터 커버리지를 갖추고 있으며, 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/id"
-canonicalSha256: "5eae748cbe3a5507"
+canonicalSha256: "ba7306cc70b04193"
 slug: "/ko/docs/stdlib/id"
 ---
 

@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC-бічні втілення Diakrisis"
 description: "Залежнісно-орієнтована (DC) половина AC/OC-дуальності: ε-примітиви, артикуляції, втілення, калібрувальна канонізація, монади Клейслі, обмежена людика та моніторинг когерентності."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі проходять для всіх 9 підмодулів core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy та сім наборів монад: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge і verify також мають підтвердження в нативному LLVM. monads/io та monads/reader_state залишаються заблокованими через обмеження ефектів для вказівників на функції."
+status_detail: "Тести відповідності в інтерпретаторі проходять для всіх підмодулів core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy та наборів монад: candidates, exception, nondeterm, probability, pure, quantum, reader, state, writer); gauge і verify також мають підтвердження в нативному LLVM. Комбінатори bind над вказівниками на функції й надалі підпадають під обмеження меж ефектів."
 slug: "/uk/docs/stdlib/action"
 locale: "uk"
 canonicalId: "stdlib/action"
-canonicalSha256: "bd9f2b03483f3c60"
+canonicalSha256: "0ebb53968438168a"
 ---
 
 # `core.action` — DC-бічні втілення Diakrisis {#core-action-the-dc-side-diakrisis-enactments}

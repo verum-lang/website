@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — przegląd"
 description: "Prymitywy bezpieczeństwa języka Verum — kryptografia, PKI, weryfikacja łańcucha dostaw, znaczniki klasyfikacji w czasie wykonania, regiony, bramkowanie uprawnień, tożsamość obciążeń oraz sekrety."
 status: partial
-status_detail: "Obejmuje Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bezpieczeństwo domenowe) oraz Ring 5.5 (klienci integracyjni). Zestawy testów zgodności w interpreterze przechodzą dla aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, prymitywów uwierzytelniania (jwt, cose, otp, password_hash, token, hpke, merkle), podmodułów x509, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa oraz encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test i zk.stark.verifier pozostają niezweryfikowane, a parytet natywnego AOT jest śledzony osobno."
+status_detail: "Obejmuje Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bezpieczeństwo domenowe) oraz Ring 5.5 (klienci integracyjni). Zestawy testów zgodności w interpreterze przechodzą dla aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, prymitywów uwierzytelniania (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, podmodułów x509 (w tym ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa oraz encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test i zk.stark.verifier pozostają niezweryfikowane, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/pl/docs/stdlib/security/overview"
 ---
 
@@ -251,7 +251,7 @@ prymitywów Ring 1.5:
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Partial | Weryfikacja (`core/security/sig/rsa.vr`) posiada częściowe pokrycie dwupoziomowe; szyfrowanie OAEP znajduje się w `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | Implementacje FIPS 203, FIPS 204 i FIPS 205 w czystym Verum w `core/security/pq/`. |
 | Halo2 + KZG10 & STARK + FRI | Pure Verum | Silniki w czystym Verum w `core/security/zk/halo2/` oraz `core/security/zk/stark/`. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Partial | Moduły w czystym Verum w `core/security/`; zestawy testów zgodności w interpreterze przechodzą dla podmodułów `x509`, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` oraz `provenance`, natomiast `sigstore/rekor`, `webauthn/types` i `x509/validity_test` pozostają niezweryfikowane. |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Partial | Moduły w czystym Verum w `core/security/`; zestawy testów zgodności w interpreterze przechodzą dla podmodułów `x509` (w tym `ext/key_usage`, `name`, `ocsp`, `path_building`, `path_validation`, `sct`, `server_identity`, `spki`, `time`, `trust_store`), `tuf.{canonical, repository, role_verify}`, `sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`, `transparency_log`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` oraz `provenance`, natomiast `sigstore/rekor`, `webauthn/types` i `x509/validity_test` pozostają niezweryfikowane. |
 | Labels / JWT / Prymitywy uwierzytelniania | Partial | Zestawy testów zgodności w interpreterze przechodzą dla `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` oraz `regions`; parytet natywnego AOT wymaga osobnej walidacji. |
 
 ## Zobacz także {#see-also}

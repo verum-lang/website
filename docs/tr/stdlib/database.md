@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak error, types, migrations, arena, capability, check_codegen, copy_metrics, pool_impl, pool_supervisor, query, retry, schema ve schema_diff paketleri ile seçili MySQL/PostgreSQL hat ve kimlik doğrulama modülleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
+status_detail: "Halka 5 (alan). Ortak error, types, migrations, arena, capability, check_codegen, copy_metrics, db_handle, pool, pool_impl, pool_supervisor, query, retry, retry_run, schema ve schema_diff paketleri ile seçili MySQL/PostgreSQL hat ve kimlik doğrulama modülleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "f5645dc0f90a02e1"
+canonicalSha256: "db641f356cefb20b"
 slug: "/tr/docs/stdlib/database"
 ---
 

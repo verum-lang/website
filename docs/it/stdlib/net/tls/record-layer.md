@@ -3,10 +3,10 @@ sidebar_position: 5
 title: Livello record TLS 1.3 (RFC 8446 §5)
 description: Framing del testo in chiaro esterno, padding del testo in chiaro interno, seal/open AEAD, monotonicità del contatore di sequenza e riassemblaggio dei frammenti di handshake.
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type e la suite ombrello core-tests/net/tls13 passano sotto l'interprete; la parità AOT nativa per AeadState e il framing completo del livello record è tracciata separatamente."
+status_detail: "Tutte le suite core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} e la suite ombrello core-tests/net/tls13 passano sotto l'interprete coprendo il framing TlsPlaintext/TLSInnerPlaintext, seal/open e il rifiuto delle manomissioni di AeadState per AES-128-GCM e ChaCha20-Poly1305, seal_all e HandshakeReassembler; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/it/docs/stdlib/net/tls/record-layer"
 ---
 

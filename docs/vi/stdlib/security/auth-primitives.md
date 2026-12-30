@@ -3,10 +3,10 @@ sidebar_position: 15
 title: Các nguyên thủy xác thực
 description: "JWT, COSE, TOTP/HOTP, băm mật khẩu (Argon2id và PBKDF2), tạo token, HPKE và cây Merkle."
 status: partial
-status_detail: "Vành 5 (domain). Các bộ kiểm thử tuân thủ trên trình thông dịch đạt trên core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; mức tương đương AOT gốc được theo dõi riêng."
+status_detail: "Vành 5 (domain) và Vành 5.5 (trình xác minh chuỗi cung ứng). Các bộ kiểm thử tuân thủ trên trình thông dịch đạt trên core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify} và các mô-đun con x509; mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/vi/docs/stdlib/security/auth-primitives"
 ---
 

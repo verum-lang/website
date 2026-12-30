@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC 端 Diakrisis 施行"
 description: "AC/OC 對偶中的依賴中心（Dependency-Centric）半部：ε-原語、闡述、施行、規範正準化、Kleisli 單子、有界互動證明（ludics）與一致性監控。"
 status: partial
-status_detail: "core.action 的全部 9 個子模組（primitives、articulation、enactments、gauge、verify、effects、ludics、ludics_lazy 與七個單子測試套件：candidates、exception、nondeterm、probability、pure、quantum、writer）皆已通過直譯器一致性測試；gauge 與 verify 亦具備原生 LLVM 驗證證據。monads/io 與 monads/reader_state 仍受阻於函式指標效應約束。"
+status_detail: "core.action 的全部子模組（primitives、articulation、enactments、gauge、verify、effects、ludics、ludics_lazy 與單子測試套件：candidates、exception、nondeterm、probability、pure、quantum、reader、state、writer）皆已通過直譯器一致性測試；gauge 與 verify 亦具備原生 LLVM 驗證證據。函式指標上的繫結組合子（bind combinator）仍受限於效應約束。"
 slug: "/zh-tw/docs/stdlib/action"
 locale: "zh-tw"
 canonicalId: "stdlib/action"
-canonicalSha256: "bd9f2b03483f3c60"
+canonicalSha256: "0ebb53968438168a"
 ---
 
 # `core.action` — DC 端的 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}

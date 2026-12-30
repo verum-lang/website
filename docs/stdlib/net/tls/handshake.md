@@ -3,7 +3,7 @@ sidebar_position: 2
 title: TLS 1.3 handshake (RFC 8446 §4)
 description: Typed-state client and server handshake state machines, message layouts, transcript folding, and session-ticket verification.
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption} and the umbrella tls13 suite pass under the interpreter; core-tests/net/tls13/handshake/client_sm remains unverified, and native AOT parity is tracked separately."
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay} and the umbrella tls13 suite pass under the interpreter; core-tests/net/tls13/handshake/client_sm remains unverified, and native AOT parity is tracked separately."
 ---
 
 # TLS 1.3 handshake — RFC 8446 §4

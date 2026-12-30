@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — skrip shell bertipe"
 description: "Kerangka kerja skrip shell bertipe milik Verum — literal ShellCommand sh#\"...\", Executor dengan percobaan ulang/batas waktu/batal, komposisi Pipeline dan Transducer, DSL GitCmd/DockerCmd/KubectlCmd, FD dan kunci yang dikelola CBGR, bawaan murni, utilitas teks, prompt, progres, sinyal, dan pembantu skrip."
 status: partial
-status_detail: "Uji kesesuaian interpreter lulus untuk core.shell.escape (complete) dan 16 suite parsial dalam core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker, dan dsl.kubectl). Executor, jobs, stream, serta submodul runtime/interaktif lainnya tetap belum terverifikasi; pengiriman injeksi dependensi ShellContext bercakupan sudah tersambung ke core.shell.exec, ShellCommand, dan Executor."
+status_detail: "Uji kesesuaian interpreter lulus untuk core.shell.escape (complete) dan suite parsial dalam core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker, dan dsl.kubectl). Executor, jobs, stream, serta submodul runtime/interaktif lainnya tetap belum terverifikasi; pengiriman injeksi dependensi ShellContext bercakupan sudah tersambung ke core.shell.exec, ShellCommand, dan Executor."
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}

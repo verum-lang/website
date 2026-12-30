@@ -3,10 +3,10 @@ sidebar_position: 15
 title: "認証プリミティブ"
 description: "JWT、COSE、TOTP/HOTP、パスワードハッシュ化（Argon2id および PBKDF2）、トークン生成、HPKE、および Merkle ツリー"
 status: partial
-status_detail: "Ring 5（domain）。core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle} にわたるインタプリタ適合性スイートが合格しています。ネイティブ AOT パリティは個別に追跡されています。"
+status_detail: "Ring 5（domain）および Ring 5.5（サプライチェーン検証器）。core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}、sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}、tuf/{canonical, repository, role_verify}、および x509 サブモジュールにわたるインタプリタ適合性スイートが合格しています。ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/ja/docs/stdlib/security/auth-primitives"
 ---
 

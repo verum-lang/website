@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — viết script shell định kiểu"
 description: "Khung viết script shell định kiểu của Verum — chuỗi thẻ ShellCommand sh#\"...\", Executor với thử lại/hết hạn/hủy bỏ, kết hợp Pipeline và Transducer, các DSL GitCmd/DockerCmd/KubectlCmd, FD và khóa được quản lý bởi CBGR, hàm dựng sẵn thuần túy, tiện ích văn bản, lời nhắc, tiến trình, tín hiệu và hàm trợ giúp script."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core.shell.escape (complete) và 16 bộ kiểm thử một phần trong core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker và dsl.kubectl). Executor, jobs, stream và các mô-đun con runtime/tương tác còn lại vẫn chưa được kiểm chứng; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core.shell.escape (complete) và các bộ kiểm thử một phần trong core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker và dsl.kubectl). Executor, jobs, stream và các mô-đun con runtime/tương tác còn lại vẫn chưa được kiểm chứng; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}

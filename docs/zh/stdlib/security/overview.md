@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — 概览"
 description: "Verum 的安全原语 —— 密码学、PKI、供应链验证、运行时分类标签、区域、权限门控、工作负载身份与密钥管理。"
 status: partial
-status_detail: "横跨 Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（领域安全）与 Ring 5.5（集成客户端）。解释器一致性测试套件已通过 aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、身份认证原语（jwt、cose、otp、password_hash、token、hpke、merkle）、x509 子模块、tuf、sigstore.{fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.core_protocol、aws_credentials、permission、labels、regions、sig.rsa 与 encrypt.rsa_oaep；kdf.argon2、sigstore.rekor、util.zeroize、webauthn.types、x509 validity_test 与 zk.stark.verifier 仍处于未验证（unverified）状态，原生 AOT 对等性另行跟踪。"
+status_detail: "横跨 Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（领域安全）与 Ring 5.5（集成客户端）。解释器一致性测试套件已通过 aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、身份认证原语（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 子模块（包括 ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa 与 encrypt.rsa_oaep；kdf.argon2、sigstore.rekor、util.zeroize、webauthn.types、x509 validity_test 与 zk.stark.verifier 仍处于未验证（unverified）状态，原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/zh/docs/stdlib/security/overview"
 ---
 
@@ -211,7 +211,7 @@ QUIC 协商的每一种 TLS 1.3 密码套件均直接由 Ring 1.5 原语组合�
 | RSA（PKCS#1 v1.5 / PSS / OAEP） | Partial | 验签（`core/security/sig/rsa.vr`）具备部分双层覆盖；OAEP 加密位于 `core/security/encrypt/rsa_oaep.vr`。 |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | 位于 `core/security/pq/` 下的 FIPS 203、FIPS 204 与 FIPS 205 纯 Verum 实现。 |
 | Halo2 + KZG10 & STARK + FRI | Pure Verum | 位于 `core/security/zk/halo2/` 与 `core/security/zk/stark/` 下的纯 Verum 引擎。 |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Partial | 位于 `core/security/` 下的纯 Verum 模块；`x509` 子模块、`tuf`、`sigstore.{fulcio, types, verify}`、`webauthn.{attestation, authenticator_data, cose_key}`、`oidc` 与 `provenance` 的解释器一致性套件已通过，而 `sigstore/rekor`、`webauthn/types` 与 `x509/validity_test` 仍处于未验证状态。 |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Partial | 位于 `core/security/` 下的纯 Verum 模块；`x509` 子模块（包括 `ext/key_usage`、`name`、`ocsp`、`path_building`、`path_validation`、`sct`、`server_identity`、`spki`、`time`、`trust_store`）、`tuf.{canonical, repository, role_verify}`、`sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`、`transparency_log`、`webauthn.{attestation, authenticator_data, cose_key}`、`oidc` 与 `provenance` 的解释器一致性套件已通过，而 `sigstore/rekor`、`webauthn/types` 与 `x509/validity_test` 仍处于未验证状态。 |
 | Labels / JWT / 身份认证原语 | Partial | `labels`、`jwt`、`cose`、`otp`、`password_hash`、`token`、`hpke`、`merkle`、`permission` 与 `regions` 的解释器一致性套件已通过；原生 AOT 对等性需单独验证。 |
 
 ## 另请参阅 {#see-also}

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — 概覽"
 description: "Verum 的安全原語 — 密碼學、PKI、供應鏈驗證、執行期分類標籤、區域、權限閘控、工作負載身分識別與機密管理。"
 status: partial
-status_detail: "橫跨 Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（領域安全）與 Ring 5.5（整合客戶端）。直譯器一致性測試套件已通過 aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、驗證原語（jwt、cose、otp、password_hash、token、hpke、merkle）、x509 子模組、tuf、sigstore.{fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.core_protocol、aws_credentials、permission、labels、regions、sig.rsa 與 encrypt.rsa_oaep；kdf.argon2、sigstore.rekor、util.zeroize、webauthn.types、x509 validity_test 與 zk.stark.verifier 仍為 unverified，原生 AOT 對等性另行追蹤。"
+status_detail: "橫跨 Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（領域安全）與 Ring 5.5（整合客戶端）。直譯器一致性測試套件已通過 aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、驗證原語（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 子模組（包括 ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa 與 encrypt.rsa_oaep；kdf.argon2、sigstore.rekor、util.zeroize、webauthn.types、x509 validity_test 與 zk.stark.verifier 仍為 unverified，原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/zh-tw/docs/stdlib/security/overview"
 ---
 
@@ -211,7 +211,7 @@ QUIC 所協商的每個 TLS 1.3 密碼套件皆直接由 Ring 1.5 原語組合�
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | 部分支援（Partial） | 驗證（`core/security/sig/rsa.vr`）具備部分雙層覆蓋；OAEP 加密位於 `core/security/encrypt/rsa_oaep.vr`。 |
 | ML-KEM / ML-DSA / SLH-DSA | 純 Verum | 位於 `core/security/pq/` 下的 FIPS 203、FIPS 204 與 FIPS 205 純 Verum 實作。 |
 | Halo2 + KZG10 與 STARK + FRI | 純 Verum | 位於 `core/security/zk/halo2/` 與 `core/security/zk/stark/` 下的純 Verum 引擎。 |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | 部分支援（Partial） | 位於 `core/security/` 下的純 Verum 模組；`x509` 子模組、`tuf`、`sigstore.{fulcio, types, verify}`、`webauthn.{attestation, authenticator_data, cose_key}`、`oidc` 與 `provenance` 的直譯器一致性測試套件已通過，而 `sigstore/rekor`、`webauthn/types` 與 `x509/validity_test` 仍為 unverified。 |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | 部分支援（Partial） | 位於 `core/security/` 下的純 Verum 模組；`x509` 子模組（包括 `ext/key_usage`、`name`、`ocsp`、`path_building`、`path_validation`、`sct`、`server_identity`、`spki`、`time`、`trust_store`）、`tuf.{canonical, repository, role_verify}`、`sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`、`transparency_log`、`webauthn.{attestation, authenticator_data, cose_key}`、`oidc` 與 `provenance` 的直譯器一致性測試套件已通過，而 `sigstore/rekor`、`webauthn/types` 與 `x509/validity_test` 仍為 unverified。 |
 | Labels / JWT / 驗證原語 | 部分支援（Partial） | `labels`、`jwt`、`cose`、`otp`、`password_hash`、`token`、`hpke`、`merkle`、`permission` 與 `regions` 的直譯器一致性測試套件已通過；原生 AOT 對等性需另行驗證。 |
 
 ## 另請參閱 {#see-also}

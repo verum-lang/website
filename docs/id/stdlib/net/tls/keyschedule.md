@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "Jadwal kunci TLS 1.3 (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret, dan rantai rahasia bertipe EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret."
 status: partial
-status_detail: "core-tests/net/tls13/keyschedule lulus di bawah interpreter, mencakup pengodean HKDF-Expand-Label, Derive-Secret, penurunan EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key, dan rotasi KeyUpdate di SHA-256 serta SHA-384; kesetaraan AOT native dilacak secara terpisah."
+status_detail: "core-tests/net/tls13/keyschedule dan rangkaian submodul khusus keyschedule/{hkdf_label, derive_secret, schedule} lulus di bawah interpreter, mencakup pengodean HKDF-Expand-Label, Derive-Secret, penurunan EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key, dan rotasi KeyUpdate di SHA-256 serta SHA-384; kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0174547dba58af43"
+canonicalSha256: "4175920701b5a0a0"
 slug: "/id/docs/stdlib/net/tls/keyschedule"
 ---
 

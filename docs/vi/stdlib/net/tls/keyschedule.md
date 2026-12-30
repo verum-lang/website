@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "Lịch trình khóa TLS 1.3 (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret và chuỗi bí mật có định kiểu EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret."
 status: partial
-status_detail: "core-tests/net/tls13/keyschedule đạt dưới trình thông dịch, bao phủ mã hóa HKDF-Expand-Label, Derive-Secret, dẫn xuất EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key và xoay vòng KeyUpdate trên SHA-256 và SHA-384; mức tương đương AOT gốc được theo dõi riêng."
+status_detail: "core-tests/net/tls13/keyschedule và các bộ kiểm thử mô-đun con chuyên biệt keyschedule/{hkdf_label, derive_secret, schedule} đạt dưới trình thông dịch, bao phủ mã hóa HKDF-Expand-Label, Derive-Secret, dẫn xuất EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key và xoay vòng KeyUpdate trên SHA-256 và SHA-384; mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0174547dba58af43"
+canonicalSha256: "4175920701b5a0a0"
 slug: "/vi/docs/stdlib/net/tls/keyschedule"
 ---
 

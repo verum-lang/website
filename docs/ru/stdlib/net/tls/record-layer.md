@@ -4,9 +4,9 @@ locale: "ru"
 title: "Уровень записей TLS 1.3 (RFC 8446 §5)"
 description: "Внешнее кадрирование открытого текста, выравнивание внутреннего открытого текста, запечатывание и открытие AEAD, монотонность счётчика последовательности и повторная сборка фрагментов рукопожатия."
 status: partial
-status_detail: "Набор core-tests/net/tls13/record/content_type и зонтичный набор core-tests/net/tls13 проходят в интерпретаторе; паритет нативного AOT для AeadState и полного кадрирования уровня записей отслеживается отдельно."
+status_detail: "Все наборы core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} и зонтичный набор core-tests/net/tls13 проходят в интерпретаторе, охватывая кадрирование TlsPlaintext/TLSInnerPlaintext, запечатывание/открытие AeadState для AES-128-GCM и ChaCha20-Poly1305 и отклонение подделки, seal_all и HandshakeReassembler; паритет нативного AOT отслеживается отдельно."
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/ru/docs/stdlib/net/tls/record-layer"
 ---
 

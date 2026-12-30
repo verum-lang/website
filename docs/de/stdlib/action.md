@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC-seitige Diakrisis-Enactments"
 description: "Die abhängigkeitszentrierte Hälfte der AC/OC-Dualität: ε-Primitive, Artikulationen, Enactments, Eichkanonisierung, Kleisli-Monaden, begrenzte Ludics und Kohärenzüberwachung."
 status: partial
-status_detail: "Interpreter-Konformitätstests bestehen über alle 9 Submodule von core.action hinweg (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy und sieben Monaden-Suiten: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge und verify liefern zudem native LLVM-Nachweise. monads/io und monads/reader_state bleiben durch Effekt-Schranken für Funktionszeiger blockiert."
+status_detail: "Interpreter-Konformitätstests bestehen über alle Submodule von core.action hinweg (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy sowie Monaden-Suiten: candidates, exception, nondeterm, probability, pure, quantum, reader, state, writer); gauge und verify liefern zudem native LLVM-Nachweise. Bind-Kombinatoren über Funktionszeigern unterliegen weiterhin Effekt-Schranken-Einschränkungen."
 slug: "/de/docs/stdlib/action"
 locale: "de"
 canonicalId: "stdlib/action"
-canonicalSha256: "bd9f2b03483f3c60"
+canonicalSha256: "0ebb53968438168a"
 ---
 
 # `core.action` — die DC-seitigen Diakrisis-Enactments {#core-action-the-dc-side-diakrisis-enactments}

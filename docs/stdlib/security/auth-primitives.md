@@ -3,7 +3,7 @@ sidebar_position: 15
 title: Auth primitives
 description: JWT, COSE, TOTP/HOTP, password hashing (Argon2id and PBKDF2), token generation, HPKE, and Merkle trees
 status: partial
-status_detail: "Ring 5 (domain). Interpreter conformance suites pass across core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; native AOT parity is tracked separately."
+status_detail: "Ring 5 (domain) and Ring 5.5 (supply-chain verifiers). Interpreter conformance suites pass across core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify}, and x509 submodules; native AOT parity is tracked separately."
 ---
 
 # `core.security` auth primitives

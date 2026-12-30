@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "TLS 1.3 키 스케줄 (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret, 그리고 타입이 지정된 EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 체인입니다."
 status: partial
-status_detail: "core-tests/net/tls13/keyschedule은 SHA-256 및 SHA-384 전반에서 HKDF-Expand-Label 인코딩, Derive-Secret, EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 파생, derive_keys, finished_key 및 KeyUpdate 순환을 다루며 인터프리터에서 통과합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "core-tests/net/tls13/keyschedule 및 전용 하위 모듈 스위트 keyschedule/{hkdf_label, derive_secret, schedule}은 SHA-256 및 SHA-384 전반에서 HKDF-Expand-Label 인코딩, Derive-Secret, EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 파생, derive_keys, finished_key 및 KeyUpdate 순환을 다루며 인터프리터에서 통과합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0174547dba58af43"
+canonicalSha256: "4175920701b5a0a0"
 slug: "/ko/docs/stdlib/net/tls/keyschedule"
 ---
 

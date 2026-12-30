@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — типізований скриптинг оболонки"
 description: "Типізований фреймворк скриптингу оболонки Verum — теговані літерали sh#\"...\" типу ShellCommand, Executor із повторами/тайм-аутом/скасуванням, композиція Pipeline та Transducer, DSL-інтерфейси GitCmd/DockerCmd/KubectlCmd, керовані CBGR файлові дескриптори й блокування, чисті вбудовані утиліти, обробка тексту, запити, індикатори прогресу, сигнали та помічники скриптів."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі проходять для core.shell.escape (complete) та 16 часткових наборів у core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker і dsl.kubectl). Executor, jobs, stream та решта підмодулів часу виконання й інтерактивної взаємодії залишаються неперевіреними; стекова диспетчеризація DI для ShellContext підключена до core.shell.exec, ShellCommand та Executor."
+status_detail: "Тести відповідності в інтерпретаторі проходять для core.shell.escape (complete) та часткових наборів у core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker і dsl.kubectl). Executor, jobs, stream та решта підмодулів часу виконання й інтерактивної взаємодії залишаються неперевіреними; стекова диспетчеризація DI для ShellContext підключена до core.shell.exec, ShellCommand та Executor."
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}

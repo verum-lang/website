@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — genel bakış"
 description: "Verum'un güvenlik ilkelleri — kriptografi, PKI, tedarik zinciri doğrulaması, çalışma zamanı sınıflandırma etiketleri, bölgeler, izin kapıları, iş yükü kimliği ve sırlar."
 status: partial
-status_detail: "Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (alan güvenliği) ve Ring 5.5 (entegrasyon istemcileri) katmanlarını kapsar. Yorumlayıcı uyumluluk paketleri aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, kimlik doğrulama ilkelleri (jwt, cose, otp, password_hash, token, hpke, merkle), x509 alt modülleri, tuf, sigstore.{fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.core_protocol, aws_credentials, permission, labels, regions, sig.rsa ve encrypt.rsa_oaep genelinde geçer; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test ve zk.stark.verifier doğrulanmamış durumdadır ve yerel AOT eşliği ayrı olarak takip edilir."
+status_detail: "Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (alan güvenliği) ve Ring 5.5 (entegrasyon istemcileri) katmanlarını kapsar. Yorumlayıcı uyumluluk paketleri aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, kimlik doğrulama ilkelleri (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509 alt modülleri (ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store dahil), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa ve encrypt.rsa_oaep genelinde geçer; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test ve zk.stark.verifier doğrulanmamış durumdadır ve yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "4fd6181a52130d39"
+canonicalSha256: "56c54d988ee5708f"
 slug: "/tr/docs/stdlib/security/overview"
 ---
 
@@ -248,7 +248,7 @@ ilkelerinden oluşur:
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Kısmi | Doğrulama (`core/security/sig/rsa.vr`) kısmi çift katmanlı kapsama sahiptir; OAEP şifreleme `core/security/encrypt/rsa_oaep.vr` içinde yer alır. |
 | ML-KEM / ML-DSA / SLH-DSA | Saf Verum | `core/security/pq/` altında FIPS 203, FIPS 204 ve FIPS 205 saf Verum uygulamaları. |
 | Halo2 + KZG10 ve STARK + FRI | Saf Verum | `core/security/zk/halo2/` ve `core/security/zk/stark/` altında saf Verum motorları. |
-| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance | Kısmi | `core/security/` altında saf Verum modülleri; yorumlayıcı uyumluluk paketleri `x509` alt modülleri, `tuf`, `sigstore.{fulcio, types, verify}`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` ve `provenance` için geçerken `sigstore/rekor`, `webauthn/types` ve `x509/validity_test` doğrulanmamış durumdadır. |
+| X.509 / TUF / Sigstore / Transparency Log / WebAuthn / OIDC / Provenance | Kısmi | `core/security/` altında saf Verum modülleri; yorumlayıcı uyumluluk paketleri `x509` alt modülleri (`ext/key_usage`, `name`, `ocsp`, `path_building`, `path_validation`, `sct`, `server_identity`, `spki`, `time`, `trust_store` dahil), `tuf.{canonical, repository, role_verify}`, `sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}`, `transparency_log`, `webauthn.{attestation, authenticator_data, cose_key}`, `oidc` ve `provenance` için geçerken `sigstore/rekor`, `webauthn/types` ve `x509/validity_test` doğrulanmamış durumdadır. |
 | Labels / JWT / Kimlik doğrulama ilkelleri | Kısmi | Yorumlayıcı uyumluluk paketleri `labels`, `jwt`, `cose`, `otp`, `password_hash`, `token`, `hpke`, `merkle`, `permission` ve `regions` için geçer; yerel AOT eşliği ayrı doğrulama gerektirir. |
 
 ## Ayrıca bkz. {#see-also}

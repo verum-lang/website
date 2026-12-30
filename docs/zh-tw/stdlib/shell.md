@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 型別化 Shell 指令碼"
 description: "Verum 的型別化 Shell 指令碼框架 — sh#\"...\" ShellCommand 字面值、具備重試／逾時／取消的 Executor、Pipeline 與 Transducer 組合、GitCmd/DockerCmd/KubectlCmd DSL、受 CBGR 管理的檔案描述子與鎖定、純內建操作、文字工具、互動提示、進度顯示、訊號與指令碼輔助函式。"
 status: partial
-status_detail: "core.shell.escape（complete）與 core-tests/shell 中的 16 個 partial 測試套件（command、context、permissions、result、builtins、glob、pipeline、progress、resources、script、text_utils、verify、watch、dsl.git、dsl.docker 與 dsl.kubectl）皆已通過直譯器一致性測試。executor、jobs、stream 與其餘執行期／互動式子模組仍維持未驗證狀態；作用域 ShellContext DI 分派已接線至 core.shell.exec、ShellCommand 與 Executor。"
+status_detail: "core.shell.escape（complete）與 core-tests/shell 中的 partial 測試套件（command、context、permissions、result、builtins、glob、pipeline、progress、resources、script、text_utils、transducer、verify、watch、dsl.git、dsl.docker 與 dsl.kubectl）皆已通過直譯器一致性測試。executor、jobs、stream 與其餘執行期／互動式子模組仍維持未驗證狀態；作用域 ShellContext DI 分派已接線至 core.shell.exec、ShellCommand 與 Executor。"
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "ff2a48dfa39621fe"
+canonicalSha256: "62048554fe69d567"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}

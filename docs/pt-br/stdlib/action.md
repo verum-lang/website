@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — atuações Diakrisis do lado DC"
 description: "A metade Centrada em Dependências (DC) da dualidade AC/OC: primitivas ε, articulações, atuações, canonicalização de calibre, mônadas de Kleisli, lúdica limitada e monitoramento de coerência."
 status: partial
-status_detail: "Os testes de conformidade no interpretador passam em todos os 9 submódulos de core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy e sete suítes de mônadas: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge e verify também possuem evidência LLVM nativa. monads/io e monads/reader_state permanecem bloqueados por limites de efeito em ponteiros de função."
+status_detail: "Os testes de conformidade no interpretador passam em todos os submódulos de core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy e suítes de mônadas: candidates, exception, nondeterm, probability, pure, quantum, reader, state, writer); gauge e verify também possuem evidência LLVM nativa. Os combinadores bind sobre ponteiros de função permanecem sujeitos a restrições de limites de efeito."
 slug: "/pt-br/docs/stdlib/action"
 locale: "pt-br"
 canonicalId: "stdlib/action"
-canonicalSha256: "bd9f2b03483f3c60"
+canonicalSha256: "0ebb53968438168a"
 ---
 
 # `core.action` — as atuações Diakrisis do lado DC {#core-action-the-dc-side-diakrisis-enactments}

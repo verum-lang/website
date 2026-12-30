@@ -3,7 +3,7 @@ sidebar_position: 26
 title: "core.shell — typed shell scripting"
 description: "Verum's typed shell-scripting framework — sh#\"...\" ShellCommand literals, Executor with retry/timeout/cancel, Pipeline and Transducer composition, GitCmd/DockerCmd/KubectlCmd DSLs, CBGR-managed FDs and locks, pure built-ins, text utilities, prompts, progress, signals, and script helpers."
 status: partial
-status_detail: "Interpreter conformance tests pass for core.shell.escape (complete) and 16 partial suites in core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker, and dsl.kubectl). Executor, jobs, stream, and remaining runtime/interactive submodules stay unverified; scoped ShellContext DI dispatch is wired into core.shell.exec, ShellCommand, and Executor."
+status_detail: "Interpreter conformance tests pass for core.shell.escape (complete) and partial suites in core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, transducer, verify, watch, dsl.git, dsl.docker, and dsl.kubectl). Executor, jobs, stream, and remaining runtime/interactive submodules stay unverified; scoped ShellContext DI dispatch is wired into core.shell.exec, ShellCommand, and Executor."
 slug: /docs/stdlib/shell
 ---
 

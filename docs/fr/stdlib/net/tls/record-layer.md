@@ -3,10 +3,10 @@ sidebar_position: 5
 title: "Couche d'enregistrements TLS 1.3 (RFC 8446 §5)"
 description: "Encadrement du texte clair externe, bourrage du texte clair interne, scellement/ouverture AEAD, monotonie du compteur de séquence et réassemblage des fragments de poignée de main."
 status: partial
-status_detail: "core-tests/net/tls13/record/content_type et la suite chapeau core-tests/net/tls13 réussissent sous l'interpréteur ; la parité AOT native pour AeadState et l'encadrement complet de la couche d'enregistrements est suivie séparément."
+status_detail: "Toutes les suites core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} et la suite chapeau core-tests/net/tls13 réussissent sous l'interpréteur, couvrant l'encadrement TlsPlaintext/TLSInnerPlaintext, le scellement/ouverture AeadState et le rejet des altérations pour AES-128-GCM et ChaCha20-Poly1305, seal_all et HandshakeReassembler ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "f2b5bbbde8ec6cf0"
+canonicalSha256: "c1cdace1152df286"
 slug: "/fr/docs/stdlib/net/tls/record-layer"
 ---
 

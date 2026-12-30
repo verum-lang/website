@@ -3,10 +3,10 @@ sidebar_position: 15
 title: Primitif autentikasi
 description: "JWT, COSE, TOTP/HOTP, hashing kata sandi (Argon2id dan PBKDF2), pembuatan token, HPKE, dan pohon Merkle."
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian kesesuaian interpreter lulus pada core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; kesetaraan AOT native dilacak secara terpisah."
+status_detail: "Cincin 5 (domain) dan Cincin 5.5 (pemverifikasi rantai pasok). Rangkaian kesesuaian interpreter lulus pada core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify}, dan submodul x509; kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/id/docs/stdlib/security/auth-primitives"
 ---
 

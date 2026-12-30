@@ -3,10 +3,10 @@ sidebar_position: 15
 title: "Prymitywy uwierzytelniania"
 description: "JWT, COSE, TOTP/HOTP, haszowanie haseł (Argon2id i PBKDF2), generowanie tokenów, HPKE oraz drzewa Merkle"
 status: partial
-status_detail: "Pierścień 5 (domain). Zestawy testów zgodności w interpreterze przechodzą dla core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle}; parytet natywnego AOT jest śledzony osobno."
+status_detail: "Pierścień 5 (domain) oraz Pierścień 5.5 (weryfikatory łańcucha dostaw). Zestawy testów zgodności w interpreterze przechodzą dla core-tests/security/{jwt, cose, otp, password_hash, token, hpke, merkle, transparency_log}, sigstore/{attestation, checkpoint, entry_id, fulcio, types, verify}, tuf/{canonical, repository, role_verify} oraz podmodułów x509; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "142602edf033381b"
+canonicalSha256: "0d8e681389a157b8"
 slug: "/pl/docs/stdlib/security/auth-primitives"
 ---
 
