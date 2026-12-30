@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP、UDP、Unix ドメインソケット、DNS、HTTP/1.1、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、および RFC ネットワーキングヘルパー。"
 status: partial
-status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、URI テンプレート、および一部の HTTP/2、HTTP/3、QUIC、TLS 1.3 リーフモジュールはインタプリタ下で安定（stable）しています。TCP、UDP、Unix、DNS、名前解決、HTTP、HTTP/1.1 クライアント、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、リバースプロキシ、Weft（アンブレラおよびサブモジュール別スイート）、シャットダウン、およびコンテンツネゴシエーションは、完全なクロスティアおよび実ソケットパリティの達成待ちとして部分的なインタプリタカバレッジを持ちます。"
+status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、URI テンプレート、および一部の HTTP/2、HTTP/3、QUIC、TLS 1.3 リーフモジュールはインタプリタ下で安定（stable）しています。TCP、UDP、Unix、DNS、名前解決、HTTP、HTTP/1.1 クライアント、HTTP/2、HTTP/3、QUIC、TLS 1.3（クライアント／サーバーハンドシェイク状態機械および型状態セッションを含む）、WebSocket、リバースプロキシ、Weft（アンブレラに加えて H3/TLS およびサブモジュール別スイート）、シャットダウン、およびコンテンツネゴシエーションは、完全なクロスティアおよび実ソケットパリティの達成待ちとして部分的なインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "050ad4e79ba2f197"
+canonicalSha256: "13000d403518059b"
 slug: "/ja/docs/stdlib/net"
 ---
 
@@ -34,7 +34,7 @@ slug: "/ja/docs/stdlib/net"
 | HTTP/1.1 クライアント | `core.net.http1_client` | TCP および TLS 1.3 上で `HttpClient` を実装する `Http1Client` | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | HTTP/1.1 パーサー | `core.net.http_parser` | ゼロコピー増分 `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS トランスポート | `core.net.tls` | 純粋 Verum TLS 1.3 上の `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| TLS 1.3 エンジン | [`core.net.tls13`](/ja/docs/stdlib/net/tls/) | 純粋 Verum RFC 8446 レコード層、鍵スケジュール、ハンドシェイク状態機械 | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| TLS 1.3 エンジン | [`core.net.tls13`](/ja/docs/stdlib/net/tls/) | 純粋 Verum RFC 8446 レコード層、鍵スケジュール、`ClientSm`/`ServerSm` ハンドシェイク、および型状態 `TlsClient`/`TlsServer` セッション | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | RFC 6455 `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, ハンドシェイク鍵導出 | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
 | HTTP/2 | [`core.net.http2`](/ja/docs/stdlib/http2) | RFC 7540 / 9113 フレーム、HPACK（RFC 7541）、ストリーム FSM、設定 | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | QUIC | [`core.net.quic`](/ja/docs/stdlib/net/quic/) | 純粋 Verum QUIC v1 トランスポート（RFC 9000 / 9001 / 9002） | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |

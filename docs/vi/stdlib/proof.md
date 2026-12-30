@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Các gói mã mang chứng minh, phản chiếu tinh chỉnh, ảnh chụp hợp đồng tiền trạng thái, thư viện chiến thuật chuẩn và khai báo cầu nối nhân."
 status: partial
-status_detail: "core.proof.pcc ổn định và core.proof.reflection có độ bao phủ một phần dưới trình thông dịch; contracts_old, tactics và kernel_bridge chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
+status_detail: "core.proof.pcc ổn định và core.proof.{reflection, contracts_old, kernel_bridge} có độ bao phủ trình thông dịch một phần (khả năng phản chiếu tinh chỉnh, ảnh chụp tiền trạng thái ContractsSnapshot và phân tích nghĩa vụ khung, cùng các bí danh vật mang K-Refine); core.proof.tactics vẫn chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
 locale: "vi"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/vi/docs/stdlib/proof"
 ---
 
@@ -563,9 +563,9 @@ khởi tạo kiểu theo quy tắc `K-Refine` của nhân trước khi chạm t�
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, thêm/tra cứu/xóa/làm rỗng/tính lũy đẳng của `ProofBundle` |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` và `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | Ảnh chụp tiền trạng thái và phân tích nghĩa vụ khung |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — ảnh chụp tiền trạng thái `ContractsSnapshot` (`None` so với `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame` và `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | Tám mô-đun con chiến thuật chuẩn |
-| `core.proof.kernel_bridge` | **undocumented** | Các bí danh K-Refine và tiên đề cầu nối nhân `@framework` |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — các bí danh vật mang K-Refine (`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`); các tiên đề cầu nối nhân `@framework` tách biệt |
 
 ## Xem thêm {#see-also}
 

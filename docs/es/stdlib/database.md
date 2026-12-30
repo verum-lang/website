@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Marco de bases de datos Spindle y SQLite nativo («loom»)"
 description: "Spindle: el marco unificado multimotor de bases de datos de Verum (SQLite, PostgreSQL, MySQL) con protocolos independientes del proveedor, transacciones afines, agrupación de conexiones y el motor SQLite embebido en Verum puro («loom»)."
 status: partial
-status_detail: "Anillo 5 (dominio). Las suites comunes arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff y types, junto con sqlite/{error, pool} y las suites de protocolo de red, autenticación, códecs y sesiones de MySQL y PostgreSQL, cuentan con cobertura en el intérprete en core-tests/database; el motor SQLite nativo y las rutas activas multimotor siguen siendo parciales o sin verificar."
+status_detail: "Anillo 5 (dominio). Las suites comunes arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff y types, junto con sqlite/{error, pool} y las suites de protocolo de red, autenticación, códecs, pool, typed_database, row, notify, sesiones y replicación lógica asíncrona de MySQL y PostgreSQL, cuentan con cobertura en el intérprete en core-tests/database; el motor SQLite nativo y las rutas activas multimotor siguen siendo parciales o sin verificar."
 locale: "es"
 canonicalId: "stdlib/database"
-canonicalSha256: "d97352424198aae9"
+canonicalSha256: "b74f6469949de14d"
 slug: "/es/docs/stdlib/database"
 ---
 

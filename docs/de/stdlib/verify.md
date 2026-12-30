@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: "Stufenweise Verifikationsgrade, Policy-Dispatch für Beweisversuche, Zertifikatsumschlag-Prüfung, AC/OC-Kohärenzzertifikate und Kernel-Korrektheitsinventare."
 status: partial
-status_detail: "Interpreter-Konformitätstests bestehen für core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} und decken alle zwölf VerificationLevel-Varianten, Policy-Dispatch für ProofAttempt, Validierung und Metadaten-Abfrage für CertificateSummary, AC/OC-Kohärenzzertifikate, das abstrakte 38-Regel-Kernel-Schema sowie die 10-Regel-Korrektheitsliste von kernel_v0 ab. Kernel-Entladungsaxiom-Module und native AOT-Parität werden gesondert verfolgt."
+status_detail: "Interpreter-Konformitätstests bestehen für core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} sowie core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} und decken alle zwölf VerificationLevel-Varianten, Policy-Dispatch für ProofAttempt, Validierung für CertificateSummary, AC/OC-Kohärenzzertifikate, das abstrakte Kernel-Korrektheitsschema sowie die Bootstrap-Terme, Ableitungen, Typisierungsregeln und Entladungslemma-Hilfsfunktionen von kernel_v0 ab. Kernel-Entladungsaxiom-Module und native AOT-Parität werden gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/de/docs/stdlib/verify"
 ---
 
@@ -484,8 +484,8 @@ können:
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — Policy-Dispatch (`evaluate_attempt`), Ergebnisprädikate und `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, Metadaten-Abfrage, `has_metadata` und `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε-Kohärenzprotokoll und `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — abstraktes 38-Regel-Schema-Inventar |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — Bootstrap-CoC-Modell und 10-Regel-Audit-Liste |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — abstraktes Urteilsschema, Universumsmodellstufen, Regelkategorien, Theoremkorpus-Inventar und `LemmaStatus`-Klassifizierung (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — `CoreTerm`-Syntax/Substitution, De-Bruijn-`Context`, `Derivation`/`DefinitionalEquality`, ausführbare Typisierungsregeln (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), Entladungslemma-Hilfsfunktionen (`beta`, `cartesian`, `eta`, `sub`, `subst`) und das 10-Regel-`soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | `@kernel_discharge`-Axiome des Reflexionsturms |
 | `core.verify.codegen_soundness` | **undocumented** | `@kernel_discharge`-Axiome der Codegen-Pass-Simulation |
 | `core.verify.separation_soundness` | **undocumented** | `@kernel_discharge`-Axiom der Separationslogik-Angleichung |

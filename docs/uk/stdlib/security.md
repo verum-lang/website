@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Стандартна бібліотека безпеки — криптографічні примітиви, мітки класифікації часу виконання, ідентичність робочих навантажень, секрети та регіони."
 status: partial
-status_detail: "Криптографічні примітиви (KDF, шифри, AEAD, ECC, PQ, ZK), JWT, мітки безпеки, повноваження, секрети, регіони, SPIFFE та модулі X.509/ланцюга постачання мають часткове покриття в інтерпретаторі в межах core-tests/security/*; argon2, sigstore/rekor, парасольковий модуль x509, webauthn/types, stark/verifier і util/zeroize залишаються неперевіреними, а нативний паритет AOT відстежується окремо."
+status_detail: "Криптографічні примітиви (KDF включно з Argon2id, шифри, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (типи, ключі COSE, дані автентифікатора, атестація, реєстрація та наскрізна автентифікація Ed25519), мітки безпеки, повноваження, секрети, регіони, SPIFFE, X.509, TUF, Sigstore та утиліти операцій сталого часу й обнулення мають часткове покриття в інтерпретаторі в межах core-tests/security/*; живі зовнішні кінцеві точки KMS/OIDC та нативний паритет AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/uk/docs/stdlib/security"
 ---
 
@@ -292,6 +292,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052); Sign1 (EdDSA) +
   Mac0 (HS256/384/512) — формат, що лежить в основі passkey WebAuthn,
   CWT, mDoc
+- `webauthn` — перевірка на стороні relying party за FIDO2 / WebAuthn Level 2
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) із декодуванням ключів COSE, розбором
+  атестації CBOR, контролем `rpIdHash`/UP/UV/signCount і перевіркою
+  тверджень Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); рівномірна вибірка з
   відхиленням, перевірка з антидрейфовим вікном ±window, URI ініціалізації
   otpauth://

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "증명 (proof)"
 description: "증명 수반 코드(Proof-Carrying Code) 번들, 정제 반영(refinement reflection), 사전 상태 계약 스냅샷, 표준 전술 라이브러리 및 커널 브리지 선언."
 status: partial
-status_detail: "인터프리터에서 core.proof.pcc는 안정적(stable)이며 core.proof.reflection은 부분(partial) 커버리지를 갖추고 있습니다. contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
+status_detail: "인터프리터에서 core.proof.pcc는 안정적(stable)이며 core.proof.{reflection, contracts_old, kernel_bridge}는 부분(partial) 인터프리터 커버리지(정제 반영 가능성, 사전 상태 ContractsSnapshot 및 프레임 의무 분석, K-Refine 캐리어 별칭)를 갖추고 있습니다. core.proof.tactics는 감사 전(unaudited) 상태로 남아 있습니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/ko/docs/stdlib/proof"
 ---
 
@@ -551,9 +551,9 @@ theorem sum_positive(a: Int, b: Int)
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` add/lookup/remove/clear/idempotence |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` 및 `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | 사전 상태 스냅샷 및 프레임 의무 분석 |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — 사전 상태 `ContractsSnapshot`(`None` 대 `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame`, 및 `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | 8개 표준 전술 하위 모듈 |
-| `core.proof.kernel_bridge` | **undocumented** | K-Refine 별칭 및 `@framework` 커널 브리지 공리 |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — K-Refine 캐리어 별칭(`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`); `@framework` 커널 브리지 공리는 별도입니다 |
 
 ## 함께 보기 {#see-also}
 

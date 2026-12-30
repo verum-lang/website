@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Семирівневий TUI-фреймворк — сирий термінальний ввід-вивід, події ANSI, адаптивні кольори та стилі, подвійно-буферизований рендеринг, компонування за обмеженнями/flex/сіткою, 19 віджетів і середовище виконання в архітектурі Elm."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі проходять у core-tests/term: raw/capabilities та app/accessibility мають статус complete, app/command має статус stable, а raw/{clipboard, escape, mod}, усі підмодулі style/*, усі підмодулі event/* (keys, mouse, parser, source, stream, types), усі підмодулі layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} і набори віджетів мають часткове покриття (partial); render/{diff, graphics} та widget/canvas залишаються зі статусом unverified."
+status_detail: "Тести відповідності в інтерпретаторі проходять у core-tests/term: raw/capabilities та app/accessibility мають статус complete, app/command має статус stable, а raw/{clipboard, cursor, escape, mod}, усі підмодулі style/*, усі підмодулі event/* (keys, mouse, parser, source, stream, types), усі підмодулі layout/*, усі підмодулі render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} і всі набори віджетів (включно з canvas та widget/protocol) мають часткове покриття в інтерпретаторі; ввід-вивід бекендів TTY/ОС (termios, wincon, screen) і нативний паритет AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/term"
-canonicalSha256: "20b331965c41e31c"
+canonicalSha256: "55550a15309d68d3"
 slug: "/uk/docs/stdlib/term"
 ---
 
@@ -430,15 +430,14 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
 | `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
-| `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
-| `core.term.raw` (`mod`) | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
-| `core.term.event.{keys, types, mouse, parser}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.raw.{clipboard, cursor, escape, mod}` | **partial** | [core-tests/term/raw](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw) — буфер обміну OSC 52, усі 12 генераторів ANSI-послідовностей курсора, константи escape-послідовностей і низькорівневі типи термінала |
+| `core.term.event` (`keys`, `mouse`, `parser`, `source`, `stream`, `types`) | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
 | `core.term.style` (`color`, `color_utils`, `convert`, `hyperlink`, `modifier`, `profile`, `style`, `text_builder`, `theme`) | **partial** | [core-tests/term/style](https://github.com/verum-lang/verum/tree/main/core-tests/term/style) |
 | `core.term.layout` (`constraint`, `rect`, `flex`, `grid`, `responsive`, `shortcuts`) | **partial** | [core-tests/term/layout](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout) |
-| `core.term.render.{viewport, buffer, cell}` | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
-| `core.term.app.{prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) |
-| `core.term.widget` (18 із 19 віджетів: `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
-| `core.term.render.{diff, graphics}` та `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.render` (`backend`, `buffer`, `cell`, `diff`, `frame`, `graphics`, `viewport`) | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
+| `core.term.app.{app, prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) — протокол `Model` архітектури Elm, `AppMessage`, запити введення та підписки |
+| `core.term.widget` (усі віджети плюс `protocol`: `barchart`, `block`, `canvas`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `protocol`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.raw.{screen, termios, wincon}` | **unverified** | Платформні адаптери вводу-виводу TTY/WinCon — потребують інтерактивних термінальних фікстур |
 
 ## Див. також {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Пакеты proof-carrying code, отражение уточнений, предсостояния контрактов, стандартная библиотека тактик и объявления моста с ядром."
 status: partial
-status_detail: "Модуль core.proof.pcc стабилен, а core.proof.reflection имеет частичное покрытие в интерпретаторе; contracts_old, tactics и kernel_bridge не проходили аудит. Контейнеры доказательств времени выполнения хранят артефакты и сами по себе не устанавливают логического принятия."
+status_detail: "Модуль core.proof.pcc стабилен, а core.proof.{reflection, contracts_old, kernel_bridge} имеют частичное покрытие в интерпретаторе (отражаемость уточнений, предсостояния ContractsSnapshot и анализ обязательств фрейма, а также псевдонимы носителей K-Refine); core.proof.tactics остаётся без аудита. Контейнеры доказательств времени выполнения хранят артефакты и сами по себе не устанавливают логического принятия."
 locale: "ru"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/ru/docs/stdlib/proof"
 ---
 
@@ -566,9 +566,9 @@ theorem sum_positive(a: Int, b: Int)
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, добавление/поиск/удаление/очистка/идемпотентность `ProofBundle` |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` и `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | Снимки предсостояния и анализ обязательств фрейма |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — снимки предсостояния `ContractsSnapshot` (`None` и `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame` и `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | Восемь стандартных подмодулей тактик |
-| `core.proof.kernel_bridge` | **undocumented** | Псевдонимы K-Refine и аксиомы моста с ядром `@framework` |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — псевдонимы носителей K-Refine (`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`); аксиомы моста с ядром `@framework` рассматриваются отдельно |
 
 ## См. также {#see-also}
 

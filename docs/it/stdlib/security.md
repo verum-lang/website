@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "La libreria standard di sicurezza — primitive crittografiche, tag di classificazione a runtime, identità dei workload, segreti e regioni."
 status: partial
-status_detail: "Le primitive crittografiche (KDF, cifrari, AEAD, ECC, PQ, ZK), JWT, etichette di sicurezza, capability, segreti, regioni, SPIFFE e i moduli X.509/supply-chain dispongono di copertura parziale nell'interprete in core-tests/security/*; argon2, sigstore/rekor, il modulo ombrello x509, webauthn/types, stark/verifier e util/zeroize restano non verificati e la parità AOT nativa è tracciata separatamente."
+status_detail: "Le primitive crittografiche (KDF incluso Argon2id, cifrari, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (tipi, chiavi COSE, dati dell'autenticatore, attestazione, registrazione e autenticazione Ed25519 end-to-end), etichette di sicurezza, capability, segreti, regioni, SPIFFE, X.509, TUF, Sigstore e utilità a tempo costante/zeroize dispongono di copertura parziale nell'interprete in core-tests/security/*; gli endpoint esterni KMS/OIDC live e la parità AOT nativa sono tracciati separatamente."
 locale: "it"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/it/docs/stdlib/security"
 ---
 
@@ -285,6 +285,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — il formato dietro passkey WebAuthn,
   CWT, mDoc
+- `webauthn` — verifica relying-party FIDO2 / WebAuthn Level 2
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) con decodifica delle chiavi COSE, parsing
+  dell'attestazione CBOR, controllo di `rpIdHash`/UP/UV/signCount e
+  verifica delle asserzioni Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); campionamento uniforme con
   scarto, verifica anti-deriva ±finestra, URI di provisioning otpauth://
 - `password_hash` — formato modulare PHC con backend PBKDF2-HMAC-SHA256;

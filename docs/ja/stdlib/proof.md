@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "証明付きコードバンドル、篩リフレクション、事前状態契約スナップショット、標準タクティックライブラリ、およびカーネルブリッジ宣言。"
 status: partial
-status_detail: "インタプリタ下で core.proof.pcc は安定しており、core.proof.reflection は部分的なカバレッジを持ちます。contracts_old、tactics、および kernel_bridge は未監査です。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
+status_detail: "インタプリタ下で core.proof.pcc は安定しており、core.proof.{reflection, contracts_old, kernel_bridge} は部分的なカバレッジを持ちます（篩リフレクション可能性、事前状態 ContractsSnapshot およびフレーム責務解析、ならびに K-Refine キャリアエイリアス）。core.proof.tactics は未監査のままです。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/ja/docs/stdlib/proof"
 ---
 
@@ -494,9 +494,9 @@ theorem sum_positive(a: Int, b: Int)
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`、`ProofCertificate`、`ProofBundle` の追加・検索・削除・クリア・べき等性 |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` および `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | 事前状態スナップショットおよびフレーム責務解析 |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — 事前状態 `ContractsSnapshot`（`None` と `Some("")`）、`old_expr`、`Postcondition`、`ContractsFrame`、および `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | 8 つの標準タクティックサブモジュール |
-| `core.proof.kernel_bridge` | **undocumented** | K-Refine エイリアスおよび `@framework` カーネルブリッジ公理 |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — K-Refine キャリアエイリアス（`StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`）。`@framework` カーネルブリッジ公理は別個です |
 
 ## 関連項目 {#see-also}
 

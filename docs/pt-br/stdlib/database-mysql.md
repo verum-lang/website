@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — driver MySQL 8 em Verum puro"
 description: "Implementação em Verum puro do protocolo binário do MySQL 8 — sem libmysqlclient, sem shim de FFI. Transações afins, instruções preparadas COM_STMT_PREPARE/EXECUTE, autenticação caching_sha2_password, álgebra de conjuntos GTID e streaming CDC de binlog."
 status: partial
-status_detail: "Ring 5 (domain). A cobertura no interpretador em core-tests/database/mysql inclui auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder e wire/{backend, frame, frontend, types}; pool assíncrono, JSON binário e caminhos de rede ao vivo exigem validação separada."
+status_detail: "Ring 5 (domain). A cobertura no interpretador em core-tests/database/mysql inclui auth/caching_sha2, adapter, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, async_pool, prepared, async_prepared_session, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder e wire/{backend, frame, frontend, types}; o consumidor assíncrono de binlog e os caminhos de rede ao vivo exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "5a87b83af6a8807d"
+canonicalSha256: "3ef8e472d87fa9c6"
 slug: "/pt-br/docs/stdlib/database-mysql"
 ---
 

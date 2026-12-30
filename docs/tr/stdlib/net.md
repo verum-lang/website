@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, Unix etki alanı soketleri, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket ve RFC ağ yardımcıları."
 status: partial
-status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı, URI şablonu ile seçili HTTP/2, HTTP/3, QUIC ve TLS 1.3 yaprak modülleri yorumlayıcı altında kararlıdır; TCP, UDP, Unix, DNS, çözümleme, HTTP, HTTP/1.1 istemcisi, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, ters vekil, Weft (şemsiye ve alt modül başına paketler), kapatma ve içerik uzlaşımı, tam katmanlar arası ve canlı soket denkliği beklenirken kısmi yorumlayıcı kapsamına sahiptir."
+status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı, URI şablonu ile seçili HTTP/2, HTTP/3, QUIC ve TLS 1.3 yaprak modülleri yorumlayıcı altında kararlıdır; TCP, UDP, Unix, DNS, çözümleme, HTTP, HTTP/1.1 istemcisi, HTTP/2, HTTP/3, QUIC, TLS 1.3 (istemci/sunucu el sıkışma durum makineleri ve tipli-durum oturumları dahil), WebSocket, ters vekil, Weft (şemsiye, H3/TLS ve alt modül başına paketler), kapatma ve içerik uzlaşımı, tam katmanlar arası ve canlı soket denkliği beklenirken kısmi yorumlayıcı kapsamına sahiptir."
 locale: "tr"
 canonicalId: "stdlib/net"
-canonicalSha256: "050ad4e79ba2f197"
+canonicalSha256: "13000d403518059b"
 slug: "/tr/docs/stdlib/net"
 ---
 
@@ -47,7 +47,7 @@ modüllerden bağlayın (`mount`).
 | HTTP/1.1 istemcisi | `core.net.http1_client` | TCP ve TLS 1.3 üzerinde `HttpClient` uygulayan `Http1Client` | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | HTTP/1.1 ayrıştırıcısı | `core.net.http_parser` | Sıfır kopyalı artımlı `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS taşıması | `core.net.tls` | Saf Verum TLS 1.3 üzerinde `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| TLS 1.3 motoru | [`core.net.tls13`](/tr/docs/stdlib/net/tls/) | Saf Verum RFC 8446 kayıt katmanı, anahtar çizelgesi, el sıkışma durum makineleri | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| TLS 1.3 motoru | [`core.net.tls13`](/tr/docs/stdlib/net/tls/) | Saf Verum RFC 8446 kayıt katmanı, anahtar çizelgesi, `ClientSm`/`ServerSm` el sıkışmaları ve tipli-durum `TlsClient`/`TlsServer` oturumları | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | RFC 6455 `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, el sıkışma anahtarı türetme | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
 | HTTP/2 | [`core.net.http2`](/tr/docs/stdlib/http2) | RFC 7540 / 9113 çerçeveleri, HPACK (RFC 7541), akış FSM'si, ayarlar | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | QUIC | [`core.net.quic`](/tr/docs/stdlib/net/quic/) | Saf Verum QUIC v1 taşıması (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |

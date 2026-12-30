@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Paquets de code porteur de preuve (Proof-Carrying Code), réflexion de raffinement, instantanés de contrats pré-état, bibliothèque standard de tactiques et déclarations de pont avec le noyau."
 status: partial
-status_detail: "core.proof.pcc est stable et core.proof.reflection dispose d'une couverture partielle sous l'interpréteur ; contracts_old, tactics et kernel_bridge ne sont pas audités. Les conteneurs de preuves à l'exécution conservent des artefacts et n'établissent pas eux-mêmes l'acceptation logique."
+status_detail: "core.proof.pcc est stable et core.proof.{reflection, contracts_old, kernel_bridge} disposent d'une couverture partielle sous l'interpréteur (réflectibilité de raffinement, instantané pré-état ContractsSnapshot et analyse des obligations de cadre, ainsi que les alias porteurs K-Refine) ; core.proof.tactics reste non audité. Les conteneurs de preuves à l'exécution conservent des artefacts et n'établissent pas eux-mêmes l'acceptation logique."
 locale: "fr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/fr/docs/stdlib/proof"
 ---
 
@@ -569,9 +569,9 @@ d'atteindre le répartiteur :
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — ajout/consultation/suppression/vidage/idempotence sur `GoalHash`, `ProofCertificate`, `ProofBundle` |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` et `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | Instantané pré-état et analyse des obligations de cadre |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — instantané pré-état `ContractsSnapshot` (`None` vs `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame` et `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | Huit sous-modules standard de tactiques |
-| `core.proof.kernel_bridge` | **undocumented** | Alias K-Refine et axiomes `@framework` de pont avec le noyau |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — alias porteurs K-Refine (`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`) ; les axiomes `@framework` de pont avec le noyau sont distincts |
 
 ## Voir aussi {#see-also}
 

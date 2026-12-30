@@ -3,7 +3,7 @@ sidebar_position: 2
 title: security
 description: The security stdlib — cryptographic primitives, runtime classification tags, workload identity, secrets, and regions.
 status: partial
-status_detail: "Cryptographic primitives (KDF, ciphers, AEAD, ECC, PQ, ZK), JWT, security labels, capabilities, secrets, regions, SPIFFE, and X.509/supply-chain modules carry partial interpreter coverage across core-tests/security/*; argon2, sigstore/rekor, x509 umbrella, webauthn/types, stark/verifier, and util/zeroize remain unverified and native AOT parity is tracked separately."
+status_detail: "Cryptographic primitives (KDF including Argon2id, ciphers, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (types, COSE keys, authenticator data, attestation, registration, and end-to-end Ed25519 authentication), security labels, capabilities, secrets, regions, SPIFFE, X.509, TUF, Sigstore, and constant-time/zeroize utilities carry partial interpreter coverage across core-tests/security/*; live external KMS/OIDC endpoints and native AOT parity are tracked separately."
 ---
 
 # `core.security`
@@ -281,6 +281,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — the form behind WebAuthn
   passkeys, CWT, mDoc
+- `webauthn` — FIDO2 / WebAuthn Level 2 relying-party verification
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) with COSE key decoding, CBOR attestation
+  parsing, `rpIdHash`/UP/UV/signCount enforcement, and Ed25519/ECDSA/RSA
+  assertion verification
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); rejection-sampled
   uniform, ±window anti-drift verify, otpauth:// provisioning URI
 - `password_hash` — PHC modular format with PBKDF2-HMAC-SHA256

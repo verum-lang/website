@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Thư viện chuẩn bảo mật — các nguyên thủy mật mã, thẻ phân loại thời điểm chạy, định danh khối lượng công việc, bí mật và vùng cô lập."
 status: partial
-status_detail: "Các nguyên thủy mật mã (KDF, bộ mã hóa, AEAD, ECC, PQ, ZK), JWT, nhãn bảo mật, quyền năng, bí mật, vùng cô lập, SPIFFE và các mô-đun X.509/chuỗi cung ứng có độ bao phủ trình thông dịch một phần trên core-tests/security/*; argon2, sigstore/rekor, mô-đun gộp x509, webauthn/types, stark/verifier và util/zeroize vẫn chưa được kiểm chứng và tính tương đương AOT gốc được theo dõi riêng."
+status_detail: "Các nguyên thủy mật mã (KDF bao gồm Argon2id, bộ mã hóa, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (kiểu dữ liệu, khóa COSE, dữ liệu trình xác thực, chứng thực, đăng ký và xác thực Ed25519 đầu-cuối), nhãn bảo mật, quyền năng, bí mật, vùng cô lập, SPIFFE, X.509, TUF, Sigstore và các tiện ích thời gian hằng số/zeroize có độ bao phủ trình thông dịch một phần trên core-tests/security/*; các điểm cuối KMS/OIDC bên ngoài trực tiếp và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/vi/docs/stdlib/security"
 ---
 
@@ -284,6 +284,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — định dạng đằng sau passkey WebAuthn,
   CWT, mDoc
+- `webauthn` — kiểm chứng phía tin cậy (relying-party) FIDO2 / WebAuthn Level 2
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) với giải mã khóa COSE, phân tích chứng thực
+  CBOR, cưỡng chế `rpIdHash`/UP/UV/signCount và kiểm chứng khẳng định
+  Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); lấy mẫu loại bỏ (rejection-sampled)
   đồng đều, kiểm chứng chống trôi đồng hồ ±window, URI cấp phát otpauth://
 - `password_hash` — định dạng mô-đun PHC với backend PBKDF2-HMAC-SHA256;

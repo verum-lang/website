@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: "Kademeli doğrulama düzeyleri, kanıt denemesi ilke dağıtımı, sertifika zarfı incelemesi, AC/OC tutarlılık sertifikaları ve çekirdek sağlamlık envanterleri."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} genelinde geçmektedir; on iki VerificationLevel varyantının tamamı, ProofAttempt ilke dağıtımı, CertificateSummary doğrulaması ve üstveri araması, AC/OC tutarlılık sertifikaları, 38 kurallı soyut çekirdek şeması ve 10 kurallı kernel_v0 sağlamlık listesi kapsanmaktadır. Çekirdek deşarj aksiyom modülleri ve yerel AOT eşdeğerliği ayrıca izlenmektedir."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} ve core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} genelinde geçmektedir; on iki VerificationLevel varyantının tamamı, ProofAttempt ilke dağıtımı, CertificateSummary doğrulaması, AC/OC tutarlılık sertifikaları, soyut çekirdek sağlamlık şeması ve önyükleme kernel_v0 terimleri, türetimleri, türleme kuralları ile deşarj lemma yardımcıları kapsanmaktadır. Çekirdek deşarj aksiyom modülleri ve yerel AOT eşdeğerliği ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/tr/docs/stdlib/verify"
 ---
 
@@ -488,8 +488,8 @@ aksiyomları bildirir:
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — ilke dağıtımı (`evaluate_attempt`), sonuç yüklemleri ve `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, üstveri arama, `has_metadata` ve `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε tutarlılık protokolü ve `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 kurallı soyut şema envanteri |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — önyükleme CoC modeli ve 10 kurallı denetim listesi |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — soyut yargı şeması, evren modeli düzeyleri, kural kategorileri, teorem derlemi envanteri ve `LemmaStatus` sınıflandırması (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — `CoreTerm` sözdizimi/yerine koyması, de Bruijn `Context`, `Derivation`/`DefinitionalEquality`, çalıştırılabilir türleme kuralları (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), deşarj lemma yardımcıları (`beta`, `cartesian`, `eta`, `sub`, `subst`) ve 10 kurallı `soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | Yansıma kulesi `@kernel_discharge` aksiyomları |
 | `core.verify.codegen_soundness` | **undocumented** | Kod üretimi geçişi benzetim `@kernel_discharge` aksiyomları |
 | `core.verify.separation_soundness` | **undocumented** | Ayrım mantığı hizalama `@kernel_discharge` aksiyomu |

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "A biblioteca padrão de segurança — primitivos criptográficos, tags de classificação em tempo de execução, identidade de carga de trabalho, segredos e regiões."
 status: partial
-status_detail: "Primitivos criptográficos (KDF, cifras, AEAD, ECC, PQ, ZK), JWT, rótulos de segurança, capacidades, segredos, regiões, SPIFFE e módulos X.509/cadeia de suprimentos possuem cobertura parcial no interpretador em core-tests/security/*; argon2, sigstore/rekor, o módulo agregador x509, webauthn/types, stark/verifier e util/zeroize permanecem não verificados e a paridade AOT nativa é acompanhada separadamente."
+status_detail: "Primitivos criptográficos (KDF incluindo Argon2id, cifras, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (tipos, chaves COSE, dados do autenticador, atestação, registro e autenticação Ed25519 ponta a ponta), rótulos de segurança, capacidades, segredos, regiões, SPIFFE, X.509, TUF, Sigstore e utilitários de tempo constante/zeroize possuem cobertura parcial no interpretador em core-tests/security/*; endpoints externos KMS/OIDC ao vivo e a paridade AOT nativa são acompanhados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/pt-br/docs/stdlib/security"
 ---
 
@@ -285,6 +285,11 @@ fn configure_identity() {
 - `cose` — Assinatura e Cifragem de Objetos CBOR (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — o formato por trás de passkeys
   WebAuthn, CWT, mDoc
+- `webauthn` — verificação de relying party FIDO2 / WebAuthn Nível 2
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) com decodificação de chaves COSE, análise
+  de atestação CBOR, aplicação de `rpIdHash`/UP/UV/signCount e
+  verificação de asserções Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); amostragem por rejeição
   uniforme, verificação anti-deriva ±janela, URI de provisionamento otpauth://
 - `password_hash` — formato modular PHC com backend

@@ -3,10 +3,10 @@ sidebar_position: 38
 title: "QUIC、HTTP/3、および TLS 1.3 スタック"
 description: "純粋 Verum による QUIC v1 (RFC 9000/9001/9002)、TLS 1.3 (RFC 8446)、および HTTP/3 (RFC 9114) + QPACK (RFC 9204) トランスポートスタックの概要。"
 status: partial
-status_detail: "純粋 Verum による TLS 1.3、QUIC v1、および HTTP/3/QPACK のワイヤコーデックおよびステートマシンは core.net.{tls13, quic, h3, http3} にわたって実装されています。適合性は stable なワイヤ定数／コーデックサブモジュールおよび partial なランタイムカバレッジにわたります。"
+status_detail: "純粋 Verum による TLS 1.3（クライアント／サーバーハンドシェイクステートマシンおよび型状態 TlsClient/TlsServer セッションを含む）、QUIC v1、HTTP/3/QPACK ワイヤコーデック、および Weft の HTTP/3・TLS サーバーアダプタは core.net.{tls13, quic, h3, http3, weft} にわたって実装されています。適合性は stable なワイヤ定数／コーデックサブモジュールおよび partial なランタイムカバレッジにわたります。"
 locale: "ja"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d20be0749ca08d5"
+canonicalSha256: "a9f205086f29665f"
 slug: "/ja/docs/stdlib/quic-http3"
 ---
 
@@ -111,11 +111,12 @@ fn main() {
 | 層 / モジュール | ステータス | 適合性スイート |
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) — レコード、キースケジュール、`ClientSm` / `ServerSm` ハンドシェイク、および型状態 `TlsClient` / `TlsServer` セッション |
 | `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+| `core.net.weft.{h3, tls}` | **partial** | [core-tests/net/weft/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft/h3) および [core-tests/net/weft/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft/tls) — `WeftH3Config` / `WeftH3RequestHandler` および `TlsHttp1Runner` |
 
 ## 関連項目 {#see-also}
 

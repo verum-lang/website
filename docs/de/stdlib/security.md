@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: Die Sicherheits-Standardbibliothek – kryptografische Primitive, Laufzeit-Klassifizierungstags, Workload-Identität, Geheimnisse und Regionen.
 status: partial
-status_detail: "Kryptografische Primitive (KDF, Chiffren, AEAD, ECC, PQ, ZK), JWT, Sicherheitslabels, Capabilities, Geheimnisse, Regionen, SPIFFE und X.509-/Lieferkettenmodule verfügen über partielle Interpreter-Abdeckung in core-tests/security/*; argon2, sigstore/rekor, das x509-Dachmodul, webauthn/types, stark/verifier und util/zeroize bleiben unverifiziert, und die native AOT-Parität wird separat verfolgt."
+status_detail: "Kryptografische Primitive (KDF einschließlich Argon2id, Chiffren, AEAD, ECC, PQ, Halo2-/STARK-ZK), JWT, COSE, OTP, WebAuthn (Typen, COSE-Schlüssel, Authentifikator-Daten, Attestierung, Registrierung und Ende-zu-Ende-Ed25519-Authentifizierung), Sicherheitslabels, Capabilities, Geheimnisse, Regionen, SPIFFE, X.509, TUF, Sigstore sowie Konstantzeit-/Nullungs-Hilfsfunktionen verfügen über partielle Interpreter-Abdeckung in core-tests/security/*; externe Live-KMS-/OIDC-Endpunkte und die native AOT-Parität werden separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/de/docs/stdlib/security"
 ---
 
@@ -292,6 +292,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — das Format hinter WebAuthn-Passkeys,
   CWT, mDoc
+- `webauthn` — FIDO2- / WebAuthn-Level-2-Relying-Party-Verifizierung
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) mit COSE-Schlüsseldekodierung,
+  CBOR-Attestierungsparsing, Durchsetzung von `rpIdHash`/UP/UV/signCount
+  sowie Ed25519-/ECDSA-/RSA-Assertionsprüfung
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); mittels Rejection-Sampling
   gleichverteilt, ±Fenster-Anti-Drift-Prüfung, `otpauth://`-Provisioning-URI
 - `password_hash` — modulares PHC-Format mit PBKDF2-HMAC-SHA256-Backend;

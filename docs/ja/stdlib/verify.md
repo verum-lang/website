@@ -3,10 +3,10 @@ sidebar_position: 32
 title: "verify（検証）"
 description: "段階的検証レベル、証明試行ポリシーディスパッチ、証明書エンベロープ検査、AC/OC 一貫性証明書、およびカーネル健全性インベントリ。"
 status: partial
-status_detail: "core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} 全体でインタプリタ適合性テストがパスしており、12 個すべての VerificationLevel バリアント、ProofAttempt ポリシーディスパッチ、CertificateSummary の検証とメタデータ検索、AC/OC 一貫性証明書、38 規則の抽象カーネルスキーマ、および 10 規則の kernel_v0 健全性名簿をカバーしています。カーネル解消公理モジュールおよびネイティブ AOT パリティは別途追跡されています。"
+status_detail: "core-tests/verify/{level, attempt, certificate, coherence}、core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems}、および core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} 全体でインタプリタ適合性テストがパスしており、12 個すべての VerificationLevel バリアント、ProofAttempt ポリシーディスパッチ、CertificateSummary の検証、AC/OC 一貫性証明書、抽象カーネル健全性スキーマ、およびブートストラップ kernel_v0 の項、導出、型付け規則、解消補題ヘルパーをカバーしています。カーネル解消公理モジュールおよびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/ja/docs/stdlib/verify"
 ---
 
@@ -391,8 +391,8 @@ public type LemmaStatus is
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — ポリシーディスパッチ（`evaluate_attempt`）、結果述語、および `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`、`validate_schema`、メタデータ検索、`has_metadata`、および `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 一貫性プロトコルおよび `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 規則の抽象スキーマインベントリ |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — ブートストラップ CoC モデルおよび 10 規則の監査名簿 |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — 抽象判定スキーマ、宇宙モデルレベル、規則カテゴリ、定理コーパスインベントリ、および `LemmaStatus` 分類（`judgment`、`model`、`rules`、`theorem`、`theorems`） |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — `CoreTerm` 構文／代入、de Bruijn `Context`、`Derivation`/`DefinitionalEquality`、実行可能型付け規則（`k_var`、`k_univ`、`k_pi_form`、`k_lam_intro`、`k_app_elim`、`k_beta`、`k_eta`、`k_sub`、`k_pos`）、解消補題ヘルパー（`beta`、`cartesian`、`eta`、`sub`、`subst`）、および 10 規則の `soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | リフレクションタワーの `@kernel_discharge` 公理 |
 | `core.verify.codegen_soundness` | **undocumented** | コード生成パスシミュレーションの `@kernel_discharge` 公理 |
 | `core.verify.separation_soundness` | **undocumented** | 分離論理整合性の `@kernel_discharge` 公理 |

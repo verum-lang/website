@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Pacotes de código portador de prova, reflexão de refinamentos, instantâneos de contrato pré-estado, biblioteca padrão de táticas e declarações de ponte com o núcleo."
 status: partial
-status_detail: "core.proof.pcc é estável e core.proof.reflection possui cobertura parcial sob o interpretador; contracts_old, tactics e kernel_bridge não foram auditados. Contêineres de prova em tempo de execução retêm artefatos e não estabelecem por si sós aceitação lógica."
+status_detail: "core.proof.pcc é estável e core.proof.{reflection, contracts_old, kernel_bridge} possuem cobertura parcial sob o interpretador (refletibilidade de refinamentos, ContractsSnapshot pré-estado e análise de obrigações de quadro, e apelidos portadores K-Refine); core.proof.tactics permanece não auditado. Contêineres de prova em tempo de execução retêm artefatos e não estabelecem por si sós aceitação lógica."
 locale: "pt-br"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/pt-br/docs/stdlib/proof"
 ---
 
@@ -566,9 +566,9 @@ de alcançar o despachante:
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — adição/busca/remoção/limpeza/idempotência de `GoalHash`, `ProofCertificate`, `ProofBundle` |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` e `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | Instantâneo pré-estado e análise de obrigações de quadro |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — `ContractsSnapshot` pré-estado (`None` vs `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame` e `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | Oito submódulos padrão de táticas |
-| `core.proof.kernel_bridge` | **undocumented** | Apelidos K-Refine e axiomas `@framework` de ponte com o núcleo |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — apelidos portadores K-Refine (`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`); axiomas `@framework` de ponte com o núcleo são separados |
 
 ## Veja também {#see-also}
 

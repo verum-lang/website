@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — saf Verum MySQL 8 sürücüsü"
 description: "MySQL 8 ikili protokolünün saf Verum gerçekleştirimi — libmysqlclient yok, FFI ara katmanı yok. Afin işlemler, COM_STMT_PREPARE/EXECUTE hazırlıklı deyimleri, caching_sha2_password kimlik doğrulaması, GTID küme cebiri ve binlog CDC akışı."
 status: partial
-status_detail: "Katman 5 (alan). core-tests/database/mysql içindeki yorumlayıcı kapsamı auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder ve wire/{backend, frame, frontend, types} paketlerini içerir; asenkron havuz, ikili JSON ve canlı ağ yolları ayrı doğrulama gerektirir."
+status_detail: "Katman 5 (alan). core-tests/database/mysql içindeki yorumlayıcı kapsamı auth/caching_sha2, adapter, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, async_pool, prepared, async_prepared_session, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder ve wire/{backend, frame, frontend, types} paketlerini içerir; asenkron binlog tüketicisi ve canlı ağ yolları ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "5a87b83af6a8807d"
+canonicalSha256: "3ef8e472d87fa9c6"
 slug: "/tr/docs/stdlib/database-mysql"
 ---
 

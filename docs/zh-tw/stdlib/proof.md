@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "proof — 證明基礎設施"
 description: "帶證明程式碼封包、精化反射、前態契約快照、標準策略程式庫與核心橋接宣告。"
 status: partial
-status_detail: "在直譯器下，core.proof.pcc 為 stable，且 core.proof.reflection 具備 partial 涵蓋；contracts_old、tactics 與 kernel_bridge 為 unaudited。執行期證明容器僅保留產物，本身並不構成邏輯上的採信。"
+status_detail: "在直譯器下，core.proof.pcc 為 stable，且 core.proof.{reflection, contracts_old, kernel_bridge} 具備 partial 直譯器涵蓋（精化可反射性、前態 ContractsSnapshot 與框架義務分析，以及 K-Refine 載體別名）；core.proof.tactics 仍為 unaudited。執行期證明容器僅保留產物，本身並不構成邏輯上的採信。"
 locale: "zh-tw"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/zh-tw/docs/stdlib/proof"
 ---
 
@@ -494,9 +494,9 @@ theorem sum_positive(a: Int, b: Int)
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`、`ProofCertificate`、`ProofBundle` 新增／查找／移除／清除／冪等性 |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` 與 `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | 前態快照與框架義務分析 |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — 前態 `ContractsSnapshot`（`None` 與 `Some("")`）、`old_expr`、`Postcondition`、`ContractsFrame` 以及 `compute_frame_obligations`／`analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | 八個標準策略子模組 |
-| `core.proof.kernel_bridge` | **undocumented** | K-Refine 別名與 `@framework` 核心橋接公理 |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — K-Refine 載體別名（`StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`）；`@framework` 核心橋接公理則另計 |
 
 ## 另請參閱 {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Kerangka kerja TUI tujuh lapisan — I/O terminal mentah, kejadian ANSI, warna dan gaya adaptif, perenderan penyangga ganda, tata letak constraint/flex/grid, 19 widget, dan runtime arsitektur Elm."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh core-tests/term: raw/capabilities dan app/accessibility berstatus complete, app/command berstatus stable, serta raw/{clipboard, escape, mod}, seluruh submodul style/*, seluruh submodul event/* (keys, mouse, parser, source, stream, types), seluruh submodul layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription}, dan rangkaian widget memiliki cakupan partial; render/{diff, graphics} dan widget/canvas tetap berstatus unverified."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh core-tests/term: raw/capabilities dan app/accessibility berstatus complete, app/command berstatus stable, serta raw/{clipboard, cursor, escape, mod}, seluruh submodul style/*, seluruh submodul event/* (keys, mouse, parser, source, stream, types), seluruh submodul layout/*, seluruh submodul render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription}, dan seluruh rangkaian widget (termasuk canvas dan widget/protocol) memiliki cakupan interpreter parsial; I/O backend TTY/OS (termios, wincon, screen) dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/term"
-canonicalSha256: "20b331965c41e31c"
+canonicalSha256: "55550a15309d68d3"
 slug: "/id/docs/stdlib/term"
 ---
 
@@ -430,15 +430,14 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
 | `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
-| `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
-| `core.term.raw` (`mod`) | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
-| `core.term.event.{keys, types, mouse, parser}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.raw.{clipboard, cursor, escape, mod}` | **partial** | [core-tests/term/raw](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw) — papan klip OSC 52, seluruh 12 pemancar urutan kursor ANSI, konstanta escape, dan tipe terminal mentah |
+| `core.term.event` (`keys`, `mouse`, `parser`, `source`, `stream`, `types`) | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
 | `core.term.style` (`color`, `color_utils`, `convert`, `hyperlink`, `modifier`, `profile`, `style`, `text_builder`, `theme`) | **partial** | [core-tests/term/style](https://github.com/verum-lang/verum/tree/main/core-tests/term/style) |
 | `core.term.layout` (`constraint`, `rect`, `flex`, `grid`, `responsive`, `shortcuts`) | **partial** | [core-tests/term/layout](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout) |
-| `core.term.render.{viewport, buffer, cell}` | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
-| `core.term.app.{prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) |
-| `core.term.widget` (18 dari 19 widget: `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
-| `core.term.render.{diff, graphics}` & `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.render` (`backend`, `buffer`, `cell`, `diff`, `frame`, `graphics`, `viewport`) | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
+| `core.term.app.{app, prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) — protokol `Model` Elm, `AppMessage`, prompt, dan langganan |
+| `core.term.widget` (seluruh widget beserta `protocol`: `barchart`, `block`, `canvas`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `protocol`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.raw.{screen, termios, wincon}` | **unverified** | Adapter I/O TTY/WinCon platform — memerlukan perlengkapan terminal interaktif |
 
 ## Lihat juga {#see-also}
 

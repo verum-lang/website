@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Güvenlik stdlib'i — kriptografik temeller, çalışma zamanı sınıflandırma etiketleri, iş yükü kimliği, gizli bilgiler ve bölgeler."
 status: partial
-status_detail: "Kriptografik ilkeller (KDF, şifreleyiciler, AEAD, ECC, PQ, ZK), JWT, güvenlik etiketleri, yetkinlikler, gizli bilgiler, bölgeler, SPIFFE ve X.509/tedarik zinciri modülleri core-tests/security/* genelinde kısmi yorumlayıcı kapsamına sahiptir; argon2, sigstore/rekor, x509 şemsiye modülü, webauthn/types, stark/verifier ve util/zeroize doğrulanmamış durumdadır ve yerel AOT denkliği ayrı olarak izlenmektedir."
+status_detail: "Kriptografik ilkeller (Argon2id dahil KDF, şifreleyiciler, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (türler, COSE anahtarları, kimlik doğrulayıcı verisi, tasdik, kayıt ve uçtan uca Ed25519 kimlik doğrulaması), güvenlik etiketleri, yetkinlikler, gizli bilgiler, bölgeler, SPIFFE, X.509, TUF, Sigstore ve sabit zamanlı/sıfırlama (zeroize) yardımcıları core-tests/security/* genelinde kısmi yorumlayıcı kapsamına sahiptir; canlı harici KMS/OIDC uç noktaları ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/tr/docs/stdlib/security"
 ---
 
@@ -293,6 +293,11 @@ fn configure_identity() {
 - `cose` — CBOR Nesne İmzalama ve Şifreleme (RFC 9052); Sign1 (EdDSA) + Mac0
   (HS256/384/512) — WebAuthn geçiş anahtarları (passkeys), CWT ve mDoc
   arkasındaki biçim
+- `webauthn` — FIDO2 / WebAuthn Düzey 2 güvenen taraf (relying-party) doğrulaması
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`); COSE anahtar çözme, CBOR tasdik
+  ayrıştırma, `rpIdHash`/UP/UV/signCount zorlaması ve Ed25519/ECDSA/RSA
+  iddia (assertion) doğrulaması
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); reddetme örneklemeli (rejection-sampled)
   tekdüze, ±pencere kayma önleyici doğrulama, otpauth:// sağlama URI'si
 - `password_hash` — PBKDF2-HMAC-SHA256 arka ucuyla PHC modüler biçimi; 100 bin

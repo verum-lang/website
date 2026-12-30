@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Bundel proof-carrying code, refleksi penyempurnaan, cuplikan kontrak pra-keadaan, pustaka taktik standar, dan deklarasi jembatan kernel."
 status: partial
-status_detail: "core.proof.pcc stabil dan core.proof.reflection memiliki cakupan parsial di bawah interpreter; contracts_old, tactics, dan kernel_bridge belum diaudit. Kontainer bukti runtime menyimpan artefak dan tidak dengan sendirinya menetapkan penerimaan logis."
+status_detail: "core.proof.pcc stabil dan core.proof.{reflection, contracts_old, kernel_bridge} memiliki cakupan interpreter parsial (keterrefleksian penyempurnaan, cuplikan pra-keadaan ContractsSnapshot dan analisis kewajiban bingkai, serta alias pembawa K-Refine); core.proof.tactics tetap belum diaudit. Kontainer bukti runtime menyimpan artefak dan tidak dengan sendirinya menetapkan penerimaan logis."
 locale: "id"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/id/docs/stdlib/proof"
 ---
 
@@ -565,9 +565,9 @@ konstruksi tipe di bawah aturan `K-Refine` kernel sebelum mencapai pengirim:
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — penambahan/pencarian/penghapusan/pembersihan/idempotensi `GoalHash`, `ProofCertificate`, `ProofBundle` |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` dan `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | Cuplikan pra-keadaan dan analisis kewajiban bingkai |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — pra-keadaan `ContractsSnapshot` (`None` vs `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame`, dan `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | Delapan submodul taktik standar |
-| `core.proof.kernel_bridge` | **undocumented** | Alias K-Refine dan aksioma jembatan kernel `@framework` |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — alias pembawa K-Refine (`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`); aksioma jembatan kernel `@framework` terpisah |
 
 ## Lihat juga {#see-also}
 

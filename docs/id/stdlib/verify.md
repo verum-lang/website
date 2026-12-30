@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: "Tingkat verifikasi bertahap, pengiriman kebijakan percobaan bukti, inspeksi amplop sertifikat, sertifikat koherensi AC/OC, dan inventaris keandalan kernel."
 status: partial
-status_detail: "Uji kesesuaian interpreter lulus di seluruh core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, mencakup seluruh dua belas varian VerificationLevel, pengiriman kebijakan ProofAttempt, validasi dan pencarian metadata CertificateSummary, sertifikat koherensi AC/OC, skema kernel abstrak 38-aturan, serta daftar keandalan kernel_v0 10-aturan. Modul aksioma kernel-discharge dan paritas AOT native dilacak secara terpisah."
+status_detail: "Uji kesesuaian interpreter lulus di seluruh core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems}, dan core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, mencakup seluruh dua belas varian VerificationLevel, pengiriman kebijakan ProofAttempt, validasi CertificateSummary, sertifikat koherensi AC/OC, skema keandalan kernel abstrak, serta suku, derivasi, aturan pengetikan, dan pembantu lema pelepasan bootstrap kernel_v0. Modul aksioma kernel-discharge dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/id/docs/stdlib/verify"
 ---
 
@@ -474,8 +474,8 @@ merujuk batas meta-teoretik dan kompiler secara eksplisit:
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — pengiriman kebijakan (`evaluate_attempt`), predikat hasil, dan `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, pencarian metadata, `has_metadata`, dan `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — protokol koherensi α/ε dan `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — inventaris skema abstrak 38-aturan |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — model CoC bootstrap dan daftar audit 10-aturan |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — skema penilaian abstrak, tingkat model semesta, kategori aturan, inventaris korpus teorema, dan klasifikasi `LemmaStatus` (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — sintaksis/substitusi `CoreTerm`, `Context` de Bruijn, `Derivation`/`DefinitionalEquality`, aturan pengetikan yang dapat dieksekusi (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), pembantu lema pelepasan (`beta`, `cartesian`, `eta`, `sub`, `subst`), dan `soundness_roster()` 10-aturan |
 | `core.verify.kernel_self_soundness` | **undocumented** | Aksioma `@kernel_discharge` menara refleksi |
 | `core.verify.codegen_soundness` | **undocumented** | Aksioma `@kernel_discharge` simulasi lintasan codegen |
 | `core.verify.separation_soundness` | **undocumented** | Aksioma `@kernel_discharge` penyelarasan logika pemisahan |

@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term (터미널)"
 description: "7계층 TUI 프레임워크 — 원시 터미널 I/O, ANSI 이벤트, 적응형 색상 및 스타일, 이중 버퍼 렌더링, 제약/플렉스/그리드 레이아웃, 19개 위젯 및 Elm 아키텍처 런타임."
 status: partial
-status_detail: "core-tests/term 전반에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{clipboard, escape, mod}, 모든 style/* 하위 모듈, 모든 event/* 하위 모듈(keys, mouse, parser, source, stream, types), 모든 layout/* 하위 모듈, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} 및 위젯 스위트는 partial 커버리지를 보유합니다. render/{diff, graphics} 및 widget/canvas는 여전히 unverified 상태입니다."
+status_detail: "core-tests/term 전반에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{clipboard, cursor, escape, mod}, 모든 style/* 하위 모듈, 모든 event/* 하위 모듈(keys, mouse, parser, source, stream, types), 모든 layout/* 하위 모듈, 모든 render/* 하위 모듈(backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} 및 모든 위젯 스위트(canvas 및 widget/protocol 포함)는 partial 인터프리터 커버리지를 보유합니다. TTY/OS 백엔드 I/O(termios, wincon, screen)와 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "20b331965c41e31c"
+canonicalSha256: "55550a15309d68d3"
 slug: "/ko/docs/stdlib/term"
 ---
 
@@ -449,15 +449,14 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
 | `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
-| `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
-| `core.term.raw` (`mod`) | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
-| `core.term.event.{keys, types, mouse, parser}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.raw.{clipboard, cursor, escape, mod}` | **partial** | [core-tests/term/raw](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw) — 클립보드 OSC 52, 12개 ANSI 커서 시퀀스 이미터 전체, 이스케이프 상수 및 원시 터미널 타입 |
+| `core.term.event` (`keys`, `mouse`, `parser`, `source`, `stream`, `types`) | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
 | `core.term.style` (`color`, `color_utils`, `convert`, `hyperlink`, `modifier`, `profile`, `style`, `text_builder`, `theme`) | **partial** | [core-tests/term/style](https://github.com/verum-lang/verum/tree/main/core-tests/term/style) |
 | `core.term.layout` (`constraint`, `rect`, `flex`, `grid`, `responsive`, `shortcuts`) | **partial** | [core-tests/term/layout](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout) |
-| `core.term.render.{viewport, buffer, cell}` | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
-| `core.term.app.{prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) |
-| `core.term.widget` (19개 위젯 중 18개: `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
-| `core.term.render.{diff, graphics}` 및 `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.render` (`backend`, `buffer`, `cell`, `diff`, `frame`, `graphics`, `viewport`) | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
+| `core.term.app.{app, prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) — Elm `Model` 프로토콜, `AppMessage`, 프롬프트 및 구독 |
+| `core.term.widget` (모든 위젯 및 `protocol`: `barchart`, `block`, `canvas`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `protocol`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.raw.{screen, termios, wincon}` | **unverified** | 플랫폼 TTY/WinCon I/O 어댑터 — 대화형 터미널 픽스처 필요 |
 
 ## 참고 항목 {#see-also}
 

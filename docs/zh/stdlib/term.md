@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term（终端 / TUI 框架）"
 description: "七层 TUI 框架 —— 原始终端 I/O、ANSI 事件、自适应色彩与样式、双缓冲渲染、约束/弹性/网格布局、19 种组件以及 Elm 架构运行时。"
 status: partial
-status_detail: "解释器一致性测试已通过 core-tests/term：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{clipboard, escape, mod}、全部 style/* 子模块、全部 event/* 子模块（keys、mouse、parser、source、stream、types）、全部 layout/* 子模块、render/{buffer, cell, frame, viewport}、app/{prompt, subscription} 以及组件套件具有 partial 覆盖；render/{diff, graphics} 与 widget/canvas 仍为 unverified。"
+status_detail: "解释器一致性测试已通过 core-tests/term：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{clipboard, cursor, escape, mod}、全部 style/* 子模块、全部 event/* 子模块（keys、mouse、parser、source、stream、types）、全部 layout/* 子模块、全部 render/* 子模块（backend、buffer、cell、diff、frame、graphics、viewport）、app/{app, prompt, subscription} 以及全部组件套件（包括 canvas 与 widget/protocol）具备 partial 解释器覆盖；TTY/OS 后端 I/O（termios、wincon、screen）与原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "20b331965c41e31c"
+canonicalSha256: "55550a15309d68d3"
 slug: "/zh/docs/stdlib/term"
 ---
 
@@ -430,15 +430,14 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
 | `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
-| `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
-| `core.term.raw`（`mod`） | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
-| `core.term.event.{keys, types, mouse, parser}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.raw.{clipboard, cursor, escape, mod}` | **partial** | [core-tests/term/raw](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw) — 剪贴板 OSC 52、全部 12 种 ANSI 光标序列发射器、转义常量与原始终端类型 |
+| `core.term.event`（`keys`、`mouse`、`parser`、`source`、`stream`、`types`） | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
 | `core.term.style`（`color`、`color_utils`、`convert`、`hyperlink`、`modifier`、`profile`、`style`、`text_builder`、`theme`） | **partial** | [core-tests/term/style](https://github.com/verum-lang/verum/tree/main/core-tests/term/style) |
 | `core.term.layout`（`constraint`、`rect`、`flex`、`grid`、`responsive`、`shortcuts`） | **partial** | [core-tests/term/layout](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout) |
-| `core.term.render.{viewport, buffer, cell}` | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
-| `core.term.app.{prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) |
-| `core.term.widget`（19 种组件中的 18 种：`barchart`、`block`、`dialog`、`dropdown`、`gauge`、`input`、`list`、`menu`、`notification`、`paragraph`、`scrollbar`、`sparkline`、`spinner`、`split`、`table`、`tabs`、`textarea`、`tree`） | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
-| `core.term.render.{diff, graphics}` 与 `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.render`（`backend`、`buffer`、`cell`、`diff`、`frame`、`graphics`、`viewport`） | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
+| `core.term.app.{app, prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) — Elm `Model` 协议、`AppMessage`、提示交互与订阅 |
+| `core.term.widget`（全部组件及 `protocol`：`barchart`、`block`、`canvas`、`dialog`、`dropdown`、`gauge`、`input`、`list`、`menu`、`notification`、`paragraph`、`protocol`、`scrollbar`、`sparkline`、`spinner`、`split`、`table`、`tabs`、`textarea`、`tree`） | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.raw.{screen, termios, wincon}` | **unverified** | 平台 TTY/WinCon I/O 适配器 — 需要交互式终端夹具 |
 
 ## 另见 {#see-also}
 

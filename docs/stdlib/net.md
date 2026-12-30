@@ -3,7 +3,7 @@ sidebar_position: 1
 title: net
 description: TCP, UDP, Unix-domain sockets, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, and RFC networking helpers.
 status: partial
-status_detail: "Umbrella re-exports, URL, CIDR, HTTP cache, HTTP range, URI template, and selected HTTP/2, HTTP/3, QUIC, and TLS 1.3 leaf modules are stable under the interpreter; TCP, UDP, Unix, DNS, resolution, HTTP, HTTP/1.1 client, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, reverse proxy, Weft (umbrella plus per-submodule suites), shutdown, and content negotiation carry partial interpreter coverage pending full cross-tier and live-socket parity."
+status_detail: "Umbrella re-exports, URL, CIDR, HTTP cache, HTTP range, URI template, and selected HTTP/2, HTTP/3, QUIC, and TLS 1.3 leaf modules are stable under the interpreter; TCP, UDP, Unix, DNS, resolution, HTTP, HTTP/1.1 client, HTTP/2, HTTP/3, QUIC, TLS 1.3 (including client/server handshake state machines and typed-state sessions), WebSocket, reverse proxy, Weft (umbrella plus H3/TLS and per-submodule suites), shutdown, and content negotiation carry partial interpreter coverage pending full cross-tier and live-socket parity."
 ---
 
 # `core.net` — Networking
@@ -30,7 +30,7 @@ Mount common types directly from `core.net` or from the dedicated submodules bel
 | HTTP/1.1 client | `core.net.http1_client` | `Http1Client` implementing `HttpClient` over TCP and TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | HTTP/1.1 parser | `core.net.http_parser` | Zero-copy incremental `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS transport | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` over pure-Verum TLS 1.3 | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| TLS 1.3 engine | [`core.net.tls13`](/docs/stdlib/net/tls/) | Pure-Verum RFC 8446 record layer, key schedule, handshake state machines | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| TLS 1.3 engine | [`core.net.tls13`](/docs/stdlib/net/tls/) | Pure-Verum RFC 8446 record layer, key schedule, `ClientSm`/`ServerSm` handshakes, and typed-state `TlsClient`/`TlsServer` sessions | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | RFC 6455 `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, handshake key derivation | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
 | HTTP/2 | [`core.net.http2`](/docs/stdlib/http2) | RFC 7540 / 9113 frames, HPACK (RFC 7541), stream FSM, settings | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | QUIC | [`core.net.quic`](/docs/stdlib/net/quic/) | Pure-Verum QUIC v1 transport (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |

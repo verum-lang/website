@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: Livelli di verifica graduale, dispatch delle politiche per i tentativi di prova, ispezione degli envelope dei certificati, certificati di coerenza AC/OC e inventari di solidità del kernel.
 status: partial
-status_detail: "I test di conformità dell'interprete superano core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, coprendo tutte le dodici varianti di VerificationLevel, il dispatch delle politiche ProofAttempt, la validazione e la ricerca dei metadati di CertificateSummary, i certificati di coerenza AC/OC, lo schema astratto del kernel a 38 regole e il registro di solidità di kernel_v0 a 10 regole. I moduli di assiomi kernel-discharge e la parità AOT nativa sono tracciati separatamente."
+status_detail: "I test di conformità dell'interprete superano core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} e core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, coprendo tutte le dodici varianti di VerificationLevel, il dispatch delle politiche ProofAttempt, la validazione di CertificateSummary, i certificati di coerenza AC/OC, lo schema astratto di solidità del kernel e i termini, le derivazioni, le regole di tipizzazione e gli helper per i lemmi di discharge del bootstrap kernel_v0. I moduli di assiomi kernel-discharge e la parità AOT nativa sono tracciati separatamente."
 locale: "it"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/it/docs/stdlib/verify"
 ---
 
@@ -489,8 +489,8 @@ e del compilatore:
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — dispatch delle politiche (`evaluate_attempt`), predicati di esito e `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, ricerca nei metadati, `has_metadata` e `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — protocollo di coerenza α/ε e `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — inventario dello schema astratto a 38 regole |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — modello bootstrap CoC e registro di audit a 10 regole |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — schema astratto dei giudizi, livelli del modello di universi, categorie di regole, inventario del corpus di teoremi e classificazione `LemmaStatus` (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — sintassi/sostituzione di `CoreTerm`, `Context` di de Bruijn, `Derivation`/`DefinitionalEquality`, regole di tipizzazione eseguibili (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), helper per i lemmi di discharge (`beta`, `cartesian`, `eta`, `sub`, `subst`) e il registro `soundness_roster()` a 10 regole |
 | `core.verify.kernel_self_soundness` | **undocumented** | Assiomi `@kernel_discharge` della torre di riflessione |
 | `core.verify.codegen_soundness` | **undocumented** | Assiomi `@kernel_discharge` di simulazione dei passaggi di codegen |
 | `core.verify.separation_soundness` | **undocumented** | Assioma `@kernel_discharge` di allineamento della logica di separazione |

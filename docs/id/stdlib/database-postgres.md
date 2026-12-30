@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — driver PostgreSQL Verum murni"
 description: "Implementasi Verum murni dari protokol wire PostgreSQL v3 — tanpa libpq, tanpa shim FFI. Transaksi afin, pembatalan kueri, LISTEN/NOTIFY, streaming COPY, autentikasi SCRAM-SHA-256, protokol yang diperluas dengan singgahan prepared-statement."
 status: partial
-status_detail: "Cincin 5 (domain). Cakupan interpreter di core-tests/database/postgres mencakup auth/scram, adapter, base_backup, composite_registry, config, copy, extended, migrations/journal_codec, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, replication_tracker, stmt_cache, transaction, wire/types, dan async_{base_backup, listener, pgoutput_buffered, replication}; jalur jaringan langsung, pool, dan AOT native memerlukan validasi terpisah."
+status_detail: "Cincin 5 (domain). Cakupan interpreter di core-tests/database/postgres mencakup auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/*, dan async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}; I/O jaringan langsung dan paritas AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "818636fb79976771"
+canonicalSha256: "9b1afb37be76d9d6"
 slug: "/id/docs/stdlib/database-postgres"
 ---
 

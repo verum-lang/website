@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: "Stopniowe poziomy weryfikacji, dyspozycja polityk prób dowodów, inspekcja kopert certyfikatów, certyfikaty spójności AC/OC oraz inwentarze poprawności jądra."
 status: partial
-status_detail: "Testy zgodności interpretera przechodzą dla core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, obejmując wszystkie dwanaście wariantów VerificationLevel, dyspozycję polityki ProofAttempt, walidację CertificateSummary i wyszukiwanie metadanych, certyfikaty spójności AC/OC, 38-regułowy abstrakcyjny schemat jądra oraz 10-regułową listę poprawności kernel_v0. Moduły aksjomatów rozładowania w jądrze oraz parytet natywnego AOT są śledzone osobno."
+status_detail: "Testy zgodności interpretera przechodzą dla core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} oraz core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, obejmując wszystkie dwanaście wariantów VerificationLevel, dyspozycję polityki ProofAttempt, walidację CertificateSummary, certyfikaty spójności AC/OC, abstrakcyjny schemat poprawności jądra oraz rozruchowe termy, wywody, reguły typowania i pomocnicze lematy rozładowania kernel_v0. Moduły aksjomatów rozładowania w jądrze oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/pl/docs/stdlib/verify"
 ---
 
@@ -477,8 +477,8 @@ mogły jawnie przywoływać granice metateoretyczne oraz granice kompilatora:
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — dyspozycja polityki (`evaluate_attempt`), predykaty wyników oraz `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, wyszukiwanie metadanych, `has_metadata` oraz `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — protokół spójności α/ε i `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38-regułowy abstrakcyjny inwentarz schematu |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — rozruchowy model CoC i 10-regułowa lista audytu |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — abstrakcyjny schemat osądów, poziomy modelu uniwersów, kategorie reguł, inwentarz korpusu twierdzeń oraz klasyfikacja `LemmaStatus` (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — składnia/podstawianie `CoreTerm`, `Context` de Bruijna, `Derivation`/`DefinitionalEquality`, wykonywalne reguły typowania (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), pomocnicze lematy rozładowania (`beta`, `cartesian`, `eta`, `sub`, `subst`) oraz 10-regułowa funkcja `soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | Aksjomaty `@kernel_discharge` wieży refleksji |
 | `core.verify.codegen_soundness` | **undocumented** | Aksjomaty `@kernel_discharge` symulacji przebiegów generatora kodu |
 | `core.verify.separation_soundness` | **undocumented** | Aksjomat `@kernel_discharge` wyrównania logiki separacji |

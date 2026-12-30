@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: セキュリティ標準ライブラリ — 暗号プリミティブ、実行時分類タグ、ワークロードアイデンティティ、シークレット、リージョン分離。
 status: partial
-status_detail: "暗号プリミティブ（KDF、共通鍵暗号、AEAD、ECC、耐量子暗号、ZK）、JWT、セキュリティラベル、ケイパビリティ、シークレット、リージョン、SPIFFE、および X.509／サプライチェーンモジュールは、core-tests/security/* 全体で部分的なインタプリタカバレッジを持ちます。argon2、sigstore/rekor、x509 アンブレラ、webauthn/types、stark/verifier、および util/zeroize は unverified のままであり、ネイティブ AOT パリティは別途追跡されています。"
+status_detail: "暗号プリミティブ（Argon2id を含む KDF、共通鍵暗号、AEAD、ECC、耐量子暗号、Halo2/STARK ZK）、JWT、COSE、OTP、WebAuthn（型、COSE 鍵、認証器データ、アテステーション、登録、およびエンドツーエンド Ed25519 認証）、セキュリティラベル、ケイパビリティ、シークレット、リージョン、SPIFFE、X.509、TUF、Sigstore、および定数時間／ゼロ化ユーティリティは、core-tests/security/* 全体で部分的なインタプリタカバレッジを持ちます。外部のライブ KMS/OIDC エンドポイントおよびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/ja/docs/stdlib/security"
 ---
 
@@ -289,6 +289,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption（RFC 9052）。
   Sign1（EdDSA）+ Mac0（HS256/384/512）— WebAuthn パスキー、CWT、mDoc の
   背後にある形式
+- `webauthn` — FIDO2 / WebAuthn Level 2 リライングパーティ検証
+  （`types`、`cose_key`、`authenticator_data`、`attestation`、
+  `register`、`authenticate`）。COSE 鍵デコード、CBOR アテステーション解析、
+  `rpIdHash`/UP/UV/signCount の強制、および Ed25519/ECDSA/RSA
+  アサーション検証を実装
 - `otp` — HOTP（RFC 4226）+ TOTP（RFC 6238）。棄却サンプリングによる一様性、
   ±ウィンドウのドリフト対策検証、`otpauth://` プロビジョニング URI
 - `password_hash` — PBKDF2-HMAC-SHA256 バックエンドを用いた PHC モジュラー形式。

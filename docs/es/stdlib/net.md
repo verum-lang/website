@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: TCP, UDP, sockets de dominio Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket y utilidades RFC de red.
 status: partial
-status_detail: "Las reexportaciones del paraguas, URL, CIDR, caché HTTP, rangos HTTP, plantillas URI y módulos hoja seleccionados de HTTP/2, HTTP/3, QUIC y TLS 1.3 son estables bajo el intérprete; TCP, UDP, Unix, DNS, resolución, HTTP, cliente HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, proxy inverso, Weft (paraguas más suites por submódulo), apagado y negociación de contenido cuentan con cobertura parcial en el intérprete a la espera de paridad completa entre niveles y con sockets reales."
+status_detail: "Las reexportaciones del paraguas, URL, CIDR, caché HTTP, rangos HTTP, plantillas URI y módulos hoja seleccionados de HTTP/2, HTTP/3, QUIC y TLS 1.3 son estables bajo el intérprete; TCP, UDP, Unix, DNS, resolución, HTTP, cliente HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (incluidas las máquinas de estado de apretón de manos cliente/servidor y las sesiones con estado tipado), WebSocket, proxy inverso, Weft (paraguas más H3/TLS y suites por submódulo), apagado y negociación de contenido cuentan con cobertura parcial en el intérprete a la espera de paridad completa entre niveles y con sockets reales."
 locale: "es"
 canonicalId: "stdlib/net"
-canonicalSha256: "050ad4e79ba2f197"
+canonicalSha256: "13000d403518059b"
 slug: "/es/docs/stdlib/net"
 ---
 
@@ -34,7 +34,7 @@ Importe los tipos comunes directamente desde `core.net` o desde los submódulos 
 | Cliente HTTP/1.1 | `core.net.http1_client` | `Http1Client` que implementa `HttpClient` sobre TCP y TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | Analizador HTTP/1.1 | `core.net.http_parser` | `HttpParser` incremental de copia cero, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Transporte TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` sobre TLS 1.3 en Verum puro | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| Motor TLS 1.3 | [`core.net.tls13`](/es/docs/stdlib/net/tls/) | Capa de registros RFC 8446, esquema de claves y máquinas de estado de apretón de manos en Verum puro | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| Motor TLS 1.3 | [`core.net.tls13`](/es/docs/stdlib/net/tls/) | Capa de registros RFC 8446, esquema de claves, apretones de manos `ClientSm`/`ServerSm` y sesiones `TlsClient`/`TlsServer` con estado tipado en Verum puro | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode` según RFC 6455, derivación de clave de apretón de manos | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
 | HTTP/2 | [`core.net.http2`](/es/docs/stdlib/http2) | Tramas RFC 7540 / 9113, HPACK (RFC 7541), máquina de estados de flujo, ajustes | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | QUIC | [`core.net.quic`](/es/docs/stdlib/net/quic/) | Transporte QUIC v1 en Verum puro (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |

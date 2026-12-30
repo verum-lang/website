@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: "Рівні поступової верифікації, диспетчеризація політик спроб доведення, інспектування конвертів сертифікатів, сертифікати узгодженості AC/OC та реєстри коректності ядра."
 status: partial
-status_detail: "Тести відповідності інтерпретатора проходять для core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, охоплюючи всі дванадцять варіантів VerificationLevel, диспетчеризацію політик ProofAttempt, валідацію CertificateSummary і пошук метаданих, сертифікати узгодженості AC/OC, 38-правильну абстрактну схему ядра та 10-правильний реєстр коректності kernel_v0. Модулі аксіом розрядки ядра та паритет нативного AOT відстежуються окремо."
+status_detail: "Тести відповідності інтерпретатора проходять для core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} та core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, охоплюючи всі дванадцять варіантів VerificationLevel, диспетчеризацію політик ProofAttempt, валідацію CertificateSummary, сертифікати узгодженості AC/OC, абстрактну схему коректності ядра, а також терми, виведення, правила типізації й допоміжні леми розрядки початкової моделі kernel_v0. Модулі аксіом розрядки ядра та паритет нативного AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/uk/docs/stdlib/verify"
 ---
 
@@ -469,8 +469,8 @@ Verum. Не трактуйте `kernel_v0` як незалежне доведе�
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — диспетчеризація політик (`evaluate_attempt`), предикати результату та `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, пошук метаданих, `has_metadata` та `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — протокол узгодженості α/ε та `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38-правильний реєстр абстрактної схеми |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — початкова модель CoC і 10-правильний реєстр аудиту |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — абстрактна схема суджень, рівні моделі всесвітів, категорії правил, інвентар корпусу теорем і класифікація `LemmaStatus` (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — синтаксис і підстановка `CoreTerm`, контекст де Брейна `Context`, `Derivation`/`DefinitionalEquality`, виконувані правила типізації (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), допоміжні леми розрядки (`beta`, `cartesian`, `eta`, `sub`, `subst`) і 10-правильний `soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | Аксіоми `@kernel_discharge` вежі рефлексії |
 | `core.verify.codegen_soundness` | **undocumented** | Аксіоми `@kernel_discharge` симуляції проходів кодогенерації |
 | `core.verify.separation_soundness` | **undocumented** | Аксіома `@kernel_discharge` узгодження логіки розділення |

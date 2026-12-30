@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, soket domain Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, dan pembantu jaringan RFC."
 status: partial
-status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, templat URI, serta modul daun HTTP/2, HTTP/3, QUIC, dan TLS 1.3 terpilih berstatus stable di bawah interpreter; TCP, UDP, Unix, DNS, resolusi, HTTP, klien HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, proksi terbalik, Weft (payung beserta rangkaian per-submodul), pemadaman, dan negosiasi konten memiliki cakupan interpreter parsial sembari menunggu paritas lintas tingkat dan soket langsung yang lengkap."
+status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, templat URI, serta modul daun HTTP/2, HTTP/3, QUIC, dan TLS 1.3 terpilih berstatus stable di bawah interpreter; TCP, UDP, Unix, DNS, resolusi, HTTP, klien HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (termasuk mesin keadaan jabat tangan klien/server dan sesi berkeadaan bertipe), WebSocket, proksi terbalik, Weft (payung beserta H3/TLS dan rangkaian per-submodul), pemadaman, dan negosiasi konten memiliki cakupan interpreter parsial sembari menunggu paritas lintas tingkat dan soket langsung yang lengkap."
 locale: "id"
 canonicalId: "stdlib/net"
-canonicalSha256: "050ad4e79ba2f197"
+canonicalSha256: "13000d403518059b"
 slug: "/id/docs/stdlib/net"
 ---
 
@@ -47,7 +47,7 @@ bawah ini.
 | Klien HTTP/1.1 | `core.net.http1_client` | `Http1Client` yang mengimplementasikan `HttpClient` di atas TCP dan TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | Pengurai HTTP/1.1 | `core.net.http_parser` | `HttpParser` inkremental zero-copy, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Transpor TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` di atas TLS 1.3 murni-Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| Mesin TLS 1.3 | [`core.net.tls13`](/id/docs/stdlib/net/tls/) | Lapisan rekaman RFC 8446 murni-Verum, jadwal kunci, mesin keadaan jabat tangan | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| Mesin TLS 1.3 | [`core.net.tls13`](/id/docs/stdlib/net/tls/) | Lapisan rekaman RFC 8446 murni-Verum, jadwal kunci, jabat tangan `ClientSm`/`ServerSm`, dan sesi berkeadaan bertipe `TlsClient`/`TlsServer` | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, penurunan kunci jabat tangan RFC 6455 | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
 | HTTP/2 | [`core.net.http2`](/id/docs/stdlib/http2) | Frame RFC 7540 / 9113, HPACK (RFC 7541), FSM stream, pengaturan | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | QUIC | [`core.net.quic`](/id/docs/stdlib/net/quic/) | Transpor QUIC v1 murni-Verum (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |

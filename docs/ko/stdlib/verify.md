@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: "점진적 검증 수준, 증명 시도 정책 디스패치, 인증서 봉투 검사, AC/OC 정합성 인증서 및 커널 건전성 인벤토리입니다."
 status: partial
-status_detail: "인터프리터 적합성 테스트가 core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} 전반에서 통과하며, 12개 VerificationLevel 배리언트 전체, ProofAttempt 정책 디스패치, CertificateSummary 검증 및 메타데이터 조회, AC/OC 정합성 인증서, 38개 규칙 추상 커널 스키마, 그리고 10개 규칙 kernel_v0 건전성 명부를 다룹니다. 커널 해소 공리 모듈과 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "인터프리터 적합성 테스트가 core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} 및 core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} 전반에서 통과하며, 12개 VerificationLevel 배리언트 전체, ProofAttempt 정책 디스패치, CertificateSummary 검증, AC/OC 정합성 인증서, 추상 커널 건전성 스키마, 그리고 부트스트랩 kernel_v0의 항, 도출, 타이핑 규칙 및 해소 보조정리 헬퍼를 다룹니다. 커널 해소 공리 모듈과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/ko/docs/stdlib/verify"
 ---
 
@@ -391,8 +391,8 @@ public type LemmaStatus is
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — 정책 디스패치(`evaluate_attempt`), 결과 술어 및 `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, 메타데이터 조회, `has_metadata` 및 `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 정합성 프로토콜 및 `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38개 규칙 추상 스키마 인벤토리 |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — 부트스트랩 CoC 모델 및 10개 규칙 감사 명부 |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — 추상 판단 스키마, 우주 모델 수준, 규칙 범주, 정리 코퍼스 인벤토리 및 `LemmaStatus` 분류(`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — `CoreTerm` 구문/치환, 드 브루인 `Context`, `Derivation`/`DefinitionalEquality`, 실행 가능한 타이핑 규칙(`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), 해소 보조정리 헬퍼(`beta`, `cartesian`, `eta`, `sub`, `subst`) 및 10개 규칙 `soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | 반사 탑 `@kernel_discharge` 공리 |
 | `core.verify.codegen_soundness` | **undocumented** | 코드 생성 패스 시뮬레이션 `@kernel_discharge` 공리 |
 | `core.verify.separation_soundness` | **undocumented** | 분리 논리 정렬 `@kernel_discharge` 공리 |

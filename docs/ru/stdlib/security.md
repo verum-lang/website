@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Стандартная библиотека безопасности — криптографические примитивы, теги классификации времени выполнения, идентификация рабочих нагрузок, секреты и регионы."
 status: partial
-status_detail: "Криптографические примитивы (KDF, шифры, AEAD, ECC, PQ, ZK), JWT, метки безопасности, полномочия, секреты, регионы, SPIFFE и модули X.509/цепочек поставок имеют частичное покрытие в интерпретаторе по core-tests/security/*; argon2, sigstore/rekor, зонтичный модуль x509, webauthn/types, stark/verifier и util/zeroize остаются непроверенными, а нативный паритет AOT отслеживается отдельно."
+status_detail: "Криптографические примитивы (KDF, включая Argon2id, шифры, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (типы, ключи COSE, данные аутентификатора, аттестация, регистрация и сквозная аутентификация Ed25519), метки безопасности, полномочия, секреты, регионы, SPIFFE, X.509, TUF, Sigstore и утилиты постоянновременного сравнения и обнуления имеют частичное покрытие в интерпретаторе по core-tests/security/*; живые внешние конечные точки KMS/OIDC и нативный паритет AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/ru/docs/stdlib/security"
 ---
 
@@ -286,6 +286,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — формат, лежащий в основе ключей
   доступа WebAuthn (passkeys), CWT, mDoc
+- `webauthn` — проверка на стороне relying party по FIDO2 / WebAuthn Level 2
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) с декодированием ключей COSE, разбором
+  аттестации CBOR, контролем `rpIdHash`/UP/UV/signCount и проверкой
+  утверждений Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); равномерная выборка с отклонением
   (rejection-sampled), проверка с окном ± для компенсации дрейфа часов, URI
   подготовки `otpauth://`

@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: "Уровни постепенной верификации, диспетчеризация политик попыток доказательства, инспекция конвертов сертификатов, сертификаты согласованности AC/OC и реестры корректности ядра."
 status: partial
-status_detail: "Тесты соответствия интерпретатора проходят для core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, покрывая все двенадцать вариантов VerificationLevel, диспетчеризацию политик ProofAttempt, валидацию CertificateSummary и поиск метаданных, сертификаты согласованности AC/OC, абстрактную схему ядра из 38 правил и список аудита корректности kernel_v0 из 10 правил. Модули аксиом разгрузки ядра и паритет нативного AOT отслеживаются отдельно."
+status_detail: "Тесты соответствия интерпретатора проходят для core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} и core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, покрывая все двенадцать вариантов VerificationLevel, диспетчеризацию политик ProofAttempt, валидацию CertificateSummary, сертификаты согласованности AC/OC, абстрактную схему корректности ядра, а также термы, выводы, правила типизации и вспомогательные леммы разгрузки начальной модели kernel_v0. Модули аксиом разгрузки ядра и паритет нативного AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/ru/docs/stdlib/verify"
 ---
 
@@ -483,8 +483,8 @@ public type LemmaStatus is
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — диспетчеризация политик (`evaluate_attempt`), предикаты исходов и `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, поиск метаданных, `has_metadata` и `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — протокол согласованности α/ε и `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — реестр абстрактной схемы из 38 правил |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — начальная модель CoC и список аудита из 10 правил |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — абстрактная схема суждений, уровни модели вселенных, категории правил, реестр корпуса теорем и классификация `LemmaStatus` (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — синтаксис и подстановка `CoreTerm`, контекст де Брёйна `Context`, `Derivation`/`DefinitionalEquality`, исполняемые правила типизации (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), вспомогательные леммы разгрузки (`beta`, `cartesian`, `eta`, `sub`, `subst`) и список `soundness_roster()` из 10 правил |
 | `core.verify.kernel_self_soundness` | **undocumented** | Аксиомы `@kernel_discharge` башни отражения |
 | `core.verify.codegen_soundness` | **undocumented** | Аксиомы `@kernel_discharge` моделирования проходов кодогенерации |
 | `core.verify.separation_soundness` | **undocumented** | Аксиома `@kernel_discharge` согласования логики разделения |

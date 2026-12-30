@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — sterownik MySQL 8 w czystym Verum"
 description: "Implementacja protokołu binarnego MySQL 8 w czystym Verum — bez libmysqlclient i bez warstwy FFI. Transakcje afiniczne, zapytania przygotowane COM_STMT_PREPARE/EXECUTE, uwierzytelnianie caching_sha2_password, algebra zbiorów GTID oraz strumieniowanie CDC z binloga."
 status: partial
-status_detail: "Pierścień 5 (domena). Pokrycie w interpreterze w core-tests/database/mysql obejmuje auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder oraz wire/{backend, frame, frontend, types}; pula asynchroniczna, binarny JSON oraz ścieżki sieciowe na żywo wymagają osobnej walidacji."
+status_detail: "Pierścień 5 (domena). Pokrycie w interpreterze w core-tests/database/mysql obejmuje auth/caching_sha2, adapter, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, async_pool, prepared, async_prepared_session, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder oraz wire/{backend, frame, frontend, types}; asynchroniczny konsument binloga oraz ścieżki sieciowe na żywo wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "5a87b83af6a8807d"
+canonicalSha256: "3ef8e472d87fa9c6"
 slug: "/pl/docs/stdlib/database-mysql"
 ---
 

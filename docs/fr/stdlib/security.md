@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "La bibliothèque standard de sécurité — primitives cryptographiques, étiquettes de classification à l’exécution, identité des charges de travail, secrets et régions."
 status: partial
-status_detail: "Les primitives cryptographiques (KDF, chiffrements, AEAD, ECC, PQ, ZK), JWT, les étiquettes de sécurité, les capacités, les secrets, les régions, SPIFFE et les modules X.509/chaîne logistique disposent d’une couverture partielle sous l’interpréteur à travers core-tests/security/* ; argon2, sigstore/rekor, le module chapeau x509, webauthn/types, stark/verifier et util/zeroize restent non vérifiés et la parité AOT native est suivie séparément."
+status_detail: "Les primitives cryptographiques (KDF dont Argon2id, chiffrements, AEAD, ECC, PQ, ZK Halo2/STARK), JWT, COSE, OTP, WebAuthn (types, clés COSE, données d’authentificateur, attestation, enregistrement et authentification Ed25519 de bout en bout), les étiquettes de sécurité, les capacités, les secrets, les régions, SPIFFE, X.509, TUF, Sigstore et les utilitaires temps constant/mise à zéro disposent d’une couverture partielle sous l’interpréteur à travers core-tests/security/* ; les points de terminaison KMS/OIDC externes en direct et la parité AOT native sont suivis séparément."
 locale: "fr"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/fr/docs/stdlib/security"
 ---
 
@@ -297,6 +297,11 @@ fn configure_identity() {
   comparaison de signature en temps constant
 - `cose` — CBOR Object Signing and Encryption (RFC 9052) ; Sign1 (EdDSA) +
   Mac0 (HS256/384/512) — le format derrière les clés d’accès WebAuthn, CWT, mDoc
+- `webauthn` — vérification de partie utilisatrice FIDO2 / WebAuthn Level 2
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) avec décodage de clés COSE, analyse
+  d’attestation CBOR, contrôle `rpIdHash`/UP/UV/signCount et vérification
+  d’assertion Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238) ; échantillonnage uniforme par
   rejet, vérification anti-dérive ±fenêtre, URI d’approvisionnement `otpauth://`
 - `password_hash` — format modulaire PHC avec backend PBKDF2-HMAC-SHA256 ;

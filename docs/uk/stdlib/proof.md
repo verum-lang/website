@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Пакети proof-carrying code, рефлексія уточнень, знімки передстану контрактів, стандартна бібліотека тактик та оголошення моста до ядра."
 status: partial
-status_detail: "core.proof.pcc стабільний, а core.proof.reflection має часткове покриття в інтерпретаторі; contracts_old, tactics і kernel_bridge не пройшли аудит. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
+status_detail: "core.proof.pcc стабільний, а core.proof.{reflection, contracts_old, kernel_bridge} мають часткове покриття в інтерпретаторі (рефлектованість уточнень, знімки передстану ContractsSnapshot та аналіз зобов’язань фрейму, а також псевдоніми носіїв K-Refine); core.proof.tactics залишається без аудиту. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/uk/docs/stdlib/proof"
 ---
 
@@ -558,9 +558,9 @@ theorem sum_positive(a: Int, b: Int)
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, додавання/пошук/видалення/очищення/ідемпотентність `ProofBundle` |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` та `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | Знімки передстану та аналіз зобов’язань фрейму |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — знімки передстану `ContractsSnapshot` (`None` проти `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame` і `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | Вісім стандартних підмодулів тактик |
-| `core.proof.kernel_bridge` | **undocumented** | Псевдоніми K-Refine та аксіоми моста до ядра `@framework` |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — псевдоніми носіїв K-Refine (`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`); аксіоми моста до ядра `@framework` розглядаються окремо |
 
 ## Див. також {#see-also}
 

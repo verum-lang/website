@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Framework TUI a sette livelli — I/O grezzo del terminale, eventi ANSI, colori e stili adattivi, rendering a doppio buffer, layout a vincoli/flex/griglia, 19 widget e runtime in stile Elm."
 status: partial
-status_detail: "I test di conformità dell'interprete passano su core-tests/term: raw/capabilities e app/accessibility sono complete, app/command è stable, mentre raw/{clipboard, escape, mod}, tutti i sottomoduli style/*, tutti i sottomoduli event/* (keys, mouse, parser, source, stream, types), tutti i sottomoduli layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} e le suite di widget dispongono di copertura partial; render/{diff, graphics} e widget/canvas rimangono unverified."
+status_detail: "I test di conformità dell'interprete passano su core-tests/term: raw/capabilities e app/accessibility sono complete, app/command è stable, mentre raw/{clipboard, cursor, escape, mod}, tutti i sottomoduli style/*, tutti i sottomoduli event/* (keys, mouse, parser, source, stream, types), tutti i sottomoduli layout/*, tutti i sottomoduli render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} e tutte le suite di widget (inclusi canvas e widget/protocol) dispongono di copertura parziale nell'interprete; l'I/O dei backend TTY/OS (termios, wincon, screen) e la parità AOT nativa sono tracciati separatamente."
 locale: "it"
 canonicalId: "stdlib/term"
-canonicalSha256: "20b331965c41e31c"
+canonicalSha256: "55550a15309d68d3"
 slug: "/it/docs/stdlib/term"
 ---
 
@@ -430,15 +430,14 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
 | `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
-| `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
-| `core.term.raw` (`mod`) | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
-| `core.term.event.{keys, types, mouse, parser}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.raw.{clipboard, cursor, escape, mod}` | **partial** | [core-tests/term/raw](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw) — appunti OSC 52, tutti i 12 emettitori di sequenze cursore ANSI, costanti di escape e tipi grezzi del terminale |
+| `core.term.event` (`keys`, `mouse`, `parser`, `source`, `stream`, `types`) | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
 | `core.term.style` (`color`, `color_utils`, `convert`, `hyperlink`, `modifier`, `profile`, `style`, `text_builder`, `theme`) | **partial** | [core-tests/term/style](https://github.com/verum-lang/verum/tree/main/core-tests/term/style) |
 | `core.term.layout` (`constraint`, `rect`, `flex`, `grid`, `responsive`, `shortcuts`) | **partial** | [core-tests/term/layout](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout) |
-| `core.term.render.{viewport, buffer, cell}` | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
-| `core.term.app.{prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) |
-| `core.term.widget` (18 widget su 19: `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
-| `core.term.render.{diff, graphics}` e `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.render` (`backend`, `buffer`, `cell`, `diff`, `frame`, `graphics`, `viewport`) | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
+| `core.term.app.{app, prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) — protocollo Elm `Model`, `AppMessage`, prompt e sottoscrizioni |
+| `core.term.widget` (tutti i widget più `protocol`: `barchart`, `block`, `canvas`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `protocol`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
+| `core.term.raw.{screen, termios, wincon}` | **unverified** | Adattatori I/O TTY/WinCon di piattaforma — richiedono fixture di terminale interattivo |
 
 ## Vedere anche {#see-also}
 

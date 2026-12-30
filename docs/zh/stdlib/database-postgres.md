@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — 纯 Verum PostgreSQL 驱动"
 description: "PostgreSQL v3 线协议的纯 Verum 实现——无 libpq，无 FFI 垫片。支持仿射事务、查询取消、LISTEN/NOTIFY、COPY 流式传输、SCRAM-SHA-256 认证以及带预处理语句缓存的扩展协议。"
 status: partial
-status_detail: "Ring 5（domain）。core-tests/database/postgres 中的解释器覆盖范围包括 auth/scram、adapter、base_backup、composite_registry、config、copy、extended、migrations/journal_codec、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、replication_tracker、stmt_cache、transaction、wire/types 以及 async_{base_backup, listener, pgoutput_buffered, replication}；实时网络、连接池与原生 AOT 路径需要单独验证。"
+status_detail: "Ring 5（domain）。core-tests/database/postgres 中的解释器覆盖范围包括 auth/scram、adapter、base_backup、composite_registry、config、connection、copy、extended、migrations、notify、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、pool、async_pool、replication、replication_tracker、row、stmt_cache、transaction、typed_database、typed_row、wire/* 以及 async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}；实时网络 I/O 与原生 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "818636fb79976771"
+canonicalSha256: "9b1afb37be76d9d6"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 

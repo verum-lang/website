@@ -3,10 +3,10 @@ sidebar_position: 2
 title: proof
 description: "Proof-Carrying-Code-Bündel, Verfeinerungsreflektion, Pre-State-Kontrakt-Schnappschüsse, Standard-Taktikbibliothek und Kernel-Brücken-Deklarationen."
 status: partial
-status_detail: "Unter dem Interpreter ist core.proof.pcc stabil und core.proof.reflection verfügt über eine partielle Abdeckung; contracts_old, tactics und kernel_bridge sind ungeprüft. Laufzeit-Beweiscontainer bewahren Artefakte auf und begründen selbst keine logische Akzeptanz."
+status_detail: "Unter dem Interpreter ist core.proof.pcc stabil und core.proof.{reflection, contracts_old, kernel_bridge} verfügen über eine partielle Abdeckung (Verfeinerungsreflektierbarkeit, Pre-State-ContractsSnapshot und Rahmenverpflichtungsanalyse sowie K-Refine-Trägeraliase); core.proof.tactics bleibt ungeprüft. Laufzeit-Beweiscontainer bewahren Artefakte auf und begründen selbst keine logische Akzeptanz."
 locale: "de"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/de/docs/stdlib/proof"
 ---
 
@@ -571,9 +571,9 @@ sie den Dispatcher erreichen:
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` Add/Lookup/Remove/Clear/Idempotenz |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` und `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | Pre-State-Schnappschuss- und Rahmenverpflichtungsanalyse |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — Pre-State-`ContractsSnapshot` (`None` vs. `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame` und `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | Acht Standard-Taktik-Untermodule |
-| `core.proof.kernel_bridge` | **undocumented** | K-Refine-Aliase und `@framework`-Kernel-Brückenaxiome |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — K-Refine-Trägeraliase (`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`); `@framework`-Kernel-Brückenaxiome sind separat |
 
 ## Siehe auch {#see-also}
 

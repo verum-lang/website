@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — driver PostgreSQL in puro Verum"
 description: "Implementazione in puro Verum del protocollo di rete PostgreSQL v3 — nessuna libpq, nessuno shim FFI. Transazioni affini, cancellazione delle query, LISTEN/NOTIFY, streaming COPY, autenticazione SCRAM-SHA-256, protocollo esteso con cache dei prepared statement."
 status: partial
-status_detail: "Anello 5 (domain). La copertura nell'interprete in core-tests/database/postgres include auth/scram, adapter, base_backup, composite_registry, config, copy, extended, migrations/journal_codec, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, replication_tracker, stmt_cache, transaction, wire/types e async_{base_backup, listener, pgoutput_buffered, replication}; i percorsi di rete live, il pool e i percorsi AOT nativi richiedono una validazione separata."
+status_detail: "Anello 5 (domain). La copertura nell'interprete in core-tests/database/postgres include auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* e async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}; l'I/O di rete live e la parità AOT nativa richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "818636fb79976771"
+canonicalSha256: "9b1afb37be76d9d6"
 slug: "/it/docs/stdlib/database-postgres"
 ---
 

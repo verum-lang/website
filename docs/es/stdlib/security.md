@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: La biblioteca estándar de seguridad — primitivas criptográficas, etiquetas de clasificación en tiempo de ejecución, identidad de cargas de trabajo, secretos y regiones.
 status: partial
-status_detail: "Las primitivas criptográficas (KDF, cifrados, AEAD, ECC, PQ, ZK), JWT, etiquetas de seguridad, capacidades, secretos, regiones, SPIFFE y los módulos X.509/cadena de suministro cuentan con cobertura parcial en el intérprete en core-tests/security/*; argon2, sigstore/rekor, el módulo paraguas x509, webauthn/types, stark/verifier y util/zeroize permanecen sin verificar y la paridad AOT nativa se rastrea por separado."
+status_detail: "Las primitivas criptográficas (KDF incluido Argon2id, cifrados, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (tipos, claves COSE, datos del autenticador, atestación, registro y autenticación Ed25519 de extremo a extremo), etiquetas de seguridad, capacidades, secretos, regiones, SPIFFE, X.509, TUF, Sigstore y las utilidades de tiempo constante y puesta a cero cuentan con cobertura parcial en el intérprete en core-tests/security/*; los puntos finales externos KMS/OIDC en vivo y la paridad AOT nativa se rastrean por separado."
 locale: "es"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/es/docs/stdlib/security"
 ---
 
@@ -301,6 +301,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — el formato detrás de las
   passkeys WebAuthn, CWT y mDoc
+- `webauthn` — verificación de parte confiable FIDO2 / WebAuthn Level 2
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) con decodificación de claves COSE, análisis de
+  atestación CBOR, cumplimiento de `rpIdHash`/UP/UV/signCount y verificación
+  de aserciones Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); muestreo uniforme por
   rechazo, verificación antideriva de ventana ±, URI de aprovisionamiento `otpauth://`
 - `password_hash` — formato modular PHC con backend PBKDF2-HMAC-SHA256;

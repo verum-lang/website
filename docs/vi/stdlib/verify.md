@@ -3,10 +3,10 @@ sidebar_position: 32
 title: "Kiểm chứng (verify)"
 description: "Các mức độ kiểm chứng tiệm tiến, điều phối chính sách thử nghiệm chứng minh, kiểm tra phong bì chứng chỉ, chứng chỉ nhất quán AC/OC và danh mục tính đúng đắn của nhân."
 status: partial
-status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness}, bao phủ cả mười hai biến thể VerificationLevel, điều phối chính sách ProofAttempt, thẩm định và tra cứu siêu dữ liệu CertificateSummary, chứng chỉ nhất quán AC/OC, lược đồ nhân trừu tượng 38 quy tắc và danh sách tính đúng đắn 10 quy tắc của kernel_v0. Các mô-đun tiên đề giải trừ nhân và độ tương đương AOT gốc được theo dõi riêng."
+status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} và core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, bao phủ cả mười hai biến thể VerificationLevel, điều phối chính sách ProofAttempt, thẩm định CertificateSummary, chứng chỉ nhất quán AC/OC, lược đồ tính đúng đắn nhân trừu tượng cùng các hạng từ, dẫn xuất, quy tắc định kiểu và hàm trợ giúp bổ đề giải trừ của kernel_v0 khởi thủy. Các mô-đun tiên đề giải trừ nhân và độ tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/vi/docs/stdlib/verify"
 ---
 
@@ -475,8 +475,8 @@ tham chiếu tường minh tới các ranh giới siêu lý thuyết và trình 
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — điều phối chính sách (`evaluate_attempt`), các vị từ kết quả và `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, tra cứu siêu dữ liệu, `has_metadata` và `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — giao thức nhất quán $\alpha$/$\varepsilon$ và `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — danh mục lược đồ trừu tượng 38 quy tắc |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — mô hình CoC khởi thủy và bảng kiểm toán 10 quy tắc |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — lược đồ phán quyết trừu tượng, các cấp độ mô hình vũ trụ, phân loại quy tắc, danh mục kho định lý và phân lớp `LemmaStatus` (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — cú pháp/thay thế `CoreTerm`, `Context` de Bruijn, `Derivation`/`DefinitionalEquality`, các quy tắc định kiểu thực thi được (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), hàm trợ giúp bổ đề giải trừ (`beta`, `cartesian`, `eta`, `sub`, `subst`) và bảng `soundness_roster()` 10 quy tắc |
 | `core.verify.kernel_self_soundness` | **undocumented** | Các tiên đề `@kernel_discharge` cho tháp phản chiếu |
 | `core.verify.codegen_soundness` | **undocumented** | Các tiên đề `@kernel_discharge` cho mô phỏng lượt sinh mã |
 | `core.verify.separation_soundness` | **undocumented** | Tiên đề `@kernel_discharge` cho căn chỉnh logic tách |

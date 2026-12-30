@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "보안 (security)"
 description: "보안 표준 라이브러리 — 암호화 프리미티브, 런타임 분류 태그, 워크로드 신원, 시크릿 및 리전을 다룹니다."
 status: partial
-status_detail: "암호화 프리미티브(KDF, 암호, AEAD, ECC, PQ, ZK), JWT, 보안 레이블, 역량(capability), 시크릿, 리전, SPIFFE 및 X.509/공급망 모듈은 core-tests/security/* 전반에서 partial 인터프리터 커버리지를 보유합니다. argon2, sigstore/rekor, x509 통합 모듈, webauthn/types, stark/verifier 및 util/zeroize는 미검증(unverified) 상태로 남아 있으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "암호화 프리미티브(Argon2id 포함 KDF, 암호, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn(타입, COSE 키, 인증자 데이터, 증명, 등록 및 종단간 Ed25519 인증), 보안 레이블, 역량(capability), 시크릿, 리전, SPIFFE, X.509, TUF, Sigstore 및 상수 시간/제로화(zeroize) 유틸리티는 core-tests/security/* 전반에서 partial 인터프리터 커버리지를 보유합니다. 실제 외부 KMS/OIDC 엔드포인트와 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/ko/docs/stdlib/security"
 ---
 
@@ -279,6 +279,10 @@ fn configure_identity() {
 - `cose` — CBOR 객체 서명 및 암호화 (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — WebAuthn 패스키, CWT, mDoc의
   기반 형식
+- `webauthn` — FIDO2 / WebAuthn Level 2 신뢰 당사자(relying-party) 검증
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`); COSE 키 디코딩, CBOR 증명 파싱,
+  `rpIdHash`/UP/UV/signCount 검증 및 Ed25519/ECDSA/RSA 어설션 검증 지원
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); 기각 샘플링(rejection-sampled)
   균등 분포, ±window 드리프트 방지 검증, `otpauth://` 프로비저닝 URI
 - `password_hash` — PBKDF2-HMAC-SHA256 백엔드를 사용하는 PHC 모듈러 형식;

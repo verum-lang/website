@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Pustaka standar keamanan — primitif kriptografi, tag klasifikasi waktu jalan, identitas beban kerja, rahasia, dan region."
 status: partial
-status_detail: "Primitif kriptografi (KDF, sandi, AEAD, ECC, PQ, ZK), JWT, label keamanan, kapabilitas, rahasia, region, SPIFFE, dan modul X.509/rantai pasok memiliki cakupan interpreter parsial di seluruh core-tests/security/*; argon2, sigstore/rekor, payung x509, webauthn/types, stark/verifier, dan util/zeroize tetap belum terverifikasi dan paritas AOT native dilacak secara terpisah."
+status_detail: "Primitif kriptografi (KDF termasuk Argon2id, sandi, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (tipe, kunci COSE, data autentikator, atestasi, pendaftaran, dan autentikasi Ed25519 ujung-ke-ujung), label keamanan, kapabilitas, rahasia, region, SPIFFE, X.509, TUF, Sigstore, dan utilitas waktu-konstan/zeroize memiliki cakupan interpreter parsial di seluruh core-tests/security/*; titik akhir KMS/OIDC eksternal langsung dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/id/docs/stdlib/security"
 ---
 
@@ -285,6 +285,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — format di balik kunci sandi (passkey)
   WebAuthn, CWT, mDoc
+- `webauthn` — verifikasi relying-party FIDO2 / WebAuthn Level 2
+  (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) dengan dekode kunci COSE, penguraian
+  atestasi CBOR, penegakan `rpIdHash`/UP/UV/signCount, serta verifikasi
+  asersi Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); seragam dengan rejection sampling,
   verifikasi anti-drift ±window, URI penyediaan otpauth://
 - `password_hash` — format modular PHC dengan backend PBKDF2-HMAC-SHA256;

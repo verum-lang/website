@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Biblioteka standardowa bezpieczeństwa — prymitywy kryptograficzne, znaczniki klasyfikacji w czasie wykonania, tożsamość obciążenia roboczego, sekrety i regiony."
 status: partial
-status_detail: "Prymitywy kryptograficzne (KDF, szyfry, AEAD, ECC, PQ, ZK), JWT, etykiety bezpieczeństwa, uprawnienia, sekrety, regiony, SPIFFE oraz moduły X.509 i łańcucha dostaw mają częściowe pokrycie w interpreterze w core-tests/security/*; argon2, sigstore/rekor, moduł zbiorczy x509, webauthn/types, stark/verifier oraz util/zeroize pozostają niezweryfikowane, a parytet natywnego AOT jest śledzony osobno."
+status_detail: "Prymitywy kryptograficzne (KDF w tym Argon2id, szyfry, AEAD, ECC, PQ, Halo2/STARK ZK), JWT, COSE, OTP, WebAuthn (typy, klucze COSE, dane uwierzytelniacza, atestacja, rejestracja oraz kompleksowe uwierzytelnianie Ed25519), etykiety bezpieczeństwa, uprawnienia, sekrety, regiony, SPIFFE, X.509, TUF, Sigstore oraz narzędzia stałoczasowe i zeroize mają częściowe pokrycie w interpreterze w core-tests/security/*; zewnętrzne punkty końcowe KMS/OIDC na żywo oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/pl/docs/stdlib/security"
 ---
 
@@ -288,6 +288,11 @@ fn configure_identity() {
 - `cose` — CBOR Object Signing and Encryption (RFC 9052);
   Sign1 (EdDSA) + Mac0 (HS256/384/512) — format stojący za kluczami
   WebAuthn (passkeys), CWT, mDoc
+- `webauthn` — weryfikacja strony ufającej (relying party) FIDO2 / WebAuthn
+  Level 2 (`types`, `cose_key`, `authenticator_data`, `attestation`,
+  `register`, `authenticate`) z dekodowaniem kluczy COSE, parsowaniem
+  atestacji CBOR, egzekwowaniem `rpIdHash`/UP/UV/signCount oraz weryfikacją
+  asercji Ed25519/ECDSA/RSA
 - `otp` — HOTP (RFC 4226) + TOTP (RFC 6238); losowanie jednostajne przez
   odrzucanie, weryfikacja z tolerancją dryfu ±okno, URI udostępniania otpauth://
 - `password_hash` — format modularny PHC z backendem PBKDF2-HMAC-SHA256;

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "security（安全性）"
 description: "安全性標準程式庫 — 密碼學原語、執行期分類標籤、工作負載識別、機密資訊與區域隔離。"
 status: partial
-status_detail: "密碼學原語（KDF、加密演算法、AEAD、ECC、PQ、ZK）、JWT、安全標籤、權能、機密資訊、區域隔離、SPIFFE 與 X.509／供應鏈模組在 core-tests/security/* 中具備 partial 直譯器涵蓋率；argon2、sigstore/rekor、x509 傘狀模組、webauthn/types、stark/verifier 與 util/zeroize 仍為 unverified，且原生 AOT 對等性另行追蹤。"
+status_detail: "密碼學原語（含 Argon2id 的 KDF、加密演算法、AEAD、ECC、PQ、Halo2/STARK ZK）、JWT、COSE、OTP、WebAuthn（型別、COSE 金鑰、驗證器資料、證明、註冊與端對端 Ed25519 驗證）、安全標籤、權能、機密資訊、區域隔離、SPIFFE、X.509、TUF、Sigstore 與常數時間／歸零工具在 core-tests/security/* 中具備 partial 直譯器涵蓋率；即時外部 KMS／OIDC 端點與原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security"
-canonicalSha256: "463da78cc47e9d87"
+canonicalSha256: "3fb2de60b44ab1e6"
 slug: "/zh-tw/docs/stdlib/security"
 ---
 
@@ -240,6 +240,7 @@ fn configure_identity() {
   `alg:none`，透過強型別 `JwtKey` 阻斷演算法混淆，並採用常數時間簽章比較
 - `cose` — CBOR 物件簽章與加密（RFC 9052）；Sign1（EdDSA）+ Mac0（HS256/384/512）—
   WebAuthn 通行金鑰、CWT、mDoc 背後的格式
+- `webauthn` — FIDO2 / WebAuthn Level 2 依賴方驗證（`types`、`cose_key`、`authenticator_data`、`attestation`、`register`、`authenticate`），支援 COSE 金鑰解碼、CBOR 證明剖析、`rpIdHash`/UP/UV/signCount 強制檢查與 Ed25519/ECDSA/RSA 斷言驗證
 - `otp` — HOTP（RFC 4226）+ TOTP（RFC 6238）；採用拒絕取樣確保均勻分佈、±window
   防時鐘飄移驗證、otpauth:// 佈建 URI
 - `password_hash` — 採用 PBKDF2-HMAC-SHA256 後端的 PHC 模組化格式；10 萬次迭代下限、常數時間驗證

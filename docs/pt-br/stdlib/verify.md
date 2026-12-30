@@ -3,10 +3,10 @@ sidebar_position: 32
 title: verify
 description: Níveis de verificação gradual, despacho de políticas de tentativa de prova, inspeção de envelopes de certificado, certificados de coerência AC/OC e inventários de solidez do núcleo.
 status: partial
-status_detail: "Testes de conformidade do interpretador passam em core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} cobrindo todas as doze variantes de VerificationLevel, despacho de política de ProofAttempt, validação de CertificateSummary e busca de metadados, certificados de coerência AC/OC, o esquema abstrato do núcleo de 38 regras e a lista de solidez de 10 regras de kernel_v0. Módulos de axiomas de descarga do núcleo e a paridade com AOT nativo são acompanhados separadamente."
+status_detail: "Testes de conformidade do interpretador passam em core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} e core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, cobrindo todas as doze variantes de VerificationLevel, despacho de política de ProofAttempt, validação de CertificateSummary, certificados de coerência AC/OC, o esquema abstrato de solidez do núcleo e os termos, derivações, regras de tipagem e auxiliares de lemas de descarga do bootstrap kernel_v0. Módulos de axiomas de descarga do núcleo e a paridade com AOT nativo são acompanhados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/pt-br/docs/stdlib/verify"
 ---
 
@@ -469,8 +469,8 @@ possam referenciar explicitamente fronteiras metateóricas e do compilador:
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — despacho de política (`evaluate_attempt`), predicados de desfecho e `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, busca de metadados, `has_metadata` e `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — protocolo de coerência α/ε e `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — inventário abstrato de esquema de 38 regras |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — modelo bootstrap CoC e lista de auditoria de 10 regras |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — esquema abstrato de julgamentos, níveis do modelo de universos, categorias de regras, inventário do corpus de teoremas e classificação `LemmaStatus` (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — sintaxe/substituição de `CoreTerm`, `Context` de Bruijn, `Derivation`/`DefinitionalEquality`, regras de tipagem executáveis (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), auxiliares de lemas de descarga (`beta`, `cartesian`, `eta`, `sub`, `subst`) e a lista de 10 regras `soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | Axiomas `@kernel_discharge` da torre de reflexão |
 | `core.verify.codegen_soundness` | **undocumented** | Axiomas `@kernel_discharge` de simulação de passos de geração de código |
 | `core.verify.separation_soundness` | **undocumented** | Axioma `@kernel_discharge` de alinhamento da lógica de separação |

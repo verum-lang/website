@@ -3,7 +3,7 @@ sidebar_position: 2
 title: proof
 description: Proof-carrying code bundles, refinement reflection, pre-state contract snapshots, standard tactic library, and kernel-bridge declarations.
 status: partial
-status_detail: "core.proof.pcc is stable and core.proof.reflection carries partial coverage under the interpreter; contracts_old, tactics, and kernel_bridge are unaudited. Runtime proof containers retain artifacts and do not themselves establish logical acceptance."
+status_detail: "core.proof.pcc is stable and core.proof.{reflection, contracts_old, kernel_bridge} carry partial interpreter coverage (refinement reflectability, pre-state ContractsSnapshot and frame-obligation analysis, and K-Refine carrier aliases); core.proof.tactics remains unaudited. Runtime proof containers retain artifacts and do not themselves establish logical acceptance."
 ---
 
 # `core.proof` — Proof infrastructure
@@ -550,9 +550,9 @@ argument types so invalid calls fail at type-construction time under the kernel'
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` add/lookup/remove/clear/idempotence |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` and `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | Pre-state snapshot and frame-obligation analysis |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) — pre-state `ContractsSnapshot` (`None` vs `Some("")`), `old_expr`, `Postcondition`, `ContractsFrame`, and `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | Eight standard tactic submodules |
-| `core.proof.kernel_bridge` | **undocumented** | K-Refine aliases and `@framework` kernel-bridge axioms |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) — K-Refine carrier aliases (`StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`); `@framework` kernel-bridge axioms are separate |
 
 ## See also
 

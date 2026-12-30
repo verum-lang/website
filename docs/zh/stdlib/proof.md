@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "proof（证明基础设施）"
 description: "携带证明的代码包、精化反射、前状态契约快照、标准策略库与内核桥接声明。"
 status: partial
-status_detail: "在解释器下，core.proof.pcc 已稳定（stable），core.proof.reflection 具有部分覆盖（partial）；contracts_old、tactics 与 kernel_bridge 尚未经过审计（unaudited）。运行时证明容器仅保存产物，其本身并不确立逻辑上的认可。"
+status_detail: "在解释器下，core.proof.pcc 已稳定（stable），core.proof.{reflection, contracts_old, kernel_bridge} 具备部分解释器覆盖（精化可反射性、前状态 ContractsSnapshot 与框架义务分析，以及 K-Refine 载体别名）；core.proof.tactics 仍未经审计（unaudited）。运行时证明容器仅保存产物，其本身并不确立逻辑上的认可。"
 locale: "zh"
 canonicalId: "stdlib/proof"
-canonicalSha256: "c6c934884f0fa6f4"
+canonicalSha256: "f6afe067a13f6e0c"
 slug: "/zh/docs/stdlib/proof"
 ---
 
@@ -494,9 +494,9 @@ theorem sum_positive(a: Int, b: Int)
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) —— `GoalHash`、`ProofCertificate`、`ProofBundle` 的添加/查找/移除/清空/幂等性 |
 | `core.proof.reflection` | **partial** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) —— `ReflectabilityVerdict` 与 `is_reflectable` |
-| `core.proof.contracts_old` | **undocumented** | 前状态快照与框架义务分析 |
+| `core.proof.contracts_old` | **partial** | [core-tests/proof/contracts_old](https://github.com/verum-lang/verum/tree/main/core-tests/proof/contracts_old) —— 前状态 `ContractsSnapshot`（`None` 与 `Some("")`）、`old_expr`、`Postcondition`、`ContractsFrame` 以及 `compute_frame_obligations` / `analysis_is_clean` |
 | `core.proof.tactics` | **undocumented** | 八个标准策略子模块 |
-| `core.proof.kernel_bridge` | **undocumented** | K-Refine 别名与 `@framework` 内核桥接公理 |
+| `core.proof.kernel_bridge` | **partial** | [core-tests/proof/kernel_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/proof/kernel_bridge) —— K-Refine 载体别名（`StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`）；`@framework` 内核桥接公理另行处理 |
 
 ## 另请参阅 {#see-also}
 

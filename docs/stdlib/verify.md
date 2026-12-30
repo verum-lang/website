@@ -3,7 +3,7 @@ sidebar_position: 32
 title: verify
 description: Gradual verification levels, proof-attempt policy dispatch, certificate envelope inspection, AC/OC coherence certificates, and kernel soundness inventories.
 status: partial
-status_detail: "Interpreter conformance tests pass across core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} covering all twelve VerificationLevel variants, ProofAttempt policy dispatch, CertificateSummary validation and metadata lookup, AC/OC coherence certificates, the 38-rule abstract kernel schema, and the 10-rule kernel_v0 soundness roster. Kernel-discharge axiom modules and native AOT parity are tracked separately."
+status_detail: "Interpreter conformance tests pass across core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems}, and core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, covering all twelve VerificationLevel variants, ProofAttempt policy dispatch, CertificateSummary validation, AC/OC coherence certificates, the abstract kernel soundness schema, and the bootstrap kernel_v0 terms, derivations, typing rules, and discharge lemma helpers. Kernel-discharge axiom modules and native AOT parity are tracked separately."
 ---
 
 # `core.verify` — Verification policy, certificates, and soundness inventories
@@ -469,8 +469,8 @@ meta-theoretic and compiler boundaries explicitly:
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — policy dispatch (`evaluate_attempt`), outcome predicates, and `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`, `validate_schema`, metadata lookup, `has_metadata`, and `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε coherence protocol and `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38-rule abstract schema inventory |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — bootstrap CoC model and 10-rule audit roster |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — abstract judgment schema, universe model levels, rule categories, theorem corpus inventory, and `LemmaStatus` classification (`judgment`, `model`, `rules`, `theorem`, `theorems`) |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — `CoreTerm` syntax/substitution, de Bruijn `Context`, `Derivation`/`DefinitionalEquality`, executable typing rules (`k_var`, `k_univ`, `k_pi_form`, `k_lam_intro`, `k_app_elim`, `k_beta`, `k_eta`, `k_sub`, `k_pos`), discharge lemma helpers (`beta`, `cartesian`, `eta`, `sub`, `subst`), and the 10-rule `soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | Reflection-tower `@kernel_discharge` axioms |
 | `core.verify.codegen_soundness` | **undocumented** | Codegen-pass simulation `@kernel_discharge` axioms |
 | `core.verify.separation_soundness` | **undocumented** | Separation-logic alignment `@kernel_discharge` axiom |

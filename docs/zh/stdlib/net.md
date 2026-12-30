@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "net — 网络编程"
 description: "TCP、UDP、Unix 域套接字、DNS、HTTP/1.1、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket 与 RFC 网络辅助模块。"
 status: partial
-status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围、URI 模板以及部分 HTTP/2、HTTP/3、QUIC 与 TLS 1.3 叶子模块在解释器下为 stable；TCP、UDP、Unix、DNS、名称解析、HTTP、HTTP/1.1 客户端、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、反向代理、Weft（伞形及各子模块套件）、优雅停机与内容协商具备 partial 解释器覆盖，有待完整的跨后端与实时套接字一致性。"
+status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围、URI 模板以及部分 HTTP/2、HTTP/3、QUIC 与 TLS 1.3 叶子模块在解释器下为 stable；TCP、UDP、Unix、DNS、名称解析、HTTP、HTTP/1.1 客户端、HTTP/2、HTTP/3、QUIC、TLS 1.3（含客户端/服务端握手状态机与类型状态会话）、WebSocket、反向代理、Weft（伞形、H3/TLS 及各子模块套件）、优雅停机与内容协商具备 partial 解释器覆盖，有待完整的跨后端与实时套接字一致性。"
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "050ad4e79ba2f197"
+canonicalSha256: "13000d403518059b"
 slug: "/zh/docs/stdlib/net"
 ---
 
@@ -34,7 +34,7 @@ slug: "/zh/docs/stdlib/net"
 | HTTP/1.1 客户端 | `core.net.http1_client` | 基于 TCP 与 TLS 1.3 实现 `HttpClient` 的 `Http1Client` | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | HTTP/1.1 解析器 | `core.net.http_parser` | 零拷贝增量 `HttpParser`、`HeaderView`、`ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS 传输 | `core.net.tls` | 基于纯 Verum TLS 1.3 的 `TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor`、`SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| TLS 1.3 引擎 | [`core.net.tls13`](/zh/docs/stdlib/net/tls/) | 纯 Verum RFC 8446 记录层、密钥编排、握手状态机 | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| TLS 1.3 引擎 | [`core.net.tls13`](/zh/docs/stdlib/net/tls/) | 纯 Verum RFC 8446 记录层、密钥编排、`ClientSm`/`ServerSm` 握手以及类型状态 `TlsClient`/`TlsServer` 会话 | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | RFC 6455 `WsFrame`、`WsOpcode`、`CloseCode`、`encode`/`decode`、握手密钥派生 | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
 | HTTP/2 | [`core.net.http2`](/zh/docs/stdlib/http2) | RFC 7540 / 9113 帧、HPACK（RFC 7541）、流状态机、SETTINGS | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | QUIC | [`core.net.quic`](/zh/docs/stdlib/net/quic/) | 纯 Verum QUIC v1 传输（RFC 9000 / 9001 / 9002） | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |

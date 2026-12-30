@@ -3,10 +3,10 @@ sidebar_position: 38
 title: "Pila de QUIC, HTTP/3 y TLS 1.3"
 description: "Visión general de la pila de transporte en Verum puro para QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) y HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
-status_detail: "Los códecs de red y las máquinas de estados de TLS 1.3, QUIC v1 y HTTP/3/QPACK en Verum puro están implementados en core.net.{tls13, quic, h3, http3}; la conformidad abarca submódulos estables de constantes/códecs de red y cobertura parcial en tiempo de ejecución."
+status_detail: "TLS 1.3 en Verum puro (incluidas las máquinas de estados de apretón de manos cliente/servidor y las sesiones TlsClient/TlsServer con estado tipado), QUIC v1, los códecs de red HTTP/3/QPACK y los adaptadores de servidor HTTP/3 y TLS de Weft están implementados en core.net.{tls13, quic, h3, http3, weft}; la conformidad abarca submódulos estables de constantes/códecs de red y cobertura parcial en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d20be0749ca08d5"
+canonicalSha256: "a9f205086f29665f"
 slug: "/es/docs/stdlib/quic-http3"
 ---
 
@@ -111,11 +111,12 @@ Elija las APIs de ejecución de alto nivel al escribir aplicaciones de red. Util
 | Capa / módulo | Estado | Suite de conformidad |
 | --- | --- | --- |
 | `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) — registros, esquema de claves, apretones de manos `ClientSm` / `ServerSm` y sesiones `TlsClient` / `TlsServer` con estado tipado |
 | `core.net.quic` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+| `core.net.weft.{h3, tls}` | **partial** | [core-tests/net/weft/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft/h3) y [core-tests/net/weft/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft/tls) — `WeftH3Config` / `WeftH3RequestHandler` y `TlsHttp1Runner` |
 
 ## Véase también {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — 純粋 Verum 製 PostgreSQL ドライバ"
 description: "PostgreSQL v3 ワイヤプロトコルの純粋 Verum 実装 — libpq も FFI シムも不要。アフィン・トランザクション、クエリキャンセル、LISTEN/NOTIFY、COPY ストリーミング、SCRAM-SHA-256 認証、プリペアドステートメントキャッシュ付き拡張プロトコル。"
 status: partial
-status_detail: "Ring 5（domain）。core-tests/database/postgres におけるインタプリタカバレッジには、auth/scram、adapter、base_backup、composite_registry、config、copy、extended、migrations/journal_codec、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、replication_tracker、stmt_cache、transaction、wire/types、および async_{base_backup, listener, pgoutput_buffered, replication} が含まれます。ライブネットワーク、プール、およびネイティブ AOT 経路には個別の検証が必要です。"
+status_detail: "Ring 5（domain）。core-tests/database/postgres におけるインタプリタカバレッジには、auth/scram、adapter、base_backup、composite_registry、config、connection、copy、extended、migrations、notify、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、pool、async_pool、replication、replication_tracker、row、stmt_cache、transaction、typed_database、typed_row、wire/*、および async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication} が含まれます。ライブネットワーク I/O およびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "818636fb79976771"
+canonicalSha256: "9b1afb37be76d9d6"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 

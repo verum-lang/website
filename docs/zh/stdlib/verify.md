@@ -3,10 +3,10 @@ sidebar_position: 32
 title: "verify（验证）"
 description: "渐进式验证级别、证明尝试策略分派、证书信封检查、AC/OC 一致性证书以及内核健全性清单。"
 status: partial
-status_detail: "解释器一致性测试已在 core-tests/verify/{level,attempt,certificate,coherence,kernel_soundness/judgment,kernel_v0/soundness} 全面通过，涵盖全部十二个 VerificationLevel 变体、ProofAttempt 策略分派、CertificateSummary 校验与元数据查找、AC/OC 一致性证书、38 条规则抽象内核模式以及 10 条规则 kernel_v0 健全性名册。内核消除公理模块与原生 AOT 对等性将另行跟踪。"
+status_detail: "解释器一致性测试已在 core-tests/verify/{level, attempt, certificate, coherence}、core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} 以及 core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} 全面通过，涵盖全部十二个 VerificationLevel 变体、ProofAttempt 策略分派、CertificateSummary 校验、AC/OC 一致性证书、抽象内核健全性模式，以及自举 kernel_v0 的项、推导、定型规则和消除引理辅助函数。内核消除公理模块与原生 AOT 对等性将另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/verify"
-canonicalSha256: "93d28d6815034a0e"
+canonicalSha256: "61f952c244642b1d"
 slug: "/zh/docs/stdlib/verify"
 ---
 
@@ -391,8 +391,8 @@ public type LemmaStatus is
 | `core.verify.attempt` | **partial** | [core-tests/verify/attempt](https://github.com/verum-lang/verum/tree/main/core-tests/verify/attempt) — 策略分派（`evaluate_attempt`）、结果谓词与 `Clone`/`Eq`/`Debug` |
 | `core.verify.certificate` | **partial** | [core-tests/verify/certificate](https://github.com/verum-lang/verum/tree/main/core-tests/verify/certificate) — `CertificateSummary`、`validate_schema`、元数据查找、`has_metadata` 与 `Clone`/`Eq`/`Debug` |
 | `core.verify.coherence` | **partial** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 一致性协议与 `IdentityCoherenceCert` |
-| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 规则抽象模式清单 |
-| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — 自举 CoC 模型与 10 规则审计名册 |
+| `core.verify.kernel_soundness` | **partial** | [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) — 抽象判定模式、宇宙模型层级、规则类别、定理语料库清单与 `LemmaStatus` 分类（`judgment`、`model`、`rules`、`theorem`、`theorems`） |
+| `core.verify.kernel_v0` | **partial** | [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) — `CoreTerm` 语法/替换、de Bruijn `Context`、`Derivation`/`DefinitionalEquality`、可执行定型规则（`k_var`、`k_univ`、`k_pi_form`、`k_lam_intro`、`k_app_elim`、`k_beta`、`k_eta`、`k_sub`、`k_pos`）、消除引理辅助函数（`beta`、`cartesian`、`eta`、`sub`、`subst`）以及 10 规则 `soundness_roster()` |
 | `core.verify.kernel_self_soundness` | **undocumented** | 反射塔 `@kernel_discharge` 公理 |
 | `core.verify.codegen_soundness` | **undocumented** | 代码生成趟模拟 `@kernel_discharge` 公理 |
 | `core.verify.separation_soundness` | **undocumented** | 分离逻辑对齐 `@kernel_discharge` 公理 |

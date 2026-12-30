@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, сокеты домена Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket и сетевые вспомогательные модули RFC."
 status: partial
-status_detail: "Зонтичные реэкспорты, модули URL, CIDR, HTTP-кэша, HTTP-диапазонов, URI-шаблонов и отдельные листовые модули HTTP/2, HTTP/3, QUIC и TLS 1.3 стабильны в интерпретаторе; TCP, UDP, Unix, DNS, разрешение имён, HTTP, клиент HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, обратный прокси, Weft (зонтичный модуль и наборы для каждого подмодуля), завершение работы и согласование содержимого имеют частичное покрытие в интерпретаторе в ожидании полного межуровневого паритета и паритета на живых сокетах."
+status_detail: "Зонтичные реэкспорты, модули URL, CIDR, HTTP-кэша, HTTP-диапазонов, URI-шаблонов и отдельные листовые модули HTTP/2, HTTP/3, QUIC и TLS 1.3 стабильны в интерпретаторе; TCP, UDP, Unix, DNS, разрешение имён, HTTP, клиент HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (включая клиентский и серверный конечные автоматы рукопожатия и сессии с типизированным состоянием), WebSocket, обратный прокси, Weft (зонтичный модуль, H3/TLS и наборы для каждого подмодуля), завершение работы и согласование содержимого имеют частичное покрытие в интерпретаторе в ожидании полного межуровневого паритета и паритета на живых сокетах."
 locale: "ru"
 canonicalId: "stdlib/net"
-canonicalSha256: "050ad4e79ba2f197"
+canonicalSha256: "13000d403518059b"
 slug: "/ru/docs/stdlib/net"
 ---
 
@@ -47,7 +47,7 @@ DNS-резолвер на чистом Verum, стеки протоколов TL
 | Клиент HTTP/1.1 | `core.net.http1_client` | `Http1Client`, реализующий `HttpClient` поверх TCP и TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | Парсер HTTP/1.1 | `core.net.http_parser` | Инкрементальный zero-copy `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Транспорт TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` поверх TLS 1.3 на чистом Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
-| Движок TLS 1.3 | [`core.net.tls13`](/ru/docs/stdlib/net/tls/) | Уровень записей RFC 8446, расписание ключей, конечные автоматы рукопожатия на чистом Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| Движок TLS 1.3 | [`core.net.tls13`](/ru/docs/stdlib/net/tls/) | Уровень записей RFC 8446, расписание ключей, рукопожатия `ClientSm`/`ServerSm` и сессии `TlsClient`/`TlsServer` с типизированным состоянием на чистом Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode` по RFC 6455, выведение ключа рукопожатия | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
 | HTTP/2 | [`core.net.http2`](/ru/docs/stdlib/http2) | Фреймы RFC 7540 / 9113, HPACK (RFC 7541), конечный автомат потоков, настройки | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
 | QUIC | [`core.net.quic`](/ru/docs/stdlib/net/quic/) | Транспорт QUIC v1 на чистом Verum (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
