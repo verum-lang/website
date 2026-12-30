@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy testów zgodności w interpreterze obejmują wszystkie 21 podmodułów core.collections: LruCache (complete) oraz List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind i Graph (partial); parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/pl/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/pl/docs/stdlib/collections"
 
 Semantycznie uczciwe struktury danych rozłożone na dwa pierścienie zależności w `core/rings.toml`:
 `collections.{list, map, set, slice}` znajdują się w **Ring 0 (`primitive`)** (przy czym `List`, `Map` oraz `Set` są automatycznie reeksportowane przez `core.prelude`), natomiast parasol `core.collections` oraz wszystkie pozostałe struktury (kolejki dwukierunkowe, wielozbiory, kopce, B-drzewa, pamięci podręczne, szkice probabilistyczne, drzewa trie, grafy, lasy zbiorów rozłącznych i ważone losowanie) znajdują się w **Ring 2 (`data`)**.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map i Set są dostępne przez core.prelude; pozostałe struktury należy montować jawnie.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Wybór kontenera {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | Posortowany po `T: Ord` | `O(log n)` | `O(log n)` | Uporządkowane zbiory unikalnych elementów i zapytania min/max |
 | `BinaryHeap<T>` | Kopiec max (`Reverse<T>` dla min) | `O(1)` podgląd (`peek`) | `O(log n)` | Kolejki priorytetowe, harmonogramy, algorytm Dijkstry |
 | `LruCache<K, V>` | Kolejność ostatniego użycia | `O(1)` | `O(1)` z eksmisją | Ograniczone rozmiarem pamięci podręczne o stałej pojemności |
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map i Set są dostępne przez core.prelude; pozostałe struktury należy montować jawnie.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Ściągawka importów — reeksporty główne a importy podmodułów {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

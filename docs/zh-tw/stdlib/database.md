@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 資料庫框架與原生 SQLite（\"loom\"）"
 description: "Spindle — Verum 統一的多後端資料庫框架（SQLite、PostgreSQL、MySQL），具備廠商無關協定、仿射交易、連線池，以及純 Verum 內嵌式 SQLite 引擎（\"loom\"）。"
 status: partial
-status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、backup、builtins、constraints、differential、distribution、dst、encryption、ext、fts5、hooks_api、integrity、observability、planner_cost、pragmas、replication、session、statistics、stmt_cache、triggers、vacuum、views、vtabs）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
+status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、auth、backup、bind、builtins、constraints、datetime、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、integrity、limits、observability、planner_cost、pragmas、replication、session、sql_render、statistics、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtabs）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "921da2c4f84011ac"
+canonicalSha256: "f6852c1aab3188c3"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -639,6 +639,16 @@ public type StepResult is
 | **`hooks_api`** | `op`、`registration`、`engine`、`callback_registry`、`dispatcher` | `UpdateOp`（`SQLITE_INSERT`/`UPDATE`/`DELETE`）、跨六種掛鉤類型的 `HooksEngine` 槽位交換控制代碼註冊，以及跨全部八個掛鉤槽位的 `HookCallbacks` 具型別分派 |
 | **`dst`** | `seed`、`op`、`fault`、`generator`、`oracle`、`harness`、`bridge` | 可重現的 xoshiro256** `DstSeed`、`DbOp`/`DstOpStream`、`Fault`/`FaultSchedule`（`FaultPowerLoss` 優先）、`DstGenerator`、持久性／原子性 `Oracle`、`DstHarness`，以及與儲存無關的 `bridge.drive`（在分頁器層級 VFS 錯誤注入仍持續開發期間以執行重播模式運作） |
 | **`differential`** | `case`、`result`、`compare`、`oracle` | `DifferentialCase` 前置設定與模式定義、`RunResult` 資料列與副作用快照、四模式 `compare`（`CmExactRows`、`CmRowsetEquivalent`、`CmErrorClass`、`CmSideEffect`），以及 `DifferentialOracle` 差異摘要 |
+| **`auth`** | `action`、`decision`、`dispatch` | `AuthAction` 格式化與 DML/DDL/中繼資料/讀取述詞、`AuthDecision` 優先順序（`Deny > Ignore > Allow`），以及內建 `AllowAll`/`AuthReadOnly` 掛鉤的 `Authorizer` |
+| **`bind`** | `error`、`param`、`index`、`bindset` | `BindError` SQLite 代碼、六變體 `TypedParam`（包含 `TpZeroBlob`）、五種形式的 `ParamIndex` 槽位去重，以及 `BindSet` 繫結／重設／清除強制檢查 |
+| **`export`** | `value`、`schema_dump`、`data_dump`、`restore` | `ExportValue` SQL 常值呈現與 `from_sql_value` L6 橋接、依相依順序排列的 `dump_schema`、`DfInsert`/`DfCsv`/`DfJsonl` 資料列輸出器，以及可辨識引號與註解的 `RestoreEngine` |
+| **`uri`** | `decode`、`params`、`parser` | RFC 3986 `percent_decode`、`UriOpenMode`/`CacheMode`/`UriParams` 查詢參數袋合併，以及 `file:` URI 解析 |
+| **`text_encoding`** | `kind`、`bom`、`detect_encoding` | `TextEncoding` SQLite 常數、UTF-8/UTF-16LE/UTF-16BE BOM 偵測，以及無 BOM 情境下的空位元組編碼啟發式判斷 |
+| **`datetime`** | `instant`、`julian`、`iso`、`modifier`、`format` | 毫秒級 `DatetimeInstant`、Fliegel–Van Flandern 儒略日轉換、ISO-8601 解析／呈現、14 種 SQLite 日期修飾詞，以及 `strftime` 格式化 |
+| **`explain`** | `query_plan`、`vdbe_row`、`formatter` | `QueryPlanTree` 森林、`VdbeExplainTable` 操作碼表，以及與 CLI 相容的 `format_query_plan`/`format_vdbe` 呈現器 |
+| **`limits`** | `dimension`、`policy`、`breach`、`tracker` | 七項 `LimitDimension` 上限、`Permissive`/`SoftWarn`/`Strict` 策略、`BreachJournal`，以及 `LimitTracker` 配額檢查 |
+| **`sql_render`** | `literal`、`expand`、`normalize` | SQL 常值跳脫、位置／編號 `?` 預留位置展開（`sqlite3_expanded_sql`），以及計畫快取查詢正規化（`sqlite3_normalized_sql`） |
+| **`txn`** | `state`、`autocommit`、`engine` | `TxnState`（`NONE`/`READ`/`WRITE`）、`AutocommitFlag`，以及跨附加資料庫的逐結構描述 `TxnEngine` 追蹤 |
 
 ## 可觀測性 {#observability}
 

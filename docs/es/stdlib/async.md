@@ -6,7 +6,7 @@ status: partial
 status_detail: "La cobertura de conformidad varía según la API y el backend. Algunos programas asíncronos compilan y se ejecutan de forma nativa, pero esto no establece paridad para cada ejecutor, plazo límite, cancelación o ruta de limpieza. La secuencia de LocalExecutor que prescribe esta página entra en pánico en cuanto tiene una tarea que impulsar, y block_on también falla; usar spawn y esperar el manejador con .await funciona — véase la sección LocalExecutor."
 locale: "es"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/es/docs/stdlib/async"
 ---
 
@@ -41,6 +41,26 @@ Comience con la primitiva de alto nivel que coincida con su patrón de coordinac
 | Limitar operaciones concurrentes | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | Suspensión, plazo límite o pulso periódico | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Aislar pánicos dentro de un futuro explícito | `panic_safe(future)` | `core.async.panic_fence` |
+
+## Inicio rápido {#quick-start}
+
+Escriba `async fn` y `.await` directamente, o componga máquinas de estados tipadas `Poll<T>` al implementar futuros personalizados:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## Estado de los módulos {#module-status}
 

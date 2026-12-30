@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
+status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "921da2c4f84011ac"
+canonicalSha256: "f6852c1aab3188c3"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -639,6 +639,16 @@ public type StepResult is
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp`(`SQLITE_INSERT`/`UPDATE`/`DELETE`), 6종 훅 전반의 `HooksEngine` 슬롯 교체 핸들 등록, 8개 훅 슬롯 전체에 대한 `HookCallbacks` 타입 지정 디스패치 |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | 재현 가능한 xoshiro256** `DstSeed`, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule`(`FaultPowerLoss` 우선), `DstGenerator`, 내구성/원자성 `Oracle`, `DstHarness`, 스토리지 비의존 `bridge.drive`(페이저 수준 VFS 오류 주입이 진행 중인 동안 실행 재현 모드로 동작) |
 | **`differential`** | `case`, `result`, `compare`, `oracle` | `DifferentialCase` 설정/모드 정의, `RunResult` 행 및 부수 효과 스냅샷, 4가지 모드 `compare`(`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`), `DifferentialOracle` 불일치 요약 |
+| **`auth`** | `action`, `decision`, `dispatch` | `AuthAction` 포맷팅 및 DML/DDL/메타/읽기 술어, `AuthDecision` 우선순위(`Deny > Ignore > Allow`), 내장 `AllowAll`/`AuthReadOnly` 훅을 갖춘 `Authorizer` |
+| **`bind`** | `error`, `param`, `index`, `bindset` | `BindError` SQLite 코드, 6개 배리언트 `TypedParam`(`TpZeroBlob` 포함), 5가지 형식의 `ParamIndex` 슬롯 중복 제거, `BindSet` 바인딩/재설정/초기화 적용 |
+| **`export`** | `value`, `schema_dump`, `data_dump`, `restore` | `ExportValue` SQL 리터럴 렌더링 및 `from_sql_value` L6 브리지, 의존성 순서 `dump_schema`, `DfInsert`/`DfCsv`/`DfJsonl` 행 방출기, 따옴표/주석 인식 `RestoreEngine` |
+| **`uri`** | `decode`, `params`, `parser` | RFC 3986 `percent_decode`, `UriOpenMode`/`CacheMode`/`UriParams` 쿼리 파라미터 병합, `file:` URI 파싱 |
+| **`text_encoding`** | `kind`, `bom`, `detect_encoding` | `TextEncoding` SQLite 상수, UTF-8/UTF-16LE/UTF-16BE BOM 스니핑, BOM 없는 널 바이트 인코딩 휴리스틱 |
+| **`datetime`** | `instant`, `julian`, `iso`, `modifier`, `format` | 밀리초 단위 `DatetimeInstant`, Fliegel–Van Flandern 율리우스일 변환, ISO-8601 파싱/렌더링, 14개 SQLite 날짜 수정자, `strftime` 포맷팅 |
+| **`explain`** | `query_plan`, `vdbe_row`, `formatter` | `QueryPlanTree` 포레스트, `VdbeExplainTable` 옵코드 테이블, CLI 호환 `format_query_plan`/`format_vdbe` 렌더러 |
+| **`limits`** | `dimension`, `policy`, `breach`, `tracker` | 7개 `LimitDimension` 상한, `Permissive`/`SoftWarn`/`Strict` 정책, `BreachJournal`, `LimitTracker` 할당량 검사 |
+| **`sql_render`** | `literal`, `expand`, `normalize` | SQL 리터럴 이스케이프, 위치/번호 기반 `?` 플레이스홀더 확장(`sqlite3_expanded_sql`), 플랜 캐시 쿼리 정규화(`sqlite3_normalized_sql`) |
+| **`txn`** | `state`, `autocommit`, `engine` | `TxnState`(`NONE`/`READ`/`WRITE`), `AutocommitFlag`, 첨부된 데이터베이스 전반의 스키마별 `TxnEngine` 추적 |
 
 ## 관측 가능성 {#observability}
 

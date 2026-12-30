@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Framework de banco de dados Spindle e SQLite nativo (\"loom\")"
 description: "Spindle — o framework de banco de dados multibackend unificado do Verum (SQLite, PostgreSQL, MySQL) com protocolos independentes de fornecedor, transações afins, pooling e o motor SQLite embarcado em Verum puro (\"loom\")."
 status: partial
-status_detail: "Anel 5 (domínio). As suítes comuns arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff e types, além de sqlite/{error, pool, typed_database}, as suítes das camadas nativas L0–L7 do SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) e dos subsistemas (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs), e suítes de wire, autenticação, codec, pool, typed_database, row, notify, sessão, conexão/copy/typed-database assíncronos e replicação lógica do MySQL/PostgreSQL, possuem cobertura no interpretador em core-tests/database; caminhos de rede multi-backend ao vivo e paridade AOT nativa permanecem parciais."
+status_detail: "Anel 5 (domínio). As suítes comuns arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff e types, além de sqlite/{error, pool, typed_database}, as suítes das camadas nativas L0–L7 do SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) e dos subsistemas (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), e suítes de wire, autenticação, codec, pool, typed_database, row, notify, sessão, conexão/copy/typed-database assíncronos e replicação lógica do MySQL/PostgreSQL, possuem cobertura no interpretador em core-tests/database; caminhos de rede multi-backend ao vivo e paridade AOT nativa permanecem parciais."
 locale: "pt-br"
 canonicalId: "stdlib/database"
-canonicalSha256: "921da2c4f84011ac"
+canonicalSha256: "f6852c1aab3188c3"
 slug: "/pt-br/docs/stdlib/database"
 ---
 
@@ -977,6 +977,16 @@ Subsistemas autônomos adicionais em Verum puro sob `core.database.sqlite.native
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), registro de handles por troca de slot em `HooksEngine` para seis tipos de hook e despacho tipado em `HookCallbacks` para todos os oito slots de hook |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | `DstSeed` reproduzível baseado em xoshiro256**, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (precedência de `FaultPowerLoss`), `DstGenerator`, `Oracle` de durabilidade/atomicidade, `DstHarness` e `bridge.drive` independente de armazenamento (modo de reprodução de execução enquanto a injeção de falhas no VFS em nível de pager permanece em andamento) |
 | **`differential`** | `case`, `result`, `compare`, `oracle` | Definições de preparação/modo em `DifferentialCase`, snapshots de linhas e efeitos colaterais em `RunResult`, `compare` em quatro modos (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`) e resumos de divergência em `DifferentialOracle` |
+| **`auth`** | `action`, `decision`, `dispatch` | Formatação de `AuthAction` e predicados de DML/DDL/metadados/leitura, precedência de `AuthDecision` (`Deny > Ignore > Allow`) e `Authorizer` com hooks integrados `AllowAll`/`AuthReadOnly` |
+| **`bind`** | `error`, `param`, `index`, `bindset` | Códigos SQLite de `BindError`, `TypedParam` de seis variantes (incluindo `TpZeroBlob`), deduplicação de slots em cinco formas de `ParamIndex` e imposição de bind/reset/clear em `BindSet` |
+| **`export`** | `value`, `schema_dump`, `data_dump`, `restore` | Renderização de literais SQL em `ExportValue` e ponte L6 `from_sql_value`, `dump_schema` ordenado por dependências, emissores de linhas `DfInsert`/`DfCsv`/`DfJsonl` e `RestoreEngine` ciente de aspas e comentários |
+| **`uri`** | `decode`, `params`, `parser` | `percent_decode` conforme RFC 3986, mesclagem de parâmetros de consulta `UriOpenMode`/`CacheMode`/`UriParams` e análise de URIs `file:` |
+| **`text_encoding`** | `kind`, `bom`, `detect_encoding` | Constantes SQLite de `TextEncoding`, detecção de BOM UTF-8/UTF-16LE/UTF-16BE e heurísticas de codificação por bytes nulos na ausência de BOM |
+| **`datetime`** | `instant`, `julian`, `iso`, `modifier`, `format` | `DatetimeInstant` com precisão de milissegundos, conversões julianas de Fliegel–Van Flandern, análise/renderização ISO-8601, 14 modificadores de data do SQLite e formatação `strftime` |
+| **`explain`** | `query_plan`, `vdbe_row`, `formatter` | Florestas `QueryPlanTree`, tabelas de opcodes `VdbeExplainTable` e renderizadores `format_query_plan`/`format_vdbe` compatíveis com a CLI |
+| **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Sete limites `LimitDimension`, políticas `Permissive`/`SoftWarn`/`Strict`, `BreachJournal` e verificações de cota em `LimitTracker` |
+| **`sql_render`** | `literal`, `expand`, `normalize` | Escape de literais SQL, expansão de placeholders `?` posicionais/numerados (`sqlite3_expanded_sql`) e normalização de consultas para cache de planos (`sqlite3_normalized_sql`) |
+| **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag` e rastreamento por esquema em `TxnEngine` entre bancos de dados anexados |
 
 ## Observabilidade {#observability}
 

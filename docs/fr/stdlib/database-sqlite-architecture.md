@@ -2,11 +2,11 @@
 title: "Loom — Exploration approfondie du moteur SQLite"
 description: "Architecture couche par couche de core.database.sqlite.native — du VFS jusqu'à l'API publique, avec détail par module, flux de données et invariants des couches."
 status: partial
-status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 bénéficient d'une couverture de conformité sous l'interpréteur sur l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} et les sous-systèmes alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} et vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} ; la persistance complète du pager multi-pages, la récupération sur disque en direct et la validation différentielle SQL inter-moteurs restent partielles."
+status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 bénéficient d'une couverture de conformité sous l'interpréteur sur l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} et les sous-systèmes alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, limits/{breach, dimension, policy, tracker}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} et vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} ; la persistance complète du pager multi-pages, la récupération sur disque en direct et la validation différentielle SQL inter-moteurs restent partielles."
 sidebar_position: 2
 locale: "fr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "700d4f12c80f5b5c"
+canonicalSha256: "32072f58c2868dec"
 slug: "/fr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1053,6 +1053,52 @@ tests inter-moteurs :
   `CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass` et `CmSideEffect` ; et
   `oracle.DifferentialOracle` enregistre les résultats `CaseReport`, suit
   `first_mismatch()` et formate des résumés CI sur une seule ligne.
+
+### Autorisation, liaison, export, limites, rendu SQL et transactions {#operational-and-wire-subsystems}
+
+Dix sous-systèmes opérationnels prennent en charge la liaison des instructions,
+l'autorisation à la compilation, l'analyse des URI et de l'encodage,
+l'arithmétique date/heure, le rendu EXPLAIN, les quotas de ressources,
+l'expansion/normalisation SQL, l'export/restauration (dump/restore) et les
+transactions par schéma :
+
+- **Autoriseur (`core.database.sqlite.native.auth`)** — `action` formate et
+  classe l'ensemble des 21 variantes d'`AuthAction`
+  (`is_dml`/`is_ddl`/`is_meta`/`is_read`) ; `decision` applique la priorité
+  `Deny > Ignore > Allow` de SQLite ; et `dispatch` fournit `Authorizer` avec
+  les hooks intégrés `AllowAll` et `AuthReadOnly`.
+- **Liaison de paramètres (`core.database.sqlite.native.bind`)** — `error`
+  associe cinq variantes de `BindError` aux codes d'état SQLite
+  (`25`/`21`/`18`/`5`) ; `param` modélise `TypedParam`, y compris
+  `TpZeroBlob(n)` évalué paresseusement ; `index.ParamIndex` déduplique les
+  emplacements anonymes (`?`), numérotés (`?N`) et nommés (`:x`/`$x`/`@x`) ; et
+  `bindset.BindSet` applique les bornes indexées à 1, les gardes d'instruction
+  occupée, les limites de charge utile et la sémantique SQLite `reset` contre
+  `clear`.
+- **Export et restauration (`core.database.sqlite.native.export`)** — `value`
+  effectue le rendu des littéraux SQL et convertit `SqlValue` de L6 via
+  `from_sql_value` ; `schema_dump` émet du DDL ordonné par dépendances
+  (`TABLE → INDEX → VIEW → TRIGGER`) en filtrant par défaut les tables internes
+  `sqlite_*` ; `data_dump` produit `DfInsert`, `DfCsv` conforme à la RFC-4180
+  et `DfJsonl` échappé ; et `restore.RestoreEngine` découpe les instructions à
+  travers les guillemets et les commentaires pour un rejeu strict ou permissif.
+- **Noms de fichiers URI et encodage de texte (`uri`, `text_encoding`)** —
+  `uri/{decode, params, parser}` applique le décodage pourcent aux URI `file:`
+  et fusionne les clés reconnues (`vfs`, `mode`, `cache`, `psow`, `nolock`,
+  `immutable`) dans `UriParams` ; `text_encoding/{kind, bom, detect_encoding}`
+  détecte les BOM UTF-8/UTF-16LE/UTF-16BE et se replie sur des heuristiques
+  d'octets nuls en l'absence de BOM.
+- **Date/heure, EXPLAIN, quotas, rendu SQL et transactions (`datetime`,
+  `explain`, `limits`, `sql_render`, `txn`)** — `datetime` fournit
+  `DatetimeInstant` à la milliseconde, les conversions en jours juliens,
+  l'analyse ISO-8601 avec décalages horaires, 14 modificateurs et `strftime` ;
+  `explain` formate les tables d'opcodes VDBE et les arbres de plans de requête
+  indentés ; `limits.LimitTracker` applique sept plafonds `LimitDimension` sous
+  les politiques `Permissive`/`SoftWarn`/`Strict` avec un `BreachJournal` ;
+  `sql_render` implémente le rendu de littéraux, l'expansion de paramètres et la
+  normalisation pour le cache de plans ; et `txn.TxnEngine` suit les états par
+  schéma `TxNone`/`TxRead`/`TxWrite` ainsi que l'`autocommit` de niveau
+  supérieur.
 
 ## Cheminement d'un INSERT (de bas en haut) {#how-an-insert-flows-bottom-up}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性覆盖范围因 API 和后端而异。部分异步程序可以原生编译并运行，但这并不代表对每个执行器、截止时间、取消或清理路径都已实现等价支持。本页给出的 LocalExecutor 调用序列一旦有任务需要驱动就会发生 panic，block_on 也会失败；通过 spawn 并 await 其句柄可以正常工作——参见 LocalExecutor 一节。"
 locale: "zh"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/zh/docs/stdlib/async"
 ---
 
@@ -32,6 +32,26 @@ slug: "/zh/docs/stdlib/async"
 | 限制并发操作数量 | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | 休眠、超时或周期性滴答 | `sleep`、`timeout`、`Interval`、`Backoff` | `core.async.timer`、`core.async.interval`、`core.async.backoff` |
 | 在显式 Future 内部隔离 panic | `panic_safe(future)` | `core.async.panic_fence` |
+
+## 快速开始 {#quick-start}
+
+直接编写 `async fn` 与 `.await`，或在实现自定义 Future 时组合类型化的 `Poll<T>` 状态机：
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## 模块状态 {#module-status}
 

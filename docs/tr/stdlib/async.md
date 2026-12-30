@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uyumluluk kapsamı API'ye ve arka uca göre değişir. Bazı asenkron programlar yerel (native) olarak derlenip çalışır; ancak bu durum her yürütücü, son tarih, iptal veya temizleme yolu için eşitlik sağlamaz. Bu sayfanın önerdiği LocalExecutor dizisi sürülecek bir görev alır almaz panik verir ve block_on da başarısız olur; spawn ve ardından tutamacı await etmek çalışır — LocalExecutor bölümüne bakın."
 locale: "tr"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/tr/docs/stdlib/async"
 ---
 
@@ -43,6 +43,26 @@ Eşgüdüm örüntünüze uyan üst düzey ilkelle başlayın; yalnızca özel f
 | Eşzamanlı işlemleri sınırlama | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | Uyku, zaman aşımı veya periyodik tik | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Panikleri açık bir future içinde yalıtma | `panic_safe(future)` | `core.async.panic_fence` |
+
+## Hızlı başlangıç {#quick-start}
+
+Doğrudan `async fn` ve `.await` yazın ya da özel future'lar uygularken türlenmiş `Poll<T>` durum makineleri oluşturun:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## Modül durumu {#module-status}
 

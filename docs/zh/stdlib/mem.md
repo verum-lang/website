@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef 布局、能力掩码、代际分配区（arena）、危险指针、纪元回收与分配器尺寸分级在 core-tests/mem/* 中具有部分（partial）解释器与原生覆盖率。"
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e3925bca3410ef"
+canonicalSha256: "d59bc1d85e947cf5"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -16,6 +16,19 @@ slug: "/zh/docs/stdlib/mem"
 
 - **挂载路径：**`mount core.mem.{...};`（用于根模块重导出）或显式子模块，例如 `core.mem.hazard`、`core.mem.capability`、`core.mem.allocator` 和 `core.mem.arena`。
 - **何时使用 `core.mem` 与 `core.base`：**应用程序代码通常通过来自 [`core.base`](/zh/docs/stdlib/base)（位于 `core.prelude` 中）的 `Heap<T>`、`Shared<T>`、`Weak<T>`、`Cow<T>` 以及类型化引用进行分配。当编写自定义分配器、作用域分配区、无锁危险指针保护的读取器、能力衰减逻辑或运行时诊断时，请使用 `core.mem`。
+
+## 选择分配策略 {#choosing-an-allocation-strategy}
+
+| 需求 | 类型 / 模块 | 适用范围与开销 |
+|---|---|---|
+| 单个堆上所有权值 | `Heap<T>`（`core.base` / prelude） | 唯一所有者、确定性析构、受 CBGR 追踪 |
+| 跨任务共享所有权 | `Shared<T>` / `Weak<T>`（`core.base` / prelude） | 原子引用计数 + 打破循环引用的弱引用 |
+| 批量分配按请求/帧统一释放 | `GenerationalArena`（`core.mem.arena`） | 快速碰撞指针分配 + 整区 `reset()` |
+| 无锁并发读取与延迟释放 | `HazardPointer` / `EpochManager`（`core.mem.{hazard, epoch}`） | 无需全局锁的安全无锁内存回收 |
+| 衰减裸指针的读/写/委派权限 | `CAP_*`、`delegate_capability`（`core.mem.capability`） | 显式能力位掩码检查 |
+| 自定义 slab / 尺寸分级分配 | `LocalHeap`、`Segment`（`core.mem.allocator`） | 面向运行时内部的 73 个 Mimalloc 风格尺寸分级 |
+
+## 快速开始 {#quick-start}
 
 ```verum
 mount core.mem.{
@@ -35,17 +48,6 @@ fn main() {
     arena.destroy();
 }
 ```
-
-## 选择分配策略 {#choosing-an-allocation-strategy}
-
-| 需求 | 类型 / 模块 | 适用范围与开销 |
-|---|---|---|
-| 单个堆上所有权值 | `Heap<T>`（`core.base` / prelude） | 唯一所有者、确定性析构、受 CBGR 追踪 |
-| 跨任务共享所有权 | `Shared<T>` / `Weak<T>`（`core.base` / prelude） | 原子引用计数 + 打破循环引用的弱引用 |
-| 批量分配按请求/帧统一释放 | `GenerationalArena`（`core.mem.arena`） | 快速碰撞指针分配 + 整区 `reset()` |
-| 无锁并发读取与延迟释放 | `HazardPointer` / `EpochManager`（`core.mem.{hazard, epoch}`） | 无需全局锁的安全无锁内存回收 |
-| 衰减裸指针的读/写/委派权限 | `CAP_*`、`delegate_capability`（`core.mem.capability`） | 显式能力位掩码检查 |
-| 自定义 slab / 尺寸分级分配 | `LocalHeap`、`Segment`（`core.mem.allocator`） | 面向运行时内部的 73 个 Mimalloc 风格尺寸分级 |
 
 ## 模块状态 {#module-status}
 

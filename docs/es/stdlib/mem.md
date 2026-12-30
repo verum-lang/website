@@ -6,7 +6,7 @@ status: partial
 status_detail: "La disposición CBGR ThinRef/FatRef, las máscaras de capacidades, las arenas generacionales, los punteros de riesgo, la recuperación por épocas y las clases de tamaño del asignador cuentan con cobertura partial en intérprete y nativo en core-tests/mem/*."
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e3925bca3410ef"
+canonicalSha256: "d59bc1d85e947cf5"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -16,6 +16,19 @@ slug: "/es/docs/stdlib/mem"
 
 - **Ruta de importación:** `mount core.mem.{...};` (para reexportaciones en la raíz) o submódulos explícitos como `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator` y `core.mem.arena`.
 - **Cuándo usar `core.mem` frente a `core.base`:** El código de aplicación normalmente asigna mediante `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>` y referencias tipadas de [`core.base`](/es/docs/stdlib/base) (en `core.prelude`). Recurran a `core.mem` al escribir asignadores personalizados, arenas con ámbito, lectores protegidos por punteros de riesgo libres de bloqueos, lógica de atenuación de capacidades o diagnósticos en tiempo de ejecución.
+
+## Cómo elegir una estrategia de asignación {#choosing-an-allocation-strategy}
+
+| Necesidad | Tipo / Módulo | Ámbito y sobrecarga |
+|---|---|---|
+| Valor único propiedad del montículo (*heap*) | `Heap<T>` (`core.base` / preludio) | Propietario único, liberación determinista, rastreado por CBGR |
+| Propiedad compartida entre tareas | `Shared<T>` / `Weak<T>` (`core.base` / preludio) | Conteo atómico de referencias + referencias débiles para romper ciclos |
+| Asignaciones masivas por petición o trama liberadas juntas | `GenerationalArena` (`core.mem.arena`) | Asignación rápida por puntero creciente (*bump*) + `reset()` de toda la arena |
+| Lecturas concurrentes libres de bloqueos con liberación diferida | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Recuperación segura libre de bloqueos sin bloqueos globales |
+| Atenuación de permisos de lectura/escritura/delegación en punteros crudos | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Comprobaciones explícitas mediante máscara de bits de capacidad |
+| Asignación personalizada por *slabs* / clases de tamaño | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 clases de tamaño estilo Mimalloc para internos del entorno de ejecución |
+
+## Inicio rápido {#quick-start}
 
 ```verum
 mount core.mem.{
@@ -35,17 +48,6 @@ fn main() {
     arena.destroy();
 }
 ```
-
-## Cómo elegir una estrategia de asignación {#choosing-an-allocation-strategy}
-
-| Necesidad | Tipo / Módulo | Ámbito y sobrecarga |
-|---|---|---|
-| Valor único propiedad del montículo (*heap*) | `Heap<T>` (`core.base` / preludio) | Propietario único, liberación determinista, rastreado por CBGR |
-| Propiedad compartida entre tareas | `Shared<T>` / `Weak<T>` (`core.base` / preludio) | Conteo atómico de referencias + referencias débiles para romper ciclos |
-| Asignaciones masivas por petición o trama liberadas juntas | `GenerationalArena` (`core.mem.arena`) | Asignación rápida por puntero creciente (*bump*) + `reset()` de toda la arena |
-| Lecturas concurrentes libres de bloqueos con liberación diferida | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Recuperación segura libre de bloqueos sin bloqueos globales |
-| Atenuación de permisos de lectura/escritura/delegación en punteros crudos | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Comprobaciones explícitas mediante máscara de bits de capacidad |
-| Asignación personalizada por *slabs* / clases de tamaño | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 clases de tamaño estilo Mimalloc para internos del entorno de ejecución |
 
 ## Estado del módulo {#module-status}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Bố cục ThinRef/FatRef của CBGR, mặt nạ quyền năng, arena theo thế hệ, con trỏ nguy hại (hazard pointer), thu hồi theo kỷ nguyên và các lớp kích thước bộ cấp phát có độ bao phủ một phần trên trình thông dịch và native trên core-tests/mem/*."
 locale: "vi"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e3925bca3410ef"
+canonicalSha256: "d59bc1d85e947cf5"
 slug: "/vi/docs/stdlib/mem"
 ---
 
@@ -16,6 +16,19 @@ slug: "/vi/docs/stdlib/mem"
 
 - **Đường dẫn gắn kết (mount):** `mount core.mem.{...};` (cho các tái xuất ở gốc) hoặc các mô-đun con tường minh như `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator`, và `core.mem.arena`.
 - **Khi nào dùng `core.mem` so với `core.base`:** Mã ứng dụng thông thường cấp phát qua `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>` và các tham chiếu định kiểu từ [`core.base`](/vi/docs/stdlib/base) (trong `core.prelude`). Hãy tìm đến `core.mem` khi viết bộ cấp phát tùy chỉnh, arena theo phạm vi, bên đọc không khóa được bảo vệ bằng hazard, logic suy giảm quyền năng, hoặc chẩn đoán runtime.
+
+## Chọn chiến lược cấp phát bộ nhớ {#choosing-an-allocation-strategy}
+
+| Nhu cầu | Kiểu / Mô-đun | Phạm vi & chi phí |
+|---|---|---|
+| Giá trị sở hữu đơn lẻ trên heap | `Heap<T>` (`core.base` / prelude) | Chủ sở hữu duy nhất, hủy tất định, được theo dõi bởi CBGR |
+| Chia sẻ quyền sở hữu giữa các tác vụ | `Shared<T>` / `Weak<T>` (`core.base` / prelude) | Đếm tham chiếu nguyên tử + tham chiếu yếu phá chu trình |
+| Cấp phát hàng loạt theo yêu cầu/khung, giải phóng cùng lúc | `GenerationalArena` (`core.mem.arena`) | Cấp phát tăng nhanh + `reset()` toàn bộ arena |
+| Đọc đồng thời không khóa với giải phóng trì hoãn | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Thu hồi không khóa an toàn không cần khóa toàn cục |
+| Suy giảm quyền đọc/ghi/ủy quyền của con trỏ thô | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Kiểm tra mặt nạ bit quyền năng tường minh |
+| Cấp phát slab / lớp kích thước tùy chỉnh | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 lớp kích thước kiểu Mimalloc cho nội bộ runtime |
+
+## Bắt đầu nhanh {#quick-start}
 
 ```verum
 mount core.mem.{
@@ -35,17 +48,6 @@ fn main() {
     arena.destroy();
 }
 ```
-
-## Chọn chiến lược cấp phát bộ nhớ {#choosing-an-allocation-strategy}
-
-| Nhu cầu | Kiểu / Mô-đun | Phạm vi & chi phí |
-|---|---|---|
-| Giá trị sở hữu đơn lẻ trên heap | `Heap<T>` (`core.base` / prelude) | Chủ sở hữu duy nhất, hủy tất định, được theo dõi bởi CBGR |
-| Chia sẻ quyền sở hữu giữa các tác vụ | `Shared<T>` / `Weak<T>` (`core.base` / prelude) | Đếm tham chiếu nguyên tử + tham chiếu yếu phá chu trình |
-| Cấp phát hàng loạt theo yêu cầu/khung, giải phóng cùng lúc | `GenerationalArena` (`core.mem.arena`) | Cấp phát tăng nhanh + `reset()` toàn bộ arena |
-| Đọc đồng thời không khóa với giải phóng trì hoãn | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Thu hồi không khóa an toàn không cần khóa toàn cục |
-| Suy giảm quyền đọc/ghi/ủy quyền của con trỏ thô | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Kiểm tra mặt nạ bit quyền năng tường minh |
-| Cấp phát slab / lớp kích thước tùy chỉnh | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 lớp kích thước kiểu Mimalloc cho nội bộ runtime |
 
 ## Trạng thái mô-đun {#module-status}
 

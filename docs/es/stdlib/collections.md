@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las suites de conformidad del intérprete cubren los 21 submódulos de core.collections: LruCache (complete) y List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind y Graph (partial); la paridad AOT nativa se rastrea por separado."
 locale: "es"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/es/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/es/docs/stdlib/collections"
 
 Estructuras de datos con honestidad semántica distribuidas en dos anillos de dependencias en `core/rings.toml`:
 `collections.{list, map, set, slice}` residen en el **Anillo 0 (`primitive`)** (con `List`, `Map` y `Set` reexportados automáticamente por `core.prelude`), mientras que el módulo paraguas `core.collections` y todas las estructuras restantes (colas dobles, multiconjuntos, montículos, árboles B, cachés, estructuras probabilísticas, tries, grafos, bosques de conjuntos disjuntos y muestreo ponderado) residen en el **Anillo 2 (`data`)**.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map y Set están disponibles mediante core.prelude; importe otras estructuras explícitamente.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Elegir un contenedor {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | Ordenado por `T: Ord` | `O(log n)` | `O(log n)` | Conjuntos únicos ordenados y consultas de mínimo/máximo |
 | `BinaryHeap<T>` | Montículo de máximos (`Reverse<T>` para mínimos) | `O(1)` al consultar cima | `O(log n)` | Colas de prioridad, planificadores y Dijkstra |
 | `LruCache<K, V>` | Orden de uso reciente | `O(1)` | `O(1)` con desalojo | Cachés acotadas de capacidad fija |
+
+## Inicio rápido {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map y Set están disponibles mediante core.prelude; importe otras estructuras explícitamente.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Guía rápida de importación — reexportaciones raíz frente a importaciones de submódulo {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

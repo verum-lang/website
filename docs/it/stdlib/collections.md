@@ -6,7 +6,7 @@ status: partial
 status_detail: "Le suite di conformità dell'interprete coprono tutti i 21 sottomoduli di core.collections: LruCache (complete) e List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind e Graph (partial); la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/it/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/it/docs/stdlib/collections"
 
 Strutture dati semanticamente oneste distribuite su due ring di dipendenza in `core/rings.toml`:
 `collections.{list, map, set, slice}` risiedono nel **Ring 0 (`primitive`)** (con `List`, `Map` e `Set` riesportati automaticamente da `core.prelude`), mentre il modulo ombrello `core.collections` e tutte le rimanenti strutture (code doppie, multiset, heap, B-tree, cache, sketch probabilistici, trie, grafi, foreste di insiemi disgiunti e campionamento pesato) risiedono nel **Ring 2 (`data`)**.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map e Set sono disponibili tramite core.prelude; monta esplicitamente le altre strutture.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Scegliere un contenitore {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | Ordinato per `T: Ord` | `O(log n)` | `O(log n)` | Insiemi unici ordinati e query min/max |
 | `BinaryHeap<T>` | Max-heap (`Reverse<T>` per min) | `O(1)` peek | `O(log n)` | Code di priorità, scheduler, Dijkstra |
 | `LruCache<K, V>` | Ordine di utilizzo recente | `O(1)` | `O(1)` con espulsione | Cache limitate a capacità fissa |
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map e Set sono disponibili tramite core.prelude; monta esplicitamente le altre strutture.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Tabella rapida dei mount — riesportazioni alla radice vs mount dai sottomoduli {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз данных Spindle и встроенный движок SQLite («loom»)"
 description: "Spindle — унифицированный мультибэкендный фреймворк баз данных Verum (SQLite, PostgreSQL, MySQL) с вендоронезависимыми протоколами, аффинными транзакциями, пулингом и встроенным движком SQLite на чистом Verum («loom»)."
 status: partial
-status_detail: "Кольцо 5 (domain). Общие наборы arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff и types, плюс sqlite/{error, pool, typed_database}, наборы слоёв L0–L7 нативного движка SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) и подсистем (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs), а также наборы протокола, аутентификации, кодеков, пула, typed_database, row, notify, сеансов, асинхронных соединений/COPY/typed-database и логической репликации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; живые мультибэкендные сетевые пути и паритет нативного AOT остаются частичными."
+status_detail: "Кольцо 5 (domain). Общие наборы arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff и types, плюс sqlite/{error, pool, typed_database}, наборы слоёв L0–L7 нативного движка SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) и подсистем (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), а также наборы протокола, аутентификации, кодеков, пула, typed_database, row, notify, сеансов, асинхронных соединений/COPY/typed-database и логической репликации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; живые мультибэкендные сетевые пути и паритет нативного AOT остаются частичными."
 locale: "ru"
 canonicalId: "stdlib/database"
-canonicalSha256: "921da2c4f84011ac"
+canonicalSha256: "f6852c1aab3188c3"
 slug: "/ru/docs/stdlib/database"
 ---
 
@@ -923,6 +923,16 @@ FTS, RTree) отражены в каталоге `core.database.sqlite.native` �
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), регистрация дескрипторов с заменой слота в `HooksEngine` для шести видов хуков и типизированная диспетчеризация `HookCallbacks` по всем восьми слотам хуков |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | Воспроизводимый `DstSeed` на базе xoshiro256**, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (с приоритетом `FaultPowerLoss`), `DstGenerator`, `Oracle` долговечности/атомарности, `DstHarness` и независимый от хранилища `bridge.drive` (в режиме воспроизведения выполнения, пока внедрение сбоев VFS на уровне пейджера находится в разработке) |
 | **`differential`** | `case`, `result`, `compare`, `oracle` | Определения настройки и режимов `DifferentialCase`, снимки строк и побочных эффектов `RunResult`, четырёхрежимное сравнение `compare` (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`) и сводки расхождений `DifferentialOracle` |
+| **`auth`** | `action`, `decision`, `dispatch` | Форматирование `AuthAction` и предикаты DML/DDL/метаданных/чтения, приоритет `AuthDecision` (`Deny > Ignore > Allow`) и `Authorizer` со встроенными хуками `AllowAll`/`AuthReadOnly` |
+| **`bind`** | `error`, `param`, `index`, `bindset` | Коды SQLite в `BindError`, шестивариантный `TypedParam` (включая `TpZeroBlob`), дедупликация пяти форм слотов в `ParamIndex` и контроль `bind`/`reset`/`clear` в `BindSet` |
+| **`export`** | `value`, `schema_dump`, `data_dump`, `restore` | Рендеринг SQL-литералов `ExportValue` и мост L6 `from_sql_value`, `dump_schema` в порядке зависимостей, генераторы строк `DfInsert`/`DfCsv`/`DfJsonl` и `RestoreEngine` с учётом кавычек и комментариев |
+| **`uri`** | `decode`, `params`, `parser` | `percent_decode` по RFC 3986, объединение параметров запроса `UriOpenMode`/`CacheMode`/`UriParams` и разбор URI `file:` |
+| **`text_encoding`** | `kind`, `bom`, `detect_encoding` | Константы SQLite `TextEncoding`, распознавание BOM UTF-8/UTF-16LE/UTF-16BE и эвристики определения кодировки по нулевым байтам без BOM |
+| **`datetime`** | `instant`, `julian`, `iso`, `modifier`, `format` | Миллисекундный `DatetimeInstant`, преобразования юлианских дат по Флигелю–ван Фландерну, разбор и рендеринг ISO-8601, 14 модификаторов дат SQLite и форматирование `strftime` |
+| **`explain`** | `query_plan`, `vdbe_row`, `formatter` | Леса `QueryPlanTree`, таблицы опкодов `VdbeExplainTable` и совместимые с CLI рендереры `format_query_plan`/`format_vdbe` |
+| **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Семь ограничений `LimitDimension`, политики `Permissive`/`SoftWarn`/`Strict`, журнал `BreachJournal` и проверки квот `LimitTracker` |
+| **`sql_render`** | `literal`, `expand`, `normalize` | Экранирование SQL-литералов, подстановка позиционных и нумерованных параметров `?` (`sqlite3_expanded_sql`) и нормализация запросов для кэша планов (`sqlite3_normalized_sql`) |
+| **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag` и отслеживание `TxnEngine` по схемам для подключённых баз данных |
 
 ## Наблюдаемость {#observability}
 

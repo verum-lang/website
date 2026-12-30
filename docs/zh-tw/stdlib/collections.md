@@ -6,28 +6,13 @@ status: partial
 status_detail: "直譯器一致性測試套件涵蓋全部 21 個 core.collections 子模組：LruCache（complete），以及 List、Map、Set、Multiset、Deque、BinaryHeap、BTree、Slice、TtlCache、BloomFilter、HyperLogLog、CountMinSketch、Reservoir、ConsistentHash、AdjacencyList、AliasSampler、Toposort、ByteTrie、UnionFind 與 Graph（partial）；原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/zh-tw/docs/stdlib/collections"
 ---
 
 # `core.collections` — 清單、映射、集合與雙端佇列 {#core-collections-lists-maps-sets-deques}
 
 橫跨 `core/rings.toml` 中兩個相依層級（ring）、具備語意誠實性的資料結構：`collections.{list, map, set, slice}` 位於 **Ring 0（`primitive`）**（其中 `List`、`Map` 與 `Set` 會透過 `core.prelude` 自動重新匯出），而 `core.collections` 傘狀模組與其餘所有結構（雙端佇列、多重集、堆積、B-tree、快取、機率性草圖、字典樹、圖形、不交集森林與加權抽樣）則位於 **Ring 2（`data`）**。
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List、Map 與 Set 可透過 core.prelude 直接使用；其他結構則需明確掛載。
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### 選擇容器 {#choosing-a-container}
 
@@ -41,6 +26,27 @@ fn main() {
 | `BTreeSet<T>` | 依 `T: Ord` 排序 | `O(log n)` | `O(log n)` | 有序唯一集合與最小／最大查詢 |
 | `BinaryHeap<T>` | 最大堆積（最小堆積可用 `Reverse<T>`） | `O(1)` 查看頂端 | `O(log n)` | 優先佇列、排程器、Dijkstra 演算法 |
 | `LruCache<K, V>` | 最近使用順序 | `O(1)` | `O(1)` 含汰除 | 固定容量的有界快取 |
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List、Map 與 Set 可透過 core.prelude 直接使用；其他結構則需明確掛載。
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### 掛載速查表 — 根目錄重新匯出與子模組掛載 {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

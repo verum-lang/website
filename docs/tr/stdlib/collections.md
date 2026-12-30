@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri 21 core.collections alt modülünün tamamını kapsar: LruCache (complete) ile List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind ve Graph (partial); yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/tr/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/tr/docs/stdlib/collections"
 
 `core/rings.toml` içinde iki bağımlılık halkasına yayılan anlam bakımından dürüst veri yapıları:
 `collections.{list, map, set, slice}` **Halka 0 (`primitive`)** içinde yaşarken (`List`, `Map` ve `Set`, `core.prelude` tarafından otomatik olarak yeniden dışa aktarılır), `core.collections` şemsiyesi ve kalan tüm yapılar (çift uçlu kuyruklar, çoklu kümeler, yığınlar, B-ağaçları, önbellekler, olasılıksal özetler, trie yapıları, çizgeler, ayrık-küme ormanları ve ağırlıklı örnekleme) **Halka 2 (`data`)** içinde yer alır.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map ve Set core.prelude üzerinden kullanılabilir; diğer yapıları açıkça bağlayın.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Kapsayıcı seçimi {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | `T: Ord` ile sıralı | `O(log n)` | `O(log n)` | Sıralı benzersiz kümeler ve min/maks sorguları |
 | `BinaryHeap<T>` | Maks-yığın (min için `Reverse<T>`) | `O(1)` tepeye bakma | `O(log n)` | Öncelik kuyrukları, zamanlayıcılar, Dijkstra |
 | `LruCache<K, V>` | Son kullanım sırası | `O(1)` | Çıkarma ile `O(1)` | Sabit kapasiteli sınırlı önbellekler |
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map ve Set core.prelude üzerinden kullanılabilir; diğer yapıları açıkça bağlayın.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### İçe aktarma (mount) özet tablosu — kök yeniden dışa aktarımları ve alt modül bağlantıları {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

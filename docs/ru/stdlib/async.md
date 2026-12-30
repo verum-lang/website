@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покрытие соответствия различается по API и бэкендам. Некоторые асинхронные программы компилируются и выполняются нативно, однако это не гарантирует паритета для каждого исполнителя, дедлайна, пути отмены или очистки ресурсов. Последовательность вызовов LocalExecutor, предписанная на этой странице, паникует, как только появляется задача для исполнения, а block_on также завершается ошибкой; при этом spawn с последующим ожиданием дескриптора работает — см. раздел LocalExecutor."
 locale: "ru"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/ru/docs/stdlib/async"
 ---
 
@@ -44,6 +44,26 @@ slug: "/ru/docs/stdlib/async"
 | Ограничение числа одновременных операций | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | Сон, таймаут или периодический тик | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Изоляция паник внутри явного фьючерса | `panic_safe(future)` | `core.async.panic_fence` |
+
+## Быстрый старт {#quick-start}
+
+Пишите `async fn` и `.await` напрямую либо собирайте типизированные конечные автоматы `Poll<T>` при реализации собственных фьючерсов:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## Статус модулей {#module-status}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ toàn bộ 21 mô-đun con của core.collections: LruCache (complete) và List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind, cùng Graph (partial); tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/vi/docs/stdlib/collections"
 
 Cấu trúc dữ liệu trung thực về ngữ nghĩa trải rộng trên hai vòng phụ thuộc trong `core/rings.toml`:
 `collections.{list, map, set, slice}` nằm ở **Vòng 0 (`primitive`)** (trong đó `List`, `Map`, và `Set` được tự động tái xuất bởi `core.prelude`), còn mô-đun tổng `core.collections` và mọi cấu trúc còn lại (hàng đợi hai đầu, multiset, heap, B-tree, bộ nhớ đệm, phác thảo xác suất, trie, đồ thị, rừng tập hợp rời rạc, và lấy mẫu có trọng số) nằm ở **Vòng 2 (`data`)**.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map, và Set khả dụng qua core.prelude; hãy mount tường minh các cấu trúc khác.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Chọn vùng chứa dữ liệu {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | Sắp xếp theo `T: Ord` | `O(log n)` | `O(log n)` | Tập hợp duy nhất có thứ tự và truy vấn min/max |
 | `BinaryHeap<T>` | Max-heap (`Reverse<T>` cho min) | `O(1)` xem đỉnh | `O(log n)` | Hàng đợi ưu tiên, bộ lập lịch, Dijkstra |
 | `LruCache<K, V>` | Thứ tự gần đây nhất | `O(1)` | `O(1)` có đẩy ra | Bộ nhớ đệm giới hạn dung lượng cố định |
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map, và Set khả dụng qua core.prelude; hãy mount tường minh các cấu trúc khác.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Bảng tra cứu mount — tái xuất ở gốc so với mount từ mô-đun con {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

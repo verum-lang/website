@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -39,6 +39,26 @@ Hãy bắt đầu với nguyên thủy bậc cao phù hợp với mô hình đi�
 | Giới hạn số thao tác đồng thời | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | Tạm ngủ, quá thời gian hoặc nhịp định kỳ | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Cô lập panic bên trong một future tường minh | `panic_safe(future)` | `core.async.panic_fence` |
+
+## Bắt đầu nhanh {#quick-start}
+
+Viết trực tiếp `async fn` và `.await`, hoặc kết hợp các máy trạng thái `Poll<T>` định kiểu khi cài đặt các future tùy chỉnh:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## Trạng thái mô-đun {#module-status}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuiten decken alle 21 Submodule von core.collections ab: LruCache (complete) sowie List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind und Graph (partial); native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/de/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/de/docs/stdlib/collections"
 
 Semantisch ehrliche Datenstrukturen über zwei Abhängigkeitsringe in `core/rings.toml`:
 `collections.{list, map, set, slice}` liegen in **Ring 0 (`primitive`)** (wobei `List`, `Map` und `Set` automatisch über `core.prelude` re-exportiert werden), während das Dachmodul `core.collections` und alle übrigen Strukturen (Deques, Multimengen, Heaps, B-Bäume, Caches, probabilistische Skizzen, Tries, Graphen, Disjoint-Set-Wälder und gewichtetes Sampling) in **Ring 2 (`data`)** liegen.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map und Set sind über core.prelude verfügbar; weitere Strukturen explizit einbinden.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Auswahl eines Containers {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | Sortiert nach `T: Ord` | `O(log n)` | `O(log n)` | Geordnete eindeutige Mengen und Min-/Max-Abfragen |
 | `BinaryHeap<T>` | Max-Heap (`Reverse<T>` für Min) | `O(1)` Peek | `O(log n)` | Prioritätswarteschlangen, Scheduler, Dijkstra |
 | `LruCache<K, V>` | Zugriffsreihenfolge | `O(1)` | `O(1)` mit Verdrängung | Begrenzte Caches mit fester Kapazität |
+
+## Schnellstart {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map und Set sind über core.prelude verfügbar; weitere Strukturen explizit einbinden.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Mount-Spickzettel — Re-Exporte an der Wurzel vs. Submodul-Mounts {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

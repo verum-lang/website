@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -32,6 +32,26 @@ slug: "/ja/docs/stdlib/async"
 | 同時実行数の制限 | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | スリープ、タイムアウト、または定期ティック | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | 明示的な Future 内でのパニック分離 | `panic_safe(future)` | `core.async.panic_fence` |
+
+## クイックスタート {#quick-start}
+
+`async fn` と `.await` を直接記述するか、独自の Future を実装する際は型付きの `Poll<T>` ステートマシンを組み合わせます。
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## モジュールステータス {#module-status}
 

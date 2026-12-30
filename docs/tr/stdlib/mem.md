@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef bellek düzeni, yetki maskeleri, nesilsel arenalar, tehlike işaretçileri, çağ geri kazanımı ve ayırıcı boyut sınıfları core-tests/mem/* genelinde partial yorumlayıcı ve yerel kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e3925bca3410ef"
+canonicalSha256: "d59bc1d85e947cf5"
 slug: "/tr/docs/stdlib/mem"
 ---
 
@@ -16,6 +16,19 @@ slug: "/tr/docs/stdlib/mem"
 
 - **Bağlama yolu:** `mount core.mem.{...};` (kök yeniden dışa aktarımlar için) veya `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator` ve `core.mem.arena` gibi açık alt modüller.
 - **`core.mem` ne zaman, `core.base` ne zaman kullanılır:** Uygulama kodu genellikle [`core.base`](/tr/docs/stdlib/base) (`core.prelude` içinde) üzerinden gelen `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>` ve türlendirilmiş referanslar aracılığıyla ayırma yapar. Özel ayırıcılar, kapsamlı arenalar, kilitsiz tehlike korumalı okuyucular, yetki daraltma mantığı veya çalışma zamanı tanılaması yazarken `core.mem` kullanın.
+
+## Ayırma stratejisi seçimi {#choosing-an-allocation-strategy}
+
+| İhtiyaç | Tür / Modül | Kapsam ve ek yük |
+|---|---|---|
+| Tek bir yığın (heap) sahipli değer | `Heap<T>` (`core.base` / ön yükleme) | Benzersiz sahip, belirlenimci bırakma (drop), CBGR izlemeli |
+| Görevler arasında paylaşılan sahiplik | `Shared<T>` / `Weak<T>` (`core.base` / ön yükleme) | Atomik referans sayımı + döngü kıran zayıf referanslar |
+| Birlikte serbest bırakılan toplu istek/çerçeve ayırmaları | `GenerationalArena` (`core.mem.arena`) | Hızlı artış (bump) ayırması + tüm arenayı `reset()` |
+| Ertelenmiş serbest bırakmalı kilitsiz eşzamanlı okumalar | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Küresel kilitler olmadan güvenli kilitsiz geri kazanım |
+| Ham işaretçi okuma/yazma/devretme haklarını daraltma | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Açık yetki bit maskesi denetimleri |
+| Özel slab / boyut-sınıfı ayırması | `LocalHeap`, `Segment` (`core.mem.allocator`) | Çalışma zamanı iç yapıları için 73 Mimalloc tarzı boyut sınıfı |
+
+## Hızlı başlangıç {#quick-start}
 
 ```verum
 mount core.mem.{
@@ -35,17 +48,6 @@ fn main() {
     arena.destroy();
 }
 ```
-
-## Ayırma stratejisi seçimi {#choosing-an-allocation-strategy}
-
-| İhtiyaç | Tür / Modül | Kapsam ve ek yük |
-|---|---|---|
-| Tek bir yığın (heap) sahipli değer | `Heap<T>` (`core.base` / ön yükleme) | Benzersiz sahip, belirlenimci bırakma (drop), CBGR izlemeli |
-| Görevler arasında paylaşılan sahiplik | `Shared<T>` / `Weak<T>` (`core.base` / ön yükleme) | Atomik referans sayımı + döngü kıran zayıf referanslar |
-| Birlikte serbest bırakılan toplu istek/çerçeve ayırmaları | `GenerationalArena` (`core.mem.arena`) | Hızlı artış (bump) ayırması + tüm arenayı `reset()` |
-| Ertelenmiş serbest bırakmalı kilitsiz eşzamanlı okumalar | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Küresel kilitler olmadan güvenli kilitsiz geri kazanım |
-| Ham işaretçi okuma/yazma/devretme haklarını daraltma | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Açık yetki bit maskesi denetimleri |
-| Özel slab / boyut-sınıfı ayırması | `LocalHeap`, `Segment` (`core.mem.allocator`) | Çalışma zamanı iç yapıları için 73 Mimalloc tarzı boyut sınıfı |
 
 ## Modül durumu {#module-status}
 

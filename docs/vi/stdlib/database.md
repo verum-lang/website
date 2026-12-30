@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "921da2c4f84011ac"
+canonicalSha256: "f6852c1aab3188c3"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -1007,6 +1007,16 @@ Các hệ thống con thuần Verum độc lập bổ sung dưới `core.databas
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), đăng ký tay cầm hoán đổi khe của `HooksEngine` trên sáu loại hook, và điều phối định kiểu `HookCallbacks` trên toàn bộ tám khe hook |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | `DstSeed` xoshiro256** có thể tái lập, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (ưu tiên `FaultPowerLoss`), `DstGenerator`, `Oracle` kiểm chứng tính bền vững/nguyên tử, `DstHarness`, và `bridge.drive` độc lập lưu trữ (hoạt động ở chế độ phát lại thực thi trong khi tiêm lỗi VFS cấp pager vẫn đang được hoàn thiện) |
 | **`differential`** | `case`, `result`, `compare`, `oracle` | Định nghĩa thiết lập/chế độ của `DifferentialCase`, ảnh chụp hàng và hiệu ứng phụ `RunResult`, `compare` bốn chế độ (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`), và bản tóm tắt sai lệch của `DifferentialOracle` |
+| **`auth`** | `action`, `decision`, `dispatch` | Định dạng `AuthAction` và các vị từ DML/DDL/meta/đọc, thứ tự ưu tiên `AuthDecision` (`Deny > Ignore > Allow`), và `Authorizer` với các hook dựng sẵn `AllowAll`/`AuthReadOnly` |
+| **`bind`** | `error`, `param`, `index`, `bindset` | Các mã SQLite của `BindError`, `TypedParam` gồm sáu biến thể (bao gồm `TpZeroBlob`), khử trùng lặp khe `ParamIndex` theo năm dạng, và thực thi ràng buộc/đặt lại/xóa trên `BindSet` |
+| **`export`** | `value`, `schema_dump`, `data_dump`, `restore` | Kết xuất hằng SQL `ExportValue` và cầu nối L6 `from_sql_value`, `dump_schema` theo thứ tự phụ thuộc, các bộ phát hàng `DfInsert`/`DfCsv`/`DfJsonl`, và `RestoreEngine` nhận biết dấu nháy/chú thích |
+| **`uri`** | `decode`, `params`, `parser` | `percent_decode` theo RFC 3986, hợp nhất túi tham số truy vấn `UriOpenMode`/`CacheMode`/`UriParams`, và phân tích cú pháp URI `file:` |
+| **`text_encoding`** | `kind`, `bom`, `detect_encoding` | Các hằng số SQLite `TextEncoding`, dò BOM UTF-8/UTF-16LE/UTF-16BE, và quy tắc phỏng đoán mã hóa bằng byte null khi không có BOM |
+| **`datetime`** | `instant`, `julian`, `iso`, `modifier`, `format` | `DatetimeInstant` độ chính xác mili giây, chuyển đổi ngày Julian Fliegel–Van Flandern, phân tích cú pháp/kết xuất ISO-8601, 14 bộ điều chỉnh ngày của SQLite, và định dạng `strftime` |
+| **`explain`** | `query_plan`, `vdbe_row`, `formatter` | Rừng cây `QueryPlanTree`, bảng opcode `VdbeExplainTable`, và các bộ kết xuất tương thích CLI `format_query_plan`/`format_vdbe` |
+| **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Bảy ngưỡng giới hạn `LimitDimension`, các chính sách `Permissive`/`SoftWarn`/`Strict`, `BreachJournal`, và kiểm tra hạn mức `LimitTracker` |
+| **`sql_render`** | `literal`, `expand`, `normalize` | Thoát ký tự hằng SQL, mở rộng chỗ giữ vị trí/đánh số `?` (`sqlite3_expanded_sql`), và chuẩn hóa truy vấn cho bộ đệm kế hoạch (`sqlite3_normalized_sql`) |
+| **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag`, và theo dõi `TxnEngine` theo từng lược đồ trên các cơ sở dữ liệu được đính kèm |
 
 ## Khả năng quan sát {#observability}
 

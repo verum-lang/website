@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі охоплюють кожен із 21 підмодуля core.collections: LruCache (complete), а також List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind і Graph (partial); нативний паритет AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/uk/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/uk/docs/stdlib/collections"
 
 Семантично чесні структури даних у двох кільцях залежностей у `core/rings.toml`:
 `collections.{list, map, set, slice}` розміщуються в **Кільці 0 (`primitive`)** (із автоматичним реекспортом `List`, `Map` і `Set` через `core.prelude`), тоді як парасольковий модуль `core.collections` і решта структур (двобічні черги, мультимножини, купи, B-дерева, кеші, ймовірнісні скетчі, префіксні дерева, графи, ліси неперетинних множин і зважене семплювання) розміщуються в **Кільці 2 (`data`)**.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map і Set доступні через core.prelude; інші структури монтуйте явно.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Вибір контейнера {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | Відсортована за `T: Ord` | `O(log n)` | `O(log n)` | Упорядковані унікальні множини та запити min/max |
 | `BinaryHeap<T>` | Макс-купа (`Reverse<T>` для мін) | `O(1)` перегляд вершини | `O(log n)` | Черги з пріоритетами, планувальники, алгоритм Дейкстри |
 | `LruCache<K, V>` | За давністю використання | `O(1)` | `O(1)` із витісненням | Обмежені кеші фіксованої місткості |
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map і Set доступні через core.prelude; інші структури монтуйте явно.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Шпаргалка з монтування — кореневі реекспорти та підмодулі {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

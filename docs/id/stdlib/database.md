@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "921da2c4f84011ac"
+canonicalSha256: "f6852c1aab3188c3"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -1008,6 +1008,16 @@ Subsistem murni-Verum mandiri tambahan di bawah `core.database.sqlite.native` me
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), pendaftaran handle tukar-slot `HooksEngine` di enam jenis hook, serta penyaluran bertipe `HookCallbacks` di seluruh delapan slot hook |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | `DstSeed` xoshiro256** yang dapat direproduksi, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (presedensi `FaultPowerLoss`), `DstGenerator`, `Oracle` durabilitas/atomisitas, `DstHarness`, serta `bridge.drive` yang agnostik terhadap penyimpanan (mode pemutaran-ulang eksekusi selama injeksi kesalahan VFS tingkat pager masih dalam pengembangan) |
 | **`differential`** | `case`, `result`, `compare`, `oracle` | Definisi penyiapan/mode `DifferentialCase`, snapshot baris dan efek samping `RunResult`, `compare` empat mode (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`), serta ringkasan divergensi `DifferentialOracle` |
+| **`auth`** | `action`, `decision`, `dispatch` | Pemformatan `AuthAction` dan predikat DML/DDL/meta/baca, presedensi `AuthDecision` (`Deny > Ignore > Allow`), serta `Authorizer` dengan hook bawaan `AllowAll`/`AuthReadOnly` |
+| **`bind`** | `error`, `param`, `index`, `bindset` | Kode SQLite `BindError`, `TypedParam` enam varian (termasuk `TpZeroBlob`), deduplikasi slot `ParamIndex` lima bentuk, serta penegakan bind/reset/clear `BindSet` |
+| **`export`** | `value`, `schema_dump`, `data_dump`, `restore` | Perenderan literal SQL `ExportValue` dan jembatan L6 `from_sql_value`, `dump_schema` berurutan ketergantungan, pemancar baris `DfInsert`/`DfCsv`/`DfJsonl`, serta `RestoreEngine` yang sadar kutipan/komentar |
+| **`uri`** | `decode`, `params`, `parser` | `percent_decode` RFC 3986, penggabungan kumpulan kueri `UriOpenMode`/`CacheMode`/`UriParams`, serta penguraian URI `file:` |
+| **`text_encoding`** | `kind`, `bom`, `detect_encoding` | Konstanta SQLite `TextEncoding`, deteksi BOM UTF-8/UTF-16LE/UTF-16BE, serta heuristik pengodean byte-nol tanpa BOM |
+| **`datetime`** | `instant`, `julian`, `iso`, `modifier`, `format` | `DatetimeInstant` milidetik, konversi Julian Fliegel–Van Flandern, penguraian/perenderan ISO-8601, 14 pengubah tanggal SQLite, serta pemformatan `strftime` |
+| **`explain`** | `query_plan`, `vdbe_row`, `formatter` | Hutan `QueryPlanTree`, tabel opcode `VdbeExplainTable`, serta perender `format_query_plan`/`format_vdbe` yang kompatibel dengan CLI |
+| **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Tujuh batas `LimitDimension`, kebijakan `Permissive`/`SoftWarn`/`Strict`, `BreachJournal`, serta pemeriksaan kuota `LimitTracker` |
+| **`sql_render`** | `literal`, `expand`, `normalize` | Pengelakan (escaping) literal SQL, ekspansi placeholder posisional/bernomor `?` (`sqlite3_expanded_sql`), serta normalisasi kueri tembolok rencana (`sqlite3_normalized_sql`) |
+| **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag`, serta pelacakan `TxnEngine` per skema di seluruh basis data yang dilampirkan |
 
 ## Observabilitas {#observability}
 

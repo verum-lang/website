@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian bervariasi menurut API dan backend. Beberapa program asinkron dikompilasi dan berjalan secara natif, tetapi ini tidak menetapkan paritas untuk setiap eksekutor, tenggat waktu, pembatalan, atau jalur pembersihan. Urutan LocalExecutor yang dijelaskan halaman ini mengalami panic segera setelah memiliki tugas untuk dijalankan, dan block_on juga gagal; spawn disertai menunggu handle-nya berfungsi — lihat bagian LocalExecutor."
 locale: "id"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/id/docs/stdlib/async"
 ---
 
@@ -44,6 +44,26 @@ Mulailah dengan primitif tingkat tinggi yang sesuai dengan pola koordinasi Anda;
 | Membatasi operasi konkuren | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | Tidur, batas waktu, atau detak berkala | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Mengisolasi panic di dalam future eksplisit | `panic_safe(future)` | `core.async.panic_fence` |
+
+## Mulai cepat {#quick-start}
+
+Tulis `async fn` dan `.await` secara langsung, atau susun mesin status `Poll<T>` bertipe saat mengimplementasikan future kustom:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## Status modul {#module-status}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR の ThinRef/FatRef レイアウト、ケイパビリティマスク、世代別アリーナ、ハザードポインタ、エポック回収、およびアロケータのサイズクラスは、core-tests/mem/* 全体でインタープリタおよびネイティブの partial カバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e3925bca3410ef"
+canonicalSha256: "d59bc1d85e947cf5"
 slug: "/ja/docs/stdlib/mem"
 ---
 
@@ -16,6 +16,19 @@ slug: "/ja/docs/stdlib/mem"
 
 - **マウントパス:** `mount core.mem.{...};`（ルート再エクスポート用）、または `core.mem.hazard`、`core.mem.capability`、`core.mem.allocator`、`core.mem.arena` などの明示的なサブモジュール。
 - **`core.mem` と `core.base` の使い分け:** アプリケーションコードでは通常、[`core.base`](/ja/docs/stdlib/base)（`core.prelude` に含まれる）から提供される `Heap<T>`、`Shared<T>`、`Weak<T>`、`Cow<T>`、および型付き参照を通じてメモリを割り当てます。カスタムアロケータ、スコープ付きアリーナ、ロックフリーなハザード保護付きリーダー、ケイパビリティ減衰ロジック、またはランタイム診断を記述する場合に `core.mem` を使用してください。
+
+## 割り当て戦略の選択 {#choosing-an-allocation-strategy}
+
+| 用途 | 型 / モジュール | スコープとオーバーヘッド |
+|---|---|---|
+| 単一のヒープ所有値 | `Heap<T>`（`core.base` / プレリュード） | 単独の所有者、決定論的ドロップ、CBGR 追跡あり |
+| タスク間での共有所有権 | `Shared<T>` / `Weak<T>`（`core.base` / プレリュード） | アトミック参照カウント＋循環参照を防ぐ弱参照 |
+| まとめて解放される一括リクエスト／フレーム割り当て | `GenerationalArena`（`core.mem.arena`） | 高速なバンプ割り当て＋アリーナ全体の `reset()` |
+| 遅延解放を伴うロックフリー並行読み取り | `HazardPointer` / `EpochManager`（`core.mem.{hazard, epoch}`） | グローバルロックなしの安全なロックフリー回収 |
+| 生ポインタの読み取り／書き込み／委譲権限の減衰 | `CAP_*`、`delegate_capability`（`core.mem.capability`） | 明示的なケイパビリティビットマスク検査 |
+| カスタムスラブ／サイズクラス割り当て | `LocalHeap`、`Segment`（`core.mem.allocator`） | ランタイム内部向けの 73 種類の Mimalloc 風サイズクラス |
+
+## クイックスタート {#quick-start}
 
 ```verum
 mount core.mem.{
@@ -35,17 +48,6 @@ fn main() {
     arena.destroy();
 }
 ```
-
-## 割り当て戦略の選択 {#choosing-an-allocation-strategy}
-
-| 用途 | 型 / モジュール | スコープとオーバーヘッド |
-|---|---|---|
-| 単一のヒープ所有値 | `Heap<T>`（`core.base` / プレリュード） | 単独の所有者、決定論的ドロップ、CBGR 追跡あり |
-| タスク間での共有所有権 | `Shared<T>` / `Weak<T>`（`core.base` / プレリュード） | アトミック参照カウント＋循環参照を防ぐ弱参照 |
-| まとめて解放される一括リクエスト／フレーム割り当て | `GenerationalArena`（`core.mem.arena`） | 高速なバンプ割り当て＋アリーナ全体の `reset()` |
-| 遅延解放を伴うロックフリー並行読み取り | `HazardPointer` / `EpochManager`（`core.mem.{hazard, epoch}`） | グローバルロックなしの安全なロックフリー回収 |
-| 生ポインタの読み取り／書き込み／委譲権限の減衰 | `CAP_*`、`delegate_capability`（`core.mem.capability`） | 明示的なケイパビリティビットマスク検査 |
-| カスタムスラブ／サイズクラス割り当て | `LocalHeap`、`Segment`（`core.mem.allocator`） | ランタイム内部向けの 73 種類の Mimalloc 風サイズクラス |
 
 ## モジュールステータス {#module-status}
 

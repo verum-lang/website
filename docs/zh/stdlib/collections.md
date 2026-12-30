@@ -6,28 +6,13 @@ status: partial
 status_detail: "解释器一致性测试套件已覆盖全部 21 个 core.collections 子模块：LruCache（complete）以及 List、Map、Set、Multiset、Deque、BinaryHeap、BTree、Slice、TtlCache、BloomFilter、HyperLogLog、CountMinSketch、Reservoir、ConsistentHash、AdjacencyList、AliasSampler、Toposort、ByteTrie、UnionFind 与 Graph（partial）；原生 AOT 一致性单独追踪。"
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/zh/docs/stdlib/collections"
 ---
 
 # `core.collections` — 列表、映射、集合与双端队列 {#core-collections-lists-maps-sets-deques}
 
 语义诚实的数据结构分布在 `core/rings.toml` 的两个依赖环中：`collections.{list, map, set, slice}` 位于 **Ring 0（`primitive`）**（其中 `List`、`Map` 和 `Set` 会由 `core.prelude` 自动重导出），而 `core.collections` 伞形模块及所有其余结构（双端队列、多重集、堆、B 树、缓存、概率草图、字典树、图、并查集森林以及加权采样）则位于 **Ring 2（`data`）**。
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List、Map 和 Set 通过 core.prelude 自动可用；其他结构需显式挂载。
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### 选择容器 {#choosing-a-container}
 
@@ -41,6 +26,27 @@ fn main() {
 | `BTreeSet<T>` | 按 `T: Ord` 排序 | `O(log n)` | `O(log n)` | 有序唯一集合与最小/最大值查询 |
 | `BinaryHeap<T>` | 最大堆（最小堆用 `Reverse<T>`） | 窥视 `O(1)` | `O(log n)` | 优先队列、调度器、Dijkstra 算法 |
 | `LruCache<K, V>` | 最近使用顺序 | `O(1)` | `O(1)`（含淘汰） | 固定容量的有界缓存 |
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List、Map 和 Set 通过 core.prelude 自动可用；其他结构需显式挂载。
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### 导入速查表 —— 根重导出与子模块挂载 {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

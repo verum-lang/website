@@ -40,6 +40,26 @@ Start with the high-level primitive that matches your coordination pattern; drop
 | Sleep, timeout, or periodic tick | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Isolate panics inside an explicit future | `panic_safe(future)` | `core.async.panic_fence` |
 
+## Quick start {#quick-start}
+
+Write `async fn` and `.await` directly, or compose typed `Poll<T>` state machines when implementing custom futures:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
+
 ## Module status
 
 Each `core.async.*` module carries an explicit conformance status

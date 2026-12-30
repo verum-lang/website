@@ -2,11 +2,11 @@
 title: "Loom — поглиблений огляд рушія SQLite"
 description: "Пошарова архітектура core.database.sqlite.native — від VFS до публічного API, з розбором модулів, потоком даних та інваріантами шарів."
 status: partial
-status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} і vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
+status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, limits/{breach, dimension, policy, tracker}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} і vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "700d4f12c80f5b5c"
+canonicalSha256: "32072f58c2868dec"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1054,6 +1054,49 @@ json_each, pragma_table, rtree}`) реалізують синхронний пр
   `CmRowsetEquivalent`, `CmErrorClass` і `CmSideEffect`; а
   `oracle.DifferentialOracle` фіксує результати `CaseReport`, відстежує
   `first_mismatch()` і форматує однорядкові зведення CI.
+
+### Авторизація, зв'язування параметрів, експорт, ліміти, рендеринг SQL і транзакції {#operational-and-wire-subsystems}
+
+Десять операційних підсистем відповідають за зв'язування параметрів операторів,
+авторизацію на етапі компіляції, розбір URI й кодувань, арифметику дати й часу,
+рендеринг EXPLAIN, квоти ресурсів, розкриття/нормалізацію SQL,
+вивантаження/відновлення та транзакції на рівні схем:
+
+- **Авторизатор (`core.database.sqlite.native.auth`)** — `action` форматує й
+  класифікує всі 21 варіант `AuthAction` (`is_dml`/`is_ddl`/`is_meta`/`is_read`);
+  `decision` забезпечує пріоритет SQLite `Deny > Ignore > Allow`; а `dispatch`
+  постачає `Authorizer` із вбудованими хуками `AllowAll` та `AuthReadOnly`.
+- **Зв'язування параметрів (`core.database.sqlite.native.bind`)** — `error`
+  відображає п'ять варіантів `BindError` на коди стану SQLite
+  (`25`/`21`/`18`/`5`); `param` моделює `TypedParam`, включно з лінивим
+  `TpZeroBlob(n)`; `index.ParamIndex` дедуплікує анонімні (`?`), нумеровані
+  (`?N`) та іменовані (`:x`/`$x`/`@x`) слоти; а `bindset.BindSet` контролює
+  межі з нумерацією від 1, перевірки зайнятого оператора, обмеження корисного
+  навантаження та відмінність семантики `reset` і `clear` у SQLite.
+- **Вивантаження та відновлення (`core.database.sqlite.native.export`)** —
+  `value` рендерить SQL-літерали й піднімає `SqlValue` рівня L6 через
+  `from_sql_value`; `schema_dump` генерує DDL у порядку залежностей
+  (`TABLE → INDEX → VIEW → TRIGGER`), за замовчуванням відфільтровуючи
+  внутрішні таблиці `sqlite_*`; `data_dump` рендерить `DfInsert`, `DfCsv` за
+  RFC-4180 та екранований `DfJsonl`; а `restore.RestoreEngine` розділяє
+  оператори з урахуванням лапок і коментарів для суворого або м'якого
+  відтворення.
+- **URI-імена файлів і текстові кодування (`uri`, `text_encoding`)** —
+  `uri/{decode, params, parser}` виконує відсоткове декодування URI `file:` і
+  об'єднує розпізнані ключі (`vfs`, `mode`, `cache`, `psow`, `nolock`,
+  `immutable`) в `UriParams`; `text_encoding/{kind, bom, detect_encoding}`
+  виявляє маркери BOM UTF-8/UTF-16LE/UTF-16BE та за відсутності BOM переходить
+  до евристик за нульовими байтами.
+- **Дата/час, EXPLAIN, квоти, рендеринг SQL і транзакції (`datetime`,
+  `explain`, `limits`, `sql_render`, `txn`)** — `datetime` надає мілісекундний
+  `DatetimeInstant`, перетворення юліанських днів, розбір ISO-8601 зі зміщеннями,
+  14 модифікаторів і `strftime`; `explain` форматує таблиці опкодів VDBE та
+  дерева планів запитів із відступами; `limits.LimitTracker` контролює сім
+  обмежень `LimitDimension` за політиками `Permissive`/`SoftWarn`/`Strict` із
+  журналом `BreachJournal`; `sql_render` реалізує рендеринг літералів,
+  підстановку параметрів і нормалізацію для кешу планів; а `txn.TxnEngine`
+  відстежує стани `TxNone`/`TxRead`/`TxWrite` за схемами та верхньорівневий
+  `autocommit`.
 
 ## Як виконується INSERT (знизу вгору) {#how-an-insert-flows-bottom-up}
 

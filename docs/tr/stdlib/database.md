@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "921da2c4f84011ac"
+canonicalSha256: "f6852c1aab3188c3"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -1053,6 +1053,16 @@ sorgu değerlendirmesi, silme işareti (tombstone) DML geri kazanımı ile
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), altı kanca türü boyunca yuva takaslı `HooksEngine` tutamaç kaydı ve sekiz kanca yuvasının tamamında türlendirilmiş `HookCallbacks` dağıtımı |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | Yeniden üretilebilir xoshiro256** `DstSeed`, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (`FaultPowerLoss` önceliği), `DstGenerator`, kalıcılık/atomiklik `Oracle` bileşeni, `DstHarness` ve depolamadan bağımsız `bridge.drive` (sayfalayıcı düzeyinde VFS hata enjeksiyonu geliştirme aşamasındayken yürütme-yeniden oynatma kipinde çalışır) |
 | **`differential`** | `case`, `result`, `compare`, `oracle` | `DifferentialCase` kurulum/kip tanımları, `RunResult` satır ve yan etki anlık görüntüleri, dört kipli `compare` (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`) ve `DifferentialOracle` ayrışma özetleri |
+| **`auth`** | `action`, `decision`, `dispatch` | `AuthAction` biçimlendirmesi ve DML/DDL/meta/okuma yüklemleri, `AuthDecision` önceliği (`Deny > Ignore > Allow`) ve yerleşik `AllowAll`/`AuthReadOnly` kancalarına sahip `Authorizer` |
+| **`bind`** | `error`, `param`, `index`, `bindset` | `BindError` SQLite kodları, altı varyantlı `TypedParam` (`TpZeroBlob` dahil), beş biçimli `ParamIndex` yuva tekilleştirmesi ve `BindSet` bağlama/sıfırlama/temizleme zorlaması |
+| **`export`** | `value`, `schema_dump`, `data_dump`, `restore` | `ExportValue` SQL değişmez (literal) oluşturma ve `from_sql_value` L6 köprüsü, bağımlılık sıralı `dump_schema`, `DfInsert`/`DfCsv`/`DfJsonl` satır yayıcıları ve tırnak/yorum duyarlı `RestoreEngine` |
+| **`uri`** | `decode`, `params`, `parser` | RFC 3986 `percent_decode`, `UriOpenMode`/`CacheMode`/`UriParams` sorgu torbası birleştirme ve `file:` URI ayrıştırma |
+| **`text_encoding`** | `kind`, `bom`, `detect_encoding` | `TextEncoding` SQLite sabitleri, UTF-8/UTF-16LE/UTF-16BE BOM algılama ve BOM'suz boş bayt (null-byte) kodlama buluşsalları |
+| **`datetime`** | `instant`, `julian`, `iso`, `modifier`, `format` | Milisaniye hassasiyetli `DatetimeInstant`, Fliegel–Van Flandern Jülyen dönüşümleri, ISO-8601 ayrıştırma/biçimlendirme, 14 SQLite tarih değiştiricisi ve `strftime` biçimlendirmesi |
+| **`explain`** | `query_plan`, `vdbe_row`, `formatter` | `QueryPlanTree` ormanları, `VdbeExplainTable` işlem kodu tabloları ve CLI uyumlu `format_query_plan`/`format_vdbe` oluşturucuları |
+| **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Yedi `LimitDimension` üst sınırı, `Permissive`/`SoftWarn`/`Strict` politikaları, `BreachJournal` ve `LimitTracker` kota denetimleri |
+| **`sql_render`** | `literal`, `expand`, `normalize` | SQL değişmez (literal) kaçışlama, konumsal/numaralı `?` yer tutucu genişletme (`sqlite3_expanded_sql`) ve plan önbelleği sorgu normalleştirmesi (`sqlite3_normalized_sql`) |
+| **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag` ve bağlı veritabanları genelinde şema başına `TxnEngine` takibi |
 
 ## Gözlemlenebilirlik {#observability}
 

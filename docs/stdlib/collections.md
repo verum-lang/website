@@ -11,21 +11,6 @@ status_detail: "Interpreter conformance suites cover all 21 core.collections sub
 Semantic-honest data structures across two dependency rings in `core/rings.toml`:
 `collections.{list, map, set, slice}` live in **Ring 0 (`primitive`)** (with `List`, `Map`, and `Set` re-exported automatically by `core.prelude`), while the `core.collections` umbrella and all remaining structures (deques, multisets, heaps, B-trees, caches, probabilistic sketches, tries, graphs, disjoint-set forests, and weighted sampling) live in **Ring 2 (`data`)**.
 
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map, and Set are available via core.prelude; mount other structures explicitly.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
-
 ### Choosing a container {#choosing-a-container}
 
 | Container | Ordering | Lookup | Insert / Push | Best used for |
@@ -38,6 +23,27 @@ fn main() {
 | `BTreeSet<T>` | Sorted by `T: Ord` | `O(log n)` | `O(log n)` | Ordered unique sets and min/max queries |
 | `BinaryHeap<T>` | Max-heap (`Reverse<T>` for min) | `O(1)` peek | `O(log n)` | Priority queues, schedulers, Dijkstra |
 | `LruCache<K, V>` | Recency order | `O(1)` | `O(1)` with eviction | Fixed-capacity bounded caches |
+
+## Quick start {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map, and Set are available via core.prelude; mount other structures explicitly.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Mount cheat sheet — root re-exports vs submodule mounts
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter mencakup seluruh 21 submodul core.collections: LruCache (complete) serta List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind, dan Graph (partial); paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/id/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/id/docs/stdlib/collections"
 
 Struktur data yang jujur secara semantik di dua cincin ketergantungan dalam `core/rings.toml`:
 `collections.{list, map, set, slice}` berada di **Ring 0 (`primitive`)** (dengan `List`, `Map`, dan `Set` diekspor ulang secara otomatis oleh `core.prelude`), sedangkan modul payung `core.collections` dan seluruh struktur lainnya (deque, multiset, heap, B-tree, cache, sketsa probabilistik, trie, graf, disjoint-set forest, dan pengambilan sampel berbobot) berada di **Ring 2 (`data`)**.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map, dan Set tersedia melalui core.prelude; mount struktur lainnya secara eksplisit.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Memilih wadah {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | Terurut menurut `T: Ord` | `O(log n)` | `O(log n)` | Himpunan unik terurut dan kueri min/maks |
 | `BinaryHeap<T>` | Max-heap (`Reverse<T>` untuk min) | `O(1)` intip | `O(log n)` | Antrean prioritas, penjadwal, Dijkstra |
 | `LruCache<K, V>` | Urutan keterbaruan | `O(1)` | `O(1)` dengan pengusiran | Cache berkapasitas tetap terbatas |
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map, dan Set tersedia melalui core.prelude; mount struktur lainnya secara eksplisit.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Panduan ringkas mount — ekspor ulang root vs mount submodul {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

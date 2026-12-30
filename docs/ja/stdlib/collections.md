@@ -6,28 +6,13 @@ status: partial
 status_detail: "インタープリタ適合性スイートは core.collections の全 21 サブモジュールをカバーしています。LruCache（complete）、および List、Map、Set、Multiset、Deque、BinaryHeap、BTree、Slice、TtlCache、BloomFilter、HyperLogLog、CountMinSketch、Reservoir、ConsistentHash、AdjacencyList、AliasSampler、Toposort、ByteTrie、UnionFind、Graph（partial）です。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/ja/docs/stdlib/collections"
 ---
 
 # `core.collections` — リスト、マップ、セット、デック {#core-collections-lists-maps-sets-deques}
 
 `core/rings.toml` の 2 つの依存リングにまたがる意味論に忠実なデータ構造群です。`collections.{list, map, set, slice}` は **Ring 0（`primitive`）** に位置し（`List`、`Map`、`Set` は `core.prelude` によって自動的に再エクスポートされます）、`core.collections` アンブレラおよび残りのすべてのデータ構造（デック、マルチセット、ヒープ、B-tree、キャッシュ、確率的スケッチ、トライ、グラフ、素集合フォレスト、重み付きサンプリング）は **Ring 2（`data`）** に位置します。
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List、Map、Set は core.prelude 経由で利用可能。その他の構造体は明示的にマウントする。
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### コンテナの選択 {#choosing-a-container}
 
@@ -41,6 +26,27 @@ fn main() {
 | `BTreeSet<T>` | `T: Ord` によるソート順 | `O(log n)` | `O(log n)` | 順序付き一意集合と最小 / 最大クエリ |
 | `BinaryHeap<T>` | 最大ヒープ（最小は `Reverse<T>`） | 先頭参照 `O(1)` | `O(log n)` | 優先度付きキュー、スケジューラ、ダイクストラ法 |
 | `LruCache<K, V>` | 最近使用順 | `O(1)` | 追い出し付き `O(1)` | 固定容量の有界キャッシュ |
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List、Map、Set は core.prelude 経由で利用可能。その他の構造体は明示的にマウントする。
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### マウント早見表 — ルート再エクスポートとサブモジュールマウント {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

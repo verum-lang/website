@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -42,6 +42,26 @@ slug: "/ko/docs/stdlib/async"
 | 동시 연산 수 제한 | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | 슬립, 타임아웃 또는 주기적 틱 | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | 명시적 Future 내부의 패닉 격리 | `panic_safe(future)` | `core.async.panic_fence` |
+
+## 빠른 시작 {#quick-start}
+
+`async fn`과 `.await`를 직접 작성하거나, 커스텀 Future를 구현할 때 타입이 지정된 `Poll<T>` 상태 머신을 조합할 수 있습니다:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## 모듈 상태 {#module-status}
 

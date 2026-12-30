@@ -2,11 +2,11 @@
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
 description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
-status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, và vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, limits/{breach, dimension, policy, tracker}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, và vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "700d4f12c80f5b5c"
+canonicalSha256: "32072f58c2868dec"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1050,6 +1050,51 @@ engine:
   `CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass` và `CmSideEffect`; còn
   `oracle.DifferentialOracle` ghi lại kết quả `CaseReport`, theo dõi
   `first_mismatch()` và định dạng bản tóm tắt CI trên một dòng.
+
+### Ủy quyền, ràng buộc tham số, xuất dữ liệu, giới hạn, kết xuất SQL và giao dịch {#operational-and-wire-subsystems}
+
+Mười hệ thống con vận hành xử lý việc ràng buộc tham số câu lệnh, ủy quyền
+tại thời điểm biên dịch, phân tích URI và bảng mã, số học ngày/giờ, kết xuất
+EXPLAIN, hạn mức tài nguyên, mở rộng/chuẩn hóa SQL, sao xuất/khôi phục và
+giao dịch theo từng lược đồ:
+
+- **Trình ủy quyền (`core.database.sqlite.native.auth`)** — `action` kết xuất
+  và phân loại toàn bộ 21 biến thể `AuthAction`
+  (`is_dml`/`is_ddl`/`is_meta`/`is_read`); `decision` thực thi thứ tự ưu tiên
+  `Deny > Ignore > Allow` của SQLite; và `dispatch` cung cấp `Authorizer`
+  cùng các hook dựng sẵn `AllowAll` và `AuthReadOnly`.
+- **Ràng buộc tham số (`core.database.sqlite.native.bind`)** — `error` ánh xạ
+  năm biến thể `BindError` sang mã trạng thái SQLite (`25`/`21`/`18`/`5`);
+  `param` mô hình hóa `TypedParam` bao gồm `TpZeroBlob(n)` lười biếng;
+  `index.ParamIndex` khử trùng lặp các khe ẩn danh (`?`), đánh số (`?N`) và
+  đặt tên (`:x`/`$x`/`@x`); và `bindset.BindSet` thực thi biên bắt đầu từ 1,
+  bộ bảo vệ câu lệnh đang bận, giới hạn tải trọng (payload), cũng như ngữ
+  nghĩa `reset` so với `clear` của SQLite.
+- **Sao xuất và khôi phục (`core.database.sqlite.native.export`)** — `value`
+  kết xuất hằng SQL và chuyển đổi `SqlValue` ở tầng L6 qua `from_sql_value`;
+  `schema_dump` phát ra DDL theo thứ tự phụ thuộc
+  (`TABLE → INDEX → VIEW → TRIGGER`) đồng thời mặc định lọc bỏ các bảng nội bộ
+  `sqlite_*`; `data_dump` kết xuất `DfInsert`, `DfCsv` theo RFC-4180 và
+  `DfJsonl` đã thoát ký tự; còn `restore.RestoreEngine` tách các câu lệnh
+  xuyên qua dấu nháy và chú thích để phát lại ở chế độ nghiêm ngặt hoặc khoan
+  dung.
+- **Tên tệp URI và mã hóa văn bản (`uri`, `text_encoding`)** —
+  `uri/{decode, params, parser}` giải mã phần trăm cho các URI `file:` và hợp
+  nhất các khóa được nhận diện (`vfs`, `mode`, `cache`, `psow`, `nolock`,
+  `immutable`) vào `UriParams`; `text_encoding/{kind, bom, detect_encoding}`
+  phát hiện BOM UTF-8/UTF-16LE/UTF-16BE và dự phòng bằng quy tắc phỏng đoán
+  byte null khi không có BOM.
+- **Ngày/giờ, EXPLAIN, hạn mức, kết xuất SQL và giao dịch (`datetime`,
+  `explain`, `limits`, `sql_render`, `txn`)** — `datetime` cung cấp
+  `DatetimeInstant` độ chính xác mili giây, chuyển đổi ngày Julian, phân tích
+  ISO-8601 kèm độ lệch múi giờ, 14 bộ điều chỉnh và `strftime`; `explain`
+  định dạng các bảng opcode VDBE và cây kế hoạch truy vấn thụt lề;
+  `limits.LimitTracker` thực thi bảy ngưỡng `LimitDimension` theo các chính
+  sách `Permissive`/`SoftWarn`/`Strict` cùng `BreachJournal`; `sql_render`
+  triển khai kết xuất hằng, mở rộng chỗ giữ vị trí và chuẩn hóa cho bộ đệm
+  kế hoạch; còn `txn.TxnEngine` theo dõi các trạng thái
+  `TxNone`/`TxRead`/`TxWrite` theo từng lược đồ và cờ `autocommit` cấp cao
+  nhất.
 
 ## Cách một lệnh INSERT vận hành (từ dưới lên) {#how-an-insert-flows-bottom-up}
 

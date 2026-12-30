@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покриття відповідністю залежить від API та бекенду. Деякі асинхронні програми компілюються й виконуються нативно, але це не встановлює паритет для кожного виконавця, дедлайну, шляху скасування чи очищення ресурсів. Наведена на цій сторінці послідовність LocalExecutor викликає паніку, щойно з’являється завдання для виконання, і block_on також завершується помилкою; натомість працює spawn з очікуванням дескриптора — див. розділ LocalExecutor."
 locale: "uk"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/uk/docs/stdlib/async"
 ---
 
@@ -32,6 +32,26 @@ slug: "/uk/docs/stdlib/async"
 | Обмеження кількості конкурентних операцій | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | Очікування, таймаут або періодичний тік | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Ізоляція панік усередині явного ф’ючера | `panic_safe(future)` | `core.async.panic_fence` |
+
+## Швидкий старт {#quick-start}
+
+Пишіть `async fn` і `.await` безпосередньо або компонуйте типізовані скінченні автомати `Poll<T>` під час реалізації власних ф’ючерів:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## Статус модулів {#module-status}
 

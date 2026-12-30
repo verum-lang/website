@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -32,6 +32,26 @@ slug: "/zh-tw/docs/stdlib/async"
 | 限制並行操作數量 | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | 休眠、逾時或週期性滴答（tick） | `sleep`、`timeout`、`Interval`、`Backoff` | `core.async.timer`、`core.async.interval`、`core.async.backoff` |
 | 在明確 Future 內隔離 panic | `panic_safe(future)` | `core.async.panic_fence` |
+
+## 快速入門 {#quick-start}
+
+直接撰寫 `async fn` 與 `.await`，或在實作自訂 Future 時組合具型別的 `Poll<T>` 狀態機：
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## 模組狀態 {#module-status}
 

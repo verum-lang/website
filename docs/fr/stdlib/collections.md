@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité dans l’interpréteur couvrent les 21 sous-modules de core.collections : LruCache (complete) et List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind et Graph (partial) ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/fr/docs/stdlib/collections"
 
 Des structures de données sémantiquement honnêtes réparties sur deux anneaux de dépendances dans `core/rings.toml` :
 `collections.{list, map, set, slice}` résident dans l’**Anneau 0 (`primitive`)** (`List`, `Map` et `Set` étant réexportés automatiquement par `core.prelude`), tandis que le module chapeau `core.collections` et toutes les structures restantes (files doubles, multi-ensembles, tas, arbres B, caches, esquisses probabilistes, tries, graphes, forêts d’ensembles disjoints et échantillonnage pondéré) résident dans l’**Anneau 2 (`data`)**.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map et Set sont disponibles via core.prelude ; importez explicitement les autres structures.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### Choisir un conteneur {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | Trié par `T: Ord` | `O(log n)` | `O(log n)` | Ensembles uniques ordonnés et requêtes min/max |
 | `BinaryHeap<T>` | Tas max (`Reverse<T>` pour min) | `O(1)` sommet | `O(log n)` | Files de priorité, ordonnanceurs, Dijkstra |
 | `LruCache<K, V>` | Ordre de récence | `O(1)` | `O(1)` avec éviction | Caches bornés à capacité fixe |
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map et Set sont disponibles via core.prelude ; importez explicitement les autres structures.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### Aide-mémoire des imports — réexportations à la racine vs sous-modules {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

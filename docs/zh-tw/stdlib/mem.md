@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef 配置、權能遮罩、世代 arena、危險指標（hazard pointer）、epoch 回收機制與配置器大小分類在 core-tests/mem/* 中具備直譯器與原生的 partial 涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e3925bca3410ef"
+canonicalSha256: "d59bc1d85e947cf5"
 slug: "/zh-tw/docs/stdlib/mem"
 ---
 
@@ -16,6 +16,19 @@ slug: "/zh-tw/docs/stdlib/mem"
 
 - **掛載路徑：** `mount core.mem.{...};`（用於根層級重新匯出）或明確子模組，例如 `core.mem.hazard`、`core.mem.capability`、`core.mem.allocator` 與 `core.mem.arena`。
 - **何時使用 `core.mem` 與 `core.base`：** 應用程式碼通常透過 [`core.base`](/zh-tw/docs/stdlib/base)（位於 `core.prelude`）中的 `Heap<T>`、`Shared<T>`、`Weak<T>`、`Cow<T>` 及具型別參考進行配置。當需要撰寫自訂配置器、作用域 arena、無鎖（lock-free）危險指標保護的讀取端、權能縮減邏輯或執行期診斷時，請使用 `core.mem`。
+
+## 選擇配置策略 {#choosing-an-allocation-strategy}
+
+| 需求 | 型別 / 模組 | 適用範圍與開銷 |
+|---|---|---|
+| 單一堆積擁有的值 | `Heap<T>`（`core.base` / prelude） | 唯一擁有者、決定性釋放（drop）、受 CBGR 追蹤 |
+| 跨任務共享所有權 | `Shared<T>` / `Weak<T>`（`core.base` / prelude） | 原子參考計數 + 打破循環參照的弱參考 |
+| 成批配置並於請求／框架結束時一併釋放 | `GenerationalArena`（`core.mem.arena`） | 快速指標推進式配置 + 整個 arena 的 `reset()` |
+| 無鎖並行讀取搭配延遲釋放 | `HazardPointer` / `EpochManager`（`core.mem.{hazard, epoch}`） | 無需全域鎖的安全無鎖回收機制 |
+| 縮減原始指標的讀／寫／委派權限 | `CAP_*`、`delegate_capability`（`core.mem.capability`） | 明確的權能位元遮罩檢查 |
+| 自訂 slab / 大小分類配置 | `LocalHeap`、`Segment`（`core.mem.allocator`） | 供執行期內部使用的 73 種 Mimalloc 風格大小分類 |
+
+## 快速入門 {#quick-start}
 
 ```verum
 mount core.mem.{
@@ -35,17 +48,6 @@ fn main() {
     arena.destroy();
 }
 ```
-
-## 選擇配置策略 {#choosing-an-allocation-strategy}
-
-| 需求 | 型別 / 模組 | 適用範圍與開銷 |
-|---|---|---|
-| 單一堆積擁有的值 | `Heap<T>`（`core.base` / prelude） | 唯一擁有者、決定性釋放（drop）、受 CBGR 追蹤 |
-| 跨任務共享所有權 | `Shared<T>` / `Weak<T>`（`core.base` / prelude） | 原子參考計數 + 打破循環參照的弱參考 |
-| 成批配置並於請求／框架結束時一併釋放 | `GenerationalArena`（`core.mem.arena`） | 快速指標推進式配置 + 整個 arena 的 `reset()` |
-| 無鎖並行讀取搭配延遲釋放 | `HazardPointer` / `EpochManager`（`core.mem.{hazard, epoch}`） | 無需全域鎖的安全無鎖回收機制 |
-| 縮減原始指標的讀／寫／委派權限 | `CAP_*`、`delegate_capability`（`core.mem.capability`） | 明確的權能位元遮罩檢查 |
-| 自訂 slab / 大小分類配置 | `LocalHeap`、`Segment`（`core.mem.allocator`） | 供執行期內部使用的 73 種 Mimalloc 風格大小分類 |
 
 ## 模組狀態 {#module-status}
 

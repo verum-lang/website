@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie testami zgodności zależy od API i backendu. Niektóre programy asynchroniczne kompilują się i działają natywnie, ale nie dowodzi to równorzędności dla każdego egzekutora, terminu (deadline), ścieżki anulowania czy zwalniania zasobów. Sekwencja LocalExecutor opisana na tej stronie wywołuje panikę, gdy tylko otrzyma zadanie do wykonania, a block_on również zawodzi; spawn wraz z oczekiwaniem na uchwyt działa — zobacz sekcję LocalExecutor."
 locale: "pl"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/pl/docs/stdlib/async"
 ---
 
@@ -41,6 +41,26 @@ Zacznij od wysokopoziomowego prymitywu odpowiadającego Twojemu wzorcowi koordyn
 | Ograniczenie współbieżnych operacji | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | Uśpienie, limit czasu lub cykliczne tyknięcie | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Izolacja panik wewnątrz jawnego obiektu future | `panic_safe(future)` | `core.async.panic_fence` |
+
+## Szybki start {#quick-start}
+
+Pisz `async fn` oraz `.await` bezpośrednio albo składaj typowane maszyny stanów `Poll<T>`, gdy implementujesz własne obiekty future:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## Status modułów {#module-status}
 

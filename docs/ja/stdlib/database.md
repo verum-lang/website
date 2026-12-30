@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、backup、builtins、constraints、differential、distribution、dst、encryption、ext、fts5、hooks_api、integrity、observability、planner_cost、pragmas、replication、session、statistics、stmt_cache、triggers、vacuum、views、vtabs）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、backup、bind、builtins、constraints、datetime、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、integrity、limits、observability、planner_cost、pragmas、replication、session、sql_render、statistics、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtabs）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "921da2c4f84011ac"
+canonicalSha256: "f6852c1aab3188c3"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -638,6 +638,16 @@ public type StepResult is
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp`（`SQLITE_INSERT`/`UPDATE`/`DELETE`）、6 種類のフック種別にわたる `HooksEngine` のスロット交換ハンドル登録、および全 8 フックスロットにわたる `HookCallbacks` の型付きディスパッチ |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | 再現可能な xoshiro256** `DstSeed`、`DbOp`/`DstOpStream`、`Fault`/`FaultSchedule`（`FaultPowerLoss` 優先）、`DstGenerator`、永続性／原子性 `Oracle`、`DstHarness`、およびストレージ非依存の `bridge.drive`（ページャーレベルの VFS フォールトインジェクションが進行中の間は実行リプレイモードで動作） |
 | **`differential`** | `case`, `result`, `compare`, `oracle` | `DifferentialCase` のセットアップ／モード定義、`RunResult` の行および副作用スナップショット、4 モードの `compare`（`CmExactRows`、`CmRowsetEquivalent`、`CmErrorClass`、`CmSideEffect`）、および `DifferentialOracle` の差異サマリー |
+| **`auth`** | `action`, `decision`, `dispatch` | `AuthAction` のフォーマットと DML/DDL/メタ/読み取り述語、`AuthDecision` の優先順位（`Deny > Ignore > Allow`）、および組み込みの `AllowAll`/`AuthReadOnly` フックを備えた `Authorizer` |
+| **`bind`** | `error`, `param`, `index`, `bindset` | `BindError` の SQLite コード、6 バリアントの `TypedParam`（`TpZeroBlob` を含む）、5 形式の `ParamIndex` スロット重複排除、および `BindSet` によるバインド／リセット／クリアの強制 |
+| **`export`** | `value`, `schema_dump`, `data_dump`, `restore` | `ExportValue` の SQL リテラル描画と L6 ブリッジ `from_sql_value`、依存順の `dump_schema`、`DfInsert`/`DfCsv`/`DfJsonl` 行エミッタ、および引用符／コメントを認識する `RestoreEngine` |
+| **`uri`** | `decode`, `params`, `parser` | RFC 3986 の `percent_decode`、`UriOpenMode`/`CacheMode`/`UriParams` のクエリパラメータ統合、および `file:` URI のパース |
+| **`text_encoding`** | `kind`, `bom`, `detect_encoding` | `TextEncoding` の SQLite 定数、UTF-8/UTF-16LE/UTF-16BE の BOM 検出、および BOM なしヌルバイトによるエンコーディング推定ヒューリスティック |
+| **`datetime`** | `instant`, `julian`, `iso`, `modifier`, `format` | ミリ秒精度の `DatetimeInstant`、Fliegel–Van Flandern 法によるユリウス日変換、ISO-8601 のパース／描画、14 種類の SQLite 日付修飾子、および `strftime` フォーマット |
+| **`explain`** | `query_plan`, `vdbe_row`, `formatter` | `QueryPlanTree` フォレスト、`VdbeExplainTable` オペコードテーブル、および CLI 互換の `format_query_plan`/`format_vdbe` レンダラ |
+| **`limits`** | `dimension`, `policy`, `breach`, `tracker` | 7 種類の `LimitDimension` 上限、`Permissive`/`SoftWarn`/`Strict` ポリシー、`BreachJournal`、および `LimitTracker` によるクォータ検査 |
+| **`sql_render`** | `literal`, `expand`, `normalize` | SQL リテラルのエスケープ、位置指定／番号付き `?` プレースホルダの展開（`sqlite3_expanded_sql`）、およびプランキャッシュ向けクエリ正規化（`sqlite3_normalized_sql`） |
+| **`txn`** | `state`, `autocommit`, `engine` | `TxnState`（`NONE`/`READ`/`WRITE`）、`AutocommitFlag`、およびアタッチされたデータベース全体でのスキーマ別 `TxnEngine` 追跡 |
 
 ## 可観測性 {#observability}
 

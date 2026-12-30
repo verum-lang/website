@@ -6,7 +6,7 @@ status: partial
 status_detail: "Il layout CBGR ThinRef/FatRef, le maschere di capability, le arene generazionali, i puntatori hazard, il recupero tramite epoche e le classi di dimensione dell'allocatore dispongono di copertura partial su interprete e nativo in core-tests/mem/*."
 locale: "it"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e3925bca3410ef"
+canonicalSha256: "d59bc1d85e947cf5"
 slug: "/it/docs/stdlib/mem"
 ---
 
@@ -16,6 +16,19 @@ slug: "/it/docs/stdlib/mem"
 
 - **Percorso di mount:** `mount core.mem.{...};` (per le riesportazioni dalla radice) oppure sottomoduli espliciti quali `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator` e `core.mem.arena`.
 - **Quando usare `core.mem` rispetto a `core.base`:** Il codice applicativo alloca normalmente tramite `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>` e i riferimenti tipizzati di [`core.base`](/it/docs/stdlib/base) (in `core.prelude`). Ricorrere a `core.mem` quando si scrivono allocatori personalizzati, arene con ambito delimitato, lettori lock-free protetti da puntatori hazard, logica di attenuazione delle capability o diagnostica a runtime.
+
+## Scegliere una strategia di allocazione {#choosing-an-allocation-strategy}
+
+| Esigenza | Tipo / Modulo | Ambito e overhead |
+|---|---|---|
+| Singolo valore posseduto sull'heap | `Heap<T>` (`core.base` / preludio) | Proprietario unico, drop deterministico, tracciato da CBGR |
+| Proprietà condivisa tra task | `Shared<T>` / `Weak<T>` (`core.base` / preludio) | Conteggio atomico dei riferimenti + riferimenti deboli per spezzare cicli |
+| Allocazioni massive per richiesta/frame liberate insieme | `GenerationalArena` (`core.mem.arena`) | Allocazione bump rapida + `reset()` dell'intera arena |
+| Letture concorrenti lock-free con liberazione differita | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Recupero lock-free sicuro senza lock globali |
+| Attenuazione dei diritti di lettura/scrittura/delega su puntatori grezzi | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Verifiche esplicite su maschera di bit delle capability |
+| Allocazione personalizzata slab / per classi di dimensione | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 classi di dimensione in stile Mimalloc per i componenti interni del runtime |
+
+## Avvio rapido {#quick-start}
 
 ```verum
 mount core.mem.{
@@ -35,17 +48,6 @@ fn main() {
     arena.destroy();
 }
 ```
-
-## Scegliere una strategia di allocazione {#choosing-an-allocation-strategy}
-
-| Esigenza | Tipo / Modulo | Ambito e overhead |
-|---|---|---|
-| Singolo valore posseduto sull'heap | `Heap<T>` (`core.base` / preludio) | Proprietario unico, drop deterministico, tracciato da CBGR |
-| Proprietà condivisa tra task | `Shared<T>` / `Weak<T>` (`core.base` / preludio) | Conteggio atomico dei riferimenti + riferimenti deboli per spezzare cicli |
-| Allocazioni massive per richiesta/frame liberate insieme | `GenerationalArena` (`core.mem.arena`) | Allocazione bump rapida + `reset()` dell'intera arena |
-| Letture concorrenti lock-free con liberazione differita | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Recupero lock-free sicuro senza lock globali |
-| Attenuazione dei diritti di lettura/scrittura/delega su puntatori grezzi | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Verifiche esplicite su maschera di bit delle capability |
-| Allocazione personalizzata slab / per classi di dimensione | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 classi di dimensione in stile Mimalloc per i componenti interni del runtime |
 
 ## Stato del modulo {#module-status}
 

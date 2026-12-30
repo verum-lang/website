@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Konformitätsabdeckung variiert je nach API und Backend. Einige asynchrone Programme lassen sich nativ kompilieren und ausführen, was jedoch keine Parität für jeden Executor-, Frist-, Abbruch- oder Bereinigungspfad belegt. Die auf dieser Seite vorgeschriebene LocalExecutor-Sequenz löst eine Panic aus, sobald ein Task abzuarbeiten ist, und auch block_on schlägt fehl; spawn zusammen mit dem Awaiten des Handles funktioniert — siehe den Abschnitt LocalExecutor."
 locale: "de"
 canonicalId: "stdlib/async"
-canonicalSha256: "221b1733b63dcf94"
+canonicalSha256: "1702f2246259f528"
 slug: "/de/docs/stdlib/async"
 ---
 
@@ -43,6 +43,26 @@ Beginnen Sie mit dem High-Level-Primitiv, das zu Ihrem Koordinationsmuster passt
 | Gleichzeitige Operationen begrenzen | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
 | Schlafen, Timeout oder periodischer Tick | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
 | Panics innerhalb eines expliziten Futures isolieren | `panic_safe(future)` | `core.async.panic_fence` |
+
+## Schnellstart {#quick-start}
+
+Schreiben Sie `async fn` und `.await` direkt oder setzen Sie typisierte `Poll<T>`-Zustandsautomaten zusammen, wenn Sie eigene Futures implementieren:
+
+```verum
+mount core.async.poll.Poll;
+
+async fn compute(x: Int) -> Int {
+    x * 2
+}
+
+async fn main() {
+    let doubled = compute(21).await;
+    assert_eq(doubled, 42);
+
+    let ready: Poll<Int> = Poll.Ready(doubled);
+    assert(ready.is_ready());
+}
+```
 
 ## Modulstatus {#module-status}
 

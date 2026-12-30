@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 스위트는 21개 core.collections 하위 모듈 전체를 포괄합니다: LruCache(complete) 및 List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind, Graph(partial). 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4390c53f0c320206"
+canonicalSha256: "8312d0800c73a7ba"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -14,21 +14,6 @@ slug: "/ko/docs/stdlib/collections"
 
 `core/rings.toml`의 두 의존성 링에 걸친 의미론적으로 정직한(semantic-honest) 자료구조입니다.
 `collections.{list, map, set, slice}`는 **Ring 0 (`primitive`)**에 위치하며(`List`, `Map`, `Set`은 `core.prelude`에서 자동으로 재내보내기됨), `core.collections` 통합 모듈과 나머지 모든 자료구조(덱, 멀티셋, 힙, B-트리, 캐시, 확률적 스케치, 트라이, 그래프, 서로소 집합 포레스트, 가중치 표본 추출기)는 **Ring 2 (`data`)**에 위치합니다.
-
-```verum
-mount core.collections.{Deque, BinaryHeap};
-
-fn main() {
-    // List, Map, Set은 core.prelude로 자동 제공되며, 다른 자료구조는 명시적으로 마운트합니다.
-    let mut queue: Deque<Int> = Deque.new();
-    queue.push_back(10);
-    queue.push_back(20);
-    assert_eq(queue.pop_front(), Maybe.Some(10));
-
-    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
-    assert_eq(heap.pop(), Maybe.Some(9));
-}
-```
 
 ### 컨테이너 선택하기 {#choosing-a-container}
 
@@ -42,6 +27,27 @@ fn main() {
 | `BTreeSet<T>` | `T: Ord` 기준 정렬 | `O(log n)` | `O(log n)` | 정렬된 고유 집합 및 최솟값/최댓값 질의 |
 | `BinaryHeap<T>` | 최대 힙 (최소 힙은 `Reverse<T>`) | 피크 `O(1)` | `O(log n)` | 우선순위 큐, 스케줄러, 다익스트라 |
 | `LruCache<K, V>` | 최근 사용 순서 | `O(1)` | 축출 포함 `O(1)` | 고정 용량 제한 캐시 |
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map, Set은 core.prelude로 자동 제공되며, 다른 자료구조는 명시적으로 마운트합니다.
+    let mut scores: Map<Text, Int> = Map.new();
+    scores.insert("alice".clone(), 95);
+    assert_eq(scores.get(&"alice".clone()), Maybe.Some(95));
+
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
 
 ### 마운트 요약표 — 루트 재내보내기 vs 하위 모듈 마운트 {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

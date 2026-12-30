@@ -13,6 +13,19 @@ status_detail: "CBGR ThinRef/FatRef layout, capability masks, generational arena
 - **Mount path:** `mount core.mem.{...};` (for root re-exports) or explicit submodules such as `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator`, and `core.mem.arena`.
 - **When to use `core.mem` vs `core.base`:** Application code ordinarily allocates through `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, and typed references from [`core.base`](/docs/stdlib/base) (in `core.prelude`). Reach for `core.mem` when writing custom allocators, scoped arenas, lock-free hazard-protected readers, capability attenuation logic, or runtime diagnostics.
 
+## Choosing an allocation strategy {#choosing-an-allocation-strategy}
+
+| Need | Type / Module | Scope & overhead |
+|---|---|---|
+| Single heap-owned value | `Heap<T>` (`core.base` / prelude) | Unique owner, deterministic drop, CBGR-tracked |
+| Shared ownership across tasks | `Shared<T>` / `Weak<T>` (`core.base` / prelude) | Atomic refcount + cycle-breaking weak refs |
+| Bulk request/frame allocations freed together | `GenerationalArena` (`core.mem.arena`) | Fast bump allocation + whole-arena `reset()` |
+| Lock-free concurrent reads with deferred free | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Safe lock-free reclamation without global locks |
+| Attenuating raw pointer read/write/delegate rights | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Explicit capability bitmask checks |
+| Custom slab / size-class allocation | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 Mimalloc-style size classes for runtime internals |
+
+## Quick start {#quick-start}
+
 ```verum
 mount core.mem.{
     GenerationalArena, ArenaConfig,
@@ -31,17 +44,6 @@ fn main() {
     arena.destroy();
 }
 ```
-
-## Choosing an allocation strategy {#choosing-an-allocation-strategy}
-
-| Need | Type / Module | Scope & overhead |
-|---|---|---|
-| Single heap-owned value | `Heap<T>` (`core.base` / prelude) | Unique owner, deterministic drop, CBGR-tracked |
-| Shared ownership across tasks | `Shared<T>` / `Weak<T>` (`core.base` / prelude) | Atomic refcount + cycle-breaking weak refs |
-| Bulk request/frame allocations freed together | `GenerationalArena` (`core.mem.arena`) | Fast bump allocation + whole-arena `reset()` |
-| Lock-free concurrent reads with deferred free | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Safe lock-free reclamation without global locks |
-| Attenuating raw pointer read/write/delegate rights | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Explicit capability bitmask checks |
-| Custom slab / size-class allocation | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 Mimalloc-style size classes for runtime internals |
 
 ## Module status
 
