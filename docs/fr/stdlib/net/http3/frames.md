@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Trames HTTP/3 (RFC 9114 §7)"
 description: "Disposition filaire de chaque type de trame HTTP/3, règles de légalité des flux, identifiants SETTINGS, préfixes de flux unidirectionnels et sémantique de GOAWAY."
 status: partial
-status_detail: "Les codecs de trames HTTP/3 et utilitaires de types de flux sont implémentés dans core.net.h3.{frame, settings} et disposent d’une couverture partielle de conformité sous l’interpréteur dans core-tests/net/h3/frame et core-tests/net/h3 ; la parité AOT native est suivie séparément."
+status_detail: "Les codecs de trames HTTP/3 et utilitaires de types de flux sont implémentés dans core.net.h3.{frame, settings} et disposent d’une couverture partielle de conformité sous l’interpréteur dans core-tests/net/h3/frame, core-tests/net/h3/settings et core-tests/net/h3 ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "554f70c7f67024de"
+canonicalSha256: "f05f08f461c250fd"
 slug: "/fr/docs/stdlib/net/http3/frames"
 ---
 

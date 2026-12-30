@@ -4,9 +4,9 @@ sidebar_position: 2
 title: "Фрейми HTTP/3 (RFC 9114 §7)"
 description: "Дротовий формат кожного типу фреймів HTTP/3, правила допустимості потоків, ідентифікатори SETTINGS, префікси односпрямованих потоків і семантика GOAWAY."
 status: partial
-status_detail: "Кодеки фреймів HTTP/3 і допоміжні засоби типів потоків реалізовані в core.net.h3.{frame, settings} та мають часткове покриття тестами відповідності в інтерпретаторі у core-tests/net/h3/frame і core-tests/net/h3; паритет нативного AOT відстежується окремо."
+status_detail: "Кодеки фреймів HTTP/3 і допоміжні засоби типів потоків реалізовані в core.net.h3.{frame, settings} та мають часткове покриття тестами відповідності в інтерпретаторі у core-tests/net/h3/frame, core-tests/net/h3/settings і core-tests/net/h3; паритет нативного AOT відстежується окремо."
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "554f70c7f67024de"
+canonicalSha256: "f05f08f461c250fd"
 slug: "/uk/docs/stdlib/net/http3/frames"
 ---
 

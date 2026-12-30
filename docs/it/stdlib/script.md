@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: Scripting incorporato — un programma host Verum compila ed esegue script Verum a runtime, in-process, sullo stesso interprete VBC, con marshaling tipizzato dei valori, callback host, sessioni compilate una sola volta e mondi condivisi.
 status: partial
-status_detail: "I test di regressione dell'interprete coprono callback host catturate e generiche, identità dell'host e durata dell'handle Engine. Session, Outcome e World mantengono percorsi legacy con handle grezzi; ciò non stabilisce una sandboxing completa né la parità nativa."
+status_detail: "I test di conformità dell'interprete in core-tests/script/engine coprono Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval e la classificazione di ErrorKind, insieme alle regressioni per callback host catturate e generiche, identità dell'host e durata dell'handle Engine; il sandboxing completo e la parità AOT nativa restano tracciati separatamente."
 locale: "it"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/it/docs/stdlib/script"
 ---
 

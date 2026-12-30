@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: Scripting embarcado — um programa Verum hospedeiro compila e executa scripts Verum em tempo de execução, no mesmo processo, no mesmo interpretador VBC, com empacotamento tipado de valores, callbacks do hospedeiro, sessões de compilação única e mundos compartilhados.
 status: partial
-status_detail: "Regressões do interpretador cobrem callbacks do hospedeiro capturados e genéricos, identidade do hospedeiro e tempo de vida do manipulador Engine. Session, Outcome e World mantêm caminhos legados de manipulador bruto; isso não estabelece isolamento completo em sandbox nem paridade nativa."
+status_detail: "Testes de conformidade no interpretador em core-tests/script/engine cobrem Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval e a classificação de ErrorKind, além de regressões para callbacks do hospedeiro capturados e genéricos, identidade do hospedeiro e tempo de vida do manipulador Engine; o isolamento completo em sandbox e a paridade AOT nativa permanecem acompanhados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/pt-br/docs/stdlib/script"
 ---
 

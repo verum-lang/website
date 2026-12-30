@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: "Wbudowane wykonywanie skryptów — program macierzysty Verum kompiluje i uruchamia skrypty Verum w czasie wykonania, w tym samym procesie, na tym samym interpreterze VBC, z typowanym marshalingiem wartości, wywołaniami zwrotnymi hosta, sesjami kompilowanymi jednokrotnie i współdzielonymi światami."
 status: partial
-status_detail: "Testy regresyjne interpretera obejmują wywołania zwrotne hosta z przechwyconym kontekstem i typami generycznymi, tożsamość hosta oraz czas życia uchwytu Engine. Session, Outcome i World zachowują starsze ścieżki oparte na surowych uchwytach; nie stanowi to jednak dowodu pełnej izolacji piaskownicy ani parytetu z kompilacją natywną."
+status_detail: "Testy zgodności interpretera w core-tests/script/engine obejmują Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval oraz klasyfikację ErrorKind, obok testów regresyjnych dla wywołań zwrotnych hosta z przechwyconym kontekstem i typami generycznymi, tożsamości hosta oraz czasu życia uchwytu Engine; pełna izolacja piaskownicy i parytet natywnego AOT pozostają śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/pl/docs/stdlib/script"
 ---
 

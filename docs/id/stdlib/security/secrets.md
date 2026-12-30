@@ -3,10 +3,10 @@ sidebar_position: 11
 title: secrets — penyimpanan rahasia Vault / cloud
 description: Protokol SecretStore terpadu dengan backend AWS Secrets Manager, GCP Secret Manager, dan HashiCorp Vault.
 status: partial
-status_detail: "Ring 5.5 (integration-client); AwsCredentials bersama berada di core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol dan core-tests/security/aws_credentials lulus di bawah interpreter, sementara klien Vault/AWS/GCP memerlukan akses jaringan asinkron ke titik akhir langsung atau lokal."
+status_detail: "Ring 5.5 (integration-client); AwsCredentials bersama berada di core.security.aws_credentials (Ring 5). core-tests/security/secrets/{core_protocol, aws, gcp, vault} dan core-tests/security/aws_credentials lulus di bawah interpreter untuk protokol, wilayah (region), autentikasi, pembangun konfigurasi, dan pemetaan galat, sementara panggilan RPC Vault/AWS/GCP langsung memerlukan akses jaringan ke suatu titik akhir."
 locale: "id"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "22f5e0c57d31ecd8"
+canonicalSha256: "37174ec209d8673f"
 slug: "/id/docs/stdlib/security/secrets"
 ---
 

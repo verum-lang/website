@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: "Scripting integrado — un programa anfitrión en Verum compila y ejecuta scripts de Verum en tiempo de ejecución, en el mismo proceso y sobre el mismo intérprete VBC, con serialización de valores tipados, retrollamadas de anfitrión, sesiones de compilación única y mundos compartidos."
 status: partial
-status_detail: "Las regresiones del intérprete cubren retrollamadas de anfitrión capturadas y genéricas, identidad del anfitrión y tiempo de vida del manejador Engine. Session, Outcome y World conservan rutas heredadas de manejadores sin procesar; esto no establece un aislamiento completo ni paridad nativa."
+status_detail: "Las pruebas de conformidad del intérprete en core-tests/script/engine cubren Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval y la clasificación de ErrorKind, junto con regresiones para retrollamadas de anfitrión capturadas y genéricas, identidad del anfitrión y tiempo de vida del manejador Engine; el aislamiento completo y la paridad AOT nativa siguen bajo seguimiento por separado."
 locale: "es"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/es/docs/stdlib/script"
 ---
 

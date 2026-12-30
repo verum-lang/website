@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз даних Spindle і вбудований рушій SQLite («loom»)"
 description: "Spindle — уніфікований багатобекендний фреймворк баз даних Verum (SQLite, PostgreSQL, MySQL) із вендорно-незалежними протоколами, афінними транзакціями, пулінгом та вбудованим рушієм SQLite повністю на Verum («loom»)."
 status: partial
-status_detail: "Кільце 5 (domain). Спільні типи помилок, базові типи, міграції та окремі модулі дротового протоколу й автентифікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; нативний рушій SQLite і живі багатобекендні шляхи залишаються частковими або неперевіреними."
+status_detail: "Кільце 5 (domain). Спільні набори error, types, migrations, arena, capability, copy_metrics, query, retry, schema і schema_diff, а також окремі модулі дротового протоколу й автентифікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; нативний рушій SQLite і живі багатобекендні шляхи залишаються частковими або неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "5cef967c6b945538"
+canonicalSha256: "393df85a3163ff58"
 slug: "/uk/docs/stdlib/database"
 ---
 

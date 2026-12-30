@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các mô-đun lỗi/kiểu/di trú dùng chung cùng một số mô-đun giao thức dây và xác thực MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; engine SQLite thuần Verum và các đường dẫn đa backend trực tiếp vẫn ở mức một phần hoặc chưa kiểm chứng."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung error, types, migrations, arena, capability, copy_metrics, query, retry, schema và schema_diff cùng một số mô-đun giao thức dây và xác thực MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; engine SQLite thuần Verum và các đường dẫn đa backend trực tiếp vẫn ở mức một phần hoặc chưa kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "5cef967c6b945538"
+canonicalSha256: "393df85a3163ff58"
 slug: "/vi/docs/stdlib/database"
 ---
 

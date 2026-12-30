@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "Interoperacyjność teorii"
 description: "Rejestr teorii, tłumaczenie przez rozszerzenia Kana, audyt spójności zstępowania, protokół wymiany JSON-RPC, współrzędne MSFS, domknięcie kongruencyjne Nieuwenhuisa-Oliverasa oraz międzyframeworkowe mosty Mority."
 status: partial
-status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 5 podmodułach w core-tests/theory_interop: bridges ma status complete, a core, protocol, congruence_closure, coord i coord_ordinal mają pokrycie częściowe (partial); parytet natywnego AOT oraz zestawy MsfsCoord/MsfsTheoremCoord są śledzone osobno."
+status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 5 podmodułach w core-tests/theory_interop: bridges ma status complete (przy czym oc_dc_bridge ma własny częściowy zestaw), a core, protocol, congruence_closure, coord i coord_ordinal mają pokrycie częściowe (partial); parytet natywnego AOT oraz zestawy MsfsCoord/MsfsTheoremCoord są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "d9764abf32ce1295"
+canonicalSha256: "4f406e6c3b864dce"
 slug: "/pl/docs/stdlib/theory-interop"
 ---
 
@@ -467,7 +467,7 @@ fn main() {
 | `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol) obejmuje parsery parametrów JSON-RPC 2.0, wszystkie sześć metod serwera oraz ścieżki błędów `-32601`/`-32602`/`1001`/`1002` |
 | `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure) obejmuje konstruktory `Term`, równość składniową, propagację kongruencji Nieuwenhuisa–Oliverasa oraz zbieżność do punktu stałego |
 | `coord.vr` | **partial** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) i `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)) przechodzą w interpreterze; zestawy `MsfsCoord` / `MsfsTheoremCoord` są śledzone osobno |
-| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) obejmuje `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` oraz `registered_morita_pairs()`; `htt_to_owl2` jest wierny dla rozstrzygalnego fragmentu DL z 31 sparametryzowanymi świadkiem znacznikami odwrotnymi sparowanymi 1-do-1 z `owl2_to_htt` |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) obejmuje `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` oraz `registered_morita_pairs()`, a [core-tests/theory_interop/bridges/oc_dc_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges/oc_dc_bridge) obejmuje `translate`, `inverse`, `canonicalize` oraz `decide_gauge_on_fragment`; `htt_to_owl2` jest wierny dla rozstrzygalnego fragmentu DL z 31 sparametryzowanymi świadkiem znacznikami odwrotnymi sparowanymi 1-do-1 z `owl2_to_htt` |
 
 ## Zobacz także {#see-also}
 

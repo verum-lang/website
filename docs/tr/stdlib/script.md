@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: "Gömülü betik çalıştırma — bir konak (host) Verum programı, çalışma zamanında, süreç içinde, aynı VBC yorumlayıcısı üzerinde türlü değer serileştirme, konak geri çağrıları, tek seferlik derleme oturumları ve paylaşılan dünyalar ile Verum betiklerini derler ve çalıştırır."
 status: partial
-status_detail: "Yorumlayıcı regresyonları yakalanan ve jenerik konak geri çağrılarını (host callbacks), konak kimliğini ve Engine tutamaç ömrünü kapsar. Session, Outcome ve World eski ham tutamaç (raw-handle) yollarını korur; bu durum tam bir korumalı alan (sandboxing) veya yerel (native) eşitlik sağlamaz."
+status_detail: "core-tests/script/engine içindeki yorumlayıcı uyumluluk testleri Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval ve ErrorKind sınıflandırmasını kapsarken, yakalanan ve jenerik konak geri çağrıları, konak kimliği ve Engine tutamaç ömrüne yönelik regresyonlar da buna eşlik eder; tam korumalı alan (sandboxing) ve yerel AOT denkliği ayrı olarak izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/tr/docs/stdlib/script"
 ---
 

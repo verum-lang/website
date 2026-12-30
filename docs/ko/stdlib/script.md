@@ -3,10 +3,10 @@ sidebar_position: 33
 title: "스크립트 (script)"
 description: "임베디드 스크립팅 — 호스트 Verum 프로그램이 런타임에 인프로세스로 동일한 VBC 인터프리터 위에서 타입 지정 값 마샬링, 호스트 콜백, 일회 컴파일 세션 및 공유 월드를 통해 Verum 스크립트를 컴파일하고 실행합니다."
 status: partial
-status_detail: "인터프리터 회귀 테스트는 캡처된 호스트 콜백, 제네릭 호스트 콜백, 호스트 신원 및 Engine 핸들 수명을 다룹니다. Session, Outcome 및 World는 레거시 원시 핸들 경로를 유지하고 있으며, 이는 완전한 샌드박싱이나 네이티브 동등성을 입증하지 않습니다."
+status_detail: "core-tests/script/engine의 인터프리터 적합성 테스트는 Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval 및 ErrorKind 분류를 다루며, 캡처된 호스트 콜백과 제네릭 호스트 콜백, 호스트 신원 및 Engine 핸들 수명에 대한 회귀 테스트도 함께 갖추고 있습니다. 완전한 샌드박싱과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/ko/docs/stdlib/script"
 ---
 

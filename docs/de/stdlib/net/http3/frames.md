@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "HTTP/3-Frames (RFC 9114 §7)"
 description: "Wire-Layout jedes HTTP/3-Frame-Typs, Stream-Zulässigkeitsregeln, SETTINGS-Bezeichner, Präfixe unidirektionaler Streams und GOAWAY-Semantik."
 status: partial
-status_detail: "HTTP/3-Frame-Codecs und Stream-Typ-Helfer sind in core.net.h3.{frame, settings} implementiert und verfügen über partielle Interpreter-Konformitätsabdeckung in core-tests/net/h3/frame und core-tests/net/h3; native AOT-Parität wird separat verfolgt."
+status_detail: "HTTP/3-Frame-Codecs und Stream-Typ-Helfer sind in core.net.h3.{frame, settings} implementiert und verfügen über partielle Interpreter-Konformitätsabdeckung in core-tests/net/h3/frame, core-tests/net/h3/settings und core-tests/net/h3; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "554f70c7f67024de"
+canonicalSha256: "f05f08f461c250fd"
 slug: "/de/docs/stdlib/net/http3/frames"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Modul error/types/migrations umum serta sejumlah modul wire dan autentikasi MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; mesin SQLite natif dan jalur multi-backend langsung masih bersifat parsial atau belum terverifikasi."
+status_detail: "Cincin 5 (domain). Rangkaian umum error, types, migrations, arena, capability, copy_metrics, query, retry, schema, dan schema_diff serta sejumlah modul wire dan autentikasi MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; mesin SQLite natif dan jalur multi-backend langsung masih bersifat parsial atau belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "5cef967c6b945538"
+canonicalSha256: "393df85a3163ff58"
 slug: "/id/docs/stdlib/database"
 ---
 

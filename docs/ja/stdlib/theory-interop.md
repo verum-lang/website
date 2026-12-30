@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "理論間相互運用"
 description: "理論レジストリ、Kan 拡張翻訳、降下整合性監査、JSON-RPC 相互交換プロトコル、MSFS 座標、Nieuwenhuis-Oliveras 一致閉包、およびフレームワーク横断 Morita ブリッジ。"
 status: partial
-status_detail: "core-tests/theory_interop の全 5 サブモジュールでインタープリタ適合性テストが通過しています：bridges は complete、core、protocol、congruence_closure、coord、および coord_ordinal は partial カバレッジを持ち、ネイティブ AOT パリティおよび MsfsCoord/MsfsTheoremCoord スイートは別途追跡されています。"
+status_detail: "core-tests/theory_interop の全 5 サブモジュールでインタープリタ適合性テストが通過しています：bridges は complete（oc_dc_bridge は独自の partial スイートを保持）、core、protocol、congruence_closure、coord、および coord_ordinal は partial カバレッジを持ち、ネイティブ AOT パリティおよび MsfsCoord/MsfsTheoremCoord スイートは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "d9764abf32ce1295"
+canonicalSha256: "4f406e6c3b864dce"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
@@ -354,7 +354,7 @@ fn main() {
 | `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol) が JSON-RPC 2.0 パラメータパーサー、全 6 つのサーバーメソッド、および `-32601`/`-32602`/`1001`/`1002` のエラーパスをカバー |
 | `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure) が `Term` コンストラクタ、構文的等価性、Nieuwenhuis–Oliveras 一致伝播、および不動点収束をカバー |
 | `coord.vr` | **partial** | `TranslationVerdict`（[core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)）および `Ordinal`（[core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)）がインタープリタ下で通過；`MsfsCoord` / `MsfsTheoremCoord` スイートは別途追跡 |
-| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー；`htt_to_owl2` は DL 決定可能フラグメントに対して忠実であり、`owl2_to_htt` と 1 対 1 で対になる 31 個の証人パラメータ化済み逆方向マーカーを備えています |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバーし、[core-tests/theory_interop/bridges/oc_dc_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges/oc_dc_bridge) が `translate`、`inverse`、`canonicalize`、および `decide_gauge_on_fragment` をカバー；`htt_to_owl2` は DL 決定可能フラグメントに対して忠実であり、`owl2_to_htt` と 1 対 1 で対になる 31 個の証人パラメータ化済み逆方向マーカーを備えています |
 
 ## 関連項目 {#see-also}
 

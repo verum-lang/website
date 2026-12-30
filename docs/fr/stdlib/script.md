@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: "Scriptage embarqué — un programme hôte Verum compile et exécute des scripts Verum à l’exécution, dans le même processus, sur le même interpréteur VBC, avec sérialisation typée des valeurs, rappels hôtes, sessions compilées une fois et mondes partagés."
 status: partial
-status_detail: "Les tests de régression de l’interpréteur couvrent les rappels hôtes capturés et génériques, l’identité de l’hôte et la durée de vie du handle Engine. Session, Outcome et World conservent d’anciens chemins à handles bruts ; cela n’établit ni un bac à sable complet ni une parité avec le mode natif."
+status_detail: "Les tests de conformité de l’interpréteur dans core-tests/script/engine couvrent Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval et la classification ErrorKind, ainsi que les tests de régression pour les rappels hôtes capturés et génériques, l’identité de l’hôte et la durée de vie du handle Engine ; le bac à sable complet et la parité AOT native restent suivis séparément."
 locale: "fr"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/fr/docs/stdlib/script"
 ---
 

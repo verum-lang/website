@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Tramas HTTP/3 (RFC 9114 §7)"
 description: "Disposición en el cable de cada tipo de trama HTTP/3, reglas de legalidad por flujo, identificadores SETTINGS, prefijos de flujos unidireccionales y semántica de GOAWAY."
 status: partial
-status_detail: "Los códecs de tramas HTTP/3 y los auxiliares de tipos de flujo están implementados en core.net.h3.{frame, settings} y cuentan con cobertura parcial de pruebas de conformidad del intérprete en core-tests/net/h3/frame y core-tests/net/h3; la paridad AOT nativa se sigue por separado."
+status_detail: "Los códecs de tramas HTTP/3 y los auxiliares de tipos de flujo están implementados en core.net.h3.{frame, settings} y cuentan con cobertura parcial de pruebas de conformidad del intérprete en core-tests/net/h3/frame, core-tests/net/h3/settings y core-tests/net/h3; la paridad AOT nativa se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "554f70c7f67024de"
+canonicalSha256: "f05f08f461c250fd"
 slug: "/es/docs/stdlib/net/http3/frames"
 ---
 

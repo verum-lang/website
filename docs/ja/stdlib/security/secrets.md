@@ -3,10 +3,10 @@ sidebar_position: 11
 title: "secrets — Vault / クラウドシークレットストア"
 description: "AWS Secrets Manager、GCP Secret Manager、HashiCorp Vault バックエンドを備えた統一 SecretStore プロトコル。"
 status: partial
-status_detail: "Ring 5.5（integration-client）。共有 AwsCredentials は core.security.aws_credentials（Ring 5）に配置されています。core-tests/security/secrets/core_protocol および core-tests/security/aws_credentials はインタプリタ下で合格していますが、Vault/AWS/GCP クライアントにはライブまたはローカルのエンドポイントへの非同期ネットワークアクセスが必要です。"
+status_detail: "Ring 5.5（integration-client）。共有 AwsCredentials は core.security.aws_credentials（Ring 5）に配置されています。core-tests/security/secrets/{core_protocol, aws, gcp, vault} および core-tests/security/aws_credentials はプロトコル、リージョン、認証、設定ビルダー、およびエラーマッピングについてインタプリタ下で合格していますが、ライブの Vault/AWS/GCP RPC 呼び出しにはエンドポイントへのネットワークアクセスが必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "22f5e0c57d31ecd8"
+canonicalSha256: "37174ec209d8673f"
 slug: "/ja/docs/stdlib/security/secrets"
 ---
 

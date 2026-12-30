@@ -3,10 +3,10 @@ sidebar_position: 11
 title: "secrets — Vault / 클라우드 비밀 저장소"
 description: "AWS Secrets Manager, GCP Secret Manager 및 HashiCorp Vault 백엔드를 지원하는 통합 SecretStore 프로토콜입니다."
 status: partial
-status_detail: "Ring 5.5(통합 클라이언트); 공유 AwsCredentials는 core.security.aws_credentials(Ring 5)에 위치합니다. core-tests/security/secrets/core_protocol과 core-tests/security/aws_credentials가 인터프리터에서 통과하며, Vault/AWS/GCP 클라이언트는 실제 또는 로컬 엔드포인트로의 비동기 네트워크 접근이 필요합니다."
+status_detail: "Ring 5.5(통합 클라이언트); 공유 AwsCredentials는 core.security.aws_credentials(Ring 5)에 위치합니다. core-tests/security/secrets/{core_protocol, aws, gcp, vault}와 core-tests/security/aws_credentials가 프로토콜, 리전, 인증, 구성 빌더 및 오류 매핑에 대해 인터프리터에서 통과하며, 라이브 Vault/AWS/GCP RPC 호출은 엔드포인트로의 네트워크 접근이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "22f5e0c57d31ecd8"
+canonicalSha256: "37174ec209d8673f"
 slug: "/ko/docs/stdlib/security/secrets"
 ---
 

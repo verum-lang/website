@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: "Eingebettetes Scripting — ein Host-Verum-Programm kompiliert und führt Verum-Skripte zur Laufzeit im selben Prozess auf demselben VBC-Interpreter (Verum Bytecode) mit typisiertem Wert-Marshaling, Host-Callbacks, Einmal-Kompilierungs-Sessions und geteilten Welten aus."
 status: partial
-status_detail: "Interpreter-Regressionstests decken erfasste und generische Host-Callbacks, Host-Identität sowie die Lebensdauer von Engine-Handles ab. Session, Outcome und World behalten Legacy-Pfade mit rohen Handles bei; dies begründet weder vollständiges Sandboxing noch native Parität."
+status_detail: "Interpreter-Konformitätstests in core-tests/script/engine decken Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval und die ErrorKind-Klassifikation ab, ergänzt durch Regressionstests für erfasste und generische Host-Callbacks, Host-Identität sowie die Lebensdauer von Engine-Handles; vollständiges Sandboxing und native AOT-Parität werden weiterhin separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/de/docs/stdlib/script"
 ---
 

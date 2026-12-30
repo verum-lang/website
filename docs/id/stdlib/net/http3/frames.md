@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Bingkai HTTP/3 (RFC 9114 §7)"
 description: "Tata letak wire setiap tipe bingkai HTTP/3, aturan legalitas aliran, pengenal SETTINGS, awalan aliran searah, dan semantik GOAWAY."
 status: partial
-status_detail: "Kodek bingkai HTTP/3 dan pembantu tipe-aliran diimplementasikan di core.net.h3.{frame, settings} serta memiliki cakupan kesesuaian interpreter parsial di core-tests/net/h3/frame dan core-tests/net/h3; paritas AOT native dilacak secara terpisah."
+status_detail: "Kodek bingkai HTTP/3 dan pembantu tipe-aliran diimplementasikan di core.net.h3.{frame, settings} serta memiliki cakupan kesesuaian interpreter parsial di core-tests/net/h3/frame, core-tests/net/h3/settings, dan core-tests/net/h3; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "554f70c7f67024de"
+canonicalSha256: "f05f08f461c250fd"
 slug: "/id/docs/stdlib/net/http3/frames"
 ---
 

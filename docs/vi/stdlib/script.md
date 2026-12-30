@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: "Kịch bản nhúng — một chương trình Verum chủ biên dịch và chạy các kịch bản Verum tại thời điểm chạy, trong cùng tiến trình, trên cùng trình thông dịch VBC, kèm chuyển đổi giá trị có định kiểu, hàm gọi lại của bên chủ, phiên biên dịch một lần và không gian dùng chung."
 status: partial
-status_detail: "Các kiểm thử hồi quy trình thông dịch bao quát hàm gọi lại của bên chủ có bắt ngữ cảnh và tổng quát, định danh bên chủ và vòng đời handle Engine. Session, Outcome và World vẫn giữ các đường dẫn raw-handle kế thừa; điều này chưa chứng minh sự cô lập sandbox hoàn chỉnh hay tính tương đương với mã gốc."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/script/engine bao phủ Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval và phân loại ErrorKind, bên cạnh các kiểm thử hồi quy cho hàm gọi lại của bên chủ có bắt ngữ cảnh và tổng quát, định danh bên chủ và vòng đời handle Engine; sự cô lập sandbox hoàn chỉnh và tính tương đương AOT gốc vẫn được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/vi/docs/stdlib/script"
 ---
 

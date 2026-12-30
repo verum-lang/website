@@ -3,7 +3,7 @@ sidebar_position: 1
 title: core.net.h3 & core.net.http3 — HTTP/3 + QPACK
 description: Pure-Verum HTTP/3 (RFC 9114), QPACK (RFC 9204), extensible priorities (RFC 9218), server push, streaming, and WebTransport over QUIC.
 status: partial
-status_detail: "Interpreter conformance tests pass across all HTTP/3 and QPACK suites: core.net.h3.error and core.net.http3.qpack are stable, and the umbrella net/h3 and net/http3 suites plus frame, priority, push, qpack.*, and http3/error carry partial coverage; native AOT parity is tracked separately."
+status_detail: "Interpreter conformance tests pass across all HTTP/3 and QPACK suites: core.net.h3.error and core.net.http3.qpack are stable, and the umbrella net/h3 and net/http3 suites plus frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*, and http3/error carry partial coverage; native AOT parity is tracked separately."
 ---
 
 # `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK
@@ -149,7 +149,7 @@ fn inspect_priority() {
 | `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
 | `core.net.http3` (umbrella) | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
-| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.{frame, settings, request, connection, client, server, streaming, webtransport, priority, push}` & `core.net.h3.qpack.*` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3.error` | **partial** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## See also

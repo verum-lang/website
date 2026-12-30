@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "이론 상호운용"
 description: "이론 레지스트리, Kan 확장 번역, 하강 일관성 감사, JSON-RPC 상호교환 프로토콜, MSFS 좌표, Nieuwenhuis-Oliveras 합동 폐포 및 프레임워크 간 Morita 브리지."
 status: partial
-status_detail: "core-tests/theory_interop의 5개 하위 모듈 전체에서 인터프리터 적합성 테스트가 통과합니다. bridges는 complete 상태이며, core, protocol, congruence_closure, coord 및 coord_ordinal은 partial 커버리지를 보유합니다. 네이티브 AOT 동등성 및 MsfsCoord/MsfsTheoremCoord 스위트는 별도로 추적됩니다."
+status_detail: "core-tests/theory_interop의 5개 하위 모듈 전체에서 인터프리터 적합성 테스트가 통과합니다. bridges는 complete 상태(oc_dc_bridge는 자체 partial 스위트를 보유)이며, core, protocol, congruence_closure, coord 및 coord_ordinal은 partial 커버리지를 보유합니다. 네이티브 AOT 동등성 및 MsfsCoord/MsfsTheoremCoord 스위트는 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "d9764abf32ce1295"
+canonicalSha256: "4f406e6c3b864dce"
 slug: "/ko/docs/stdlib/theory-interop"
 ---
 
@@ -354,7 +354,7 @@ fn main() {
 | `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol)가 JSON-RPC 2.0 매개변수 파서, 6개 서버 메서드 전체 및 `-32601`/`-32602`/`1001`/`1002` 오류 경로를 커버 |
 | `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure)가 `Term` 생성자, 구문적 동등성, Nieuwenhuis–Oliveras 합동 전파 및 고정점 수렴을 커버 |
 | `coord.vr` | **partial** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) 및 `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal))가 인터프리터에서 통과함; `MsfsCoord` / `MsfsTheoremCoord` 스위트는 별도로 추적됨 |
-| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges)가 `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` 및 `registered_morita_pairs()`를 커버; `htt_to_owl2`는 `owl2_to_htt`와 1대1로 쌍을 이루는 31개의 증거 매개변수화 역방향 마커를 갖추고 DL-결정 가능 단편에서 충실하게 동작함 |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges)가 `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` 및 `registered_morita_pairs()`를 커버하고, [core-tests/theory_interop/bridges/oc_dc_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges/oc_dc_bridge)가 `translate`, `inverse`, `canonicalize` 및 `decide_gauge_on_fragment`를 커버; `htt_to_owl2`는 `owl2_to_htt`와 1대1로 쌍을 이루는 31개의 증거 매개변수화 역방향 마커를 갖추고 DL-결정 가능 단편에서 충실하게 동작함 |
 
 ## 함께 보기 {#see-also}
 

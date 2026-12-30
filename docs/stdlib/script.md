@@ -3,7 +3,7 @@ sidebar_position: 33
 title: script
 description: Embedded scripting — a host Verum program compiles and runs Verum scripts at runtime, in-process, on the same VBC interpreter, with typed value marshaling, host callbacks, compile-once sessions, and shared worlds.
 status: partial
-status_detail: "Interpreter regressions cover captured and generic host callbacks, host identity and Engine handle lifetime. Session, Outcome and World retain legacy raw-handle paths; this does not establish complete sandboxing or native parity."
+status_detail: "Interpreter conformance tests in core-tests/script/engine cover Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval, and ErrorKind classification, alongside regressions for captured and generic host callbacks, host identity, and Engine handle lifetime; complete sandboxing and native AOT parity remain tracked separately."
 ---
 
 # `core.script` — Verum as its own scripting language

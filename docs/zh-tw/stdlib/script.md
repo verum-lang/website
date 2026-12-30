@@ -3,10 +3,10 @@ sidebar_position: 33
 title: "script（指令碼）"
 description: "嵌入式指令碼 — 宿主 Verum 程式可在執行期於同一處理程序內、同一部 VBC 直譯器上編譯並執行 Verum 指令碼，支援具型別值封送、宿主回呼、單次編譯工作階段與共享世界。"
 status: partial
-status_detail: "直譯器迴歸測試涵蓋捕獲型與泛型宿主回呼、宿主識別與 Engine 控制代碼生命週期。Session、Outcome 與 World 仍保留舊版原始控制代碼路徑；這並不代表已建立完整的沙盒隔離或原生環境對等性。"
+status_detail: "core-tests/script/engine 中的直譯器一致性測試涵蓋 Engine.{eval, call, load, stdout, last_error_kind}、Session.call、World.eval 與 ErrorKind 分類，同時亦有針對捕獲型與泛型宿主回呼、宿主識別及 Engine 控制代碼生命週期的迴歸測試；完整的沙盒隔離與原生 AOT 對等性仍另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/zh-tw/docs/stdlib/script"
 ---
 

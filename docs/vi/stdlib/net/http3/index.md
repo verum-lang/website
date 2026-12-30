@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
 description: "HTTP/3 thuần Verum (RFC 9114), QPACK (RFC 9204), độ ưu tiên mở rộng (RFC 9218), server push, truyền phát luồng và WebTransport trên nền QUIC."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ các bộ kiểm thử HTTP/3 và QPACK: core.net.h3.error và core.net.http3.qpack đã ổn định, còn các bộ kiểm thử bao quát net/h3 và net/http3 cùng frame, priority, push, qpack.* và http3/error có độ bao phủ một phần; tính tương đương AOT gốc được theo dõi riêng."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ các bộ kiểm thử HTTP/3 và QPACK: core.net.h3.error và core.net.http3.qpack đã ổn định, còn các bộ kiểm thử bao quát net/h3 và net/http3 cùng frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.* và http3/error có độ bao phủ một phần; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "7c802feadceea130"
+canonicalSha256: "d176544ed9e6e67d"
 slug: "/vi/docs/stdlib/net/http3"
 ---
 
@@ -153,7 +153,7 @@ fn inspect_priority() {
 | `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
 | `core.net.http3` (bao quát) | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
-| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.{frame, settings, request, connection, client, server, streaming, webtransport, priority, push}` & `core.net.h3.qpack.*` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3.error` | **partial** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## Xem thêm {#see-also}

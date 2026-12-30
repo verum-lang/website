@@ -3,10 +3,10 @@ sidebar_position: 11
 title: "secrets — almacenes de secretos de Vault / en la nube"
 description: "Protocolo unificado SecretStore con backends de AWS Secrets Manager, GCP Secret Manager y HashiCorp Vault."
 status: partial
-status_detail: "Anillo 5.5 (cliente-integración); el tipo compartido AwsCredentials reside en core.security.aws_credentials (Anillo 5). core-tests/security/secrets/core_protocol y core-tests/security/aws_credentials pasan bajo el intérprete, mientras que los clientes Vault/AWS/GCP requieren acceso de red asíncrono a un punto final en vivo o local."
+status_detail: "Anillo 5.5 (cliente-integración); el tipo compartido AwsCredentials reside en core.security.aws_credentials (Anillo 5). core-tests/security/secrets/{core_protocol, aws, gcp, vault} y core-tests/security/aws_credentials pasan bajo el intérprete para protocolo, región, autenticación, constructores de configuración y mapeo de errores, mientras que las llamadas RPC en vivo de Vault/AWS/GCP requieren acceso de red a un punto final."
 locale: "es"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "22f5e0c57d31ecd8"
+canonicalSha256: "37174ec209d8673f"
 slug: "/es/docs/stdlib/security/secrets"
 ---
 

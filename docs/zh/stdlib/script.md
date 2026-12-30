@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: "嵌入式脚本——宿主 Verum 程序在运行时、同进程内，并在同一 VBC 解释器上编译与运行 Verum 脚本，支持类型化值封送、宿主回调、一次编译会话与共享世界。"
 status: partial
-status_detail: "解释器回归测试覆盖了捕获型与泛型宿主回调、宿主身份以及 Engine 句柄生命周期。Session、Outcome 与 World 仍保留旧版原始句柄路径；这并不构成完整的沙箱隔离或原生端对等能力。"
+status_detail: "core-tests/script/engine 中的解释器一致性测试覆盖了 Engine.{eval, call, load, stdout, last_error_kind}、Session.call、World.eval 与 ErrorKind 分类，同时还有针对捕获型与泛型宿主回调、宿主身份与 Engine 句柄生命周期的回归测试；完整的沙箱隔离与原生 AOT 对等性仍另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/zh/docs/stdlib/script"
 ---
 

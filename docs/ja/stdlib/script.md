@@ -3,10 +3,10 @@ sidebar_position: 33
 title: "script（スクリプト実行）"
 description: "組み込みスクリプティング — ホストの Verum プログラムが実行時に同一プロセス内の同じ VBC（Verum バイトコード）インタプリタ上で Verum スクリプトをコンパイルして実行し、型付き値のマーシャリング、ホストコールバック、1 回コンパイルセッション、および共有ワールドを利用できます。"
 status: partial
-status_detail: "インタプリタのリグレッションテストでは、キャプチャ付きおよびジェネリックなホストコールバック、ホストの同一性、および Engine ハンドルのライフタイムがカバーされています。Session、Outcome、および World には従来の生ハンドルパスが残っており、これは完全なサンドボックス化やネイティブとのパリティを確立するものではありません。"
+status_detail: "core-tests/script/engine のインタプリタ適合性テストが Engine.{eval, call, load, stdout, last_error_kind}、Session.call、World.eval、および ErrorKind の分類をカバーしているほか、キャプチャ付きおよびジェネリックなホストコールバック、ホストの同一性、および Engine ハンドルのライフタイムに対するリグレッションテストも備えています。完全なサンドボックス化およびネイティブ AOT パリティは引き続き別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/ja/docs/stdlib/script"
 ---
 

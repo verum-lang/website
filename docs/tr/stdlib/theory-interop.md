@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "Teori birlikte çalışabilirliği"
 description: "Teori kayıt defteri, Kan uzantısı çevirisi, iniş tutarlılığı denetimi, JSON-RPC değişim protokolü, MSFS koordinatları, Nieuwenhuis-Oliveras denklik kapanışı ve çerçeveler arası Morita köprüleri."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core-tests/theory_interop içindeki 5 alt modülün tamamında geçer: bridges complete durumundadır, core, protocol, congruence_closure, coord ve coord_ordinal ise partial kapsama sahiptir; yerel AOT denkliği ve MsfsCoord/MsfsTheoremCoord paketleri ayrı olarak izlenmektedir."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/theory_interop içindeki 5 alt modülün tamamında geçer: bridges complete durumundadır (oc_dc_bridge kendi partial paketini taşır), core, protocol, congruence_closure, coord ve coord_ordinal ise partial kapsama sahiptir; yerel AOT denkliği ve MsfsCoord/MsfsTheoremCoord paketleri ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "d9764abf32ce1295"
+canonicalSha256: "4f406e6c3b864dce"
 slug: "/tr/docs/stdlib/theory-interop"
 ---
 
@@ -464,7 +464,7 @@ fn main() {
 | `protocol.vr` | **partial** | [core-tests/theory_interop/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/protocol), JSON-RPC 2.0 parametre ayrıştırıcılarını, altı sunucu yönteminin tamamını ve `-32601`/`-32602`/`1001`/`1002` hata yollarını kapsar |
 | `congruence_closure.vr` | **partial** | [core-tests/theory_interop/congruence_closure](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/congruence_closure), `Term` yapıcılarını, sözdizimsel eşitliği, Nieuwenhuis–Oliveras denklik yayılımını ve sabit nokta yakınsamasını kapsar |
 | `coord.vr` | **partial** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) ve `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)) yorumlayıcı altında geçer; `MsfsCoord` / `MsfsTheoremCoord` paketleri ayrı olarak izlenmektedir |
-| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges), `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` öğelerini kapsar; `htt_to_owl2`, `owl2_to_htt` ile 1'e 1 eşlenmiş 31 tanık-parametreli ters işaretçiyle DL-karar verilebilir parça üzerinde sadıktır |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges), `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` öğelerini kapsar ve [core-tests/theory_interop/bridges/oc_dc_bridge](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges/oc_dc_bridge), `translate`, `inverse`, `canonicalize` ve `decide_gauge_on_fragment` işlevlerini kapsar; `htt_to_owl2`, `owl2_to_htt` ile 1'e 1 eşlenmiş 31 tanık-parametreli ters işaretçiyle DL-karar verilebilir parça üzerinde sadıktır |
 
 ## Ayrıca bkz. {#see-also}
 

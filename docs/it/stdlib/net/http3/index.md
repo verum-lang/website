@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 e core.net.http3 — HTTP/3 + QPACK"
 description: "HTTP/3 (RFC 9114), QPACK (RFC 9204), priorità estensibili (RFC 9218), server push, streaming e WebTransport su QUIC in puro Verum."
 status: partial
-status_detail: "I test di conformità dell'interprete passano su tutte le suite HTTP/3 e QPACK: core.net.h3.error e core.net.http3.qpack sono stabili, mentre le suite ombrello net/h3 e net/http3, insieme a frame, priority, push, qpack.* e http3/error, dispongono di copertura parziale; la parità AOT nativa è tracciata separatamente."
+status_detail: "I test di conformità dell'interprete passano su tutte le suite HTTP/3 e QPACK: core.net.h3.error e core.net.http3.qpack sono stabili, mentre le suite ombrello net/h3 e net/http3, insieme a frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.* e http3/error, dispongono di copertura parziale; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "7c802feadceea130"
+canonicalSha256: "d176544ed9e6e67d"
 slug: "/it/docs/stdlib/net/http3"
 ---
 
@@ -240,7 +240,7 @@ di Weft lo consumano esplicitamente.
 | `core.net.h3.error` | **stabile** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
 | `core.net.http3` (ombrello) | **parziale** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stabile** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
-| `core.net.h3.{frame, priority, push}` e `core.net.h3.qpack.*` | **parziale** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.{frame, settings, request, connection, client, server, streaming, webtransport, priority, push}` e `core.net.h3.qpack.*` | **parziale** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
 | `core.net.http3.error` | **parziale** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## Vedi anche {#see-also}

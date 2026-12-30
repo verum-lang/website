@@ -3,10 +3,10 @@ sidebar_position: 33
 title: script
 description: "Penulisan skrip tertanam — program host Verum mengompilasi dan menjalankan skrip Verum pada waktu jalan, di dalam proses, pada interpreter VBC yang sama, dengan marshaling nilai bertipe, callback host, sesi kompilasi-sekali, dan dunia bersama."
 status: partial
-status_detail: "Pengujian regresi interpreter mencakup callback host yang ditangkap dan generik, identitas host, serta masa hidup handle Engine. Session, Outcome, dan World masih mempertahankan jalur handle mentah warisan; hal ini tidak membuktikan isolasi sandbox penuh maupun paritas native."
+status_detail: "Pengujian kesesuaian interpreter di core-tests/script/engine mencakup Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval, dan klasifikasi ErrorKind, di samping pengujian regresi untuk callback host yang ditangkap dan generik, identitas host, serta masa hidup handle Engine; isolasi sandbox penuh dan paritas AOT native tetap dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/script"
-canonicalSha256: "2c8f786a73dcedd8"
+canonicalSha256: "2a16359b568f00c5"
 slug: "/id/docs/stdlib/script"
 ---
 
