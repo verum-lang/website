@@ -2,11 +2,11 @@
 title: Loom — Análisis en profundidad del motor SQLite
 description: "Arquitectura por capas de core.database.sqlite.native — desde VFS hasta la API pública, con desglose por módulo, flujo de datos e invariantes de capa."
 status: partial
-status_detail: "Ring 5 (domain). Las capas nativas de SQLite L0 a L7 están implementadas en Verum puro; están cubiertas las rutas de página única, varint y ciertas rutas de catálogo/sesión, mientras que la validación diferencial SQL completa multipágina y entre motores sigue siendo parcial."
+status_detail: "Ring 5 (domain). Las capas nativas de SQLite L0 a L7 cuentan con cobertura de conformidad en el intérprete en l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} y l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; la persistencia multipágina completa del paginador, la recuperación en disco real y la validación diferencial SQL entre motores siguen siendo parciales."
 sidebar_position: 2
 locale: "es"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/es/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -151,6 +151,10 @@ bucle de punto de control. Todo lo que está por encima de L1 ve páginas — nu
 | `checkpointer.vr` | Bucle de punto de control en modo WAL. Se ejecuta como actor hermano con contrapresión mediante la profundidad del buzón |
 | `savepoint.vr` | Contabilidad de SAVEPOINT / RELEASE / ROLLBACK TO dentro del paginador |
 | `snapshot.vr` | Implementación de sqlite3_snapshot_get / _open; conecta con `snapshot_get_open_api` |
+| `wal_index.vr` | Secciones hash del índice WAL `.shm` en memoria, encabezados de doble copia, marcas de lector y seguimiento acotado de relleno (backfill) |
+| `wal_page_arena.vr` | Arena `PageSlab` etiquetada por generación y `PageHandleMap` para búferes de páginas WAL |
+| `wal_reader.vr` | Búsqueda de marcos WAL acotada por instantánea y verificación de sumas de verificación |
+| `wal_state.vr` | Transiciones de estado del conteo de marcos, la sal y el relleno (backfill) del WAL |
 | `journal/wal.vr` | Suma de verificación y formato de transmisión WAL. Un encabezado de archivo de 32 bytes precede a los marcos, cada uno con un encabezado de 24 bytes y una página de datos. |
 | `journal/rollback.vr` | Disposición del diario de reversión — codificado según `journal_header_api` |
 | `mod.vr` | Reexportaciones públicas |
@@ -570,6 +574,9 @@ paginador, caché de esquema, estado de transacción, caché de sentencias prepa
 | `connection.vr` | Agregado `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + bolsa de pragmas por conexión |
 | `statement.vr` | `PreparedStatement` posee el programa compilado, el estado de ejecución y los enlaces de parámetros |
 | `statement_lifecycle.vr` | Enlazar valores, avanzar por las filas, inspeccionar sus columnas, restablecer o finalizar una sentencia |
+| `sql_value.vr` | Valores de primera clase por clase de almacenamiento `SqlValue`, etiquetas `ColumnType`, coerciones de tipos de SQLite y auxiliares UTF-16 |
+| `sqlite_schema_parser.vr` | Decodifica filas de cinco columnas de `sqlite_schema` en entradas de catálogo `TableMeta` e `IndexMeta` |
+| `statement_cache.vr` | Caché LRU acotada de sentencias preparadas indexada por texto SQL e invalidada por generación de `SchemaCache` |
 | `schema_cache.vr` | Catálogo en memoria de tablas / índices / disparadores / vistas; reconstruido en DDL; instantánea por transacción |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — sincronizan posiciones de cursor entre transacciones multisentencia |
 | `mod.vr` | Reexportaciones públicas |

@@ -2,11 +2,11 @@
 title: Loom — Approfondimento sul motore SQLite
 description: Architettura strato per strato di core.database.sqlite.native — dal VFS all'API pubblica, con suddivisione per moduli, flusso dei dati e invarianti degli strati.
 status: partial
-status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 sono implementati in puro Verum; i percorsi su pagina singola, varint e alcuni percorsi di catalogo/sessione sono coperti, mentre la validazione differenziale SQL completa multi-pagina e cross-engine rimane parziale."
+status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 dispongono di copertura di conformità nell'interprete su l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} e l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; la persistenza completa del pager multi-pagina, il ripristino su disco live e la validazione differenziale SQL cross-engine rimangono parziali."
 sidebar_position: 2
 locale: "it"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/it/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -150,6 +150,10 @@ journal e il ciclo di checkpoint. Tutto ciò che sta sopra L1 vede pagine — ma
 | `checkpointer.vr` | Ciclo di checkpoint in modalità WAL. Viene eseguito come attore fratello con contropressione tramite profondità della mailbox |
 | `savepoint.vr` | Contabilità di SAVEPOINT / RELEASE / ROLLBACK TO all'interno del pager |
 | `snapshot.vr` | Implementazione di sqlite3_snapshot_get / _open; si collega a `snapshot_get_open_api` |
+| `wal_index.vr` | Sezioni hash dell'indice WAL `.shm` in memoria, intestazioni a doppia copia, marcatori dei lettori e tracciamento limitato del backfill |
+| `wal_page_arena.vr` | Arena `PageSlab` con tag di generazione e `PageHandleMap` per i buffer di pagina del WAL |
+| `wal_reader.vr` | Ricerca dei frame WAL vincolata allo snapshot e verifica del checksum |
+| `wal_state.vr` | Transizioni di stato per conteggio dei frame, salt e backfill del WAL |
 | `journal/wal.vr` | Checksum e formato su filo del WAL. Un'intestazione di file da 32 byte precede i frame, ciascuno con un'intestazione da 24 byte e una pagina di dati. |
 | `journal/rollback.vr` | Layout del rollback-journal — codificato secondo `journal_header_api` |
 | `mod.vr` | Riesportazioni pubbliche |
@@ -591,6 +595,9 @@ istruzioni preparate.
 | `connection.vr` | Aggregato `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + raccolta di pragma per connessione |
 | `statement.vr` | `PreparedStatement` possiede il programma compilato, lo stato di esecuzione e i binding dei parametri |
 | `statement_lifecycle.vr` | Associa i valori, avanza attraverso le righe, ne ispeziona le colonne, reimposta o finalizza un'istruzione |
+| `sql_value.vr` | Valori di prima classe per le classi di archiviazione `SqlValue`, tag `ColumnType`, coercizioni di tipo SQLite e helper UTF-16 |
+| `sqlite_schema_parser.vr` | Decodifica righe `sqlite_schema` a cinque colonne in voci di catalogo `TableMeta` e `IndexMeta` |
+| `statement_cache.vr` | Cache LRU limitata delle istruzioni preparate indicizzata per testo SQL e invalidata dalla generazione di `SchemaCache` |
 | `schema_cache.vr` | Catalogo in memoria di tabelle / indici / trigger / viste; ricostruito su DDL; snapshot per transazione |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — sincronizzano le posizioni dei cursori attraverso transazioni multi-istruzione |
 | `mod.vr` | Riesportazioni pubbliche |

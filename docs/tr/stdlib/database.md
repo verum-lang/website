@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool} ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum ve asenkron mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "b74f6469949de14d"
+canonicalSha256: "babe1fc4d10a52ae"
 slug: "/tr/docs/stdlib/database"
 ---
 

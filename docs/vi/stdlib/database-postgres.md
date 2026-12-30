@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — trình điều khiển PostgreSQL thuần Verum"
 description: "Triển khai thuần Verum cho giao thức truyền dẫn PostgreSQL v3 — không dùng libpq, không lớp đệm FFI. Giao dịch affine, hủy truy vấn, LISTEN/NOTIFY, truyền luồng COPY, xác thực SCRAM-SHA-256, giao thức mở rộng kèm bộ nhớ đệm câu lệnh chuẩn bị trước."
 status: partial
-status_detail: "Vành 5 (domain). Độ phủ trình thông dịch trong core-tests/database/postgres bao gồm auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* và async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}; I/O mạng trực tiếp và tính tương đương AOT gốc cần được kiểm định riêng."
+status_detail: "Vành 5 (domain). Độ phủ trình thông dịch trong core-tests/database/postgres bao gồm auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* và async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; I/O mạng trực tiếp và tính tương đương AOT gốc cần được kiểm định riêng."
 locale: "vi"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "9b1afb37be76d9d6"
+canonicalSha256: "2125f3badedbf747"
 slug: "/vi/docs/stdlib/database-postgres"
 ---
 

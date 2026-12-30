@@ -2,7 +2,7 @@
 title: Loom — SQLite engine deep-dive
 description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, and layer invariants.
 status: partial
-status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 are implemented in pure Verum; single-page, varint, and selected catalog/session paths are covered while full multi-page and cross-engine SQL differential validation remains partial."
+status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle}, and l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
 sidebar_position: 2
 ---
 
@@ -147,6 +147,10 @@ checkpoint loop.  Everything above L1 sees pages — never bytes.
 | `checkpointer.vr` | WAL-mode checkpoint loop.  Runs as sibling actor with backpressure via mailbox depth |
 | `savepoint.vr` | SAVEPOINT / RELEASE / ROLLBACK TO bookkeeping inside the pager |
 | `snapshot.vr` | sqlite3_snapshot_get / _open implementation; plumbs to `snapshot_get_open_api` |
+| `wal_index.vr` | In-memory `.shm` WAL-index hash sections, dual-copy headers, reader marks, and bounded backfill tracking |
+| `wal_page_arena.vr` | Generation-tagged `PageSlab` arena and `PageHandleMap` for WAL page buffers |
+| `wal_reader.vr` | Snapshot-clamped WAL frame lookup and checksum verification |
+| `wal_state.vr` | WAL frame-count, salt, and backfill state transitions |
 | `journal/wal.vr` | WAL checksum and wire format. A 32-byte file header precedes frames, each with a 24-byte header and one page of data. |
 | `journal/rollback.vr` | Rollback-journal layout — encoded per `journal_header_api` |
 | `mod.vr` | Public re-exports |
@@ -564,6 +568,9 @@ handle, schema cache, transaction state, prepared-statement cache.
 | `connection.vr` | `SqliteNativeConnection` aggregate: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + per-conn pragma bag |
 | `statement.vr` | `PreparedStatement` owns the compiled program, execution state and parameter bindings |
 | `statement_lifecycle.vr` | Bind values, step through rows, inspect their columns, reset or finalize a statement |
+| `sql_value.vr` | First-class `SqlValue` storage-class values, `ColumnType` tags, SQLite type coercions, and UTF-16 helpers |
+| `sqlite_schema_parser.vr` | Decodes five-column `sqlite_schema` rows into `TableMeta` and `IndexMeta` catalog entries |
+| `statement_cache.vr` | Bounded LRU prepared-statement cache keyed by SQL text and invalidated by `SchemaCache` generation |
 | `schema_cache.vr` | In-memory catalog of tables / indexes / triggers / views; rebuilt on DDL; per-tx snapshot |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — synchronise cursor positions across multi-statement transactions |
 | `mod.vr` | Public re-exports |

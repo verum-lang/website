@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — sterownik PostgreSQL w czystym Verum"
 description: "Implementacja protokołu sieciowego PostgreSQL v3 w czystym Verum — bez libpq i bez warstwy FFI. Transakcje afiniczne, anulowanie zapytań, LISTEN/NOTIFY, strumieniowanie COPY, uwierzytelnianie SCRAM-SHA-256 oraz protokół rozszerzony z pamięcią podręczną zapytań przygotowanych."
 status: partial
-status_detail: "Pierścień 5 (domain). Pokrycie w interpreterze w core-tests/database/postgres obejmuje auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* oraz async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}; sieciowe we/wy na żywo oraz parytet natywnego AOT wymagają osobnej walidacji."
+status_detail: "Pierścień 5 (domain). Pokrycie w interpreterze w core-tests/database/postgres obejmuje auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* oraz async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; sieciowe we/wy na żywo oraz parytet natywnego AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "9b1afb37be76d9d6"
+canonicalSha256: "2125f3badedbf747"
 slug: "/pl/docs/stdlib/database-postgres"
 ---
 

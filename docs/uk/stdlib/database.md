@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз даних Spindle і вбудований рушій SQLite («loom»)"
 description: "Spindle — уніфікований багатобекендний фреймворк баз даних Verum (SQLite, PostgreSQL, MySQL) із вендорно-незалежними протоколами, афінними транзакціями, пулінгом та вбудованим рушієм SQLite повністю на Verum («loom»)."
 status: partial
-status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool} та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій і асинхронної логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; нативний рушій SQLite і живі багатобекендні шляхи залишаються частковими або неперевіреними."
+status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool, typed_database}, набори шарів L0–L7 нативного рушія SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій, асинхронних з'єднань/COPY/typed-database і логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; живі багатобекендні мережеві шляхи та паритет нативного AOT залишаються частковими."
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "b74f6469949de14d"
+canonicalSha256: "babe1fc4d10a52ae"
 slug: "/uk/docs/stdlib/database"
 ---
 

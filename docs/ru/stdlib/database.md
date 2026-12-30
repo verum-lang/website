@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз данных Spindle и встроенный движок SQLite («loom»)"
 description: "Spindle — унифицированный мультибэкендный фреймворк баз данных Verum (SQLite, PostgreSQL, MySQL) с вендоронезависимыми протоколами, аффинными транзакциями, пулингом и встроенным движком SQLite на чистом Verum («loom»)."
 status: partial
-status_detail: "Кольцо 5 (domain). Общие наборы arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff и types, а также sqlite/{error, pool} и наборы протокола, аутентификации, кодеков, пула, typed_database, row, notify, сеансов и асинхронной логической репликации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; нативный движок SQLite и рабочие мультибэкендные пути остаются частичными или непроверенными."
+status_detail: "Кольцо 5 (domain). Общие наборы arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff и types, а также sqlite/{error, pool, typed_database}, наборы слоёв L0–L7 нативного движка SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) и наборы протокола, аутентификации, кодеков, пула, typed_database, row, notify, сеансов, асинхронных соединений/COPY/typed-database и логической репликации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; живые мультибэкендные сетевые пути и паритет нативного AOT остаются частичными."
 locale: "ru"
 canonicalId: "stdlib/database"
-canonicalSha256: "b74f6469949de14d"
+canonicalSha256: "babe1fc4d10a52ae"
 slug: "/ru/docs/stdlib/database"
 ---
 

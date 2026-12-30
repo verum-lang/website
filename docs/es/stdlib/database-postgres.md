@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — controlador PostgreSQL en Verum puro"
 description: "Implementación en Verum puro del protocolo de cable v3 de PostgreSQL: sin libpq ni capa intermedia FFI. Transacciones afines, cancelación de consultas, LISTEN/NOTIFY, transmisión COPY, autenticación SCRAM-SHA-256 y protocolo extendido con caché de sentencias preparadas."
 status: partial
-status_detail: "Ring 5 (domain). La cobertura en el intérprete en core-tests/database/postgres incluye auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* y async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}; la E/S de red en vivo y la paridad AOT nativa requieren validación por separado."
+status_detail: "Ring 5 (domain). La cobertura en el intérprete en core-tests/database/postgres incluye auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* y async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; la E/S de red en vivo y la paridad AOT nativa requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "9b1afb37be76d9d6"
+canonicalSha256: "2125f3badedbf747"
 slug: "/es/docs/stdlib/database-postgres"
 ---
 

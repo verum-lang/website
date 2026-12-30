@@ -2,11 +2,11 @@
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
 description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
-status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 diimplementasikan dalam Verum murni; halaman tunggal, varint, serta jalur katalog/sesi terpilih tercakup, sementara validasi diferensial SQL multi-halaman dan lintas-mesin secara penuh masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle}, dan l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -152,6 +152,10 @@ tidak pernah byte.
 | `checkpointer.vr` | Loop checkpoint mode-WAL. Berjalan sebagai aktor saudara dengan tekanan balik melalui kedalaman kotak surat |
 | `savepoint.vr` | Pembukuan SAVEPOINT / RELEASE / ROLLBACK TO di dalam pager |
 | `snapshot.vr` | Implementasi sqlite3_snapshot_get / _open; tersambung ke `snapshot_get_open_api` |
+| `wal_index.vr` | Bagian hash indeks-WAL `.shm` dalam-memori, header salinan ganda, penanda pembaca, dan pelacakan backfill terbatas |
+| `wal_page_arena.vr` | Arena `PageSlab` bertanda generasi dan `PageHandleMap` untuk buffer halaman WAL |
+| `wal_reader.vr` | Pencarian bingkai WAL yang dibatasi snapshot dan verifikasi checksum |
+| `wal_state.vr` | Transisi status jumlah bingkai, salt, dan backfill WAL |
 | `journal/wal.vr` | Checksum WAL dan format wire. Header berkas 32-byte mendahului bingkai-bingkai, masing-masing dengan header 24-byte dan satu halaman data. |
 | `journal/rollback.vr` | Tata letak jurnal-rollback — dikodekan sesuai `journal_header_api` |
 | `mod.vr` | Ekspor ulang publik |
@@ -606,6 +610,9 @@ statement).
 | `connection.vr` | Agregat `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + pragma bag per-koneksi |
 | `statement.vr` | `PreparedStatement` memiliki program terkompilasi, status eksekusi, dan pengikatan parameter |
 | `statement_lifecycle.vr` | Mengikat nilai, melangkahi baris, memeriksa kolomnya, mengatur ulang atau memfinalisasi pernyataan |
+| `sql_value.vr` | Nilai kelas penyimpanan `SqlValue` kelas-satu, tag `ColumnType`, koersi tipe SQLite, dan pembantu UTF-16 |
+| `sqlite_schema_parser.vr` | Mendekode baris `sqlite_schema` lima-kolom menjadi entri katalog `TableMeta` dan `IndexMeta` |
+| `statement_cache.vr` | Tembolok pernyataan siap-pakai LRU terbatas yang dikunci berdasarkan teks SQL dan dibatalkan oleh generasi `SchemaCache` |
 | `schema_cache.vr` | Katalog dalam-memori untuk tabel / indeks / pemicu / tampilan; dibangun ulang pada DDL; snapshot per-tx |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — menyinkronkan posisi kursor di seluruh transaksi multi-pernyataan |
 | `mod.vr` | Ekspor ulang publik |

@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — driver MySQL 8 Verum murni"
 description: "Implementasi Verum murni dari protokol biner MySQL 8 — tanpa libmysqlclient, tanpa shim FFI. Transaksi afin, prepared statement COM_STMT_PREPARE/EXECUTE, autentikasi caching_sha2_password, aljabar himpunan GTID, dan streaming CDC binlog."
 status: partial
-status_detail: "Ring 5 (domain). Cakupan interpreter di core-tests/database/mysql mencakup auth/caching_sha2, adapter, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, async_pool, prepared, async_prepared_session, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder, dan wire/{backend, frame, frontend, types}; konsumen binlog asinkron dan jalur jaringan langsung memerlukan validasi terpisah."
+status_detail: "Ring 5 (domain). Cakupan interpreter di core-tests/database/mysql mencakup auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder, dan wire/{backend, frame, frontend, types}; konsumen binlog asinkron dan jalur jaringan langsung memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3ef8e472d87fa9c6"
+canonicalSha256: "3e91bb96c3de8e2d"
 slug: "/id/docs/stdlib/database-mysql"
 ---
 

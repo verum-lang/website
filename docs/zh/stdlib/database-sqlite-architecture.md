@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流与层级不变量。"
 status: partial
-status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层均以纯 Verum 实现；单页、varint 以及部分目录与会话路径已覆盖，而完整的多页与跨引擎 SQL 差分验证仍处于部分完成状态。"
+status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}、l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, lexer, resolver}、l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} 以及 l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -136,6 +136,10 @@ L1 之上的所有模块看到的都是页——而非字节。
 | `checkpointer.vr` | WAL 模式检查点循环。作为同级 actor 运行，通过邮箱深度施加背压 |
 | `savepoint.vr` | 页管理器内部对 SAVEPOINT / RELEASE / ROLLBACK TO 的状态记录 |
 | `snapshot.vr` | sqlite3_snapshot_get / _open 实现；对接至 `snapshot_get_open_api` |
+| `wal_index.vr` | 内存中的 `.shm` WAL 索引哈希段、双副本头部、读取器标记与有界回填追踪 |
+| `wal_page_arena.vr` | 用于 WAL 页缓冲区的带代际标签 `PageSlab` 内存池（arena）与 `PageHandleMap` |
+| `wal_reader.vr` | 受快照限界的 WAL 帧查找与校验和验证 |
+| `wal_state.vr` | WAL 帧计数、盐值（salt）与回填状态转移 |
 | `journal/wal.vr` | WAL 校验和与线格式。一个 32 字节的文件头之后紧跟多个帧，每个帧包含一个 24 字节的帧头和一页数据。 |
 | `journal/rollback.vr` | 回滚日志布局——按 `journal_header_api` 编码 |
 | `mod.vr` | 公共重导出 |
@@ -481,6 +485,9 @@ SQLite 在匹配这些标识符时不区分 ASCII 大小写。
 | `connection.vr` | `SqliteNativeConnection` 聚合体：`SqliteFile` + `Pager` + `SchemaCache` + `TxState`（`TxMode`）+ 每连接 PRAGMA 集合 |
 | `statement.vr` | `PreparedStatement` 拥有已编译的程序、执行状态与参数绑定 |
 | `statement_lifecycle.vr` | 绑定值、步进遍历行、检查其列、重置或终结（finalize）语句 |
+| `sql_value.vr` | 一等 `SqlValue` 存储类别值、`ColumnType` 标签、SQLite 类型强制转换与 UTF-16 辅助函数 |
+| `sqlite_schema_parser.vr` | 将五列 `sqlite_schema` 行解码为 `TableMeta` 与 `IndexMeta` 目录条目 |
+| `statement_cache.vr` | 以 SQL 文本为键、按 `SchemaCache` 代际失效的有界 LRU 预处理语句缓存 |
 | `schema_cache.vr` | 表 / 索引 / 触发器 / 视图的内存目录；在 DDL 时重建；每事务快照 |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` —— 在多语句事务期间同步游标位置 |
 | `mod.vr` | 公共重导出 |

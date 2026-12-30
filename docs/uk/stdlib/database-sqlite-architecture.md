@@ -2,11 +2,11 @@
 title: "Loom — поглиблений огляд рушія SQLite"
 description: "Пошарова архітектура core.database.sqlite.native — від VFS до публічного API, з розбором модулів, потоком даних та інваріантами шарів."
 status: partial
-status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 реалізовано на чистому Verum; односторінкові операції, varint та вибрані шляхи каталогу й сесії покрито тестами, тоді як повна багатосторінкова та міжрушійна диференційна валідація SQL залишається частковою."
+status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} та l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -149,6 +149,10 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
 | `checkpointer.vr` | Цикл контрольних точок у режимі WAL. Працює як сусідній актор зі зворотним тиском через глибину поштової скриньки |
 | `savepoint.vr` | Облік SAVEPOINT / RELEASE / ROLLBACK TO всередині пейджера |
 | `snapshot.vr` | Реалізація sqlite3_snapshot_get / _open; підключається до `snapshot_get_open_api` |
+| `wal_index.vr` | Хеш-секції WAL-індексу `.shm` у пам'яті, дубльовані заголовки, мітки читачів та обмежене відстеження зворотного заповнення (backfill) |
+| `wal_page_arena.vr` | Арена `PageSlab` із мітками поколінь та `PageHandleMap` для буферів сторінок WAL |
+| `wal_reader.vr` | Пошук кадрів WAL, обмежений знімком, і перевірка контрольних сум |
+| `wal_state.vr` | Переходи станів лічильника кадрів, солі та зворотного заповнення (backfill) WAL |
 | `journal/wal.vr` | Контрольна сума WAL і дротовий формат. 32-байтовий заголовок файлу передує кадрам, кожен із яких має 24-байтовий заголовок і одну сторінку даних. |
 | `journal/rollback.vr` | Розташування журналу відкату — кодується згідно з `journal_header_api` |
 | `mod.vr` | Публічні повторні експорти |
@@ -566,6 +570,9 @@ PRIMARY KEY, створений своїм конструктором, почи�
 | `connection.vr` | Агрегат `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + набір pragma для з'єднання |
 | `statement.vr` | `PreparedStatement` володіє скомпільованою програмою, станом виконання та прив'язками параметрів |
 | `statement_lifecycle.vr` | Прив'язка значень, покроковий прохід рядків, інспектування їхніх стовпців, скидання або фіналізація оператора |
+| `sql_value.vr` | Першокласні значення класів зберігання `SqlValue`, теги `ColumnType`, приведення типів SQLite та допоміжні функції UTF-16 |
+| `sqlite_schema_parser.vr` | Декодує п'ятистовпцеві рядки `sqlite_schema` у записи каталогу `TableMeta` та `IndexMeta` |
+| `statement_cache.vr` | Обмежений LRU-кеш підготовлених операторів із ключем за текстом SQL та інвалідацією за поколінням `SchemaCache` |
 | `schema_cache.vr` | Каталог таблиць / індексів / тригерів / представлень у пам'яті; перебудовується на DDL; знімок на транзакцію |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — синхронізація позицій курсорів у багатооператорних транзакціях |
 | `mod.vr` | Публічні повторні експорти |

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Datenbank-Framework Spindle & natives SQLite („loom“)"
 description: "Spindle — Verums einheitliches Multi-Backend-Datenbank-Framework (SQLite, PostgreSQL, MySQL) mit herstellerneutralen Protokollen, affinen Transaktionen, Pooling und der rein in Verum implementierten eingebetteten SQLite-Engine („loom“)."
 status: partial
-status_detail: "Ring 5 (domain). Die allgemeinen Suiten arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff und types sowie sqlite/{error, pool} und die MySQL-/PostgreSQL-Suiten für Wire, Authentifizierung, Codecs, Pool, typed_database, row, notify, Sitzungen und asynchrone logische Replikation verfügen über Interpreter-Abdeckung in core-tests/database; die native SQLite-Engine und Live-Multi-Backend-Pfade bleiben teilweise oder unverifiziert."
+status_detail: "Ring 5 (domain). Die allgemeinen Suiten arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff und types sowie sqlite/{error, pool, typed_database}, die nativen SQLite-Schicht-Suiten L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) und die MySQL-/PostgreSQL-Suiten für Wire, Authentifizierung, Codecs, Pool, typed_database, row, notify, Sitzungen, asynchrone Verbindung/COPY/typed-database und logische Replikation verfügen über Interpreter-Abdeckung in core-tests/database; Live-Multi-Backend-Netzwerkpfade und native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/database"
-canonicalSha256: "b74f6469949de14d"
+canonicalSha256: "babe1fc4d10a52ae"
 slug: "/de/docs/stdlib/database"
 ---
 

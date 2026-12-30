@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Framework de base de données Spindle et SQLite natif (« loom »)"
 description: "Spindle — le framework de base de données unifié multi-backends de Verum (SQLite, PostgreSQL, MySQL) avec protocoles indépendants des fournisseurs, transactions affines, mise en pool et moteur SQLite embarqué en pur Verum (« loom »)."
 status: partial
-status_detail: "Anneau 5 (domaine). Les suites communes arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff et types ainsi que sqlite/{error, pool} et les suites de protocole filaire, d'authentification, de codecs, de pool, typed_database, row, notify, de session et de réplication logique asynchrone MySQL/PostgreSQL disposent d'une couverture sous l'interpréteur dans core-tests/database ; le moteur SQLite natif et les chemins multi-backends en direct restent partiels ou non vérifiés."
+status_detail: "Anneau 5 (domaine). Les suites communes arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff et types ainsi que sqlite/{error, pool, typed_database}, les suites des couches SQLite natives L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) et les suites de protocole filaire, d'authentification, de codecs, de pool, typed_database, row, notify, de session, de connexion/COPY/typed-database asynchrones et de réplication logique MySQL/PostgreSQL disposent d'une couverture sous l'interpréteur dans core-tests/database ; les chemins réseau multi-backends en direct et la parité AOT native restent partiels."
 locale: "fr"
 canonicalId: "stdlib/database"
-canonicalSha256: "b74f6469949de14d"
+canonicalSha256: "babe1fc4d10a52ae"
 slug: "/fr/docs/stdlib/database"
 ---
 

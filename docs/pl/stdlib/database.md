@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — szkielet bazodanowy Spindle i natywny SQLite ("loom")'
 description: "Spindle — zunifikowany, wielobackendowy szkielet bazodanowy Verum (SQLite, PostgreSQL, MySQL) z niezależnymi od dostawcy protokołami, transakcjami afinicznymi, pulowaniem połączeń oraz wbudowanym silnikiem SQLite w czystym Verum („loom”)."
 status: partial
-status_detail: "Pierścień 5 (domain). Wspólne zestawy arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff i types, a także sqlite/{error, pool} oraz zestawy wire, uwierzytelniania, kodeków, pool, typed_database, row, notify, sesji i asynchronicznej replikacji logicznej MySQL/PostgreSQL mają pokrycie w interpreterze w core-tests/database; natywny silnik SQLite oraz ścieżki wielobackendowe na żywo pozostają częściowe lub niezweryfikowane."
+status_detail: "Pierścień 5 (domain). Wspólne zestawy arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff i types, a także sqlite/{error, pool, typed_database}, zestawy natywnych warstw SQLite L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) oraz zestawy wire, uwierzytelniania, kodeków, pool, typed_database, row, notify, sesji, asynchronicznego połączenia/copy/typed-database i replikacji logicznej MySQL/PostgreSQL mają pokrycie w interpreterze w core-tests/database; wielobackendowe ścieżki sieciowe na żywo oraz parytet natywnego AOT pozostają częściowe."
 locale: "pl"
 canonicalId: "stdlib/database"
-canonicalSha256: "b74f6469949de14d"
+canonicalSha256: "babe1fc4d10a52ae"
 slug: "/pl/docs/stdlib/database"
 ---
 

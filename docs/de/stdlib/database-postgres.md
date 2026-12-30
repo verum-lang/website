@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — PostgreSQL-Treiber in reinem Verum"
 description: "Implementierung des PostgreSQL-v3-Wire-Protokolls in reinem Verum — ohne libpq, ohne FFI-Shim. Affine Transaktionen, Abfrageabbruch, LISTEN/NOTIFY, COPY-Streaming, SCRAM-SHA-256-Authentifizierung, Extended Protocol mit Prepared-Statement-Cache."
 status: partial
-status_detail: "Ring 5 (domain). Die Interpreter-Abdeckung in core-tests/database/postgres umfasst auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* und async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}; Live-Netzwerk-E/A und native AOT-Parität erfordern eine separate Validierung."
+status_detail: "Ring 5 (domain). Die Interpreter-Abdeckung in core-tests/database/postgres umfasst auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* und async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; Live-Netzwerk-E/A und native AOT-Parität erfordern eine separate Validierung."
 locale: "de"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "9b1afb37be76d9d6"
+canonicalSha256: "2125f3badedbf747"
 slug: "/de/docs/stdlib/database-postgres"
 ---
 

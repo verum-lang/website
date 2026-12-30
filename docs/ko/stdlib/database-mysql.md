@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — 순수 Verum MySQL 8 드라이버"
 description: "libmysqlclient나 FFI 심(shim) 없이 구현한 순수 Verum 기반 MySQL 8 바이너리 프로토콜 드라이버입니다. 아핀 트랜잭션, COM_STMT_PREPARE/EXECUTE 프리페어드 스테이트먼트, caching_sha2_password 인증, GTID 집합 대수 및 binlog CDC 스트리밍을 지원합니다."
 status: partial
-status_detail: "Ring 5(도메인). core-tests/database/mysql의 인터프리터 커버리지에는 auth/caching_sha2, adapter, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, async_pool, prepared, async_prepared_session, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder 및 wire/{backend, frame, frontend, types}가 포함되며, 비동기 binlog 컨슈머 및 실제 네트워크 경로는 별도의 검증이 필요합니다."
+status_detail: "Ring 5(도메인). core-tests/database/mysql의 인터프리터 커버리지에는 auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder 및 wire/{backend, frame, frontend, types}가 포함되며, 비동기 binlog 컨슈머 및 실제 네트워크 경로는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3ef8e472d87fa9c6"
+canonicalSha256: "3e91bb96c3de8e2d"
 slug: "/ko/docs/stdlib/database-mysql"
 ---
 

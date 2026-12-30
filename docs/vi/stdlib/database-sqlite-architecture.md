@@ -2,11 +2,11 @@
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
 description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
-status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum được triển khai hoàn toàn bằng Verum; các luồng đơn trang, varint và một số luồng danh mục/phiên đã được bao phủ trong khi xác thực vi phân SQL đa trang và liên engine đầy đủ vẫn ở mức bán phần."
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} và l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -145,6 +145,10 @@ checkpoint. Mọi thành phần phía trên L1 chỉ nhìn thấy trang — khô
 | `checkpointer.vr` | Vòng lặp checkpoint ở chế độ WAL. Chạy như một actor anh em với cơ chế điều áp (backpressure) thông qua độ sâu hộp thư |
 | `savepoint.vr` | Ghi sổ SAVEPOINT / RELEASE / ROLLBACK TO bên trong pager |
 | `snapshot.vr` | Hiện thực sqlite3_snapshot_get / _open; nối vào `snapshot_get_open_api` |
+| `wal_index.vr` | Các phân đoạn băm WAL-index `.shm` trong bộ nhớ, phần đầu bản sao kép, dấu trình đọc và theo dõi điền bù (backfill) có giới hạn |
+| `wal_page_arena.vr` | Arena `PageSlab` gắn thẻ thế hệ và `PageHandleMap` cho các bộ đệm trang WAL |
+| `wal_reader.vr` | Tra cứu khung WAL giới hạn theo ảnh chụp nhanh và xác minh tổng kiểm |
+| `wal_state.vr` | Các chuyển đổi trạng thái số lượng khung, salt và điền bù (backfill) của WAL |
 | `journal/wal.vr` | Tổng kiểm (checksum) và định dạng truyền dẫn của WAL. Một phần đầu tệp 32 byte đứng trước các khung (frame), mỗi khung gồm phần đầu 24 byte và một trang dữ liệu. |
 | `journal/rollback.vr` | Bố cục nhật ký rollback — được mã hóa theo `journal_header_api` |
 | `mod.vr` | Các tái xuất công khai |
@@ -562,6 +566,9 @@ bộ đệm lược đồ, trạng thái giao dịch, bộ đệm câu lệnh đ
 | `connection.vr` | Thực thể tổng hợp `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + túi pragma theo từng kết nối |
 | `statement.vr` | `PreparedStatement` sở hữu chương trình đã biên dịch, trạng thái thực thi và các ràng buộc tham số |
 | `statement_lifecycle.vr` | Gắn giá trị, bước qua từng hàng, kiểm tra các cột của chúng, đặt lại (reset) hoặc hoàn tất hủy (finalize) một câu lệnh |
+| `sql_value.vr` | Các giá trị lớp lưu trữ `SqlValue` hạng nhất, thẻ `ColumnType`, phép ép kiểu SQLite và các hàm trợ giúp UTF-16 |
+| `sqlite_schema_parser.vr` | Giải mã các hàng `sqlite_schema` năm cột thành các mục danh mục `TableMeta` và `IndexMeta` |
+| `statement_cache.vr` | Bộ đệm LRU có giới hạn cho câu lệnh đã chuẩn bị, lập khóa theo văn bản SQL và làm mất hiệu lực theo thế hệ `SchemaCache` |
 | `schema_cache.vr` | Danh mục trong bộ nhớ của các bảng / chỉ mục / trigger / view; được xây dựng lại khi có DDL; ảnh chụp nhanh theo từng giao dịch |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — đồng bộ hóa vị trí con trỏ xuyên suốt các giao dịch đa câu lệnh |
 | `mod.vr` | Các tái xuất công khai |

@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — 순수 Verum PostgreSQL 드라이버"
 description: "libpq나 FFI 심(shim) 없이 구현한 순수 Verum 기반 PostgreSQL v3 와이어 프로토콜입니다. 아핀 트랜잭션, 쿼리 취소, LISTEN/NOTIFY, COPY 스트리밍, SCRAM-SHA-256 인증, 프리페어드 스테이트먼트 캐시를 갖춘 확장 프로토콜을 지원합니다."
 status: partial
-status_detail: "Ring 5 (domain). core-tests/database/postgres의 인터프리터 커버리지에는 auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* 및 async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}이 포함되며, 라이브 네트워크 I/O 및 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
+status_detail: "Ring 5 (domain). core-tests/database/postgres의 인터프리터 커버리지에는 auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* 및 async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}가 포함되며, 라이브 네트워크 I/O 및 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "9b1afb37be76d9d6"
+canonicalSha256: "2125f3badedbf747"
 slug: "/ko/docs/stdlib/database-postgres"
 ---
 

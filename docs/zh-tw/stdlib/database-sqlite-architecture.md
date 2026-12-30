@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分層架構——從 VFS 到公開 API，包含模組級拆解、資料流與分層不變量。"
 status: partial
-status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層皆以純 Verum 實作；單頁、varint 與選定的目錄／工作階段路徑已涵蓋測試，而完整的多頁與跨引擎 SQL 差異驗證仍屬部分支援。"
+status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}、l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, lexer, resolver}、l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} 與 l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} 上具備直譯器一致性涵蓋；完整的多頁分頁器持久化、即時磁碟復原與跨引擎 SQL 差異驗證仍屬部分支援。"
 sidebar_position: 2
 locale: "zh-tw"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -143,6 +143,10 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 | `checkpointer.vr` | WAL 模式檢查點迴圈。以兄弟 actor 形式執行，並透過信箱深度提供背壓（backpressure） |
 | `savepoint.vr` | 分頁器內部的 SAVEPOINT / RELEASE / ROLLBACK TO 記錄管理 |
 | `snapshot.vr` | sqlite3_snapshot_get / _open 實作；銜接至 `snapshot_get_open_api` |
+| `wal_index.vr` | 記憶體內 `.shm` WAL 索引雜湊區段、雙副本標頭、讀取者標記與有界回填追蹤 |
+| `wal_page_arena.vr` | 用於 WAL 分頁緩衝區的附世代標記 `PageSlab` 配置區（arena）與 `PageHandleMap` |
+| `wal_reader.vr` | 受快照界定的 WAL 訊框查找與校驗和驗證 |
+| `wal_state.vr` | WAL 訊框計數、鹽值（salt）與回填狀態轉換 |
 | `journal/wal.vr` | WAL 校驗和與傳輸格式（wire format）。32 位元組檔案標頭之後緊接多個訊框（frame），每個訊框包含一個 24 位元組標頭與一頁資料。 |
 | `journal/rollback.vr` | 回滾日誌配置——依據 `journal_header_api` 進行編碼 |
 | `mod.vr` | 公開重新匯出 |
@@ -525,6 +529,9 @@ PRIMARY KEY 描述子預設以 `OcAbort` 啟動；設定其 `on_conflict` 欄位
 | `connection.vr` | `SqliteNativeConnection` 聚合：`SqliteFile` + `Pager` + `SchemaCache` + `TxState`（`TxMode`）+ 每連線 pragma 集合 |
 | `statement.vr` | `PreparedStatement` 擁有已編譯的程式、執行狀態與參數綁定 |
 | `statement_lifecycle.vr` | 綁定值、步進走訪資料列、檢視其欄位、重設或終結（finalize）陳述式 |
+| `sql_value.vr` | 一等 `SqlValue` 儲存類別值、`ColumnType` 標籤、SQLite 型別強制轉換與 UTF-16 輔助函式 |
+| `sqlite_schema_parser.vr` | 將五欄位的 `sqlite_schema` 資料列解碼為 `TableMeta` 與 `IndexMeta` 目錄項目 |
+| `statement_cache.vr` | 以 SQL 文字為鍵、依 `SchemaCache` 世代失效的有界 LRU 預備陳述式快取 |
 | `schema_cache.vr` | 資料表／索引／觸發器／檢視表的記憶體內目錄；在 DDL 時重建；具每交易快照 |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` —— 在多陳述式交易之間同步游標位置 |
 | `mod.vr` | 公開重新匯出 |

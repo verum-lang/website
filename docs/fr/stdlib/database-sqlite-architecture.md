@@ -2,11 +2,11 @@
 title: "Loom — Exploration approfondie du moteur SQLite"
 description: "Architecture couche par couche de core.database.sqlite.native — du VFS jusqu'à l'API publique, avec détail par module, flux de données et invariants des couches."
 status: partial
-status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 sont implémentées en pur Verum ; les chemins simple page, varint et certains chemins catalogue/session sont couverts tandis que la validation différentielle SQL complète multi-pages et inter-moteurs reste partielle."
+status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 bénéficient d'une couverture de conformité sous l'interpréteur sur l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} et l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} ; la persistance complète du pager multi-pages, la récupération sur disque en direct et la validation différentielle SQL inter-moteurs restent partielles."
 sidebar_position: 2
 locale: "fr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/fr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -150,6 +150,10 @@ boucle de point de contrôle (checkpoint). Tout ce qui est au-dessus de L1 voit 
 | `checkpointer.vr` | Boucle de checkpoint en mode WAL. S'exécute comme un acteur frère avec contre-pression via la profondeur de boîte aux lettres |
 | `savepoint.vr` | Tenue de comptes SAVEPOINT / RELEASE / ROLLBACK TO à l'intérieur du pager |
 | `snapshot.vr` | Implémentation de sqlite3_snapshot_get / _open ; raccordée à `snapshot_get_open_api` |
+| `wal_index.vr` | Sections de hachage d'index WAL `.shm` en mémoire, en-têtes à double copie, marques de lecteurs et suivi borné du backfill |
+| `wal_page_arena.vr` | Arène `PageSlab` étiquetée par génération et `PageHandleMap` pour les tampons de pages WAL |
+| `wal_reader.vr` | Recherche de trames WAL bornée par instantané et vérification de somme de contrôle |
+| `wal_state.vr` | Transitions d'état du nombre de trames WAL, du sel et du backfill |
 | `journal/wal.vr` | Somme de contrôle et format filaire WAL. Un en-tête de fichier de 32 octets précède les trames, chacune dotée d'un en-tête de 24 octets et d'une page de données. |
 | `journal/rollback.vr` | Disposition du journal rollback — encodée selon `journal_header_api` |
 | `mod.vr` | Ré-exports publics |
@@ -569,6 +573,9 @@ pager, le cache de schéma, l'état de transaction, le cache d'instructions pré
 | `connection.vr` | Agrégat `SqliteNativeConnection` : `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + ensemble de pragmas par connexion |
 | `statement.vr` | `PreparedStatement` détient le programme compilé, l'état d'exécution et les liaisons de paramètres |
 | `statement_lifecycle.vr` | Lier des valeurs, parcourir les lignes pas à pas, inspecter leurs colonnes, réinitialiser ou finaliser une instruction |
+| `sql_value.vr` | Valeurs de classe de stockage `SqlValue` de première classe, étiquettes `ColumnType`, coercitions de types SQLite et utilitaires UTF-16 |
+| `sqlite_schema_parser.vr` | Décode les lignes à cinq colonnes de `sqlite_schema` en entrées de catalogue `TableMeta` et `IndexMeta` |
+| `statement_cache.vr` | Cache LRU borné d'instructions préparées indexé par le texte SQL et invalidé par la génération de `SchemaCache` |
 | `schema_cache.vr` | Catalogue en mémoire des tables / index / déclencheurs / vues ; reconstruit lors du DDL ; instantané par transaction |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — synchronise les positions des curseurs entre transactions multi-instructions |
 | `mod.vr` | Ré-exports publics |

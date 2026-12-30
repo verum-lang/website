@@ -2,11 +2,11 @@
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
 description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
-status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar saf Verum ile gerçekleştirilmiştir; tek sayfa, varint ve seçilmiş katalog/oturum yolları kapsanırken tam çok sayfalı ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} ve l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -154,6 +154,10 @@ her şey sayfaları görür — asla baytları görmez.
 | `checkpointer.vr` | WAL modu denetim noktası döngüsü. Posta kutusu derinliği aracılığıyla geri basınç (backpressure) uygulayan kardeş aktör olarak çalışır |
 | `savepoint.vr` | Sayfalayıcı içinde SAVEPOINT / RELEASE / ROLLBACK TO muhasebesi |
 | `snapshot.vr` | sqlite3_snapshot_get / _open gerçeklemesi; `snapshot_get_open_api` ile bağlanır |
+| `wal_index.vr` | Bellek içi `.shm` WAL dizini karma bölümleri, çift kopyalı üstbilgiler, okuyucu işaretleri ve sınırlı geriye doldurma (backfill) izleme |
+| `wal_page_arena.vr` | WAL sayfa tamponları için nesil etiketli `PageSlab` arenası ve `PageHandleMap` |
+| `wal_reader.vr` | Anlık görüntüyle sınırlı WAL çerçeve araması ve sağlama toplamı doğrulaması |
+| `wal_state.vr` | WAL çerçeve sayısı, tuz (salt) ve geriye doldurma durum geçişleri |
 | `journal/wal.vr` | WAL sağlama toplamı ve kablo biçimi. Her biri 24 baytlık bir üstbilgi ve bir sayfa veri içeren çerçevelerden önce 32 baytlık bir dosya üstbilgisi gelir. |
 | `journal/rollback.vr` | Geri alma günlüğü yerleşimi — `journal_header_api` uyarınca kodlanır |
 | `mod.vr` | Genel dışa aktarımlar |
@@ -609,6 +613,9 @@ deyim önbelleği.
 | `connection.vr` | `SqliteNativeConnection` toplaması: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + bağlantı başına pragma torbası |
 | `statement.vr` | `PreparedStatement` derlenmiş programın, yürütme durumunun ve parametre bağlamalarının sahibidir |
 | `statement_lifecycle.vr` | Değerleri bağla, satırlar arasında adım at, sütunları incele, bir deyimi sıfırla veya sonlandır |
+| `sql_value.vr` | Birinci sınıf `SqlValue` depolama sınıfı değerleri, `ColumnType` etiketleri, SQLite tür dönüşümleri ve UTF-16 yardımcıları |
+| `sqlite_schema_parser.vr` | Beş sütunlu `sqlite_schema` satırlarını `TableMeta` ve `IndexMeta` katalog girdilerine çözer |
+| `statement_cache.vr` | SQL metnine göre anahtarlanan ve `SchemaCache` nesliyle geçersiz kılınan sınırlı LRU hazırlanmış deyim önbelleği |
 | `schema_cache.vr` | Tabloların / dizinlerin / tetikleyicilerin / görünümlerin bellek içi kataloğu; DDL üzerinde yeniden oluşturulur; işlem başına anlık görüntü |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — çoklu deyimli işlemlerde imleç konumlarını eşzamanlar |
 | `mod.vr` | Genel dışa aktarımlar |

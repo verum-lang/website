@@ -3,7 +3,7 @@ sidebar_position: 42
 title: core.database.postgres — pure-Verum PostgreSQL driver
 description: Pure-Verum implementation of the PostgreSQL v3 wire protocol — no libpq, no FFI shim. Affine transactions, query cancellation, LISTEN/NOTIFY, COPY streaming, SCRAM-SHA-256 auth, extended protocol with prepared-statement cache.
 status: partial
-status_detail: "Ring 5 (domain). Interpreter coverage in core-tests/database/postgres includes auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/*, and async_{base_backup, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication}; live network I/O and native AOT parity require separate validation."
+status_detail: "Ring 5 (domain). Interpreter coverage in core-tests/database/postgres includes auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/*, and async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; live network I/O and native AOT parity require separate validation."
 ---
 
 # `core.database.postgres` — pure-Verum PostgreSQL driver

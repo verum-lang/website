@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — драйвер MySQL 8 на чистому Verum"
 description: "Реалізація бінарного протоколу MySQL 8 на чистому Verum — без libmysqlclient і без прошарку FFI. Афінні транзакції, підготовлені запити COM_STMT_PREPARE/EXECUTE, автентифікація caching_sha2_password, алгебра множин GTID і потокове CDC binlog."
 status: partial
-status_detail: "Рівень 5 (доменний). Покриття в інтерпретаторі в core-tests/database/mysql охоплює auth/caching_sha2, adapter, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, async_pool, prepared, async_prepared_session, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder та wire/{backend, frame, frontend, types}; асинхронний споживач binlog і живі мережеві шляхи потребують окремої валідації."
+status_detail: "Рівень 5 (доменний). Покриття в інтерпретаторі в core-tests/database/mysql охоплює auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder та wire/{backend, frame, frontend, types}; асинхронний споживач binlog і живі мережеві шляхи потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3ef8e472d87fa9c6"
+canonicalSha256: "3e91bb96c3de8e2d"
 slug: "/uk/docs/stdlib/database-mysql"
 ---
 

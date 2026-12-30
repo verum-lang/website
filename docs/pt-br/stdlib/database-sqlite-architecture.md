@@ -2,11 +2,11 @@
 title: "Loom — Análise aprofundada do motor SQLite"
 description: "Arquitetura por camadas de core.database.sqlite.native — do VFS à API pública, com detalhamento por módulo, fluxo de dados e invariantes de camada."
 status: partial
-status_detail: "Anel 5 (domain). As camadas nativas L0 a L7 do SQLite são implementadas em Verum puro; caminhos de página única, varint e alguns caminhos de catálogo/sessão estão cobertos, enquanto a validação diferencial SQL completa multipágina e entre motores permanece parcial."
+status_detail: "Anel 5 (domain). As camadas nativas L0 a L7 do SQLite possuem cobertura de conformidade no interpretador em l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} e l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; a persistência completa de paginador multipágina, a recuperação em disco ao vivo e a validação diferencial SQL entre motores permanecem parciais."
 sidebar_position: 2
 locale: "pt-br"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/pt-br/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -154,6 +154,10 @@ nunca bytes.
 | `checkpointer.vr` | Laço de checkpoint no modo WAL. Executa como ator irmão com contrapressão via profundidade da caixa de entrada |
 | `savepoint.vr` | Contabilidade de SAVEPOINT / RELEASE / ROLLBACK TO dentro do paginador |
 | `snapshot.vr` | Implementação de sqlite3_snapshot_get / _open; conecta-se a `snapshot_get_open_api` |
+| `wal_index.vr` | Seções hash de índice WAL `.shm` em memória, cabeçalhos em cópia dupla, marcas de leitor e rastreamento limitado de backfill |
+| `wal_page_arena.vr` | Arena `PageSlab` marcada por geração e `PageHandleMap` para buffers de página do WAL |
+| `wal_reader.vr` | Consulta de quadros WAL limitada a snapshot e verificação de soma de verificação |
+| `wal_state.vr` | Transições de estado de contagem de quadros, salt e backfill do WAL |
 | `journal/wal.vr` | Soma de verificação e formato de fio do WAL. Um cabeçalho de arquivo de 32 bytes precede os quadros, cada um com um cabeçalho de 24 bytes e uma página de dados. |
 | `journal/rollback.vr` | Layout do diário de rollback — codificado conforme `journal_header_api` |
 | `mod.vr` | Reexportações públicas |
@@ -617,6 +621,9 @@ preparadas.
 | `connection.vr` | Agregado `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + conjunto de pragmas por conexão |
 | `statement.vr` | `PreparedStatement` detém o programa compilado, o estado de execução e as vinculações de parâmetros |
 | `statement_lifecycle.vr` | Vincular valores, avançar pelas linhas, inspecionar suas colunas, redefinir ou finalizar uma instrução |
+| `sql_value.vr` | Valores de classe de armazenamento `SqlValue` de primeira classe, tags `ColumnType`, coerções de tipo do SQLite e auxiliares UTF-16 |
+| `sqlite_schema_parser.vr` | Decodifica linhas de cinco colunas de `sqlite_schema` em entradas de catálogo `TableMeta` e `IndexMeta` |
+| `statement_cache.vr` | Cache LRU limitado de instruções preparadas indexado por texto SQL e invalidado pela geração de `SchemaCache` |
 | `schema_cache.vr` | Catálogo em memória de tabelas / índices / gatilhos / visões; reconstruído em DDL; snapshot por transação |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — sincronizam posições de cursor entre transações multi-instrução |
 | `mod.vr` | Reexportações públicas |

@@ -2,11 +2,11 @@
 title: "Loom — SQLite エンジンの詳細解説"
 description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、およびレイヤー不変条件を解説します。"
 status: partial
-status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは純粋な Verum で実装されています。単一ページ、varint、および一部のカタログ／セッションパスはカバーされていますが、完全なマルチページおよびエンジン横断の SQL 差分検証は引き続き部分的です。"
+status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}、l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, lexer, resolver}、l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle}、および l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -146,6 +146,10 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 | `checkpointer.vr` | WAL モードのチェックポイントループ。メールボックスの深さによるバックプレッシャーを備えた兄弟アクターとして動作します |
 | `savepoint.vr` | ページャ内部での SAVEPOINT / RELEASE / ROLLBACK TO の管理 |
 | `snapshot.vr` | sqlite3_snapshot_get / _open の実装。`snapshot_get_open_api` に接続 |
+| `wal_index.vr` | インメモリ `.shm` WAL インデックスのハッシュセクション、二重コピーヘッダ、リーダーマーク、および有界バックフィル追跡 |
+| `wal_page_arena.vr` | WAL ページバッファ向けの世代タグ付き `PageSlab` アリーナおよび `PageHandleMap` |
+| `wal_reader.vr` | スナップショット制限付きの WAL フレーム検索およびチェックサム検証 |
+| `wal_state.vr` | WAL のフレーム数、ソルト、およびバックフィルの状態遷移 |
 | `journal/wal.vr` | WAL チェックサムおよびワイヤフォーマット。32 バイトのファイルヘッダに続いて各フレームが並び、各フレームは 24 バイトのヘッダと 1 ページ分のデータで構成されます。 |
 | `journal/rollback.vr` | ロールバックジャーナルのレイアウト — `journal_header_api` に従ってエンコード |
 | `mod.vr` | 公開再エクスポート |
@@ -537,6 +541,9 @@ SQL 文をデータベースが受け入れるかはエグゼキュータが決�
 | `connection.vr` | `SqliteNativeConnection` 集約: `SqliteFile` + `Pager` + `SchemaCache` + `TxState`（`TxMode`） + 接続単位のプラグマバッグ |
 | `statement.vr` | `PreparedStatement` はコンパイル済みプログラム、実行状態、パラメータバインディングを所有 |
 | `statement_lifecycle.vr` | 値のバインド、行のステップ実行、カラムの検査、ステートメントのリセットまたはファイナライズ |
+| `sql_value.vr` | 第一級の `SqlValue` ストレージクラス値、`ColumnType` タグ、SQLite 型強制変換、および UTF-16 ヘルパー |
+| `sqlite_schema_parser.vr` | 5 カラムの `sqlite_schema` 行を `TableMeta` および `IndexMeta` カタログエントリへデコード |
+| `statement_cache.vr` | SQL テキストをキーとし、`SchemaCache` の世代で無効化される有界 LRU プリペアドステートメントキャッシュ |
 | `schema_cache.vr` | テーブル / インデックス / トリガ / ビューのインメモリカタログ。DDL 時に再構築。トランザクションごとのスナップショット |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — マルチステートメントトランザクションをまたいでカーソル位置を同期 |
 | `mod.vr` | 公開再エクスポート |

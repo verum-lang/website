@@ -2,11 +2,11 @@
 title: "Loom — dogłębna analiza silnika SQLite"
 description: "Architektura poszczególnych warstw core.database.sqlite.native — od VFS po publiczne API, ze szczegółowym podziałem na moduły, przepływem danych i niezmiennikami warstw."
 status: partial
-status_detail: "Pierścień 5 (domain). Natywne warstwy SQLite od L0 do L7 są zaimplementowane w czystym Verum; ścieżki jednostronicowe, varint oraz wybrane ścieżki katalogów/sesji są pokryte, podczas gdy pełna walidacja wielostronicowa oraz różnicowa SQL między silnikami pozostaje częściowa."
+status_detail: "Pierścień 5 (domain). Natywne warstwy SQLite od L0 do L7 mają pokrycie testami zgodności w interpreterze w zakresach l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} oraz l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; pełna wielostronicowa trwałość pagera, odzyskiwanie z dysku na żywo oraz walidacja różnicowa SQL między silnikami pozostają częściowe."
 sidebar_position: 2
 locale: "pl"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/pl/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -148,6 +148,10 @@ oraz pętlą punktów kontrolnych (checkpoint). Wszystko powyżej L1 widzi stron
 | `checkpointer.vr` | Pętla punktów kontrolnych w trybie WAL. Działa jako bliźniaczy aktor z mechanizmem przeciwciśnienia (backpressure) kontrolowanym przez głębokość skrzynki odbiorczej |
 | `savepoint.vr` | Księgowość SAVEPOINT / RELEASE / ROLLBACK TO wewnątrz pagera |
 | `snapshot.vr` | Implementacja sqlite3_snapshot_get / _open; podłączona do `snapshot_get_open_api` |
+| `wal_index.vr` | Sekcje haszujące indeksu WAL `.shm` w pamięci, nagłówki z podwójną kopią, znaczniki czytelników oraz ograniczone śledzenie operacji backfill |
+| `wal_page_arena.vr` | Arena `PageSlab` ze znacznikami generacji oraz `PageHandleMap` dla buforów stron WAL |
+| `wal_reader.vr` | Wyszukiwanie ramek WAL ograniczone do migawki oraz weryfikacja sumy kontrolnej |
+| `wal_state.vr` | Przejścia stanu liczby ramek, soli (salt) i operacji backfill w WAL |
 | `journal/wal.vr` | Suma kontrolna WAL i format przesyłowy. 32-bajtowy nagłówek pliku poprzedza ramki, z których każda ma 24-bajtowy nagłówek i jedną stronę danych. |
 | `journal/rollback.vr` | Układ dziennika wycofywania — kodowany zgodnie z `journal_header_api` |
 | `mod.vr` | Publiczne reeksporty |
@@ -578,6 +582,9 @@ instrukcji.
 | `connection.vr` | Agregat `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + zestaw pragma na połączenie |
 | `statement.vr` | `PreparedStatement` jest właścicielem skompilowanego programu, stanu wykonania i powiązań parametrów |
 | `statement_lifecycle.vr` | Wiązanie wartości, przechodzenie przez wiersze, inspekcja ich kolumn, resetowanie lub finalizacja instrukcji |
+| `sql_value.vr` | Pierwszorzędne wartości klas składowania `SqlValue`, znaczniki `ColumnType`, koercje typów SQLite oraz funkcje pomocnicze UTF-16 |
+| `sqlite_schema_parser.vr` | Dekoduje pięciokolumnowe wiersze `sqlite_schema` na wpisy katalogowe `TableMeta` i `IndexMeta` |
+| `statement_cache.vr` | Ograniczona pamięć podręczna LRU przygotowanych instrukcji indeksowana tekstem SQL i unieważniana przez generację `SchemaCache` |
 | `schema_cache.vr` | Katalog tabel / indeksów / wyzwalaczy / widoków w pamięci; przebudowywany przy DDL; migawka na transakcję |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — synchronizacja pozycji kursorów w transakcjach wieloinstrukcyjnych |
 | `mod.vr` | Publiczne reeksporty |

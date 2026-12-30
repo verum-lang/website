@@ -2,11 +2,11 @@
 title: "Loom — SQLite 엔진 심층 분석"
 description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름 및 계층 불변성을 제공합니다."
 status: partial
-status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층이 순수 Verum으로 구현되어 있습니다. 단일 페이지, varint 및 일부 카탈로그/세션 경로가 검증되었으며, 전체 다중 페이지 및 엔진 간 SQL 차분 검증은 부분적입니다."
+status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} 및 l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "196acfca072f9f1a"
+canonicalSha256: "6fa7953ae576eb88"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -151,6 +151,10 @@ INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에�
 | `checkpointer.vr` | WAL 모드 체크포인트 루프. 메일박스 깊이를 통한 배압을 갖춘 형제 액터로 실행됩니다 |
 | `savepoint.vr` | 페이저 내부의 SAVEPOINT / RELEASE / ROLLBACK TO 부기 |
 | `snapshot.vr` | sqlite3_snapshot_get / _open 구현; `snapshot_get_open_api`에 연결됨 |
+| `wal_index.vr` | 인메모리 `.shm` WAL-인덱스 해시 섹션, 이중 사본 헤더, 리더 마크 및 유계 백필(backfill) 추적 |
+| `wal_page_arena.vr` | WAL 페이지 버퍼를 위한 세대 태그 기반 `PageSlab` 아레나 및 `PageHandleMap` |
+| `wal_reader.vr` | 스냅샷 범위로 제한된 WAL 프레임 조회 및 체크섬 검증 |
+| `wal_state.vr` | WAL 프레임 수, 솔트(salt) 및 백필 상태 전이 |
 | `journal/wal.vr` | WAL 체크섬 및 와이어 포맷. 32바이트 파일 헤더 뒤에 프레임들이 이어지며, 각 프레임은 24바이트 헤더와 한 페이지의 데이터를 가집니다. |
 | `journal/rollback.vr` | 롤백 저널 레이아웃 — `journal_header_api`에 따라 인코딩됨 |
 | `mod.vr` | 공개 재내보내기 |
@@ -589,6 +593,9 @@ ID를 반환합니다. 인덱스는 노드가 분할되거나 행이 삭제될 �
 | `connection.vr` | `SqliteNativeConnection` 집합체: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + 연결별 pragma 모음 |
 | `statement.vr` | `PreparedStatement`는 컴파일된 프로그램, 실행 상태 및 매개변수 바인딩을 소유합니다 |
 | `statement_lifecycle.vr` | 값 바인딩, 행 단계 실행, 컬럼 검사, 구문 재설정 또는 종료 |
+| `sql_value.vr` | 일급 `SqlValue` 저장소 클래스 값, `ColumnType` 태그, SQLite 타입 강제 변환 및 UTF-16 헬퍼 |
+| `sqlite_schema_parser.vr` | 5개 컬럼으로 된 `sqlite_schema` 행을 `TableMeta` 및 `IndexMeta` 카탈로그 항목으로 디코딩함 |
+| `statement_cache.vr` | SQL 텍스트를 키로 사용하고 `SchemaCache` 세대에 따라 무효화되는 유계 LRU 준비된 구문 캐시 |
 | `schema_cache.vr` | 테이블 / 인덱스 / 트리거 / 뷰의 인메모리 카탈로그; DDL 시 재구축됨; 트랜잭션별 스냅샷 |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — 다중 구문 트랜잭션 전반에 걸쳐 커서 위치를 동기화함 |
 | `mod.vr` | 공개 재내보내기 |

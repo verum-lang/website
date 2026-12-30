@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — 純粋 Verum 製 MySQL 8 ドライバ"
 description: "MySQL 8 バイナリプロトコルの純粋 Verum 実装 — libmysqlclient 不要、FFI シム不要。アフィントランザクション、COM_STMT_PREPARE/EXECUTE プリペアドステートメント、caching_sha2_password 認証、GTID 集合代数、および binlog CDC ストリーミング。"
 status: partial
-status_detail: "Ring 5（domain）。core-tests/database/mysql におけるインタープリタカバレッジには、auth/caching_sha2、adapter、binlog、binlog_rows、config、connection、decimal_codec、gtid、json_binary、load_data_csv、pool、async_pool、prepared、async_prepared_session、stmt_cache、transaction、typed_database、typed_prepared、typed_row、wkb_decoder、および wire/{backend, frame, frontend, types} が含まれます。非同期 binlog コンシューマおよびライブネットワーク経路には個別の検証が必要です。"
+status_detail: "Ring 5（domain）。core-tests/database/mysql におけるインタープリタカバレッジには、auth/caching_sha2、adapter、async_connection、async_pool、async_prepared_session、async_typed_database、binlog、binlog_rows、config、connection、decimal_codec、gtid、json_binary、load_data_csv、pool、prepared、stmt_cache、transaction、typed_database、typed_prepared、typed_row、wkb_decoder、および wire/{backend, frame, frontend, types} が含まれます。非同期 binlog コンシューマおよびライブネットワーク経路には個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3ef8e472d87fa9c6"
+canonicalSha256: "3e91bb96c3de8e2d"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 
