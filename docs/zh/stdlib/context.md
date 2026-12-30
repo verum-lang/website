@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "context（上下文系统）"
 description: "作用域、提供者、层、10 个标准上下文与异步传播——using / provide 的运行时侧。"
 status: partial
-status_detail: "解释器一致性测试覆盖 core.context.{scope,error,provider,standard,mod}（部分 provider 与 mod 用例已通过双层验证）；层组合由编译器降级并在语言一致性套件中测试。"
+status_detail: "解释器一致性测试覆盖 core.context.{scope,error,provider,random,standard,mod}（部分 provider 与 mod 用例已通过双层验证）；层组合由编译器降级并在语言一致性套件中测试。"
 locale: "zh"
 canonicalId: "stdlib/context"
-canonicalSha256: "b08590d569a516a4"
+canonicalSha256: "1d203b21399fdd75"
 slug: "/zh/docs/stdlib/context"
 ---
 

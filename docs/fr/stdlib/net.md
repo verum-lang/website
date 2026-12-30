@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: TCP, UDP, sockets de domaine Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket et assistants réseau RFC.
 status: partial
-status_detail: "Les réexportations du chapeau, URL, CIDR, cache HTTP, plages HTTP et modèles d’URI sont vérifiés sous l’interpréteur ; les suites TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket portent une couverture partielle ou regression-only en attente de bancs complets inter-niveaux et sur sockets réels."
+status_detail: "Les réexportations du chapeau, URL, CIDR, cache HTTP, plages HTTP, modèles d’URI et certains modules feuilles HTTP/2, HTTP/3, QUIC et TLS 1.3 sont stables sous l’interpréteur ; TCP, UDP, Unix, DNS, résolution, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, mandataire inverse, Weft (chapeau plus suites par sous-module), arrêt et négociation de contenu disposent d’une couverture partielle dans l’interpréteur en attente d’une parité complète inter-niveaux et sur sockets réels."
 locale: "fr"
 canonicalId: "stdlib/net"
-canonicalSha256: "d78f549fef193e28"
+canonicalSha256: "9aa09ad4c57462c9"
 slug: "/fr/docs/stdlib/net"
 ---
 
@@ -24,28 +24,28 @@ Importez les types courants directement depuis `core.net` ou depuis les sous-mod
 | --- | --- | --- | --- |
 | Chapeau | `core.net` / `core.net.prelude` | Réexportations des types principaux d’adresse, socket, DNS, HTTP et TLS | **stable** — [core-tests/net/mod](https://github.com/verum-lang/verum/tree/main/core-tests/net/mod) |
 | Adresses | `core.net.addr` | `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `AddrParseError` (Anneau 1) | **partial** — [core-tests/net/addr](https://github.com/verum-lang/verum/tree/main/core-tests/net/addr) |
-| Résolution | `core.net.resolve` | Protocole `ToSocketAddrs` reliant les littéraux numériques aux noms d’hôtes DNS | **unverified** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
-| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (synchrone + asynchrone) | **regression-only** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
-| UDP | `core.net.udp` | Datagrammes `UdpSocket`, multidiffusion, options de classe de trafic (synchrone + asynchrone) | **regression-only** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
+| Résolution | `core.net.resolve` | Protocole `ToSocketAddrs` reliant les littéraux numériques aux noms d’hôtes DNS | **partial** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
+| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (synchrone + asynchrone) | **partial** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
+| UDP | `core.net.udp` | Datagrammes `UdpSocket`, multidiffusion, options de classe de trafic (synchrone + asynchrone) | **partial** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
 | Sockets Unix | `core.net.unix` | `UnixStream`, `UnixListener`, `PeerCred`, `ShutdownKind`, passage de descripteurs `SCM_RIGHTS` | **partial** — [core-tests/net/unix](https://github.com/verum-lang/verum/tree/main/core-tests/net/unix) |
 | DNS | `core.net.dns` | Résolveur filaire RFC 1035 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | `Url` RFC 3986 générale, `UrlError`, `percent_encode`, `percent_decode` (Anneau 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | Types HTTP | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
 | Client HTTP/1.1 | `core.net.http1_client` | `Http1Client` implémentant `HttpClient` sur TCP et TLS 1.3 | **unverified** |
-| Analyseur HTTP/1.1 | `core.net.http_parser` | `HttpParser` incrémental sans copie, `HeaderView`, `ChunkedDecoder` | **unverified** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
+| Analyseur HTTP/1.1 | `core.net.http_parser` | `HttpParser` incrémental sans copie, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Transport TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` sur TLS 1.3 en pur Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | Moteur TLS 1.3 | [`core.net.tls13`](/fr/docs/stdlib/net/tls/) | Couche d’enregistrements RFC 8446, calendrier de clés, machines à états de poignée de main en pur Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, dérivation de clé de poignée de main RFC 6455 | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
-| HTTP/2 | [`core.net.http2`](/fr/docs/stdlib/http2) | Trames RFC 7540 / 9113, HPACK (RFC 7541), automate de flux, réglages | **regression-only** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
-| QUIC | [`core.net.quic`](/fr/docs/stdlib/net/quic/) | Transport QUIC v1 en pur Verum (RFC 9000 / 9001 / 9002) | **regression-only** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| HTTP/2 | [`core.net.http2`](/fr/docs/stdlib/http2) | Trames RFC 7540 / 9113, HPACK (RFC 7541), automate de flux, réglages | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| QUIC | [`core.net.quic`](/fr/docs/stdlib/net/quic/) | Transport QUIC v1 en pur Verum (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | HTTP/3 | [`core.net.http3`](/fr/docs/stdlib/net/http3/) / `core.net.h3` | HTTP/3 (RFC 9114) et QPACK (RFC 9204) en pur Verum sur QUIC | **partial** — [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
-| Mandataire inverse | [`core.net.proxy`](/fr/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **regression-only** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| Serveur Weft | [`core.net.weft`](/fr/docs/stdlib/net/weft/overview) | Framework de serveur HTTP typé, intergiciels, routage, contre-pression, SPIFFE | **regression-only** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
-| Arrêt et FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, assistants d’activation de sockets | **regression-only** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
+| Mandataire inverse | [`core.net.proxy`](/fr/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **partial** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| Serveur Weft | [`core.net.weft`](/fr/docs/stdlib/net/weft/overview) | Framework de serveur HTTP typé, intergiciels, routage, contre-pression, SPIFFE | **partial** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
+| Arrêt et FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, assistants d’activation de sockets | **partial** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
 | Blocs CIDR | `core.net.cidr` | `Cidr`, `CidrSet` analyse de préfixes IPv4/IPv6, appartenance et normalisation | **stable** — [core-tests/net/cidr](https://github.com/verum-lang/verum/tree/main/core-tests/net/cidr) |
 | Cache HTTP | `core.net.http_cache` | `CacheControl` RFC 9111, `current_age`, `freshness_lifetime_sec`, `decide` | **stable** — [core-tests/net/http_cache](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_cache) |
 | Plages HTTP | `core.net.http_range` | `parse_range_header` RFC 9110, `resolve_and_merge`, `encode_content_range` | **stable** — [core-tests/net/http_range](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_range) |
-| Négociation de contenu | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **unverified** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
+| Négociation de contenu | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **partial** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
 | En-têtes Link | `core.net.link_header` | `LinkEntry` RFC 8288, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | Modèles d’URI | `core.net.uri_template` | `UriTemplate.parse` RFC 6570, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 canonique | `core.net.ipv6_canonical` | `format_ipv6` RFC 5952, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |

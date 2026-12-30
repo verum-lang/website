@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, сокети домену Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket та допоміжні модулі мережевих RFC."
 status: partial
-status_detail: "Парасолькові реекспорти, URL, CIDR, кеш HTTP, діапазони HTTP та модулі шаблонів URI верифіковано в інтерпретаторі; набори тестів TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket мають часткове (partial) або регресійне (regression-only) покриття до завершення повноцінних міжрівневих і сокетних стендів."
+status_detail: "Парасолькові реекспорти, URL, CIDR, кеш HTTP, діапазони HTTP, шаблони URI та окремі листові модулі HTTP/2, HTTP/3, QUIC і TLS 1.3 стабільні в інтерпретаторі; TCP, UDP, Unix, DNS, розв'язання, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, зворотний проксі, Weft (парасольковий модуль та набори для кожного підмодуля), завершення роботи й узгодження вмісту мають часткове покриття в інтерпретаторі до досягнення повного міжрівневого паритету та паритету на реальних сокетах."
 locale: "uk"
 canonicalId: "stdlib/net"
-canonicalSha256: "d78f549fef193e28"
+canonicalSha256: "9aa09ad4c57462c9"
 slug: "/uk/docs/stdlib/net"
 ---
 
@@ -24,28 +24,28 @@ slug: "/uk/docs/stdlib/net"
 | --- | --- | --- | --- |
 | Парасольковий | `core.net` / `core.net.prelude` | Реекспорти основних типів адрес, сокетів, DNS, HTTP і TLS | **stable** — [core-tests/net/mod](https://github.com/verum-lang/verum/tree/main/core-tests/net/mod) |
 | Адреси | `core.net.addr` | `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `AddrParseError` (Кільце 1) | **partial** — [core-tests/net/addr](https://github.com/verum-lang/verum/tree/main/core-tests/net/addr) |
-| Розв'язання | `core.net.resolve` | Протокол `ToSocketAddrs`, що поєднує числові літерали та імена хостів DNS | **unverified** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
-| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (синхронний + асинхронний) | **regression-only** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
-| UDP | `core.net.udp` | Дейтаграми `UdpSocket`, мультикаст, опції класу трафіку (синхронний + асинхронний) | **regression-only** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
+| Розв'язання | `core.net.resolve` | Протокол `ToSocketAddrs`, що поєднує числові літерали та імена хостів DNS | **partial** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
+| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (синхронний + асинхронний) | **partial** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
+| UDP | `core.net.udp` | Дейтаграми `UdpSocket`, мультикаст, опції класу трафіку (синхронний + асинхронний) | **partial** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
 | Сокети Unix | `core.net.unix` | `UnixStream`, `UnixListener`, `PeerCred`, `ShutdownKind`, передавання дескрипторів `SCM_RIGHTS` | **partial** — [core-tests/net/unix](https://github.com/verum-lang/verum/tree/main/core-tests/net/unix) |
 | DNS | `core.net.dns` | Дротовий резолвер RFC 1035 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | Загальний RFC 3986 `Url`, `UrlError`, `percent_encode`, `percent_decode` (Кільце 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | Типи HTTP | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
 | Клієнт HTTP/1.1 | `core.net.http1_client` | `Http1Client`, що реалізує `HttpClient` поверх TCP і TLS 1.3 | **unverified** |
-| Парсер HTTP/1.1 | `core.net.http_parser` | Інкрементальний безкопійний `HttpParser`, `HeaderView`, `ChunkedDecoder` | **unverified** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
+| Парсер HTTP/1.1 | `core.net.http_parser` | Інкрементальний безкопійний `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Транспорт TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` поверх TLS 1.3 чистою мовою Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | Рушій TLS 1.3 | [`core.net.tls13`](/uk/docs/stdlib/net/tls/) | Рівень записів RFC 8446, розклад ключів, скінченні автомати рукостискання чистою мовою Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | `WsFrame`, `WsOpcode`, `CloseCode` за RFC 6455, `encode`/`decode`, виведення ключа рукостискання | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
-| HTTP/2 | [`core.net.http2`](/uk/docs/stdlib/http2) | Кадри RFC 7540 / 9113, HPACK (RFC 7541), скінченний автомат потоків, налаштування | **regression-only** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
-| QUIC | [`core.net.quic`](/uk/docs/stdlib/net/quic/) | Транспорт QUIC v1 чистою мовою Verum (RFC 9000 / 9001 / 9002) | **regression-only** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| HTTP/2 | [`core.net.http2`](/uk/docs/stdlib/http2) | Кадри RFC 7540 / 9113, HPACK (RFC 7541), скінченний автомат потоків, налаштування | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| QUIC | [`core.net.quic`](/uk/docs/stdlib/net/quic/) | Транспорт QUIC v1 чистою мовою Verum (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | HTTP/3 | [`core.net.http3`](/uk/docs/stdlib/net/http3/) / `core.net.h3` | HTTP/3 (RFC 9114) і QPACK (RFC 9204) чистою мовою Verum поверх QUIC | **partial** — [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
-| Зворотний проксі | [`core.net.proxy`](/uk/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **regression-only** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| Сервер Weft | [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) | Типізований фреймворк HTTP-сервера, посередницьке ПЗ, маршрутизація, зворотний тиск, SPIFFE | **regression-only** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
-| Завершення та FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, помічники активації сокетів | **regression-only** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
+| Зворотний проксі | [`core.net.proxy`](/uk/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **partial** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| Сервер Weft | [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) | Типізований фреймворк HTTP-сервера, посередницьке ПЗ, маршрутизація, зворотний тиск, SPIFFE | **partial** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
+| Завершення та FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, помічники активації сокетів | **partial** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
 | Блоки CIDR | `core.net.cidr` | Розбір префіксів IPv4/IPv6, перевірка належності та нормалізація `Cidr`, `CidrSet` | **stable** — [core-tests/net/cidr](https://github.com/verum-lang/verum/tree/main/core-tests/net/cidr) |
 | Кеш HTTP | `core.net.http_cache` | RFC 9111 `CacheControl`, `current_age`, `freshness_lifetime_sec`, `decide` | **stable** — [core-tests/net/http_cache](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_cache) |
 | Діапазони HTTP | `core.net.http_range` | RFC 9110 `parse_range_header`, `resolve_and_merge`, `encode_content_range` | **stable** — [core-tests/net/http_range](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_range) |
-| Узгодження вмісту | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **unverified** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
+| Узгодження вмісту | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **partial** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
 | Заголовки Link | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | Шаблони URI | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | Канонічний IPv6 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |

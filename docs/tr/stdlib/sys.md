@@ -6,7 +6,7 @@ status: partial
 status_detail: "Platform sistem çağrısı bağlamaları, işletim sistemi zaman/süreç/bellek köprüleri ve V-LLSI soyutlamaları Linux, macOS ve Windows genelinde partial yorumlayıcı ve yerel kapsama sahiptir; gömülü ve no-runtime modülleri derleme kapılıdır ve ayrı test edilir."
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/tr/docs/stdlib/sys"
 ---
 
@@ -988,7 +988,7 @@ yüzeyi üzerindeki doğruluk tablosudur.
 | Modül | Durum | Uyumluluk paketi |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — tür düzeyi yüzeyi kapsanmıştır: `PAGE_SIZE`, sayfa hizalama yardımcıları, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` ve `ACCESS_*` / `SEEK_*` / `F_*LCK` sabit aileleri artı bağlam yuvası sınırları. |
-| `error.vr`         | **unverified** | `OSErrorKind` 15 varyantlı taşınabilir taksonomi ve hedef başına kod sınıflandırması (`native_error_kind`, `native_error_message`), `core-tests/sys/common` üzerinden geçişli olarak çalıştırılır. |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — `OSErrorKind` 15 varyantlı taşınabilir taksonomi doğrudan yorumlayıcı altında kapsanmıştır; hedef başına kod sınıflandırması (`native_error_kind`, `native_error_message`) `core-tests/sys/common` üzerinden geçişli olarak çalıştırılır. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — birim, özellik ve regresyon paketleri, demet-yeni-tür (tuple-newtype) oluşturma üzerinden gidiş-dönüş yapan her C ABI takma adını (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) ve `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` nöbetçi değerlerini kapsar. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — birim, özellik, entegrasyon ve regresyon paketleri; modüller arası serbest işlev çağrıları dahil olmak üzere tek bit, maske, alan maskesi ve çıkar-ekle gidiş-dönüşlerini kapsar. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` varyantları ve dağıtımı, `compiler_barrier`/`dmb`, `MemoryFlags` bit alanı yasaları ve `MemoryRegion.end`/`.contains` `--interp` altında geçer. `MemoryFlags` sabitleri ve `MmioRegister<T, MODE>` / `VerifiedRegister` donanım eşlemeli yolları kısmi kalır. |

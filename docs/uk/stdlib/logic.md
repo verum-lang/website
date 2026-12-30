@@ -3,10 +3,10 @@ sidebar_position: 6
 title: logic
 description: "Модальна логіка (Кріпке), лінійна логіка та логіка розділення — метатеорія, що стоїть за сесійними типами, повноваженнями, афінними модифікаторами та міркуваннями про форму купи."
 status: partial
-status_detail: "core-tests/logic/linear є стабільним в інтерпретаторі; core-tests/logic/kripke і core-tests/logic/separation залишаються неперевіреними в INVENTORY.md."
+status_detail: "core-tests/logic/linear є стабільним в інтерпретаторі; core-tests/logic/kripke і core-tests/logic/separation мають часткове покриття в інтерпретаторі; нативний паритет AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/logic"
-canonicalSha256: "db27716d284249c8"
+canonicalSha256: "9f6bde067f14e3fc"
 slug: "/uk/docs/stdlib/logic"
 ---
 

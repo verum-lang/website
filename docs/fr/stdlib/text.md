@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal est le module le plus fragile de l’arborescence — la négation sur un récepteur entier ne se dispatche pas, et les échecs en aval en découlent. bigint est complet."
 locale: "fr"
 canonicalId: "stdlib/text"
-canonicalSha256: "7a313c9b9930acb3"
+canonicalSha256: "54635617122e16d0"
 slug: "/fr/docs/stdlib/text"
 ---
 
@@ -73,7 +73,7 @@ fn main() {
 | [`tagged_literals.vr`](#tagged-literals) | Validateurs d’exécution `validate_json` / `validate_sql` / `validate_uri` | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
 | [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite `NOCASE` ASCII uniquement) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — construction incrémentale de chaînes | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **stable / partial** (`BigInt`, `modular`, `Rational` stable ; `Decimal`, `BigDecimal` partial) — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
 Vocabulaire des statuts — partagé avec l’inventaire de conformité (`core-tests/INVENTORY.md`) ; chaque ligne de module ci-dessus et dans [Conformité et limitations connues](#conformance-defects) pointe directement vers son dossier de suite de conformité :
 

@@ -3,10 +3,10 @@ sidebar_position: 34
 title: encoding
 description: "Codificación y serialización de datos (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hexadecimal, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)"
 status: partial
-status_detail: "Varint es estable; hex, base64, base32, json_pointer y cbor tienen cobertura de regresión; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem y der siguen sin verificar."
+status_detail: "Varint es estable bajo el intérprete; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack y der tienen cobertura parcial en el intérprete; pem sigue sin verificar y la paridad AOT nativa se rastrea por separado."
 locale: "es"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "63c5757d362eb37f"
+canonicalSha256: "dfcd1da064828510"
 slug: "/es/docs/stdlib/encoding"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, socket miền Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket và các hàm trợ giúp mạng theo RFC."
 status: partial
-status_detail: "Các mô-đun tái xuất tổng hợp, URL, CIDR, bộ nhớ đệm HTTP, khoảng HTTP và mẫu URI được xác minh dưới trình thông dịch; các bộ kiểm thử TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket mang độ bao phủ một phần hoặc chỉ hồi quy trong khi chờ bộ kiểm thử đầy đủ xuyên tầng và socket trực tiếp."
+status_detail: "Các mô-đun tái xuất tổng hợp, URL, CIDR, bộ nhớ đệm HTTP, khoảng HTTP, mẫu URI và một số mô-đun lá HTTP/2, HTTP/3, QUIC và TLS 1.3 được chọn ổn định dưới trình thông dịch; TCP, UDP, Unix, DNS, phân giải, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, proxy ngược, Weft (mô-đun gộp cùng các bộ kiểm thử theo từng mô-đun con), tắt máy và thương lượng nội dung có độ bao phủ trình thông dịch một phần trong khi chờ tính tương đương đầy đủ xuyên tầng và socket trực tiếp."
 locale: "vi"
 canonicalId: "stdlib/net"
-canonicalSha256: "d78f549fef193e28"
+canonicalSha256: "9aa09ad4c57462c9"
 slug: "/vi/docs/stdlib/net"
 ---
 
@@ -24,28 +24,28 @@ Mount trực tiếp các kiểu thông dụng từ `core.net` hoặc từ các m
 | --- | --- | --- | --- |
 | Tổng hợp | `core.net` / `core.net.prelude` | Tái xuất các kiểu cốt lõi về địa chỉ, socket, DNS, HTTP và TLS | **stable** — [core-tests/net/mod](https://github.com/verum-lang/verum/tree/main/core-tests/net/mod) |
 | Địa chỉ | `core.net.addr` | `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `AddrParseError` (Vòng 1) | **partial** — [core-tests/net/addr](https://github.com/verum-lang/verum/tree/main/core-tests/net/addr) |
-| Phân giải | `core.net.resolve` | Giao thức `ToSocketAddrs` bắc cầu giữa hằng số số học và tên máy chủ DNS | **unverified** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
-| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (đồng bộ + bất đồng bộ) | **regression-only** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
-| UDP | `core.net.udp` | Datagram `UdpSocket`, multicast, tùy chọn phân lớp lưu lượng (đồng bộ + bất đồng bộ) | **regression-only** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
+| Phân giải | `core.net.resolve` | Giao thức `ToSocketAddrs` bắc cầu giữa hằng số số học và tên máy chủ DNS | **partial** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
+| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (đồng bộ + bất đồng bộ) | **partial** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
+| UDP | `core.net.udp` | Datagram `UdpSocket`, multicast, tùy chọn phân lớp lưu lượng (đồng bộ + bất đồng bộ) | **partial** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
 | Socket Unix | `core.net.unix` | `UnixStream`, `UnixListener`, `PeerCred`, `ShutdownKind`, truyền bộ mô tả `SCM_RIGHTS` | **partial** — [core-tests/net/unix](https://github.com/verum-lang/verum/tree/main/core-tests/net/unix) |
 | DNS | `core.net.dns` | Bộ phân giải dây truyền RFC 1035 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | `Url` RFC 3986 tổng quát, `UrlError`, `percent_encode`, `percent_decode` (Vòng 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | Kiểu HTTP | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
 | Máy khách HTTP/1.1 | `core.net.http1_client` | `Http1Client` cài đặt `HttpClient` trên TCP và TLS 1.3 | **unverified** |
-| Bộ phân tích HTTP/1.1 | `core.net.http_parser` | Bộ phân tích tăng dần không sao chép `HttpParser`, `HeaderView`, `ChunkedDecoder` | **unverified** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
+| Bộ phân tích HTTP/1.1 | `core.net.http_parser` | Bộ phân tích tăng dần không sao chép `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Truyền tải TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` trên TLS 1.3 thuần Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | Động cơ TLS 1.3 | [`core.net.tls13`](/vi/docs/stdlib/net/tls/) | Tầng bản ghi, lịch trình khóa, máy trạng thái bắt tay RFC 8446 thuần Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, dẫn xuất khóa bắt tay theo RFC 6455 | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
-| HTTP/2 | [`core.net.http2`](/vi/docs/stdlib/http2) | Khung RFC 7540 / 9113, HPACK (RFC 7541), máy trạng thái luồng, cài đặt | **regression-only** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
-| QUIC | [`core.net.quic`](/vi/docs/stdlib/net/quic/) | Truyền tải QUIC v1 thuần Verum (RFC 9000 / 9001 / 9002) | **regression-only** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| HTTP/2 | [`core.net.http2`](/vi/docs/stdlib/http2) | Khung RFC 7540 / 9113, HPACK (RFC 7541), máy trạng thái luồng, cài đặt | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| QUIC | [`core.net.quic`](/vi/docs/stdlib/net/quic/) | Truyền tải QUIC v1 thuần Verum (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | HTTP/3 | [`core.net.http3`](/vi/docs/stdlib/net/http3/) / `core.net.h3` | HTTP/3 thuần Verum (RFC 9114) và QPACK (RFC 9204) trên QUIC | **partial** — [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
-| Proxy ngược | [`core.net.proxy`](/vi/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **regression-only** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| Máy chủ Weft | [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) | Framework máy chủ HTTP định kiểu, middleware, định tuyến, áp lực ngược, SPIFFE | **regression-only** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
-| Tắt máy & FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, hàm trợ giúp kích hoạt socket | **regression-only** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
+| Proxy ngược | [`core.net.proxy`](/vi/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **partial** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| Máy chủ Weft | [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) | Framework máy chủ HTTP định kiểu, middleware, định tuyến, áp lực ngược, SPIFFE | **partial** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
+| Tắt máy & FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, hàm trợ giúp kích hoạt socket | **partial** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
 | Khối CIDR | `core.net.cidr` | Phân tích tiền tố IPv4/IPv6 `Cidr`, `CidrSet`, kiểm tra bao hàm và chuẩn hóa | **stable** — [core-tests/net/cidr](https://github.com/verum-lang/verum/tree/main/core-tests/net/cidr) |
 | Bộ nhớ đệm HTTP | `core.net.http_cache` | RFC 9111 `CacheControl`, `current_age`, `freshness_lifetime_sec`, `decide` | **stable** — [core-tests/net/http_cache](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_cache) |
 | Khoảng HTTP | `core.net.http_range` | RFC 9110 `parse_range_header`, `resolve_and_merge`, `encode_content_range` | **stable** — [core-tests/net/http_range](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_range) |
-| Thương lượng nội dung | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **unverified** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
+| Thương lượng nội dung | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **partial** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
 | Tiêu đề Link | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | Mẫu URI | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 chuẩn tắc | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |

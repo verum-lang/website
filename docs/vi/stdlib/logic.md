@@ -3,10 +3,10 @@ sidebar_position: 6
 title: logic
 description: "Logic hình thái (Kripke), logic tuyến tính và logic phân tách — siêu lý thuyết đằng sau kiểu phiên, quyền năng, bổ từ affine và suy luận hình dạng heap."
 status: partial
-status_detail: "core-tests/logic/linear ổn định dưới trình thông dịch; core-tests/logic/kripke và core-tests/logic/separation vẫn chưa được xác minh trong INVENTORY.md."
+status_detail: "core-tests/logic/linear ổn định dưới trình thông dịch; core-tests/logic/kripke và core-tests/logic/separation có độ bao phủ trình thông dịch một phần; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/logic"
-canonicalSha256: "db27716d284249c8"
+canonicalSha256: "9f6bde067f14e3fc"
 slug: "/vi/docs/stdlib/logic"
 ---
 

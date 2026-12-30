@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — operacje stałoczasowe, zerowanie"
 description: "Operacje zdefiniowane przez to, czego maszyna NIE może zrobić — ujawnić zależności czasowej ani pominąć czyszczenia pamięci."
 status: partial
-status_detail: "core-tests/subtle/constant_time ma status stable, a core-tests/security/util/constant_time ma częściowe pokrycie w interpreterze i kodzie natywnym; zeroize pozostaje niezweryfikowane w core-tests/security/util/zeroize (przy zachowaniu ulotnego memset utrwalonym na poziomie generowania kodu)."
+status_detail: "core-tests/subtle/constant_time jest stabilny w interpreterze, a core-tests/subtle/zeroize oraz core-tests/security/util/constant_time mają częściowe pokrycie w interpreterze (przy zachowaniu ulotnego memset utrwalonym na poziomie generowania kodu); core-tests/security/util/zeroize pozostaje niezweryfikowane, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "57a502dae98d039c"
+canonicalSha256: "3d3de11d73323223"
 slug: "/pl/docs/stdlib/subtle"
 ---
 

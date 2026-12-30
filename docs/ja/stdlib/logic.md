@@ -3,10 +3,10 @@ sidebar_position: 6
 title: "logic — 様相・線形・分離論理"
 description: "様相論理（Kripke）、線形論理、および分離論理 — セッション型、ケイパビリティ、アフィン修飾子、およびヒープ形状推論の基盤となるメタ理論です。"
 status: partial
-status_detail: "core-tests/logic/linear はインタプリタ下で安定（stable）しています。core-tests/logic/kripke および core-tests/logic/separation は INVENTORY.md 上では未検証のままです。"
+status_detail: "core-tests/logic/linear はインタプリタ下で安定（stable）しています。core-tests/logic/kripke および core-tests/logic/separation は部分的なインタプリタカバレッジを持ちます。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/logic"
-canonicalSha256: "db27716d284249c8"
+canonicalSha256: "9f6bde067f14e3fc"
 slug: "/ja/docs/stdlib/logic"
 ---
 

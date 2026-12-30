@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. bigint sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "7a313c9b9930acb3"
+canonicalSha256: "54635617122e16d0"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -73,7 +73,7 @@ fn main() {
 | [`tagged_literals.vr`](#tagged-literals) | validator runtime `validate_json` / `validate_sql` / `validate_uri` | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
 | [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite `NOCASE` khusus ASCII) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — konstruksi string secara inkremental | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **stable / partial** (`BigInt`, `modular`, `Rational` stable; `Decimal`, `BigDecimal` partial) — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
 Kosakata status — berbagi dengan inventaris kesesuaian (`core-tests/INVENTORY.md`); setiap baris modul di atas dan di [Kesesuaian dan batasan yang diketahui](#conformance-defects) tertaut langsung ke folder suite kesesuaiannya:
 

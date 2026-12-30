@@ -3,10 +3,10 @@ sidebar_position: 2
 title: Колекції
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — усі семантично чесні колекції."
 status: partial
-status_detail: "Набори тестів відповідності в інтерпретаторі охоплюють List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList і ByteTrie; BTree, TtlCache та AliasSampler мають статус regression-only, а Reservoir/Toposort/UnionFind залишаються unverified в INVENTORY.md."
+status_detail: "Набори тестів відповідності в інтерпретаторі охоплюють кожен із 21 підмодуля core.collections: LruCache (complete), а також List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind і Graph (partial); нативний паритет AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ae30916c995985c2"
+canonicalSha256: "4390c53f0c320206"
 slug: "/uk/docs/stdlib/collections"
 ---
 
@@ -95,20 +95,21 @@ fn main() {
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — конструктори, запити за запозиченням, алгебра кратностей і перерване утримання (`retain`) проходять в інтерпретаторі. Нативна повторна вставка з афінним ключем може повернути хибну кратність. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr` | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — покриття інтерпретатором включає `get`, `get_mut` із циклічним переходом кільцевого буфера, `contains`, `clear` + повторне заповнення, `with_capacity`, крайові випадки одноелементної черги, багаторазовий `push_front`, спорожнення через `drain` із повторним заповненням та чергування `push`/`pop`. |
 | `heap.vr` | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — конструювання, `push_pop` та `replace` у всіх варіантах, `try_push`, одноелементні купи, вставка в будь-якому порядку, дублікати, перетворення у список, `clear` і масове вивантаження (`drain`) покрито поверх безпечних індексованих методів доступу. |
-| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — інтерпретатор виконує вставку, мутабельний пошук, видалення, розщеплення кореня, злиття та впорядкування визначених користувачем ключів; статус у реєстрі — `regression-only`. |
+| `btree.vr` | **partial** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — інтерпретатор виконує вставку, мутабельний пошук, видалення, розщеплення кореня, злиття та впорядкування визначених користувачем ключів у модульних тестах, тестах властивостей, інтеграційних і регресійних наборах. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — запозичений доступ, пошук за ключем, стабільне впорядкування афінних елементів, послідовні чанки та перший результат ітераторів вікон і розбиття покриті в інтерпретаторі. [Утиліти для зрізів](#slice-utilities-slice-vr) |
 | `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — модульні тести, тести властивостей, інтеграційні та регресійні тести проходять під `--interp`, охоплюючи обмеження місткості, оновлення давності використання, витіснення, колізії, статистику та заміну значень із передачею власності. [Кеші](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — запозичення живих значень, закінчення терміну дії, очищення прострочених записів і витіснення за місткістю перевіряються в інтерпретаторі; статус у реєстрі — `regression-only`. [Кеші](#caches) |
+| `ttl_cache.vr` | **partial** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — запозичення живих значень, закінчення терміну дії, очищення прострочених записів і витіснення за місткістю проходять в інтерпретаторі в модульних тестах, тестах властивостей, інтеграційних і регресійних наборах. [Кеші](#caches) |
 | `bloom.vr` | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — конструктори, перевірка належності, лічильники, скидання, `BloomFilter.try_new` та варіанти помилок покриті. |
 | `hyperloglog.vr` | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — конструктори, константи точності, варіант помилки та випадок невідповідності точності при `merge` повністю покриті. |
 | `count_min.vr` | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — конструювання та алгебра помилок покриті. |
-| `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) описує заповнення, рівномірну заміну, володіння, скидання та ліміт кількості елементів потоку; статус у реєстрі — `unverified`. |
+| `reservoir.vr` | **partial** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) охоплює заповнення, рівномірну заміну, володіння, скидання та ліміт кількості елементів потоку в інтерпретаторі. |
 | `consistent_hash.vr` | **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — поверхня порожнього кільця (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) покрита; інтеграція `add_node` не покрита в наборі тестів відповідності. |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — ізольовані вершини, паралельні ребра, петлі та запозичені списки ребер покриті в інтерпретаторі. [Графові колекції](#graph-collections) |
-| `alias_sampler.vr` | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — конструювання `AliasSampler` заблоковане на ГВЧ (RNG) і компонуванні запису-обгортки; варіанти `AliasError` покриті. |
-| `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Графові колекції](#graph-collections) описує порядок залежностей, колізії, дублікати ребер, цикли та споживний обхід; статус у реєстрі — `unverified`. |
+| `graph.vr` | **partial** | [core-tests/collections/graph](https://github.com/verum-lang/verum/tree/main/core-tests/collections/graph) — конструювання орієнтованого ребра `Edge<V, L>`, доступ до полів, `Clone` та немічений псевдонім `UEdge<V>` покриті в інтерпретаторі. |
+| `alias_sampler.vr` | **partial** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — модульні тести, тести властивостей, інтеграційні та регресійні набори проходять в інтерпретаторі, охоплюючи варіанти `AliasError` і метадані семплера. |
+| `toposort.vr` | **partial** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Графові колекції](#graph-collections) описує порядок залежностей, колізії, дублікати ребер, цикли та споживний обхід, покриті в інтерпретаторі. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — точний пошук, перелік за префіксом, порожні ключі та володіння афінними значеннями покриті в інтерпретаторі. [Байтове префіксне дерево](#byte-trie) |
-| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — щільні (`UnionFindInt`) та узагальнені (`UnionFind<T>`) ліси неперетинних множин зі стисненням шляхів і обробкою колізій; статус у реєстрі — `unverified`. [Система неперетинних множин](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **partial** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — щільні (`UnionFindInt`) та узагальнені (`UnionFind<T>`) ліси неперетинних множин зі стисненням шляхів і обробкою колізій покриті в інтерпретаторі. [Система неперетинних множин](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Байтове префіксне дерево {#byte-trie}
 
@@ -1587,7 +1588,7 @@ fn pick_backend() -> Result<Text, AliasError> {
 ```
 
 :::note{title="Поточний статус відповідності"}
-`core.collections.alias_sampler` має статус **regression-only** у реєстрі відповідності: варіанти `AliasError` покрито тестами, тоді як конструювання `AliasSampler` лишається заблокованим через обмеження міжмодульного розв'язання, описане в розділі [Архітектура колекцій](#collection-architecture).
+`core.collections.alias_sampler` має статус **partial** у реєстрі відповідності: його модульні тести, тести властивостей, інтеграційні та регресійні набори проходять в інтерпретаторі (варіанти `AliasError` і метадані семплера), тоді як ширший нативний паритет AOT залишається на окремому відстеженні.
 :::
 
 ---

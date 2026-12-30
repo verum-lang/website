@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — 常數時間運算與記憶體清零"
 description: "以機器「不得」執行的行為來定義的操作 —— 不得洩漏執行時間，亦不得省略清除寫入。"
 status: partial
-status_detail: "core-tests/subtle/constant_time 為 stable，且 core-tests/security/util/constant_time 具備直譯器與原生的 partial 涵蓋率；zeroize 在 core-tests/security/util/zeroize 中仍為 unverified（程式碼產生層級已釘選揮發性 memset 的保留）。"
+status_detail: "core-tests/subtle/constant_time 在直譯器下為 stable，core-tests/subtle/zeroize 與 core-tests/security/util/constant_time 具備 partial 直譯器涵蓋率（程式碼產生層級已釘選揮發性 memset 的保留）；core-tests/security/util/zeroize 仍為 unverified，原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "57a502dae98d039c"
+canonicalSha256: "3d3de11d73323223"
 slug: "/zh-tw/docs/stdlib/subtle"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: time
 description: "Duration, Instant, SystemTime, RFC 3339, Cron, Zeitspannen-Parsing und Julianisches Datum — monotone Zeit und Echtzeit."
 status: partial
-status_detail: "Interpreter-Konformitätstests bestehen für duration_parse, system_time, rfc3339 und cron (stable); duration und julian verfügen über partielle Abdeckung; instant, stopwatch und mod tragen Suiten mit Status unverified in INVENTORY.md."
+status_detail: "Interpreter-Konformitätstests bestehen für duration_parse, system_time, rfc3339, interval und cron (stable); duration, julian und stopwatch verfügen über partielle Abdeckung; instant und mod bleiben in INVENTORY.md unverified."
 locale: "de"
 canonicalId: "stdlib/time"
-canonicalSha256: "a268ae5c1e1bcded"
+canonicalSha256: "c4d69a8a05d28ac7"
 slug: "/de/docs/stdlib/time"
 ---
 
@@ -85,7 +85,7 @@ Stufe 1 (AOT). Abweichungen zwischen den Stufen gelten selbst als Testfehler.
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — Record-basierte Konstruktoren/Accessoren, vorzeichenbehaftete Zerlegung, negative Debug-Ausgabe und der Multiplikationsschutz `Int.MIN × -1` verfügen über Regressionsabdeckung. Das Sortieren von Records und `d / Int` in der Test-Pipeline bleiben bekannte Einschränkungen. Eine breitere native Revalidierung steht noch aus. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — besteht unter dem Interpreter und deckt menschenlesbares sowie ISO-8601-Dauer-Parsing samt strukturierter Fehlerpfade ab; eine breitere AOT-Paritätsvalidierung wird weiter verfolgt. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` und `Time.monotonic` nutzen `core.intrinsics.runtime.time.monotonic_nanos`. Vorzeichenbehaftete Arithmetik und Record-Roundtrips verfügen über gezielte Kontrollen; das Sortieren von Records bleibt eingeschränkt. Die Uhr ist prozessrelativ, daher müssen Subtraktionskontrollen abseits von Null starten. |
-| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — plattformübergreifende `Stopwatch` auf Basis von `monotonic_nanos` und `Duration`, die `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` und `is_running` abdeckt. |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — plattformübergreifende `Stopwatch` auf Basis von `monotonic_nanos` und `Duration`, die `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` und `is_running` abdeckt. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — übertragsnormalisiertes vorzeichenbehaftetes `checked_add`/`checked_sub` mit Erhalt von `nanos ∈ [0, 1e9)`, vorzeichenbehaftete Zeitachsen-Semantik, bei der `Maybe.None` einen `Int64`-Überlauf signalisiert während Zeitstempel vor der Epoche gültig bleiben (konsistent mit `from_timestamp(-100)`), sowie per Abrundung (`floor`) normalisierte negative Eingaben in `from_timestamp_millis`. Das Sortieren von Records bleibt eine bekannte Einschränkung. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — die Interpreter-Abdeckung umfasst UTC- und Offset-Formatierung, euklidische Tagesaufteilung vor 1970 sowie Roundtrip-Parsing. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — die Interpreter-Abdeckung umfasst die Floor-Semantik von `decompose` und die Minutenausrichtung für Zeitpunkte vor der Epoche. |

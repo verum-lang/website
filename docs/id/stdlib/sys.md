@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengikatan syscall platform, jembatan waktu/proses/memori OS, dan abstraksi V-LLSI memiliki cakupan interpreter dan natif berstatus partial di Linux, macOS, serta Windows; modul tertanam dan tanpa-runtime bergerbang-build dan diuji secara terpisah."
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/id/docs/stdlib/sys"
 ---
 
@@ -968,7 +968,7 @@ Tingkat 0) maupun `verum test --aot` (AOT LLVM Tingkat 1).
 | Modul | Status | Rangkaian kesesuaian |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — permukaan tingkat tipe tercakup: `PAGE_SIZE`, pembantu perataan halaman, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` dan keluarga konstanta `ACCESS_*` / `SEEK_*` / `F_*LCK`, ditambah batas slot konteks.  |
-| `error.vr`         | **unverified** | Taksonomi portabel 15-varian `OSErrorKind` dan klasifikasi kode per-target (`native_error_kind`, `native_error_message`), diuji secara transitif melalui `core-tests/sys/common`. |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — taksonomi portabel 15-varian `OSErrorKind` tercakup secara langsung di bawah interpreter; klasifikasi kode per-target (`native_error_kind`, `native_error_message`) diuji secara transitif melalui `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — rangkaian unit, properti, dan regresi mencakup setiap alias ABI C (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) melakukan round-trip melalui konstruksi tuple-newtype dan sentinel `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — rangkaian unit, properti, integrasi, dan regresi mencakup single-bit, mask, field-mask, dan round-trip extract-insert, termasuk panggilan fungsi bebas lintas modul. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — varian `BarrierKind` dan dispatch, `compiler_barrier`/`dmb`, hukum bitfield `MemoryFlags`, dan `MemoryRegion.end`/`.contains` lulus di bawah `--interp`. Konstanta `MemoryFlags` dan jalur terpetakan perangkat keras `MmioRegister<T, MODE>` / `VerifiedRegister` masih parsial. |

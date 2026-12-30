@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。bigint 則已完整。"
 locale: "zh-tw"
 canonicalId: "stdlib/text"
-canonicalSha256: "7a313c9b9930acb3"
+canonicalSha256: "54635617122e16d0"
 slug: "/zh-tw/docs/stdlib/text"
 ---
 
@@ -67,7 +67,7 @@ fn main() {
 | [`tagged_literals.vr`](#tagged-literals) | `validate_json` / `validate_sql` / `validate_uri` 執行期驗證器 | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
 | [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase`（僅限 ASCII 的 SQLite `NOCASE`） | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — 漸進式字串建構 | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`、`BigInt`、`BigDecimal`、`Rational`、`modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`、`BigInt`、`BigDecimal`、`Rational`、`modular` | **stable / partial**（`BigInt`、`modular`、`Rational` 為 stable；`Decimal`、`BigDecimal` 為 partial） — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
 狀態詞彙——與一致性清冊（`core-tests/INVENTORY.md`）共用；上方及[一致性與已知限制](#conformance-defects)中的每個模組列皆直接連結至其一致性測試套件資料夾：
 

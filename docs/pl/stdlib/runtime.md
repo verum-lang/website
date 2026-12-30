@@ -19,7 +19,7 @@ status_defects:
     summary: "Pomiar czasu upływającego podczas uśpienia jest w interpreterze zawodny. Zamiast tego odczytuj zegar bezpośrednio po obu stronach."
 locale: "pl"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c6c9e42840b955a6"
+canonicalSha256: "e78d61edeb4f4214"
 slug: "/pl/docs/stdlib/runtime"
 ---
 
@@ -62,15 +62,15 @@ dostarczają bazowe prymitywy wątków systemu operacyjnego i puli workerów dla
 | Moduł | Status | Zestaw zgodności i uwagi |
 |---|---|---|
 | `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
-| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — kanoniczny reeksport powierzchni runtime CBGR |
-| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — cienki reeksport wyłącznie `spin_loop_hint` (z `core.intrinsics.runtime.sync`) |
-| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — cienki kanoniczny reeksport surowych intrynzyków wywołań systemowych |
-| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — cienki reeksport `core.intrinsics.runtime.time` |
+| `runtime.cbgr` | `partial` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — kanoniczny reeksport powierzchni runtime CBGR |
+| `runtime.sync` | `partial` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — cienki reeksport `spin_loop_hint` (z `core.intrinsics.runtime.sync`) |
+| `runtime.syscall` | `partial` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — cienki kanoniczny reeksport surowych intrynzyków wywołań systemowych |
+| `runtime.time` | `partial` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — cienki reeksport `core.intrinsics.runtime.time` |
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — reeksporty slotów pamięci lokalnej wątku (TLS) |
-| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — jedna para kategorii wielkości liter Unicode jest klasyfikowana błędnie |
+| `runtime.text` | `partial` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — intrynzyki parsowania tekstu, formatowania, kodowania UTF-8 oraz klasyfikacji znaków |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — pomiar czasu upływającego podczas uśpienia jest w interpreterze zawodny |
 | `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — aktywne testy w interpreterze i kodzie natywnym przechodzą; równoległe zapisy do jednego slotu kontekstu pozostają śledzone |
-| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — zlecanie i dołączanie działają; `ThreadPool` akceptuje wywołania zwrotne `fn(Int) -> Int` / `fn(Int)` |
+| `runtime.pool` | `partial` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — zlecanie i dołączanie działają; `ThreadPool` akceptuje wywołania zwrotne `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — ograniczone do `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; natywne wątki na macOS obsługują spawn/join/detach, natomiast interpreter odrzuca tworzenie natywnych wątków |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — konfiguracja profili (`RuntimeConfig`, `IoOp`); dwie ścieżki wyświetlania niekompletne |
 | `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — alokatory na stosie, arenie i puli działają w VBC skompilowanym ze źródeł i zapisanym; wyszukiwanie w archiwum dla metod ze stałymi generycznymi ma osobne ograniczenie |

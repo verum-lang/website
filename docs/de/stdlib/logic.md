@@ -3,10 +3,10 @@ sidebar_position: 6
 title: logic
 description: "Modallogik (Kripke), lineare Logik und Separationslogik — die Metatheorie hinter Session-Typen, Capabilities, affinen Modifikatoren und Heap-Form-Schließen."
 status: partial
-status_detail: "core-tests/logic/linear ist unter dem Interpreter stabil; core-tests/logic/kripke und core-tests/logic/separation bleiben in INVENTORY.md unverifiziert."
+status_detail: "core-tests/logic/linear ist unter dem Interpreter stabil; core-tests/logic/kripke und core-tests/logic/separation verfügen über partielle Interpreter-Abdeckung; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/logic"
-canonicalSha256: "db27716d284249c8"
+canonicalSha256: "9f6bde067f14e3fc"
 slug: "/de/docs/stdlib/logic"
 ---
 

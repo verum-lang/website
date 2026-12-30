@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — 一意識別子"
 description: "UUID（v4 および v7）、ULID、NanoID、および 64 ビット Snowflake 識別子のジェネレータ、パーサ、および選択指針。"
 status: partial
-status_detail: "UUID、ULID、NanoID、および Snowflake のパース、レイアウト、プロトコル実装（Eq/Ord/Clone/Display/Debug）、およびジェネレータスイートは core-tests/base/{uuid,ulid,nanoid,snowflake} と core-tests/id/protocols にわたって部分的なインタプリタカバレッジを持ちます。ネイティブ AOT パリティは引き続き追跡対象です。"
+status_detail: "UUID、ULID、NanoID、および Snowflake のパース、レイアウト、プロトコル実装（Eq/Ord/Clone/Display/Debug）、およびジェネレータスイートは core-tests/base/{uuid,ulid,nanoid,snowflake} と core-tests/id/{protocols,nanoid,snowflake} にわたって部分的なインタプリタカバレッジを持ちます。ネイティブ AOT パリティは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/id"
-canonicalSha256: "0b0b776419770a99"
+canonicalSha256: "5eae748cbe3a5507"
 slug: "/ja/docs/stdlib/id"
 ---
 

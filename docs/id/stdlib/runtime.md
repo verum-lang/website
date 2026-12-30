@@ -19,7 +19,7 @@ status_defects:
     summary: "Pengukuran waktu berlalu melintasi jeda sleep tidak andal di bawah interpreter. Baca jam secara langsung di kedua sisi sebagai gantinya."
 locale: "id"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c6c9e42840b955a6"
+canonicalSha256: "e78d61edeb4f4214"
 slug: "/id/docs/stdlib/runtime"
 ---
 
@@ -63,15 +63,15 @@ menyediakan primitif thread OS dan pool pekerja yang mendasari `core.async`):
 | Modul | Status | Rangkaian kesesuaian & catatan |
 |---|---|---|
 | `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
-| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — ekspor ulang kanonik dari permukaan runtime CBGR |
-| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — ekspor ulang tipis hanya dari `spin_loop_hint` (dari `core.intrinsics.runtime.sync`) |
-| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — ekspor ulang kanonik tipis dari intrinsik syscall mentah |
-| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — ekspor ulang tipis dari `core.intrinsics.runtime.time` |
+| `runtime.cbgr` | `partial` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — ekspor ulang kanonik dari permukaan runtime CBGR |
+| `runtime.sync` | `partial` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — ekspor ulang tipis dari `spin_loop_hint` (dari `core.intrinsics.runtime.sync`) |
+| `runtime.syscall` | `partial` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — ekspor ulang kanonik tipis dari intrinsik syscall mentah |
+| `runtime.time` | `partial` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — ekspor ulang tipis dari `core.intrinsics.runtime.time` |
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — ekspor ulang slot lokal thread |
-| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — satu pasangan kategori huruf besar/kecil Unicode diklasifikasikan secara keliru |
+| `runtime.text` | `partial` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — intrinsik penguraian teks, pemformatan, pengodean UTF-8, dan klasifikasi karakter |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — waktu berlalu yang diukur melintasi sleep tidak andal di bawah interpreter |
 | `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — pengujian interpreter dan natif yang aktif lulus; penulisan paralel ke satu slot konteks tetap dilacak |
-| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit dan join berjalan; `ThreadPool` menerima callback `fn(Int) -> Int` / `fn(Int)` |
+| `runtime.pool` | `partial` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit dan join berjalan; `ThreadPool` menerima callback `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — dibatasi pada `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; thread native macOS mendukung spawn/join/detach sedangkan interpreter menolak pembuatan thread native |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — konfigurasi profil (`RuntimeConfig`, `IoOp`); dua jalur tampilan belum lengkap |
 | `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — alokator tumpukan, arena, dan pool berjalan dalam VBC yang dikompilasi dari sumber maupun yang disimpan; pencarian arsip untuk metode const-generic memiliki keterbatasan terpisah |

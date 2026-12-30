@@ -3,10 +3,10 @@ sidebar_position: 6
 title: "logic（邏輯）"
 description: "模態邏輯（Kripke）、線性邏輯與分離邏輯 — 驅動會話型別、權能、仿射修飾詞與堆積形狀推論的後設理論。"
 status: partial
-status_detail: "core-tests/logic/linear 在直譯器下為穩定狀態；core-tests/logic/kripke 與 core-tests/logic/separation 在 INVENTORY.md 中仍為未驗證狀態。"
+status_detail: "core-tests/logic/linear 在直譯器下為穩定狀態；core-tests/logic/kripke 與 core-tests/logic/separation 具備 partial 直譯器涵蓋；原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/logic"
-canonicalSha256: "db27716d284249c8"
+canonicalSha256: "9f6bde067f14e3fc"
 slug: "/zh-tw/docs/stdlib/logic"
 ---
 

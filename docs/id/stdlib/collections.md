@@ -3,10 +3,10 @@ sidebar_position: 2
 title: Koleksi
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — setiap koleksi yang jujur secara semantik."
 status: partial
-status_detail: "Rangkaian uji kesesuaian interpreter mencakup List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList, dan ByteTrie; BTree, TtlCache, dan AliasSampler berstatus regression-only, serta Reservoir/Toposort/UnionFind tetap berstatus unverified dalam INVENTORY.md."
+status_detail: "Rangkaian uji kesesuaian interpreter mencakup seluruh 21 submodul core.collections: LruCache (complete) serta List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind, dan Graph (partial); paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ae30916c995985c2"
+canonicalSha256: "4390c53f0c320206"
 slug: "/id/docs/stdlib/collections"
 ---
 
@@ -95,20 +95,21 @@ mencakup operasi tersebut, bukan setiap metode `List` atau koleksi lainnya.
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — konstruktor, kueri pinjaman, aljabar hitungan, dan retensi yang terputus lulus di interpreter. Penyisipan duplikat native dengan kunci affine dapat melaporkan hitungan yang salah. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — cakupan interpreter mencakup `get`, `get_mut` melewati wrap-around, `contains`, `clear` + isi ulang, `with_capacity`, kasus tepi singleton, `push_front` berulang, pengisian ulang setelah dikuras hingga kosong, serta push/pop bergantian. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — konstruksi, `push_pop` dan `replace` di setiap varian, `try_push`, singleton, penyisipan dalam urutan apa pun, duplikat, konversi daftar, `clear`, dan pengurasan massal dicakup menggunakan pengakses berindeks yang aman. |
-| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — interpreter menguji penyisipan, pencarian mutable, penghapusan, pemecahan akar, penggabungan, dan pengurutan kunci yang didefinisikan pengguna; status inventaris adalah `regression-only`. |
+| `btree.vr` | **partial** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — interpreter menguji penyisipan, pencarian mutable, penghapusan, pemecahan akar, penggabungan, dan pengurutan kunci yang didefinisikan pengguna di seluruh rangkaian unit, properti, integrasi, dan regresi. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — akses pinjaman, pencarian berdasarkan kunci, pengurutan stabil elemen affine, chunk berturutan, dan hasil pertama iterator window dan split dicakup di interpreter. [Utilitas slice](#slice-utilities-slice-vr) |
 | `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — rangkaian unit, properti, integrasi, dan regresi lulus di bawah `--interp`, mencakup pembatasan kapasitas, pembaruan kebaruan (recency), pengusiran, tabrakan, statistik, dan nilai pengganti milik sendiri. [Cache](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — peminjaman nilai aktif, kedaluwarsa tenggat waktu, pembersihan, dan pengusiran kapasitas diuji di interpreter; status inventaris adalah `regression-only`. [Cache](#caches) |
+| `ttl_cache.vr` | **partial** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — peminjaman nilai aktif, kedaluwarsa tenggat waktu, pembersihan, dan pengusiran kapasitas lulus di bawah interpreter di seluruh rangkaian unit, properti, integrasi, dan regresi. [Cache](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — konstruktor, keanggotaan, penghitung, reset, `BloomFilter.try_new`, dan varian kesalahan tercakup.  |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — konstruktor, konstanta presisi, varian kesalahan, dan kasus ketidakcocokan presisi pada `merge` semuanya tercakup.  |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — konstruksi dan aljabar kesalahan tercakup.  |
-| `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) mencakup pengisian, penggantian seragam, kepemilikan, reset, dan batas hitungan aliran; status inventaris adalah `unverified`. |
+| `reservoir.vr` | **partial** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) mencakup pengisian, penggantian seragam, kepemilikan, reset, dan batas hitungan aliran di bawah interpreter. |
 | `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — permukaan ring kosong (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) tercakup; integrasi `add_node` tidak tercakup dalam rangkaian kesesuaian. |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — simpul terisolasi, sisi paralel, swa-kalang (self-loop), dan daftar sisi pinjaman dicakup di interpreter. [Koleksi graf](#graph-collections) |
-| `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — konstruksi `AliasSampler` tertahan oleh RNG dan tata letak rekaman pembungkus; varian `AliasError` tercakup. |
-| `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Koleksi graf](#graph-collections) menjelaskan urutan ketergantungan, tabrakan, sisi duplikat, siklus, dan penelusuran konsumtif; status inventaris adalah `unverified`. |
+| `graph.vr` | **partial** | [core-tests/collections/graph](https://github.com/verum-lang/verum/tree/main/core-tests/collections/graph) — konstruksi `Edge<V, L>` berarah, akses bidang, `Clone`, dan alias `UEdge<V>` tanpa label tercakup di bawah interpreter. |
+| `alias_sampler.vr`  | **partial** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — rangkaian unit, properti, integrasi, dan regresi lulus di bawah interpreter dengan mencakup varian `AliasError` serta metadata sampler. |
+| `toposort.vr` | **partial** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Koleksi graf](#graph-collections) menjelaskan urutan ketergantungan, tabrakan, sisi duplikat, siklus, dan penelusuran konsumtif yang tercakup di bawah interpreter. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — pencarian persis, enumerasi prefiks, kunci kosong, dan kepemilikan nilai affine dicakup di interpreter. [Byte trie](#byte-trie) |
-| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — forest himpunan saling lepas padat (`UnionFindInt`) dan generik (`UnionFind<T>`) dengan kompresi jalur dan penanganan tabrakan; status inventaris adalah `unverified`. [Disjoint-set union](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **partial** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — forest himpunan saling lepas padat (`UnionFindInt`) dan generik (`UnionFind<T>`) dengan kompresi jalur dan penanganan tabrakan tercakup di bawah interpreter. [Disjoint-set union](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Byte trie {#byte-trie}
 
@@ -1582,7 +1583,7 @@ fn pick_backend() -> Result<Text, AliasError> {
 ```
 
 :::note{title="Status kesesuaian saat ini"}
-`core.collections.alias_sampler` berstatus **regression-only** dalam inventaris kesesuaian: varian `AliasError` telah tercakup sementara konstruksi `AliasSampler` masih tertahan oleh keterbatasan resolusi lintas modul yang dicatat pada [Arsitektur koleksi](#collection-architecture).
+`core.collections.alias_sampler` berstatus **partial** dalam inventaris kesesuaian: rangkaian unit, properti, integrasi, dan regresinya lulus di bawah interpreter (varian `AliasError` dan metadata sampler), sementara paritas AOT native yang lebih luas tetap dilacak secara terpisah.
 :::
 
 ---

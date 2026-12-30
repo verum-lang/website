@@ -19,7 +19,7 @@ status_defects:
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c6c9e42840b955a6"
+canonicalSha256: "e78d61edeb4f4214"
 slug: "/tr/docs/stdlib/runtime"
 ---
 
@@ -64,15 +64,15 @@ ilkellerini sağlar):
 | Modül | Durum | Uyumluluk paketi ve notlar |
 |---|---|---|
 | `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
-| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR çalışma zamanı yüzeyinin kanonik yeniden dışa aktarımı |
-| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — yalnızca `spin_loop_hint` için ince yeniden dışa aktarım (`core.intrinsics.runtime.sync` içinden) |
-| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — ham sistem çağrısı içsel öğelerinin ince kanonik yeniden dışa aktarımı |
-| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` ince yeniden dışa aktarımı |
+| `runtime.cbgr` | `partial` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR çalışma zamanı yüzeyinin kanonik yeniden dışa aktarımı |
+| `runtime.sync` | `partial` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — `spin_loop_hint` için ince yeniden dışa aktarım (`core.intrinsics.runtime.sync` içinden) |
+| `runtime.syscall` | `partial` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — ham sistem çağrısı içsel öğelerinin ince kanonik yeniden dışa aktarımı |
+| `runtime.time` | `partial` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` ince yeniden dışa aktarımı |
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — iş parçacığına yerel yuva yeniden dışa aktarımları |
-| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — bir Unicode büyük/küçük harf kategorisi çifti yanlış sınıflandırılmış |
+| `runtime.text` | `partial` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — metin ayrıştırma, biçimlendirme, UTF-8 kodlama ve karakter sınıflandırma içsel öğeleri |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — bir uyku boyunca ölçülen geçen süre yorumlayıcı altında güvenilir değildir |
 | `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — etkin yorumlayıcı ve yerel testler geçer; tek bir bağlam yuvasına paralel yazmalar izlenmektedir |
-| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — gönderme ve birleştirme çalışır; `ThreadPool`, `fn(Int) -> Int` / `fn(Int)` geri çağrılarını kabul eder |
+| `runtime.pool` | `partial` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — gönderme ve birleştirme çalışır; `ThreadPool`, `fn(Int) -> Int` / `fn(Int)` geri çağrılarını kabul eder |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` kapsamındadır; yerel macOS iş parçacıkları başlatma/birleştirme/ayırmayı desteklerken yorumlayıcı yerel iş parçacığı oluşturmayı reddeder |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — profil yapılandırması (`RuntimeConfig`, `IoOp`); iki görüntüleme yolu eksik |
 | `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — yığın, arena ve havuz ayırıcılar kaynak derlemeli ve kayıtlı VBC'de çalışır; const jenerik yöntemler için arşiv aramasının ayrı bir sınırlaması vardır |

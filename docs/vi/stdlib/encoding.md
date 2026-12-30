@@ -3,10 +3,10 @@ sidebar_position: 34
 title: encoding
 description: "Mã hóa và tuần tự hóa dữ liệu (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)"
 status: partial
-status_detail: "Varint đã ổn định; hex, base64, base32, json_pointer và cbor có độ bao phủ kiểm thử hồi quy; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem và der vẫn chưa được kiểm chứng."
+status_detail: "Varint ổn định dưới trình thông dịch; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack và der có độ bao phủ trình thông dịch một phần; pem vẫn chưa được kiểm chứng và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "63c5757d362eb37f"
+canonicalSha256: "dfcd1da064828510"
 slug: "/vi/docs/stdlib/encoding"
 ---
 

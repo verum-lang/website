@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c6c9e42840b955a6"
+canonicalSha256: "e78d61edeb4f4214"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -50,15 +50,15 @@ runtime モジュールは、言語がオペレーティングシステムと接
 | モジュール | ステータス | 適合性スイートと備考 |
 |---|---|---|
 | `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
-| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR（ケイパビリティ付き世代参照）ランタイムサーフェスの正規再エクスポート |
-| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — `spin_loop_hint` のみの薄い再エクスポート（`core.intrinsics.runtime.sync` より） |
-| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 生のシステムコール組み込み関数の薄い正規再エクスポート |
-| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` の薄い再エクスポート |
+| `runtime.cbgr` | `partial` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR（ケイパビリティ付き世代参照）ランタイムサーフェスの正規再エクスポート |
+| `runtime.sync` | `partial` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — `spin_loop_hint` の薄い再エクスポート（`core.intrinsics.runtime.sync` より） |
+| `runtime.syscall` | `partial` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 生のシステムコール組み込み関数の薄い正規再エクスポート |
+| `runtime.time` | `partial` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` の薄い再エクスポート |
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — スレッドローカルスロットの再エクスポート |
-| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — Unicode の大文字・小文字カテゴリのペアが 1 組誤って分類されている |
+| `runtime.text` | `partial` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — テキストパース、フォーマット、UTF-8 エンコーディング、および文字分類の組み込み関数 |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — sleep を跨いで計測した経過時間がインタプリタ下では信頼できない |
 | `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 有効なインタプリタおよびネイティブテストが通過。1 つのコンテキストスロットへの並列書き込みは引き続き追跡中 |
-| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit と join は動作。`ThreadPool` は `fn(Int) -> Int` / `fn(Int)` コールバックを受け付ける |
+| `runtime.pool` | `partial` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit と join は動作。`ThreadPool` は `fn(Int) -> Int` / `fn(Int)` コールバックを受け付ける |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` に限定。macOS ネイティブスレッドは spawn/join/detach をサポートし、インタプリタはネイティブスレッドの生成を拒否する |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — プロファイル設定（`RuntimeConfig`, `IoOp`）。2 つの表示パスが不完全 |
 | `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — スタック、アリーナ、プールの各アロケータはソースコンパイルおよび保存済み VBC（Verum バイトコード）で動作。定数ジェネリックメソッドのアーカイブ検索には別途制限あり |

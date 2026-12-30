@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "컬렉션"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — 모든 의미론적으로 정직한 컬렉션입니다."
 status: partial
-status_detail: "인터프리터 적합성 스위트는 List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache(complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList 및 ByteTrie를 포괄하며, BTree, TtlCache 및 AliasSampler는 regression-only 상태이고 Reservoir/Toposort/UnionFind는 INVENTORY.md에서 unverified 상태로 남아 있습니다."
+status_detail: "인터프리터 적합성 스위트는 21개 core.collections 하위 모듈 전체를 포괄합니다: LruCache(complete) 및 List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind, Graph(partial). 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ae30916c995985c2"
+canonicalSha256: "4390c53f0c320206"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -95,20 +95,21 @@ API별 백엔드 제한 사항을 참고하시기 바랍니다.
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — 생성자, 대여 기반 조회, 개수 대수(count algebra) 및 중단된 보존(interrupted retention)이 인터프리터에서 통과합니다. 네이티브 환경에서 아핀(affine) 키를 중복 삽입하면 잘못된 개수를 보고할 수 있습니다. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr` | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — 인터프리터 커버리지에는 랩어라운드(wrap-around) 상황의 `get`, `get_mut`, `contains`, `clear` + 재채우기, `with_capacity`, 단일 원소 경계 사례, 반복 `push_front`, 완전 비우기 후 재채우기, 교대 push/pop이 포함됩니다. |
 | `heap.vr` | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — 생성, 모든 배리언트에서의 `push_pop` 및 `replace`, `try_push`, 단일 원소, 양방향 순서 삽입, 중복 원소, 리스트 변환, `clear`, 일괄 드레인이 안전한 인덱스 접근자를 통해 검증되었습니다. |
-| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 인터프리터는 삽입, 가변 조회, 삭제, 루트 분할, 병합 및 사용자 정의 키 정렬을 검증하며, 인벤토리 상태는 `regression-only`입니다. |
+| `btree.vr` | **partial** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 인터프리터는 단위, 속성, 통합 및 회귀 스위트 전반에서 삽입, 가변 조회, 삭제, 루트 분할, 병합 및 사용자 정의 키 정렬을 검증합니다. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 대여 접근, 키 기반 검색, 아핀 원소의 안정 정렬, 연속 청크, 그리고 window 및 split 이터레이터의 첫 번째 결과가 인터프리터에서 검증되었습니다. [슬라이스 유틸리티](#slice-utilities-slice-vr) |
 | `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — 단위, 속성, 통합 및 회귀 스위트가 `--interp`에서 통과하며, 용량 클램핑(capacity clamping), 최근 사용 순서 갱신, 축출(eviction), 해시 충돌, 통계 및 소유된 대체 값을 다룹니다. [캐시](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 유효 값 대여, 만료 기한 처리, 정리(purging) 및 용량 축출(eviction)이 인터프리터에서 검증되었으며, 인벤토리 상태는 `regression-only`입니다. [캐시](#caches) |
+| `ttl_cache.vr` | **partial** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 유효 값 대여, 만료 기한 처리, 정리(purging) 및 용량 축출(eviction)이 단위, 속성, 통합 및 회귀 스위트 전반에서 인터프리터 테스트를 통과합니다. [캐시](#caches) |
 | `bloom.vr` | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — 생성자, 멤버십, 카운터, 초기화, `BloomFilter.try_new` 및 오류 배리언트가 검증되었습니다. |
 | `hyperloglog.vr` | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — 생성자, 정밀도 상수, 오류 배리언트 및 `merge`의 정밀도 불일치 사례가 모두 검증되었습니다. |
 | `count_min.vr` | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — 생성 및 오류 대수가 검증되었습니다. |
-| `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir)에서 채우기, 균등 교체, 소유권, 초기화 및 스트림 개수 제한을 다룹니다. 인벤토리 상태는 `unverified`입니다. |
+| `reservoir.vr` | **partial** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir)는 인터프리터에서 채우기, 균등 교체, 소유권, 초기화 및 스트림 개수 제한을 포괄합니다. |
 | `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — 빈 링 표면(`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`)이 검증되었으며, `add_node` 통합은 적합성 스위트에서 다루어지지 않았습니다. |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — 고립 정점, 평행 간선, 자기 루프 및 대여된 간선 리스트가 인터프리터에서 검증되었습니다. [그래프 컬렉션](#graph-collections) |
-| `alias_sampler.vr` | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — `AliasSampler` 생성은 RNG 및 래퍼 레코드 레이아웃 문제로 차단되어 있으며, `AliasError` 배리언트는 검증되었습니다. |
-| `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [그래프 컬렉션](#graph-collections)에서 의존성 순서, 충돌, 중복 간선, 순환 및 소비 순회를 설명합니다. 인벤토리 상태는 `unverified`입니다. |
+| `graph.vr` | **partial** | [core-tests/collections/graph](https://github.com/verum-lang/verum/tree/main/core-tests/collections/graph) — 방향 간선 `Edge<V, L>` 생성, 필드 접근, `Clone` 및 레이블 없는 `UEdge<V>` 별칭이 인터프리터에서 검증되었습니다. |
+| `alias_sampler.vr` | **partial** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — 단위, 속성, 통합 및 회귀 스위트가 `AliasError` 배리언트와 샘플러 메타데이터를 포괄하며 인터프리터에서 통과합니다. |
+| `toposort.vr` | **partial** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [그래프 컬렉션](#graph-collections)은 인터프리터에서 검증된 의존성 순서, 충돌, 중복 간선, 순환 및 소비 순회를 설명합니다. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — 정확한 조회, 접두사 열거, 빈 키 및 아핀 값 소유권이 인터프리터에서 검증되었습니다. [바이트 트라이](#byte-trie) |
-| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — 경로 압축과 충돌 처리를 갖춘 밀집(`UnionFindInt`) 및 제네릭(`UnionFind<T>`) 서로소 집합 포레스트이며, 인벤토리 상태는 `unverified`입니다. [서로소 집합 유니온](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **partial** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — 경로 압축과 충돌 처리를 갖춘 밀집(`UnionFindInt`) 및 제네릭(`UnionFind<T>`) 서로소 집합 포레스트가 인터프리터에서 검증되었습니다. [서로소 집합 유니온](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### 바이트 트라이 {#byte-trie}
 
@@ -1609,7 +1610,7 @@ fn pick_backend() -> Result<Text, AliasError> {
 ```
 
 :::note{title="현재 적합성 상태"}
-`core.collections.alias_sampler`는 적합성 인벤토리에서 **regression-only** 상태를 가집니다. `AliasError` 배리언트는 검증되었으며, `AliasSampler` 생성은 [컬렉션 아키텍처](#collection-architecture)에 명시된 모듈 간 해석 제한 사항으로 인해 차단되어 있습니다.
+`core.collections.alias_sampler`는 적합성 인벤토리에서 **partial** 상태를 가집니다. 단위, 속성, 통합 및 회귀 스위트가 인터프리터에서 통과하며(`AliasError` 배리언트 및 샘플러 메타데이터 포함), 보다 광범위한 네이티브 AOT 동등성은 별도로 추적됩니다.
 :::
 
 ---

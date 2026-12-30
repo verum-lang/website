@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器与原生一致性覆盖范围涵盖 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 与 gpu 内建函数，各子模块已记录的 Tier-1 AOT 差距在 INVENTORY.md 中跟进。"
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "7b24a8a7a69ca908"
+canonicalSha256: "87bb1836d0ee428f"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -81,14 +81,15 @@ slug: "/zh/docs/stdlib/intrinsics"
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) —— 类型属性在双层均保留声明见证；`needs_drop<T>()` 读取声明的析构计划并拒绝不完整的见证。 |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) —— 参见[字节转换限制](#byte-conversion-limitations)；Float32 位重解释同样存在 AOT 限制。 |
 | `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) —— 分支提示、空操作、操作系统随机辅助函数以及 panic 载荷恢复；泛型 `expect<T>` 在算术运算中的拆箱仍受限。 |
-| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) —— 目标元数据、原子能力、CPU 特性查询、`rdtsc`/`rdtscp`、`spin_hint`。 |
-| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) —— 解释器运行完整 CPU 内核；AOT 降级核心操作组并在不支持的操作上显式触发陷阱。 |
-| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) —— `simd` 当前降级为单通道标量回退；`gpu` 缺少完整的后端一致性。 |
+| `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) —— 目标元数据、原子能力、CPU 特性查询、`rdtsc`/`rdtscp`、`spin_hint`。 |
+| `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) —— 解释器运行完整 CPU 内核；AOT 降级核心操作组并在不支持的操作上显式触发陷阱。 |
+| `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) —— `simd` 当前降级为单通道标量回退；`gpu` 缺少完整的后端一致性。 |
 | `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) —— `x86_64`、`aarch64` 与 `kernel` 属于特权指令/`@llvm_only`；`lowlevel.mmio` 在双层均可工作。 |
-| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) —— 运行时桥接套件，覆盖执行层级查询、时钟、文本编解码、原始内存、CBGR、futex/自旋锁、TLS 槽位、I/O 引擎与操作系统系统调用。 |
+| `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) —— 覆盖执行层级查询、时钟、原始内存、CBGR、futex/自旋锁/内存屏障/等待组与 TLS 槽位的运行时桥接套件在解释器下通过。 |
+| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) —— 底层文本编码、I/O 引擎与操作系统系统调用内建桥接仍未验证。 |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) —— 解释器覆盖结果分类、`last_error_kind`、全局变量、沙箱 fuel 与 `List` 编组；缺少编译器钩子的 AOT 会报告错误类型 `4`。 |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) —— 原始 ABI 声明；请优先使用 `core.async` 与 `core.sys` 中的带类型包装器。 |
-| `mod` umbrellas | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) —— 请优先使用显式重导出列表，而非花括号通配挂载。 |
+| `mod` umbrellas | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) —— 请优先使用显式重导出列表，而非花括号通配挂载。 |
 
 跨模块开放限制：Tier-0 检查下的原始指针解引用、伞状模块花括号通配符挂载的不确定解析、算术套件之外的部分预编译泛型内建函数体、裸 `Int` 字面量向预编译自由函数 `USize`/`ISize` 参数的隐式转换、`const` 项上 `@cfg` 的回退分支选择，以及高并发解释器测试运行中的跨测试状态隔离。
 

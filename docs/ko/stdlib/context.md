@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "컨텍스트 (context)"
 description: "스코프, 프로바이더, 레이어, 10가지 표준 컨텍스트, 비동기 전파 — using / provide의 런타임 측면을 다룹니다."
 status: partial
-status_detail: "인터프리터 적합성은 core.context.{scope,error,provider,standard,mod}를 포괄하며(선택된 provider 및 mod 사례는 이중 티어로 검증됨), 레이어 합성은 컴파일러에서 로어링되어 언어 적합성 스위트에서 테스트됩니다."
+status_detail: "인터프리터 적합성은 core.context.{scope,error,provider,random,standard,mod}를 포괄하며(선택된 provider 및 mod 사례는 이중 티어로 검증됨), 레이어 합성은 컴파일러에서 로어링되어 언어 적합성 스위트에서 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/context"
-canonicalSha256: "b08590d569a516a4"
+canonicalSha256: "1d203b21399fdd75"
 slug: "/ko/docs/stdlib/context"
 ---
 

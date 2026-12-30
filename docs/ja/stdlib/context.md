@@ -3,10 +3,10 @@ sidebar_position: 1
 title: context
 description: "スコープ、プロバイダ、レイヤー、10 種類の標準コンテキスト、非同期伝播 — using / provide のランタイム側。"
 status: partial
-status_detail: "インタープリタ適合性は core.context.{scope,error,provider,standard,mod} をカバーしています（選択された provider および mod のケースはデュアルティア検証済み）。レイヤー合成はコンパイラによってローワリングされ、言語適合性スイートでテストされています。"
+status_detail: "インタープリタ適合性は core.context.{scope,error,provider,random,standard,mod} をカバーしています（選択された provider および mod のケースはデュアルティア検証済み）。レイヤー合成はコンパイラによってローワリングされ、言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/context"
-canonicalSha256: "b08590d569a516a4"
+canonicalSha256: "1d203b21399fdd75"
 slug: "/ja/docs/stdlib/context"
 ---
 

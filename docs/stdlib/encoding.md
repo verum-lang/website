@@ -3,7 +3,7 @@ sidebar_position: 34
 title: encoding
 description: Data encoding and serialization (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)
 status: partial
-status_detail: "Varint is stable; hex, base64, base32, json_pointer, and cbor carry regression coverage; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem, and der remain unverified."
+status_detail: "Varint is stable under the interpreter; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack, and der carry partial interpreter coverage; pem remains unverified and native AOT parity is tracked separately."
 ---
 
 # `core.encoding`

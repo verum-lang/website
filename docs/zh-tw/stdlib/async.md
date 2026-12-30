@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "2662734b124cbf44"
+canonicalSha256: "221b1733b63dcf94"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -65,7 +65,7 @@ slug: "/zh-tw/docs/stdlib/async"
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 單元、性質、整合與迴歸測試套件在 `--interp` 下通過，涵蓋 `size_hint` 在 empty / once / repeat 邊界的定律、輪詢迴圈耗盡後的黏著性、透過 `stream_from_fn` 由產生器驅動的終止、透過手動輪詢驅動器排空 `List`，以及複製泛型元素。對鏈式配接器（彼此套用的 `map` / `filter` / `take`）的涵蓋率仍受限於受約束的 `implement` 分派而維持為部分涵蓋。 |
 | `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — 與執行期綁定；需要執行器測試平台涵蓋 |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil` 與 `Delay` 的建構介面、`TimerInterval` 的立即與首次滴答（tick）分割、防彈跳（debounce）與節流（throttle）狀態機來回測試、拒絕非單調遞增的時間點、跨代表性間隔的重設後取得，以及 `TimeoutError` 相等性。 |
-| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — 阻塞式 `Interval.tick()` 的飄移補償與負週期夾限（clamp）；即時 `AsyncInterval` 串流輪詢需要作用中的執行器。 |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) · [core-tests/async/interval](https://github.com/verum-lang/verum/tree/main/core-tests/async/interval) — 阻塞式 `Interval.tick()` 的飄移補償、`AsyncInterval` 建構子、`reset()` 與負週期夾限（clamp）；即時 `AsyncInterval` 串流輪詢需要作用中的執行器。 |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`、`AsyncWrite`、`AsyncBufRead`，以及擁有權 `WriteFuture<W>` 在待定、部分進展、`WriteZero` 與 I/O 錯誤下的輪詢。 |
 | `parallel.vr` | **partial**（直譯器） | 集合輔助函式會依序處理元素。直譯器支援具有所有權的捕捉，並拒絕在訪客函式中捕捉可變的堆疊變數。[集合測試](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
 | `panic_fence.vr` | **partial**（直譯器） | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — 使用 `panic_safe(future)` 包裝明確的 Future。待定狀態的輪詢可重試。就緒的輪詢會回傳 `Result.Ok(value)`，而內部輪詢期間發生的 panic 會回傳帶有訊息與選用位置的 `Result.Err(info)`。兩種結果都會結束該圍欄（fence）。再次輪詢將會觸發 panic。圍欄會保留其內部 Future 直到圍欄被丟棄，因此就緒的值可以借用該 Future。 |

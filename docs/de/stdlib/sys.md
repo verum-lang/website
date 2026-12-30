@@ -6,7 +6,7 @@ status: partial
 status_detail: "Plattform-Syscall-Bindungen, OS-Zeit-/Prozess-/Speicherbrücken und V-LLSI-Abstraktionen verfügen über partielle Interpreter- und native Abdeckung unter Linux, macOS und Windows; Embedded- und No-Runtime-Module sind Build-gesteuert und werden separat getestet."
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -847,7 +847,7 @@ Jedes `core.sys.*`-Modul trägt einen expliziten Konformitätsstatus, damit Sie 
 | Modul | Status | Konformitätssuite |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — die Typ-Ebene ist abgedeckt: `PAGE_SIZE`, die Seitenausrichtungs-Helfer, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` sowie die Konstantenfamilien `ACCESS_*` / `SEEK_*` / `F_*LCK` zuzüglich der Kontext-Slot-Grenzen. |
-| `error.vr`         | **unverified** | 15-variantige portable `OSErrorKind`-Taxonomie und zielspezifische Code-Klassifikation (`native_error_kind`, `native_error_message`), transitiv über `core-tests/sys/common` abgedeckt. |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — 15-variantige portable `OSErrorKind`-Taxonomie direkt im Interpreter abgedeckt; zielspezifische Code-Klassifikation (`native_error_kind`, `native_error_message`) transitiv über `core-tests/sys/common` getestet. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — Unit-, Property- und Regressionssuiten decken jeden C-ABI-Alias (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) im Round-Trip über Tupel-Newtype-Konstruktion sowie die Sentinels `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` ab. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — Unit-, Property-, Integrations- und Regressionssuiten decken Einzelbit-, Masken-, Feldmasken- und Extract-Insert-Round-Trips ab, einschließlich modulübergreifender Aufrufe freier Funktionen. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind`-Varianten und ihr Dispatch, `compiler_barrier`/`dmb`, `MemoryFlags`-Bitfeldgesetze sowie `MemoryRegion.end`/`.contains` bestehen unter `--interp`. `MemoryFlags`-Konstanten sowie hardware-abgebildete Pfade von `MmioRegister<T, MODE>` / `VerifiedRegister` bleiben partiell. |

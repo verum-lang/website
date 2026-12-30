@@ -3,10 +3,10 @@ sidebar_position: 34
 title: encoding
 description: "Кодування та серіалізація даних (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)"
 status: partial
-status_detail: "Varint стабільний; hex, base64, base32, json_pointer і cbor мають регресійне покриття; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem і der залишаються неперевіреними."
+status_detail: "Varint стабільний в інтерпретаторі; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack і der мають часткове покриття в інтерпретаторі; pem залишається неперевіреним, а нативний паритет AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "63c5757d362eb37f"
+canonicalSha256: "dfcd1da064828510"
 slug: "/uk/docs/stdlib/encoding"
 ---
 

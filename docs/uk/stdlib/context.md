@@ -3,10 +3,10 @@ sidebar_position: 1
 title: context
 description: "Області видимості, провайдери, шари, 10 стандартних контекстів, асинхронне поширення — сторона часу виконання для using / provide."
 status: partial
-status_detail: "Відповідність в інтерпретаторі охоплює core.context.{scope,error,provider,standard,mod} (при цьому окремі випадки provider і mod верифіковано на обох рівнях); композиція шарів знижується компілятором і тестується в мовному наборі відповідності."
+status_detail: "Відповідність в інтерпретаторі охоплює core.context.{scope,error,provider,random,standard,mod} (при цьому окремі випадки provider і mod верифіковано на обох рівнях); композиція шарів знижується компілятором і тестується в мовному наборі відповідності."
 locale: "uk"
 canonicalId: "stdlib/context"
-canonicalSha256: "b08590d569a516a4"
+canonicalSha256: "1d203b21399fdd75"
 slug: "/uk/docs/stdlib/context"
 ---
 

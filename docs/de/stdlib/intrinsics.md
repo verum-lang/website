@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter- und native Konformitätsabdeckung umfasst arithmetic-, bitwise-, conversion-, float-, memory-, atomic-, control-, type_info-, simd-, tensor- und gpu-Intrinsics, mit dokumentierten Tier-1-AOT-Lücken pro Submodul in INVENTORY.md."
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "7b24a8a7a69ca908"
+canonicalSha256: "87bb1836d0ee428f"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 
@@ -103,14 +103,15 @@ Konformitätssuiten unter `core-tests/intrinsics/<module>/`.
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — Typeigenschaften bewahren Deklarationszeugen in beiden Stufen; `needs_drop<T>()` liest den deklarierten Destruktionsplan und lehnt unvollständige Zeugen ab. |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — siehe [Einschränkungen bei der Byte-Konvertierung](#byte-conversion-limitations); Float32-Bit-Neuinterpretation hat ebenfalls eine AOT-Einschränkung. |
 | `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — Sprungvorhersagen, No-Ops, OS-Zufallshelfer und Panic-Payload-Wiederherstellung; generisches `expect<T>`-Entpacken in der Arithmetik bleibt eingeschränkt. |
-| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — Zielmetadaten, atomare Fähigkeiten, CPU-Feature-Abfragen, `rdtsc`/`rdtscp`, `spin_hint`. |
-| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — der Interpreter führt vollständige CPU-Kernel aus; AOT senkt die Kerngruppe ab und trapt explizit bei nicht unterstützten Operationen. |
-| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` senkt derzeit auf einspurigen skalaren Fallback ab; `gpu` fehlt eine vollständige Backend-Konformität. |
+| `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — Zielmetadaten, atomare Fähigkeiten, CPU-Feature-Abfragen, `rdtsc`/`rdtscp`, `spin_hint`. |
+| `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — der Interpreter führt vollständige CPU-Kernel aus; AOT senkt die Kerngruppe ab und trapt explizit bei nicht unterstützten Operationen. |
+| `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` senkt derzeit auf einspurigen skalaren Fallback ab; `gpu` fehlt eine vollständige Backend-Konformität. |
 | `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64` und `kernel` sind privilegiert/`@llvm_only`; `lowlevel.mmio` funktioniert auf beiden Stufen. |
-| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — Laufzeitbrücken-Suiten für Stufenabfragen, Uhren, Text-Codecs, Rohspeicher, CBGR, Futex/Spinlock, TLS-Slots, I/O-Engine und OS-Syscalls. |
+| `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — Laufzeitbrücken-Suiten für Stufenabfragen, Uhren, Rohspeicher, CBGR, Futex/Spinlock/Fences/WaitGroup und TLS-Slots bestehen im Interpreter. |
+| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — Low-Level-Intrinsic-Brücken für Textkodierung, I/O-Engine und OS-Syscalls bleiben unverifiziert. |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — der Interpreter deckt Ergebnisklassifizierung, `last_error_kind`, Globals, Sandbox-Fuel und `List`-Marshaling ab; AOT ohne Compiler-Hook meldet Fehlerart `4`. |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — rohe ABI-Deklarationen; bevorzugen Sie typisierte Wrapper in `core.async` und `core.sys`. |
-| `mod`-Umbrellas | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — bevorzugen Sie explizite Re-Export-Listen gegenüber Wildcard-Brace-Mounts. |
+| `mod`-Umbrellas | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — bevorzugen Sie explizite Re-Export-Listen gegenüber Wildcard-Brace-Mounts. |
 
 Offene übergreifende Einschränkungen: Rohzeiger-Dereferenzierung unter
 Tier-0-Prüfungen, nichtdeterministische Auflösung von Wildcard-Umbrella-Mounts,

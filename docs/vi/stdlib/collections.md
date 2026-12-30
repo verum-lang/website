@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Bộ sưu tập"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — mọi bộ sưu tập trung thực về ngữ nghĩa."
 status: partial
-status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList và ByteTrie; BTree, TtlCache và AliasSampler ở mức regression-only, còn Reservoir/Toposort/UnionFind vẫn ở trạng thái unverified trong INVENTORY.md."
+status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ toàn bộ 21 mô-đun con của core.collections: LruCache (complete) và List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind, cùng Graph (partial); tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ae30916c995985c2"
+canonicalSha256: "4390c53f0c320206"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -95,20 +95,21 @@ Các kiểm tra thu hẹp, đẩy phần tử, đặt trước dung lượng và
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — hàm tạo, truy vấn mượn, đại số đếm và giữ lại bị gián đoạn đều đạt dưới trình thông dịch. Việc chèn trùng lặp ở mã gốc với khóa affine có thể báo sai số lượng. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — độ bao phủ dưới trình thông dịch gồm `get`, `get_mut` qua ranh giới vòng đệm, `contains`, `clear` + nạp lại, `with_capacity`, các trường hợp biên phần tử đơn, `push_front` lặp lại, rút cạn rồi nạp lại, và đẩy/lấy xen kẽ. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — khởi tạo, `push_pop` và `replace` ở mọi biến thể, `try_push`, phần tử đơn, chèn theo cả hai thứ tự, phần tử trùng lặp, chuyển đổi danh sách, `clear`, và rút hàng loạt đều được bao phủ bằng các bộ truy cập chỉ mục an toàn. |
-| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — trình thông dịch thực thi việc chèn, tra cứu khả biến, xóa, tách nút gốc, gộp nút và sắp xếp các khóa do người dùng định nghĩa; trạng thái danh mục là `regression-only`. |
+| `btree.vr` | **partial** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — trình thông dịch thực thi việc chèn, tra cứu khả biến, xóa, tách nút gốc, gộp nút và sắp xếp các khóa do người dùng định nghĩa trên các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — truy cập mượn, tìm kiếm theo khóa, sắp xếp ổn định các phần tử affine, các khối liên tiếp và kết quả đầu tiên của trình duyệt cửa sổ và tách được bao phủ dưới trình thông dịch. [Tiện ích lát cắt](#slice-utilities-slice-vr) |
 | `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy đạt dưới `--interp`, bao phủ giới hạn dung lượng, cập nhật độ mới gần đây, đẩy ra, xung đột, thống kê và giá trị thay thế có sở hữu. [Bộ nhớ đệm](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — mượn giá trị còn sống, hết hạn theo mốc thời gian, dọn sạch và đẩy ra theo dung lượng được thực thi dưới trình thông dịch; trạng thái danh mục là `regression-only`. [Bộ nhớ đệm](#caches) |
+| `ttl_cache.vr` | **partial** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — mượn giá trị còn sống, hết hạn theo mốc thời gian, dọn sạch và đẩy ra theo dung lượng vượt qua dưới trình thông dịch trên các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy. [Bộ nhớ đệm](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — hàm tạo, kiểm tra thành viên, bộ đếm, đặt lại, `BloomFilter.try_new` và các biến thể lỗi đều được bao phủ. |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — các hàm tạo, hằng số độ chính xác, biến thể lỗi và trường hợp lệch độ chính xác của `merge` đều được bao phủ. |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — khởi tạo và đại số lỗi được bao phủ. |
-| `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) trình bày việc lấp đầy, thay thế đều, quyền sở hữu, đặt lại và giới hạn bộ đếm luồng; trạng thái danh mục là `unverified`. |
+| `reservoir.vr` | **partial** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) bao phủ việc lấp đầy, thay thế đều, quyền sở hữu, đặt lại và giới hạn bộ đếm luồng dưới trình thông dịch. |
 | `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — bề mặt vòng rỗng (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) được bao phủ; tích hợp `add_node` chưa được bao phủ trong bộ kiểm thử tuân thủ. |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — đỉnh cô lập, cạnh song song, khuyên tự thân và danh sách cạnh mượn được bao phủ dưới trình thông dịch. [Bộ sưu tập đồ thị](#graph-collections) |
-| `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — khởi tạo `AliasSampler` bị chặn bởi RNG và bố cục bản ghi bao bọc; các biến thể `AliasError` được bao phủ. |
-| `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Bộ sưu tập đồ thị](#graph-collections) mô tả thứ tự phụ thuộc, xung đột, cạnh trùng lặp, chu trình và duyệt tiêu thụ; trạng thái danh mục là `unverified`. |
+| `graph.vr` | **partial** | [core-tests/collections/graph](https://github.com/verum-lang/verum/tree/main/core-tests/collections/graph) — khởi tạo cạnh có hướng `Edge<V, L>`, truy cập trường, `Clone` và bí danh không nhãn `UEdge<V>` được bao phủ dưới trình thông dịch. |
+| `alias_sampler.vr`  | **partial** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy vượt qua dưới trình thông dịch, bao phủ các biến thể `AliasError` và siêu dữ liệu bộ lấy mẫu. |
+| `toposort.vr` | **partial** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Bộ sưu tập đồ thị](#graph-collections) mô tả thứ tự phụ thuộc, xung đột, cạnh trùng lặp, chu trình và duyệt tiêu thụ được bao phủ dưới trình thông dịch. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — tra cứu chính xác, liệt kê tiền tố, khóa rỗng và quyền sở hữu giá trị affine được bao phủ dưới trình thông dịch. [Trie byte](#byte-trie) |
-| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — rừng tập hợp rời rạc dày đặc (`UnionFindInt`) và tổng quát (`UnionFind<T>`) với nén đường đi và xử lý xung đột; trạng thái danh mục là `unverified`. [Tập hợp rời rạc](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **partial** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — rừng tập hợp rời rạc dày đặc (`UnionFindInt`) và tổng quát (`UnionFind<T>`) với nén đường đi và xử lý xung đột được bao phủ dưới trình thông dịch. [Tập hợp rời rạc](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Trie byte {#byte-trie}
 
@@ -1589,7 +1590,7 @@ fn pick_backend() -> Result<Text, AliasError> {
 ```
 
 :::note{title="Trạng thái tuân thủ hiện tại"}
-`core.collections.alias_sampler` mang trạng thái **regression-only** trong danh mục tuân thủ: các biến thể `AliasError` đã được bao phủ trong khi việc khởi tạo `AliasSampler` vẫn bị chặn bởi giới hạn phân giải liên mô-đun được nêu tại [Kiến trúc bộ sưu tập](#collection-architecture).
+`core.collections.alias_sampler` mang trạng thái **partial** trong danh mục tuân thủ: các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy vượt qua dưới trình thông dịch (các biến thể `AliasError` và siêu dữ liệu bộ lấy mẫu), trong khi tính tương đương AOT gốc rộng hơn vẫn được theo dõi riêng.
 :::
 
 ---

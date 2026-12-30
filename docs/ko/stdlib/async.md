@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "2662734b124cbf44"
+canonicalSha256: "221b1733b63dcf94"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -79,7 +79,7 @@ slug: "/ko/docs/stdlib/async"
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 단위, 속성, 통합 및 회귀 스위트가 `--interp`에서 통과하며, empty / once / repeat 경계에서의 `size_hint` 법칙, 폴(poll) 루프 소진 고착성, `stream_from_fn`을 통한 제너레이터 기반 종료, 수동 폴 드라이버를 통한 `List` 드레인, 제네릭 원소 복제를 다룹니다. 연쇄 어댑터(`map` / `filter` / `take` 중첩) 커버리지는 제약된 `implement` 디스패치로 인해 부분적으로만 지원됩니다. |
 | `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — 런타임에 결합되어 있어 실행기 테스트베드 커버리지가 필요합니다. |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`, `SleepUntil`, `Delay` 생성 표면, `TimerInterval`의 즉시 대 첫 틱(first-tick) 분할, 디바운스 및 스로틀 상태 머신 왕복, 비단조 시각(non-monotonic instant) 거부, 대표 간격에 걸친 리셋 후 획득, `TimeoutError` 동등성을 다룹니다. |
-| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — 블로킹 `Interval.tick()` 드리프트 보정 및 음수 주기 클램핑; 실제 `AsyncInterval` 스트림 폴링에는 활성 실행기가 필요합니다. |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) · [core-tests/async/interval](https://github.com/verum-lang/verum/tree/main/core-tests/async/interval) — 블로킹 `Interval.tick()` 드리프트 보정, `AsyncInterval` 생성자, `reset()` 및 음수 주기 클램핑; 실제 `AsyncInterval` 스트림 폴링에는 활성 실행기가 필요합니다. |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — 대기(pending), 부분 진행, `WriteZero` 및 I/O 오류 전반에 걸친 `AsyncRead`, `AsyncWrite`, `AsyncBufRead` 및 소유된 `WriteFuture<W>` 폴링을 다룹니다. |
 | `parallel.vr` | **partial** (인터프리터) | 컬렉션 헬퍼는 원소를 순서대로 처리합니다. 인터프리터는 소유된 캡처를 지원하며 비지터(visitor)에서 가변 스택 캡처를 거부합니다. [컬렉션 테스트](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
 | `panic_fence.vr` | **partial** (인터프리터) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — `panic_safe(future)`로 명시적 Future를 감쌉니다. `Pending` 폴은 재시도할 수 있습니다. `Ready` 폴은 `Result.Ok(value)`를 반환하며, 내부 폴 중 발생한 패닉은 메시지와 선택적 위치 정보를 담은 `Result.Err(info)`를 반환합니다. 두 결과 모두 펜스(fence)를 완료합니다. 완료 후 다시 폴하면 패닉합니다. 펜스는 드롭될 때까지 내부 Future를 유지하므로, 준비된 값이 내부 Future를 차용할 수 있습니다. |

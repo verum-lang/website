@@ -3,10 +3,10 @@ sidebar_position: 34
 title: encoding
 description: "データエンコーディングおよびシリアライズ（JSON、JSONB、BSON、CBOR、MessagePack、Base64/32/58、hex、PEM、JCS、JSON Pointer、JSON Patch、varint、DER）"
 status: partial
-status_detail: "Varint は stable であり、hex、base64、base32、json_pointer、および cbor はリグレッションカバレッジを持ちます。json、jsonb、value、jcs、json_patch、bson、msgpack、base58、pem、および der は未検証のままです。"
+status_detail: "Varint はインタプリタ下で stable であり、hex、base64、base32、base58、json、jsonb、value、jcs、json_pointer、json_patch、bson、cbor、msgpack、および der は部分的なインタプリタカバレッジを持ちます。pem は未検証のままであり、ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "63c5757d362eb37f"
+canonicalSha256: "dfcd1da064828510"
 slug: "/ja/docs/stdlib/encoding"
 ---
 

@@ -19,7 +19,7 @@ status_defects:
     summary: "슬립 전후로 경과 시간을 측정하는 동작은 인터프리터에서 신뢰할 수 없습니다. 대신 양쪽에서 클록을 직접 읽으십시오."
 locale: "ko"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c6c9e42840b955a6"
+canonicalSha256: "e78d61edeb4f4214"
 slug: "/ko/docs/stdlib/runtime"
 ---
 
@@ -62,15 +62,15 @@ slug: "/ko/docs/stdlib/runtime"
 | 모듈 | 상태 | 적합성 스위트 및 비고 |
 |---|---|---|
 | `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
-| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR(권한 기반 세대 참조) 런타임 인터페이스의 정식 재내보내기 |
-| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — `spin_loop_hint`만 얇게 재내보냄(`core.intrinsics.runtime.sync`에서) |
-| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 원시 시스템 콜 인트린직의 얇은 정식 재내보내기 |
-| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time`의 얇은 재내보내기 |
+| `runtime.cbgr` | `partial` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR(권한 기반 세대 참조) 런타임 인터페이스의 정식 재내보내기 |
+| `runtime.sync` | `partial` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — `spin_loop_hint`의 얇은 재내보내기(`core.intrinsics.runtime.sync`에서) |
+| `runtime.syscall` | `partial` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 원시 시스템 콜 인트린직의 얇은 정식 재내보내기 |
+| `runtime.time` | `partial` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time`의 얇은 재내보내기 |
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — 스레드 로컬 슬롯 재내보내기 |
-| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — 하나의 유니코드 대소문자 범주 쌍이 잘못 분류됨 |
+| `runtime.text` | `partial` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — 텍스트 파싱, 포매팅, UTF-8 인코딩 및 문자 분류 인트린직 |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — 슬립 전후로 측정한 경과 시간을 인터프리터에서 신뢰할 수 없음 |
 | `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 활성 인터프리터 및 네이티브 테스트는 통과하며, 단일 컨텍스트 슬롯에 대한 병렬 쓰기는 계속 추적 중임 |
-| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — 제출과 join은 실행됨; `ThreadPool`은 `fn(Int) -> Int` / `fn(Int)` 콜백을 받음 |
+| `runtime.pool` | `partial` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — 제출과 join은 실행됨; `ThreadPool`은 `fn(Int) -> Int` / `fn(Int)` 콜백을 받음 |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`로 범위 지정; macOS 네이티브 스레드는 생성/join/detach를 지원하는 반면 인터프리터는 네이티브 스레드 생성을 거부함 |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — 프로파일 구성(`RuntimeConfig`, `IoOp`); 두 개의 표시 경로가 불완전함 |
 | `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — 스택, 아레나, 풀 할당기는 소스 컴파일 및 저장된 VBC(Verum 바이트코드)에서 실행됨; const 제네릭 메서드에 대한 아카이브 조회에는 별도의 제한이 있음 |

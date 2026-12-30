@@ -3,10 +3,10 @@ sidebar_position: 2
 title: 集合
 description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet —— 全面覆盖语义诚实的集合类型。"
 status: partial
-status_detail: "解释器一致性测试套件已覆盖 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 与 ByteTrie；BTree、TtlCache 与 AliasSampler 为 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍为 unverified。"
+status_detail: "解释器一致性测试套件已覆盖全部 21 个 core.collections 子模块：LruCache（complete）以及 List、Map、Set、Multiset、Deque、BinaryHeap、BTree、Slice、TtlCache、BloomFilter、HyperLogLog、CountMinSketch、Reservoir、ConsistentHash、AdjacencyList、AliasSampler、Toposort、ByteTrie、UnionFind 与 Graph（partial）；原生 AOT 一致性单独追踪。"
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ae30916c995985c2"
+canonicalSha256: "4390c53f0c320206"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -86,20 +86,21 @@ fn main() {
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) —— 构造器、借用查询、计数代数以及中断保留（interrupted retention）在解释器中通过。原生环境下对仿射键重复插入可能会报告错误的计数。[Multiset](#multiset-hash-bag-with-multiplicities)。 |
 | `deque.vr` | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) —— 解释器覆盖范围包括 `get`、环形回绕时的 `get_mut`、`contains`、`clear` 后重新填充、`with_capacity`、单元素边界情况、连续 `push_front`、耗尽至空后再填充以及交替压入/弹出。 |
 | `heap.vr` | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) —— 基于安全的索引访问器覆盖了构造、各变体的 `push_pop` 与 `replace`、`try_push`、单元素、正反序插入、重复元素、列表转换、`clear` 以及批量耗尽。 |
-| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) —— 解释器测试了插入、可变查找、移除、根节点分裂、合并以及用户定义键的排序；清单状态为 `regression-only`。 |
+| `btree.vr` | **partial** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) —— 解释器跨单元、属性、集成与回归测试套件测试了插入、可变查找、移除、根节点分裂、合并以及用户定义键的排序。 |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) —— 借用访问、按键搜索、仿射元素的稳定排序、连续分块（chunks），以及窗口（window）与分割（split）迭代器的首个结果在解释器中均已覆盖。[切片工具](#slice-utilities-slice-vr) |
 | `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖容量限幅、最近使用更新、驱逐、冲突、统计信息以及拥有所有权的替换值。[缓存](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) —— 解释器中已测试存活值借用、截止时间过期、清理与容量驱逐；清单状态为 `regression-only`。[缓存](#caches) |
+| `ttl_cache.vr` | **partial** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) —— 存活值借用、截止时间过期、清理与容量驱逐在解释器下通过了单元、属性、集成与回归测试套件。[缓存](#caches) |
 | `bloom.vr` | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) —— 已覆盖构造器、成员查询、计数器、重置、`BloomFilter.try_new` 及各错误变体。 |
 | `hyperloglog.vr` | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) —— 构造器、精度常量、错误变体以及 `merge` 的精度不匹配情形均已覆盖。 |
 | `count_min.vr` | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) —— 构造与错误代数均已覆盖。 |
-| `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) —— [Reservoir](#reservoir) 涵盖填充、均匀替换、所有权、重置与流计数上限；清单状态为 `unverified`。 |
+| `reservoir.vr` | **partial** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) —— [Reservoir](#reservoir) 在解释器下涵盖填充、均匀替换、所有权、重置与流计数上限。 |
 | `consistent_hash.vr` | **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) —— 已覆盖空环接口（`new`、`with_virtual_nodes`、`node_count`、`position_count`、`node_for_key`、`nodes_for_key`、`DEFAULT_VIRTUAL_NODES`）；`add_node` 集成未包含在一致性测试套件覆盖范围内。 |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) —— 孤立顶点、平行边、自环以及借用边列表在解释器中均已覆盖。[图集合](#graph-collections) |
-| `alias_sampler.vr` | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) —— `AliasSampler` 构造受限于随机数生成器（RNG）和包装记录布局；`AliasError` 变体已覆盖。 |
-| `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) —— [图集合](#graph-collections) 说明了依赖顺序、冲突、重复边、环路与消费式遍历；清单状态为 `unverified`。 |
+| `graph.vr` | **partial** | [core-tests/collections/graph](https://github.com/verum-lang/verum/tree/main/core-tests/collections/graph) —— 有向边 `Edge<V, L>` 构造、字段访问、`Clone` 以及无标签 `UEdge<V>` 别名在解释器下均已覆盖。 |
+| `alias_sampler.vr` | **partial** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) —— 单元、属性、集成与回归测试套件在解释器下通过，覆盖 `AliasError` 变体与采样器元数据。 |
+| `toposort.vr` | **partial** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) —— [图集合](#graph-collections) 说明了在解释器下覆盖的依赖顺序、冲突、重复边、环路与消费式遍历。 |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) —— 精确查找、前缀枚举、空键与仿射值所有权在解释器中均已覆盖。[字节字典树](#byte-trie) |
-| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) —— 带有路径压缩与冲突处理的稠密（`UnionFindInt`）与泛型（`UnionFind<T>`）并查集森林；清单状态为 `unverified`。[并查集](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **partial** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) —— 带有路径压缩与冲突处理的稠密（`UnionFindInt`）与泛型（`UnionFind<T>`）并查集森林在解释器下均已覆盖。[并查集](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### 字节字典树 {#byte-trie}
 
@@ -1363,7 +1364,7 @@ fn pick_backend() -> Result<Text, AliasError> {
 ```
 
 :::note{title="当前一致性状态"}
-`core.collections.alias_sampler` 在一致性清单中标记为 **regression-only**：`AliasError` 变体已获覆盖，而 `AliasSampler` 的构造仍受限于[集合架构状态](#collection-architecture)中所述的跨模块解析限制。
+`core.collections.alias_sampler` 在一致性清单中标记为 **partial**：其单元、属性、集成与回归测试套件在解释器下均已通过（涵盖 `AliasError` 变体与采样器元数据），而更广泛的原生 AOT 一致性仍在单独追踪中。
 :::
 
 ---

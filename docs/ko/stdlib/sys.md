@@ -6,7 +6,7 @@ status: partial
 status_detail: "플랫폼 시스템 콜 바인딩, OS 시간/프로세스/메모리 브리지 및 V-LLSI 추상화는 Linux, macOS 및 Windows 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, 임베디드 및 no-runtime 모듈은 빌드 게이트로 구분되어 별도로 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/ko/docs/stdlib/sys"
 ---
 
@@ -949,7 +949,7 @@ API를 조용히 가려(shadowing) `addr.port()` 메서드 조회를 깨뜨렸�
 | 모듈 | 상태 | 적합성 스위트 |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 타입 수준 인터페이스가 커버됩니다: `PAGE_SIZE`, 페이지 정렬 헬퍼, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind`, `ACCESS_*` / `SEEK_*` / `F_*LCK` 상수 계열, 그리고 컨텍스트 슬롯 제한. |
-| `error.vr`         | **unverified** | `OSErrorKind` 15개 배리언트 이식 가능 분류 체계 및 타깃별 코드 분류(`native_error_kind`, `native_error_message`), `core-tests/sys/common`을 통해 전이적으로 실행됨. |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — `OSErrorKind` 15개 배리언트 이식 가능 분류 체계가 인터프리터에서 직접 커버되며, 타깃별 코드 분류(`native_error_kind`, `native_error_message`)는 `core-tests/sys/common`을 통해 전이적으로 실행됩니다. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — 단위, 속성 및 회귀 스위트가 튜플 뉴타입 생성과 `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` 센티넬을 통해 왕복하는 모든 C ABI 별칭(`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`)을 커버합니다. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — 단위, 속성, 통합 및 회귀 스위트가 모듈 간 자유 함수 호출을 포함하여 단일 비트, 마스크, 필드 마스크 및 extract-insert 왕복을 커버합니다. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` 배리언트와 디스패치, `compiler_barrier`/`dmb`, `MemoryFlags` 비트필드 법칙 및 `MemoryRegion.end`/`.contains`가 `--interp`에서 통과합니다. `MemoryFlags` 상수와 `MmioRegister<T, MODE>` / `VerifiedRegister` 하드웨어 매핑 경로는 부분적입니다. |

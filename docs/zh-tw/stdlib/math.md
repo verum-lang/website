@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "math（數學）"
 description: "分層數學堆疊 — libm、線性代數、微積分、張量、自動微分、神經網路、狀態空間模型、代理與純數學。"
 status: partial
-status_detail: "直譯器一致性測試在 core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）下通過；tensor、ieee754_deterministic、distributed 與 autodiff 具 partial 涵蓋率；simple、checked 與 category_finite 為 regression-only；其餘數學子樹在 INVENTORY.md 中載有 unverified 測試套件。"
+status_detail: "直譯器一致性測試在 core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）下通過，且其餘所有已列冊的數學子樹皆具備 partial 直譯器涵蓋（tensor、ieee754_deterministic、autodiff、distributed、simple、checked、category_finite、bits、bytecode、complex、constants、examples、ffi、mlir、tactics、frameworks/owl2_fs 與 frameworks/registry）；原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/math"
-canonicalSha256: "2c1c2ff028395215"
+canonicalSha256: "90a7786a76b1e0c4"
 slug: "/zh-tw/docs/stdlib/math"
 ---
 
@@ -49,10 +49,10 @@ slug: "/zh-tw/docs/stdlib/math"
 | `ieee754_deterministic.vr` | **partial** | [core-tests/math/ieee754_deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/math/ieee754_deterministic) — `exp`、`exp2`、`expm1`、`ln` 與 `log2` 的逐位元精確比較 |
 | `autodiff.vr` | **partial** | [core-tests/math/autodiff](https://github.com/verum-lang/verum/tree/main/core-tests/math/autodiff) — 前向／反向自動微分（automatic differentiation）子集 |
 | `distributed.vr` | **partial** | [core-tests/math/distributed](https://github.com/verum-lang/verum/tree/main/core-tests/math/distributed) — 集合通訊型別與中繼資料 |
-| `simple.vr` | **regression-only** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — 直譯器與 AOT 下的有號極值、平手（tie）處理與量值 |
-| `checked.vr` | **regression-only** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` 與已檢查／飽和 `Int64` 運算 |
-| `category_finite.vr` | **regression-only** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — 有限範疇、物件、態射與合成查表 |
-| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **unverified** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
+| `simple.vr` | **partial** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — 直譯器與 AOT 下的有號極值、平手（tie）處理與量值 |
+| `checked.vr` | **partial** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` 與已檢查／飽和 `Int64` 運算 |
+| `category_finite.vr` | **partial** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — 有限範疇、物件、態射與合成查表 |
+| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **partial** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## 層級總覽 {#layer-overview}
 

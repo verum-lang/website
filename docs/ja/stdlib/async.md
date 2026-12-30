@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "2662734b124cbf44"
+canonicalSha256: "221b1733b63dcf94"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -65,7 +65,7 @@ slug: "/ja/docs/stdlib/async"
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — ユニット、プロパティ、統合、および回帰スイートが `--interp` 下でパスし、`empty` / `once` / `repeat` 境界の `size_hint` 法則、ポーリングループでの枯渇の持続性、`stream_from_fn` によるジェネレータ駆動の終了、手動ポーリングドライバーによる `List` のドレイン、およびジェネリック要素のクローンをカバーします。連鎖アダプタ（互いに重ねた `map` / `filter` / `take`）のカバレッジは制約付き `implement` ディスパッチにおいて引き続き部分的です。 |
 | `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — ランタイム依存。エグゼキュータのテストベッドによるカバレッジが必要 |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil`、`Delay` の構築サーフェス、`TimerInterval` の即時対初回ティックの分割、デバウンスおよびスロットルのステートマシンラウンドトリップ、非単調インスタンスの拒否、代表的な間隔にわたるリセット後の再取得、および `TimeoutError` の等値性。 |
-| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — ブロッキング `Interval.tick()` のドリフト補正および負の周期のクランプ。ライブな `AsyncInterval` ストリームのポーリングにはアクティブなエグゼキュータが必要です。 |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) · [core-tests/async/interval](https://github.com/verum-lang/verum/tree/main/core-tests/async/interval) — ブロッキング `Interval.tick()` のドリフト補正、`AsyncInterval` コンストラクタ、`reset()`、および負の周期のクランプ。ライブな `AsyncInterval` ストリームのポーリングにはアクティブなエグゼキュータが必要です。 |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — pending、部分的な進捗、`WriteZero`、および I/O エラーにわたる `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、および所有権付き `WriteFuture<W>` のポーリング。 |
 | `parallel.vr` | **partial**（インタープリタ） | コレクションヘルパーは要素を順に処理します。インタープリタは所有権付きのキャプチャをサポートし、ビジター内での可変スタックキャプチャを拒否します。[コレクションテスト](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
 | `panic_fence.vr` | **partial**（インタープリタ） | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — 明示的な Future を `panic_safe(future)` でラップします。pending のポーリングは再試行できます。ready のポーリングは `Result.Ok(value)` を返し、内部ポーリング中のパニックはメッセージとオプションの位置情報を含む `Result.Err(info)` を返します。どちらの結果でもフェンスは完了します。再度ポーリングするとパニックします。フェンスはドロップされるまで内部の Future を保持するため、ready 値はその Future を借用できます。 |

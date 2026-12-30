@@ -19,7 +19,7 @@ status_defects:
     summary: "在直譯器下跨 sleep 測量經過時間並不可靠。請改為在兩端直接讀取時鐘。"
 locale: "zh-tw"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c6c9e42840b955a6"
+canonicalSha256: "e78d61edeb4f4214"
 slug: "/zh-tw/docs/stdlib/runtime"
 ---
 
@@ -50,15 +50,15 @@ slug: "/zh-tw/docs/stdlib/runtime"
 | 模組 | 狀態 | 一致性測試套件與備註 |
 |---|---|---|
 | `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`、`CapabilityContext`、`RecoveryContext` |
-| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR 執行期介面的標準重新匯出 |
-| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — 僅薄型重新匯出 `spin_loop_hint`（來自 `core.intrinsics.runtime.sync`） |
-| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 原始系統呼叫內建函式的薄型標準重新匯出 |
-| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` 的薄型重新匯出 |
+| `runtime.cbgr` | `partial` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR 執行期介面的標準重新匯出 |
+| `runtime.sync` | `partial` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — `spin_loop_hint` 的薄型重新匯出（來自 `core.intrinsics.runtime.sync`） |
+| `runtime.syscall` | `partial` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 原始系統呼叫內建函式的薄型標準重新匯出 |
+| `runtime.time` | `partial` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` 的薄型重新匯出 |
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — 執行緒區域儲存插槽重新匯出 |
-| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — 有一組 Unicode 大小寫類別配對分類錯誤 |
+| `runtime.text` | `partial` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — 文字剖析、格式化、UTF-8 編碼與字元分類內建函式 |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — 在直譯器下跨 sleep 測量的經過時間並不可靠 |
 | `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 作用中的直譯器與原生測試皆已通過；對單一上下文插槽的並行寫入仍在追蹤中 |
-| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit 與 join 可執行；`ThreadPool` 接受 `fn(Int) -> Int` / `fn(Int)` 回呼 |
+| `runtime.pool` | `partial` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit 與 join 可執行；`ThreadPool` 接受 `fn(Int) -> Int` / `fn(Int)` 回呼 |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — 限定於 `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`；macOS 原生執行緒支援 spawn/join/detach，而直譯器拒絕建立原生執行緒 |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — 組態設定（`RuntimeConfig`、`IoOp`）；兩條顯示路徑仍未完成 |
 | `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — 堆疊、arena 與 pool 配置器在原始碼編譯與已儲存的 VBC 中皆可執行；const 泛型方法的封存檔查詢另有單獨的限制 |

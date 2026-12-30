@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 및 네이티브 적합성 커버리지는 arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor 및 gpu 인트린직에 걸쳐 있으며, 문서화된 하위 모듈별 Tier-1 AOT 공백은 INVENTORY.md에서 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "7b24a8a7a69ca908"
+canonicalSha256: "87bb1836d0ee428f"
 slug: "/ko/docs/stdlib/intrinsics"
 ---
 
@@ -81,14 +81,15 @@ slug: "/ko/docs/stdlib/intrinsics"
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — 타입 속성은 양쪽 계층에서 선언 증거를 보존하며, `needs_drop<T>()`는 선언된 소멸 계획을 읽고 불완전한 증거를 거부합니다. |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — [바이트 변환 제한 사항](#byte-conversion-limitations)을 참조하십시오. Float32 비트 재해석에도 AOT 제한이 있습니다. |
 | `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — 분기 힌트, no-op, OS 난수 도우미 및 패닉 페이로드 복구; 산술 연산에서의 제네릭 `expect<T>` 언박싱은 여전히 제한적입니다. |
-| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — 대상 메타데이터, 원자적 연산 기능, CPU 기능 쿼리, `rdtsc`/`rdtscp`, `spin_hint`. |
-| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — 인터프리터는 전체 CPU 커널을 실행하며, AOT는 핵심 그룹을 로어링하고 지원되지 않는 연산에서는 명시적으로 트랩을 발생시킵니다. |
-| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd`는 현재 단일 레인 스칼라 폴백으로 로어링되며, `gpu`는 완전한 백엔드 적합성이 부족합니다. |
+| `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — 대상 메타데이터, 원자적 연산 기능, CPU 기능 쿼리, `rdtsc`/`rdtscp`, `spin_hint`. |
+| `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — 인터프리터는 전체 CPU 커널을 실행하며, AOT는 핵심 그룹을 로어링하고 지원되지 않는 연산에서는 명시적으로 트랩을 발생시킵니다. |
+| `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd`는 현재 단일 레인 스칼라 폴백으로 로어링되며, `gpu`는 완전한 백엔드 적합성이 부족합니다. |
 | `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64`, `kernel`은 특권/`@llvm_only`이며, `lowlevel.mmio`는 양쪽 계층에서 동작합니다. |
-| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 계층 쿼리, 클록, 텍스트 코덱, 원시 메모리, CBGR, futex/스핀락, TLS 슬롯, I/O 엔진 및 OS 시스템 콜을 다루는 런타임 브리지 스위트입니다. |
+| `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 계층 쿼리, 클록, 원시 메모리, CBGR, futex/스핀락/펜스/waitgroup 및 TLS 슬롯을 다루는 런타임 브리지 스위트가 인터프리터에서 통과합니다. |
+| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 저수준 텍스트 인코딩, I/O 엔진 및 OS 시스템 콜 인트린직 브리지는 아직 미검증 상태입니다. |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — 인터프리터는 결과 분류, `last_error_kind`, 전역 변수, 샌드박스 연료 및 `List` 마샬링을 다루며, 컴파일러 훅이 없는 AOT는 오류 종류 `4`를 보고합니다. |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — 원시 ABI 선언입니다. `core.async`와 `core.sys`의 타입 지정 래퍼를 우선 사용하십시오. |
-| `mod` umbrellas | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — 와일드카드 중괄호 마운트보다 명시적 재내보내기 목록을 우선 사용하십시오. |
+| `mod` umbrellas | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — 와일드카드 중괄호 마운트보다 명시적 재내보내기 목록을 우선 사용하십시오. |
 
 아직 열려 있는 공통 제한 사항은 다음과 같습니다: Tier 0 검사 하의 원시 포인터 역참조, 와일드카드 엄브렐러 중괄호 마운트의 비결정적 해석, 산술 스위트 외의 일부 사전 컴파일된 제네릭 내장 함수 본문, 사전 컴파일된 자유 함수에서 순수 `Int` 리터럴의 `USize`/`ISize` 매개변수 강제 변환, `const` 항목에서의 `@cfg` 폴백 선택, 그리고 고동시성 인터프리터 테스트 실행에서의 테스트 간 상태 격리.
 

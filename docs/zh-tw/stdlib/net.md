@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP、UDP、Unix 網域通訊端、DNS、HTTP/1.1、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket 與 RFC 網路輔助工具。"
 status: partial
-status_detail: "傘狀重新匯出、URL、CIDR、HTTP 快取、HTTP 範圍與 URI 範本模組皆已在直譯器下通過驗證；TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 測試套件目前僅具備 partial 或 regression-only 覆蓋率，尚待完整的跨層級與實際通訊端測試架構。"
+status_detail: "傘狀重新匯出、URL、CIDR、HTTP 快取、HTTP 範圍、URI 範本，以及精選的 HTTP/2、HTTP/3、QUIC 與 TLS 1.3 葉節點模組在直譯器下為 stable；TCP、UDP、Unix、DNS、名稱解析、HTTP、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、反向代理、Weft（傘狀與各子模組測試套件）、關閉與內容協商具備 partial 直譯器涵蓋，尚待完整的跨層級與實際通訊端對等性。"
 locale: "zh-tw"
 canonicalId: "stdlib/net"
-canonicalSha256: "d78f549fef193e28"
+canonicalSha256: "9aa09ad4c57462c9"
 slug: "/zh-tw/docs/stdlib/net"
 ---
 
@@ -24,28 +24,28 @@ slug: "/zh-tw/docs/stdlib/net"
 | --- | --- | --- | --- |
 | 傘狀模組 | `core.net` / `core.net.prelude` | 重新匯出核心位址、通訊端、DNS、HTTP 與 TLS 型別 | **stable** — [core-tests/net/mod](https://github.com/verum-lang/verum/tree/main/core-tests/net/mod) |
 | 位址 | `core.net.addr` | `IpAddr`、`Ipv4Addr`、`Ipv6Addr`、`SocketAddr`、`SocketAddrV4`、`SocketAddrV6`、`AddrParseError`（Ring 1） | **partial** — [core-tests/net/addr](https://github.com/verum-lang/verum/tree/main/core-tests/net/addr) |
-| 名稱解析 | `core.net.resolve` | 銜接數值字面值與 DNS 主機名稱的 `ToSocketAddrs` 協定 | **unverified** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
-| TCP | `core.net.tcp` | `TcpStream`、`TcpListener`、`Incoming`、`Shutdown`（同步 + 非同步） | **regression-only** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
-| UDP | `core.net.udp` | `UdpSocket` 資料報、群播、流量類別選項（同步 + 非同步） | **regression-only** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
+| 名稱解析 | `core.net.resolve` | 銜接數值字面值與 DNS 主機名稱的 `ToSocketAddrs` 協定 | **partial** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
+| TCP | `core.net.tcp` | `TcpStream`、`TcpListener`、`Incoming`、`Shutdown`（同步 + 非同步） | **partial** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
+| UDP | `core.net.udp` | `UdpSocket` 資料報、群播、流量類別選項（同步 + 非同步） | **partial** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
 | Unix 通訊端 | `core.net.unix` | `UnixStream`、`UnixListener`、`PeerCred`、`ShutdownKind`、`SCM_RIGHTS` 描述子傳遞 | **partial** — [core-tests/net/unix](https://github.com/verum-lang/verum/tree/main/core-tests/net/unix) |
 | DNS | `core.net.dns` | RFC 1035 線路解析器（`Resolver`、`lookup_host`、`lookup_addr`、`DnsRecord`、`DnsError`） | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | 通用 RFC 3986 `Url`、`UrlError`、`percent_encode`、`percent_decode`（Ring 2） | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | HTTP 型別 | `core.net.http` | `Method`、`StatusCode`、`Version`、`Headers`、`Request`、`Response`、`Cookie`、`HttpUrl`、`HttpClient`、`HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
 | HTTP/1.1 用戶端 | `core.net.http1_client` | 透過 TCP 與 TLS 1.3 實作 `HttpClient` 的 `Http1Client` | **unverified** |
-| HTTP/1.1 剖析器 | `core.net.http_parser` | 零拷貝增量式 `HttpParser`、`HeaderView`、`ChunkedDecoder` | **unverified** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
+| HTTP/1.1 剖析器 | `core.net.http_parser` | 零拷貝增量式 `HttpParser`、`HeaderView`、`ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS 傳輸 | `core.net.tls` | 建構於純 Verum TLS 1.3 之上的 `TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor`、`SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | TLS 1.3 引擎 | [`core.net.tls13`](/zh-tw/docs/stdlib/net/tls/) | 純 Verum RFC 8446 記錄層、金鑰排程、交握狀態機 | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | RFC 6455 `WsFrame`、`WsOpcode`、`CloseCode`、`encode`/`decode`、交握金鑰衍生 | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
-| HTTP/2 | [`core.net.http2`](/zh-tw/docs/stdlib/http2) | RFC 7540 / 9113 訊框、HPACK（RFC 7541）、串流 FSM、設定 | **regression-only** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
-| QUIC | [`core.net.quic`](/zh-tw/docs/stdlib/net/quic/) | 純 Verum QUIC v1 傳輸（RFC 9000 / 9001 / 9002） | **regression-only** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| HTTP/2 | [`core.net.http2`](/zh-tw/docs/stdlib/http2) | RFC 7540 / 9113 訊框、HPACK（RFC 7541）、串流 FSM、設定 | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| QUIC | [`core.net.quic`](/zh-tw/docs/stdlib/net/quic/) | 純 Verum QUIC v1 傳輸（RFC 9000 / 9001 / 9002） | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | HTTP/3 | [`core.net.http3`](/zh-tw/docs/stdlib/net/http3/) / `core.net.h3` | 基於 QUIC 的純 Verum HTTP/3（RFC 9114）與 QPACK（RFC 9204） | **partial** — [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
-| 反向代理 | [`core.net.proxy`](/zh-tw/docs/stdlib/proxy) | `UpstreamPool`、`LbPool`、`ActiveHealthChecker`、`CircuitBreakerLayer`、`RetryLayer`、`RateLimiter` | **regression-only** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| Weft 伺服器 | [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) | 具型別 HTTP 伺服器框架、中介層、路由、背壓、SPIFFE | **regression-only** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
-| 關閉與 FD | `core.net.shutdown` | `GracefulShutdown`、`ConnectionGuard`、`listen_fds`、通訊端啟用輔助函式 | **regression-only** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
+| 反向代理 | [`core.net.proxy`](/zh-tw/docs/stdlib/proxy) | `UpstreamPool`、`LbPool`、`ActiveHealthChecker`、`CircuitBreakerLayer`、`RetryLayer`、`RateLimiter` | **partial** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| Weft 伺服器 | [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) | 具型別 HTTP 伺服器框架、中介層、路由、背壓、SPIFFE | **partial** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
+| 關閉與 FD | `core.net.shutdown` | `GracefulShutdown`、`ConnectionGuard`、`listen_fds`、通訊端啟用輔助函式 | **partial** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
 | CIDR 區塊 | `core.net.cidr` | `Cidr`、`CidrSet` IPv4/IPv6 前綴剖析、包含檢查與正規化 | **stable** — [core-tests/net/cidr](https://github.com/verum-lang/verum/tree/main/core-tests/net/cidr) |
 | HTTP 快取 | `core.net.http_cache` | RFC 9111 `CacheControl`、`current_age`、`freshness_lifetime_sec`、`decide` | **stable** — [core-tests/net/http_cache](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_cache) |
 | HTTP 範圍 | `core.net.http_range` | RFC 9110 `parse_range_header`、`resolve_and_merge`、`encode_content_range` | **stable** — [core-tests/net/http_range](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_range) |
-| 內容協商 | `core.net.content_negotiation` | `parse_accept`、`parse_accept_encoding`、`select_best_media`、`select_best_coding` | **unverified** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
+| 內容協商 | `core.net.content_negotiation` | `parse_accept`、`parse_accept_encoding`、`select_best_media`、`select_best_coding` | **partial** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
 | Link 標頭 | `core.net.link_header` | RFC 8288 `LinkEntry`、`parse`、`find_rel`、`format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | URI 範本 | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`、`expand`、`TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 規範形式 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`、`canonicalize`、`equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |

@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. bigint tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "7a313c9b9930acb3"
+canonicalSha256: "54635617122e16d0"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -75,7 +75,7 @@ fn main() {
 | [`tagged_literals.vr`](#tagged-literals) | `validate_json` / `validate_sql` / `validate_uri` çalışma zamanı doğrulayıcıları | **kararlı** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
 | [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (yalnızca ASCII SQLite `NOCASE`) | **kararlı** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — artımlı dizgi oluşturma | **kararlı** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **doğrulanmamış** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **kararlı / kısmi** (`BigInt`, `modular`, `Rational` kararlı; `Decimal`, `BigDecimal` kısmi) — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
 Durum sözlüğü — uyumluluk envanteri (`core-tests/INVENTORY.md`) ile paylaşılır; yukarıdaki ve [Uyumluluk ve bilinen kısıtlamalar](#conformance-defects) bölümündeki her modül satırı doğrudan kendi uyumluluk paketi klasörüne bağlanır:
 

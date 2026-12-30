@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c6c9e42840b955a6"
+canonicalSha256: "e78d61edeb4f4214"
 slug: "/de/docs/stdlib/runtime"
 ---
 
@@ -62,15 +62,15 @@ die zugrunde liegenden OS-Thread- und Worker-Pool-Primitive für `core.async` be
 | Modul | Status | Konformitätssuite & Hinweise |
 |---|---|---|
 | `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
-| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — kanonischer Re-Export der CBGR-Laufzeitoberfläche |
-| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — schlanker Re-Export ausschließlich von `spin_loop_hint` (aus `core.intrinsics.runtime.sync`) |
-| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — schlanker kanonischer Re-Export roher Syscall-Intrinsics |
-| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — schlanker Re-Export von `core.intrinsics.runtime.time` |
+| `runtime.cbgr` | `partial` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — kanonischer Re-Export der CBGR-Laufzeitoberfläche |
+| `runtime.sync` | `partial` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — schlanker Re-Export von `spin_loop_hint` (aus `core.intrinsics.runtime.sync`) |
+| `runtime.syscall` | `partial` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — schlanker kanonischer Re-Export roher Syscall-Intrinsics |
+| `runtime.time` | `partial` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — schlanker Re-Export von `core.intrinsics.runtime.time` |
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — Re-Exporte thread-lokaler Slots |
-| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — ein Unicode-Groß-/Kleinschreibungs-Kategorienpaar falsch klassifiziert |
+| `runtime.text` | `partial` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — Intrinsics für Text-Parsing, Formatierung, UTF-8-Kodierung und Zeichenklassifizierung |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — verstrichene Zeit über ein Sleep ist unter dem Interpreter unzuverlässig |
 | `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — aktive Interpreter- und native Tests bestehen; parallele Schreibzugriffe auf denselben Kontext-Slot werden weiterhin verfolgt |
-| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — Submit und Join laufen; `ThreadPool` akzeptiert `fn(Int) -> Int`- / `fn(Int)`-Callbacks |
+| `runtime.pool` | `partial` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — Submit und Join laufen; `ThreadPool` akzeptiert `fn(Int) -> Int`- / `fn(Int)`-Callbacks |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — begrenzt auf `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; native macOS-Threads unterstützen Spawn/Join/Detach, während der Interpreter native Thread-Erstellung ablehnt |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — Profilkonfiguration (`RuntimeConfig`, `IoOp`); zwei Display-Pfade unvollständig |
 | `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — Stack-, Arena- und Pool-Allokatoren laufen in quellkompiliertem und gespeichertem VBC (Verum Bytecode); die Archivsuche für Const-Generic-Methoden hat eine separate Einschränkung |

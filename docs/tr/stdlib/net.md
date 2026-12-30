@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, Unix etki alanı soketleri, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket ve RFC ağ yardımcıları."
 status: partial
-status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı ve URI şablonu modülleri yorumlayıcı altında doğrulanmıştır; TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket paketleri tam katmanlar arası ve canlı soket test düzenekleri beklenirken partial veya regression-only kapsam taşır."
+status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı, URI şablonu ile seçili HTTP/2, HTTP/3, QUIC ve TLS 1.3 yaprak modülleri yorumlayıcı altında kararlıdır; TCP, UDP, Unix, DNS, çözümleme, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, ters vekil, Weft (şemsiye ve alt modül başına paketler), kapatma ve içerik uzlaşımı, tam katmanlar arası ve canlı soket denkliği beklenirken kısmi yorumlayıcı kapsamına sahiptir."
 locale: "tr"
 canonicalId: "stdlib/net"
-canonicalSha256: "d78f549fef193e28"
+canonicalSha256: "9aa09ad4c57462c9"
 slug: "/tr/docs/stdlib/net"
 ---
 
@@ -37,28 +37,28 @@ modüllerden bağlayın (`mount`).
 | --- | --- | --- | --- |
 | Şemsiye | `core.net` / `core.net.prelude` | Temel adres, soket, DNS, HTTP ve TLS türlerinin yeniden dışa aktarımları | **stable** — [core-tests/net/mod](https://github.com/verum-lang/verum/tree/main/core-tests/net/mod) |
 | Adresler | `core.net.addr` | `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `AddrParseError` (Halka 1) | **partial** — [core-tests/net/addr](https://github.com/verum-lang/verum/tree/main/core-tests/net/addr) |
-| Çözümleme | `core.net.resolve` | Sayısal sabitler ile DNS konak adları arasında köprü kuran `ToSocketAddrs` protokolü | **unverified** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
-| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (eşzamanlı + eşzamansız) | **regression-only** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
-| UDP | `core.net.udp` | `UdpSocket` datagramları, çoklu yayın (multicast), trafik sınıfı seçenekleri (eşzamanlı + eşzamansız) | **regression-only** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
+| Çözümleme | `core.net.resolve` | Sayısal sabitler ile DNS konak adları arasında köprü kuran `ToSocketAddrs` protokolü | **partial** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
+| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (eşzamanlı + eşzamansız) | **partial** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
+| UDP | `core.net.udp` | `UdpSocket` datagramları, çoklu yayın (multicast), trafik sınıfı seçenekleri (eşzamanlı + eşzamansız) | **partial** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
 | Unix soketleri | `core.net.unix` | `UnixStream`, `UnixListener`, `PeerCred`, `ShutdownKind`, `SCM_RIGHTS` tanımlayıcı aktarımı | **partial** — [core-tests/net/unix](https://github.com/verum-lang/verum/tree/main/core-tests/net/unix) |
 | DNS | `core.net.dns` | RFC 1035 tel çözümleyicisi (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | Genel RFC 3986 `Url`, `UrlError`, `percent_encode`, `percent_decode` (Halka 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | HTTP türleri | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
 | HTTP/1.1 istemcisi | `core.net.http1_client` | TCP ve TLS 1.3 üzerinde `HttpClient` uygulayan `Http1Client` | **unverified** |
-| HTTP/1.1 ayrıştırıcısı | `core.net.http_parser` | Sıfır kopyalı artımlı `HttpParser`, `HeaderView`, `ChunkedDecoder` | **unverified** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
+| HTTP/1.1 ayrıştırıcısı | `core.net.http_parser` | Sıfır kopyalı artımlı `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS taşıması | `core.net.tls` | Saf Verum TLS 1.3 üzerinde `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | TLS 1.3 motoru | [`core.net.tls13`](/tr/docs/stdlib/net/tls/) | Saf Verum RFC 8446 kayıt katmanı, anahtar çizelgesi, el sıkışma durum makineleri | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | RFC 6455 `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, el sıkışma anahtarı türetme | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
-| HTTP/2 | [`core.net.http2`](/tr/docs/stdlib/http2) | RFC 7540 / 9113 çerçeveleri, HPACK (RFC 7541), akış FSM'si, ayarlar | **regression-only** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
-| QUIC | [`core.net.quic`](/tr/docs/stdlib/net/quic/) | Saf Verum QUIC v1 taşıması (RFC 9000 / 9001 / 9002) | **regression-only** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| HTTP/2 | [`core.net.http2`](/tr/docs/stdlib/http2) | RFC 7540 / 9113 çerçeveleri, HPACK (RFC 7541), akış FSM'si, ayarlar | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| QUIC | [`core.net.quic`](/tr/docs/stdlib/net/quic/) | Saf Verum QUIC v1 taşıması (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | HTTP/3 | [`core.net.http3`](/tr/docs/stdlib/net/http3/) / `core.net.h3` | QUIC üzerinde saf Verum HTTP/3 (RFC 9114) ve QPACK (RFC 9204) | **partial** — [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
-| Ters vekil | [`core.net.proxy`](/tr/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **regression-only** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| Weft sunucusu | [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) | Tipli HTTP sunucu çerçevesi, ara katman, yönlendirme, geri basınç, SPIFFE | **regression-only** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
-| Kapatma ve FD'ler | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, soket etkinleştirme yardımcıları | **regression-only** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
+| Ters vekil | [`core.net.proxy`](/tr/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **partial** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| Weft sunucusu | [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) | Tipli HTTP sunucu çerçevesi, ara katman, yönlendirme, geri basınç, SPIFFE | **partial** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
+| Kapatma ve FD'ler | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, soket etkinleştirme yardımcıları | **partial** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
 | CIDR blokları | `core.net.cidr` | `Cidr`, `CidrSet` IPv4/IPv6 ön ek ayrıştırma, kapsama ve normalleştirme | **stable** — [core-tests/net/cidr](https://github.com/verum-lang/verum/tree/main/core-tests/net/cidr) |
 | HTTP önbelleği | `core.net.http_cache` | RFC 9111 `CacheControl`, `current_age`, `freshness_lifetime_sec`, `decide` | **stable** — [core-tests/net/http_cache](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_cache) |
 | HTTP aralıkları | `core.net.http_range` | RFC 9110 `parse_range_header`, `resolve_and_merge`, `encode_content_range` | **stable** — [core-tests/net/http_range](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_range) |
-| İçerik uzlaşımı | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **unverified** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
+| İçerik uzlaşımı | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **partial** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
 | Bağlantı başlıkları | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | URI şablonları | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | Kanonik IPv6 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |

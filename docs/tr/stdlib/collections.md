@@ -3,10 +3,10 @@ sidebar_position: 2
 title: Koleksiyonlar
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — anlam bakımından dürüst tüm koleksiyonlar."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk paketleri List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList ve ByteTrie yapılarını kapsar; BTree, TtlCache ve AliasSampler regression-only durumundadır ve Reservoir/Toposort/UnionFind INVENTORY.md içinde unverified olarak kalmaktadır."
+status_detail: "Yorumlayıcı uyumluluk paketleri 21 core.collections alt modülünün tamamını kapsar: LruCache (complete) ile List, Map, Set, Multiset, Deque, BinaryHeap, BTree, Slice, TtlCache, BloomFilter, HyperLogLog, CountMinSketch, Reservoir, ConsistentHash, AdjacencyList, AliasSampler, Toposort, ByteTrie, UnionFind ve Graph (partial); yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ae30916c995985c2"
+canonicalSha256: "4390c53f0c320206"
 slug: "/tr/docs/stdlib/collections"
 ---
 
@@ -96,20 +96,21 @@ veya başka bir koleksiyonu kapsamaz.
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — yapıcılar, ödünç alınmış sorgular, sayı cebiri ve kesintiye uğrayan tutma (`retain`) yorumlayıcıda geçer. Afin bir anahtarla yerel yinelemeli ekleme yanlış sayı bildirebilir. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — yorumlayıcı kapsamı sarma sınırında `get`, `get_mut`, `contains`, `clear` + yeniden doldurma, `with_capacity`, tekil uç durumları, tekrarlı `push_front`, boşalana kadar tüketip yeniden doldurma ve dönüşümlü ekleme/çıkarmayı içerir. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — oluşturma, her varyantta `push_pop` ve `replace`, `try_push`, tekiller, her iki sırada ekleme, yinelenenler, liste dönüşümleri, `clear` ve toplu boşaltma güvenli dizinli erişiciler kullanılarak kapsanmıştır. |
-| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — yorumlayıcı ekleme, değiştirilebilir arama, silme, kök bölünmeleri, birleştirme ve kullanıcı tanımlı anahtarların sıralanmasını sınar; envanter durumu `regression-only`dir. |
+| `btree.vr` | **partial** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — yorumlayıcı; birim, özellik, tümleşim ve gerileme paketleri genelinde ekleme, değiştirilebilir arama, silme, kök bölünmeleri, birleştirme ve kullanıcı tanımlı anahtarların sıralanmasını sınar. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — ödünç alınmış erişim, anahtara göre arama, afin elemanların kararlı sıralanması, ardışık parçalar (`chunks`) ve pencere ile bölme yineleyicilerinin ilk sonucu yorumlayıcıda kapsanmıştır. [Dilim yardımcıları](#slice-utilities-slice-vr) |
 | `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — birim, özellik, tümleşim ve gerileme paketleri `--interp` altında geçer; kapasite sınırlaması, yenilik sırası güncellemeleri, tahliye, çakışmalar, istatistikler ve sahiplenilmiş değiştirme değerlerini kapsar. [Önbellekler](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — canlı değer ödünç alma, son tarih dolumu, temizleme ve kapasite tahliyesi yorumlayıcıda sınanır; envanter durumu `regression-only`dir. [Önbellekler](#caches) |
+| `ttl_cache.vr` | **partial** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — canlı değer ödünç alma, son tarih dolumu, temizleme ve kapasite tahliyesi birim, özellik, tümleşim ve gerileme paketleri genelinde yorumlayıcı altında geçer. [Önbellekler](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — yapıcılar, üyelik, sayaçlar, sıfırlama, `BloomFilter.try_new` ve hata varyantları kapsanmıştır. |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — yapıcılar, duyarlılık sabitleri, hata varyantı ve `merge` işleminin duyarlılık uyuşmazlığı durumu kapsanmıştır. |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — oluşturma ve hata cebiri kapsanmıştır. |
-| `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) doldurma, tekdüze değiştirme, sahiplik, sıfırlama ve akış sayısı sınırını kapsar; envanter durumu `unverified`dır. |
+| `reservoir.vr` | **partial** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) yorumlayıcı altında doldurma, tekdüze değiştirme, sahiplik, sıfırlama ve akış sayısı sınırını kapsar. |
 | `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — boş halka yüzeyi (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) kapsanmıştır; `add_node` tümleşimi uyumluluk paketinde kapsanmamıştır. |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — izole köşeler, paralel kenarlar, öz-döngüler ve ödünç alınmış kenar listeleri yorumlayıcıda kapsanmıştır. [Çizge koleksiyonları](#graph-collections) |
-| `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — `AliasSampler` oluşturma RNG ve sarmalayıcı-kayıt yerleşimine bağlı kapılıdır; `AliasError` varyantları kapsanmıştır. |
-| `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Çizge koleksiyonları](#graph-collections) bağımlılık sırasını, çakışmaları, yinelenen kenarları, döngüleri ve tüketen gezinmeyi açıklar; envanter durumu `unverified`dır. |
+| `graph.vr` | **partial** | [core-tests/collections/graph](https://github.com/verum-lang/verum/tree/main/core-tests/collections/graph) — yönlü `Edge<V, L>` oluşturma, alan erişimi, `Clone` ve etiketsiz `UEdge<V>` takma adı yorumlayıcı altında kapsanmıştır. |
+| `alias_sampler.vr`  | **partial** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — birim, özellik, tümleşim ve gerileme paketleri `AliasError` varyantlarını ve örnekleyici üst verilerini kapsayarak yorumlayıcı altında geçer. |
+| `toposort.vr` | **partial** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Çizge koleksiyonları](#graph-collections) yorumlayıcı altında kapsanan bağımlılık sırasını, çakışmaları, yinelenen kenarları, döngüleri ve tüketen gezinmeyi açıklar. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — tam arama, ön ek sıralama, boş anahtarlar ve afin değer sahipliği yorumlayıcıda kapsanmıştır. [Bayt trie](#byte-trie) |
-| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — yol sıkıştırma ve çakışma işlemeli yoğun (`UnionFindInt`) ve jenerik (`UnionFind<T>`) ayrık-küme ormanları; envanter durumu `unverified`dır. [Ayrık küme birleşimi](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **partial** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — yol sıkıştırma ve çakışma işlemeli yoğun (`UnionFindInt`) ve jenerik (`UnionFind<T>`) ayrık-küme ormanları yorumlayıcı altında kapsanmıştır. [Ayrık küme birleşimi](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Bayt trie {#byte-trie}
 
@@ -1670,7 +1671,7 @@ fn pick_backend() -> Result<Text, AliasError> {
 ```
 
 :::note{title="Geçerli uyumluluk durumu"}
-`core.collections.alias_sampler`, uyumluluk envanterinde **regression-only** durumunu taşır: `AliasError` varyantları kapsanmıştır; `AliasSampler` oluşturma ise [Koleksiyon mimarisi](#collection-architecture) altında belirtilen modüller arası çözümleme sınırlaması nedeniyle kapılı kalmaktadır.
+`core.collections.alias_sampler`, uyumluluk envanterinde **partial** durumunu taşır: birim, özellik, tümleşim ve gerileme paketleri yorumlayıcı altında geçer (`AliasError` varyantları ve örnekleyici üst verileri); daha geniş yerel AOT denkliği ise ayrı olarak izlenmeye devam etmektedir.
 :::
 
 ---

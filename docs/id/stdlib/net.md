@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, soket domain Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, dan pembantu jaringan RFC."
 status: partial
-status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, dan modul templat URI terverifikasi di bawah interpreter; rangkaian TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket memiliki cakupan parsial atau hanya regresi sembari menunggu harness lintas tingkat dan soket langsung yang lengkap."
+status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, templat URI, serta modul daun HTTP/2, HTTP/3, QUIC, dan TLS 1.3 terpilih berstatus stable di bawah interpreter; TCP, UDP, Unix, DNS, resolusi, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, proksi terbalik, Weft (payung beserta rangkaian per-submodul), pemadaman, dan negosiasi konten memiliki cakupan interpreter parsial sembari menunggu paritas lintas tingkat dan soket langsung yang lengkap."
 locale: "id"
 canonicalId: "stdlib/net"
-canonicalSha256: "d78f549fef193e28"
+canonicalSha256: "9aa09ad4c57462c9"
 slug: "/id/docs/stdlib/net"
 ---
 
@@ -37,28 +37,28 @@ bawah ini.
 | --- | --- | --- | --- |
 | Payung | `core.net` / `core.net.prelude` | Ekspor ulang tipe alamat, soket, DNS, HTTP, dan TLS inti | **stable** — [core-tests/net/mod](https://github.com/verum-lang/verum/tree/main/core-tests/net/mod) |
 | Alamat | `core.net.addr` | `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `AddrParseError` (Ring 1) | **partial** — [core-tests/net/addr](https://github.com/verum-lang/verum/tree/main/core-tests/net/addr) |
-| Resolusi | `core.net.resolve` | Protokol `ToSocketAddrs` yang menjembatani literal numerik dan nama host DNS | **unverified** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
-| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (sinkron + asinkron) | **regression-only** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
-| UDP | `core.net.udp` | Datagram `UdpSocket`, multicast, opsi kelas lalu lintas (sinkron + asinkron) | **regression-only** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
+| Resolusi | `core.net.resolve` | Protokol `ToSocketAddrs` yang menjembatani literal numerik dan nama host DNS | **partial** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
+| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (sinkron + asinkron) | **partial** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
+| UDP | `core.net.udp` | Datagram `UdpSocket`, multicast, opsi kelas lalu lintas (sinkron + asinkron) | **partial** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
 | Soket Unix | `core.net.unix` | `UnixStream`, `UnixListener`, `PeerCred`, `ShutdownKind`, pengiriman deskriptor `SCM_RIGHTS` | **partial** — [core-tests/net/unix](https://github.com/verum-lang/verum/tree/main/core-tests/net/unix) |
 | DNS | `core.net.dns` | Pengurai kawat RFC 1035 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | `Url` RFC 3986 umum, `UrlError`, `percent_encode`, `percent_decode` (Ring 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | Tipe HTTP | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
 | Klien HTTP/1.1 | `core.net.http1_client` | `Http1Client` yang mengimplementasikan `HttpClient` di atas TCP dan TLS 1.3 | **unverified** |
-| Pengurai HTTP/1.1 | `core.net.http_parser` | `HttpParser` inkremental zero-copy, `HeaderView`, `ChunkedDecoder` | **unverified** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
+| Pengurai HTTP/1.1 | `core.net.http_parser` | `HttpParser` inkremental zero-copy, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Transpor TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` di atas TLS 1.3 murni-Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | Mesin TLS 1.3 | [`core.net.tls13`](/id/docs/stdlib/net/tls/) | Lapisan rekaman RFC 8446 murni-Verum, jadwal kunci, mesin keadaan jabat tangan | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
 | WebSocket | `core.net.websocket` | `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, penurunan kunci jabat tangan RFC 6455 | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
-| HTTP/2 | [`core.net.http2`](/id/docs/stdlib/http2) | Frame RFC 7540 / 9113, HPACK (RFC 7541), FSM stream, pengaturan | **regression-only** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
-| QUIC | [`core.net.quic`](/id/docs/stdlib/net/quic/) | Transpor QUIC v1 murni-Verum (RFC 9000 / 9001 / 9002) | **regression-only** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| HTTP/2 | [`core.net.http2`](/id/docs/stdlib/http2) | Frame RFC 7540 / 9113, HPACK (RFC 7541), FSM stream, pengaturan | **partial** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| QUIC | [`core.net.quic`](/id/docs/stdlib/net/quic/) | Transpor QUIC v1 murni-Verum (RFC 9000 / 9001 / 9002) | **partial** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | HTTP/3 | [`core.net.http3`](/id/docs/stdlib/net/http3/) / `core.net.h3` | HTTP/3 murni-Verum (RFC 9114) dan QPACK (RFC 9204) di atas QUIC | **partial** — [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
-| Proksi terbalik | [`core.net.proxy`](/id/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **regression-only** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
-| Server Weft | [`core.net.weft`](/id/docs/stdlib/net/weft/overview) | Kerangka kerja server HTTP bertipe, middleware, perutean, tekanan balik, SPIFFE | **regression-only** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
-| Pemadaman & FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, pembantu aktivasi soket | **regression-only** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
+| Proksi terbalik | [`core.net.proxy`](/id/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **partial** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| Server Weft | [`core.net.weft`](/id/docs/stdlib/net/weft/overview) | Kerangka kerja server HTTP bertipe, middleware, perutean, tekanan balik, SPIFFE | **partial** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
+| Pemadaman & FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, pembantu aktivasi soket | **partial** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
 | Blok CIDR | `core.net.cidr` | Penguraian prefiks IPv4/IPv6 `Cidr`, `CidrSet`, keanggotaan, dan normalisasi | **stable** — [core-tests/net/cidr](https://github.com/verum-lang/verum/tree/main/core-tests/net/cidr) |
 | Cache HTTP | `core.net.http_cache` | `CacheControl` RFC 9111, `current_age`, `freshness_lifetime_sec`, `decide` | **stable** — [core-tests/net/http_cache](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_cache) |
 | Rentang HTTP | `core.net.http_range` | `parse_range_header` RFC 9110, `resolve_and_merge`, `encode_content_range` | **stable** — [core-tests/net/http_range](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_range) |
-| Negosiasi konten | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **unverified** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
+| Negosiasi konten | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **partial** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
 | Header tautan | `core.net.link_header` | `LinkEntry` RFC 8288, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | Templat URI | `core.net.uri_template` | `UriTemplate.parse` RFC 6570, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 kanonis | `core.net.ipv6_canonical` | `format_ipv6` RFC 5952, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |

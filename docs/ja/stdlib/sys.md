@@ -6,7 +6,7 @@ status: partial
 status_detail: "プラットフォームのシステムコールバインディング、OS 時刻／プロセス／メモリブリッジ、および V-LLSI 抽象化は Linux、macOS、および Windows 全体でインタプリタおよびネイティブの partial カバレッジを持ちます。embedded および no-runtime モジュールはビルドゲートで保護され、個別にテストされています。"
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -785,7 +785,7 @@ implement RawUdpSocket {
 | モジュール | ステータス | 適合性スイート |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 型レベルのサーフェスをカバーしています: `PAGE_SIZE`、ページアラインメントヘルパー、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysMemoryOrdering`、`SysContextError`、`FcntlLockKind`、および `ACCESS_*` / `SEEK_*` / `F_*LCK` 定数ファミリー、さらにコンテキストスロット上限。 |
-| `error.vr`         | **unverified** | `OSErrorKind` 15 バリアントの移植可能な分類およびターゲットごとのコード分類（`native_error_kind`、`native_error_message`）。`core-tests/sys/common` を通じて推移的にテストされています。 |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — `OSErrorKind` 15 バリアントの移植可能な分類はインタプリタ下で直接カバーされています。ターゲットごとのコード分類（`native_error_kind`、`native_error_message`）は `core-tests/sys/common` を通じて推移的にテストされています。 |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — ユニット、プロパティ、および回帰スイートが、すべての C ABI エイリアス（`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`）のタプルニュータイプ構築を通じたラウンドトリップと、`CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` センチネルをカバーしています。 |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — ユニット、プロパティ、統合、回帰の各スイートが、モジュール横断のフリー関数呼び出しを含め、単一ビット、マスク、フィールドマスク、および抽出・挿入のラウンドトリップをカバーしています。 |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` バリアントとディスパッチ、`compiler_barrier`/`dmb`、`MemoryFlags` ビットフィールド法則、および `MemoryRegion.end`/`.contains` は `--interp` 下でパスします。`MemoryFlags` 定数と `MmioRegister<T, MODE>` / `VerifiedRegister` ハードウェアマップ経路は引き続き部分的です。 |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系统调用绑定、操作系统时间/进程/内存桥接以及 V-LLSI 抽象在 Linux、macOS 与 Windows 上具有部分（partial）解释器与原生覆盖率；嵌入式与无运行时（no-runtime）模块受构建条件限制并单独测试。"
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -780,7 +780,7 @@ implement RawUdpSocket {
 | 模块 | 状态 | 一致性测试套件 |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 类型级接口已覆盖：`PAGE_SIZE`、页对齐辅助函数、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysMemoryOrdering`、`SysContextError`、`FcntlLockKind` 以及 `ACCESS_*` / `SEEK_*` / `F_*LCK` 常量族，外加上下文槽位上限。 |
-| `error.vr`         | **unverified** | `OSErrorKind` 15 变体可移植分类体系与按目标平台的错误码分类（`native_error_kind`、`native_error_message`），通过 `core-tests/sys/common` 间接测试。 |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — `OSErrorKind` 15 变体可移植分类体系已在解释器下直接覆盖；按目标平台的错误码分类（`native_error_kind`、`native_error_message`）通过 `core-tests/sys/common` 间接测试。 |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — 单元、属性与回归测试套件覆盖所有 C ABI 别名（`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`）通过元组新类型构造的往返转换，以及 `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` 哨兵值。 |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — 单元、属性、集成与回归测试套件覆盖单比特、掩码、字段掩码及提取-插入往返测试，包括跨模块自由函数调用。 |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` 变体及其分派、`compiler_barrier`/`dmb`、`MemoryFlags` 位域定律以及 `MemoryRegion.end`/`.contains` 在 `--interp` 下均已通过。`MemoryFlags` 常量与 `MmioRegister<T, MODE>` / `VerifiedRegister` 硬件映射路径仍处于部分覆盖状态。 |

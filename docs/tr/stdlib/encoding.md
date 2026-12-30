@@ -3,10 +3,10 @@ sidebar_position: 34
 title: encoding
 description: "Veri kodlama ve serileştirme (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)."
 status: partial
-status_detail: "Varint kararlıdır; hex, base64, base32, json_pointer ve cbor regresyon kapsamına sahiptir; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem ve der doğrulanmamış durumdadır."
+status_detail: "Varint yorumlayıcı altında kararlıdır; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack ve der kısmi yorumlayıcı kapsamına sahiptir; pem doğrulanmamış durumdadır ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "63c5757d362eb37f"
+canonicalSha256: "dfcd1da064828510"
 slug: "/tr/docs/stdlib/encoding"
 ---
 

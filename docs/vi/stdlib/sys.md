@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các liên kết lời gọi hệ thống nền tảng, cầu nối thời gian/tiến trình/bộ nhớ của hệ điều hành và các lớp trừu tượng V-LLSI có độ bao phủ một phần trên trình thông dịch và native trên Linux, macOS và Windows; các mô-đun embedded và no-runtime được kiểm soát bằng cờ biên dịch và kiểm thử riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/vi/docs/stdlib/sys"
 ---
 
@@ -958,7 +958,7 @@ và `verum test --aot` (LLVM AOT Tầng 1).
 | Mô-đun | Trạng thái | Bộ kiểm thử tuân thủ |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — bề mặt mức kiểu đã được bao phủ: `PAGE_SIZE`, các trình trợ giúp căn chỉnh trang, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` và các họ hằng số `ACCESS_*` / `SEEK_*` / `F_*LCK`, cùng các giới hạn khe ngữ cảnh. |
-| `error.vr`         | **unverified** | Phân loại 15 biến thể khả chuyển `OSErrorKind` và phân loại mã theo từng đích (`native_error_kind`, `native_error_message`), được kiểm chứng gián tiếp qua `core-tests/sys/common`. |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — phân loại 15 biến thể khả chuyển `OSErrorKind` được bao phủ trực tiếp dưới trình thông dịch; phân loại mã theo từng đích (`native_error_kind`, `native_error_message`) được kiểm chứng gián tiếp qua `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — các bộ kiểm thử đơn vị, thuộc tính và hồi quy bao phủ mọi bí danh C ABI (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) khứ hồi qua phép khởi tạo kiểu newtype bộ (tuple-newtype) và các giá trị canh gác `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy bao phủ bit đơn, mặt nạ, mặt nạ trường và khứ hồi trích-chèn, bao gồm cả các lời gọi hàm tự do chéo mô-đun. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — các biến thể và điều phối `BarrierKind`, `compiler_barrier`/`dmb`, các định luật trường bit `MemoryFlags`, và `MemoryRegion.end`/`.contains` vượt qua dưới `--interp`. Các hằng số `MemoryFlags` và các đường dẫn ánh xạ phần cứng `MmioRegister<T, MODE>` / `VerifiedRegister` vẫn ở mức một phần. |

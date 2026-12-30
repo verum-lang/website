@@ -3,10 +3,10 @@ sidebar_position: 1
 title: context
 description: "Scope, provider, layer, 10 contesti standard, propagazione asincrona — il lato runtime di using / provide."
 status: partial
-status_detail: "La conformità dell'interprete copre core.context.{scope,error,provider,standard,mod} (con casi selezionati di provider e mod verificati su entrambi i livelli); la composizione dei layer è abbassata dal compilatore e testata nella suite di conformità del linguaggio."
+status_detail: "La conformità dell'interprete copre core.context.{scope,error,provider,random,standard,mod} (con casi selezionati di provider e mod verificati su entrambi i livelli); la composizione dei layer è abbassata dal compilatore e testata nella suite di conformità del linguaggio."
 locale: "it"
 canonicalId: "stdlib/context"
-canonicalSha256: "b08590d569a516a4"
+canonicalSha256: "1d203b21399fdd75"
 slug: "/it/docs/stdlib/context"
 ---
 

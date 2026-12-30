@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — Konstantzeit-Operationen, Nullung"
 description: "Operationen, die dadurch definiert sind, was die Maschine NICHT tun darf — Laufzeitverhalten preisgeben oder ein Löschen wegoptimieren."
 status: partial
-status_detail: "core-tests/subtle/constant_time ist stable und core-tests/security/util/constant_time verfügt über partielle Interpreter- und native Abdeckung; zeroize bleibt in core-tests/security/util/zeroize unverified (wobei die Beibehaltung von flüchtigem memset auf Codegen-Ebene abgesichert ist)."
+status_detail: "core-tests/subtle/constant_time ist unter dem Interpreter stable, und core-tests/subtle/zeroize sowie core-tests/security/util/constant_time verfügen über partielle Interpreter-Abdeckung (wobei die Beibehaltung von flüchtigem memset auf Codegen-Ebene abgesichert ist); core-tests/security/util/zeroize bleibt unverified und die native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "57a502dae98d039c"
+canonicalSha256: "3d3de11d73323223"
 slug: "/de/docs/stdlib/subtle"
 ---
 

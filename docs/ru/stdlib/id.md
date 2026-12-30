@@ -3,10 +3,10 @@ sidebar_position: 10
 title: id — уникальные идентификаторы
 description: "Генераторы, парсеры и рекомендации по выбору идентификаторов UUID (v4 и v7), ULID, NanoID и 64-битных Snowflake."
 status: partial
-status_detail: "Наборы тестов разбора, представления, реализаций протоколов (Eq/Ord/Clone/Display/Debug) и генераторов UUID, ULID, NanoID и Snowflake имеют частичное покрытие в интерпретаторе в core-tests/base/{uuid,ulid,nanoid,snowflake} и core-tests/id/protocols; нативный паритет AOT продолжает отслеживаться."
+status_detail: "Наборы тестов разбора, представления, реализаций протоколов (Eq/Ord/Clone/Display/Debug) и генераторов UUID, ULID, NanoID и Snowflake имеют частичное покрытие в интерпретаторе в core-tests/base/{uuid,ulid,nanoid,snowflake} и core-tests/id/{protocols,nanoid,snowflake}; нативный паритет AOT продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/id"
-canonicalSha256: "0b0b776419770a99"
+canonicalSha256: "5eae748cbe3a5507"
 slug: "/ru/docs/stdlib/id"
 ---
 

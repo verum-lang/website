@@ -6,7 +6,7 @@ status: partial
 status_detail: "Привязки платформенных системных вызовов, мосты времени/процессов/памяти ОС и абстракции V-LLSI имеют частичное покрытие в интерпретаторе и нативном бэкенде для Linux, macOS и Windows; модули для embedded и без рантайма защищены условиями сборки и тестируются отдельно."
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/ru/docs/stdlib/sys"
 ---
 
@@ -997,7 +997,7 @@ implement RawUdpSocket {
 | Модуль | Статус | Набор соответствия |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — покрыта поверхность уровня типов: `PAGE_SIZE`, вспомогательные функции выравнивания страниц, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` и семейства констант `ACCESS_*` / `SEEK_*` / `F_*LCK`, а также ограничения слотов контекста. |
-| `error.vr`         | **unverified** | 15-вариантная переносимая таксономия `OSErrorKind` и классификация кодов по целевой платформе (`native_error_kind`, `native_error_message`), транзитивно проверяемые через `core-tests/sys/common`. |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — 15-вариантная переносимая таксономия `OSErrorKind` покрыта напрямую в интерпретаторе; классификация кодов по целевой платформе (`native_error_kind`, `native_error_message`) транзитивно проверяется через `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — модульные, основанные на свойствах и регрессионные наборы покрывают каждый псевдоним C ABI (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`), проходящий полный цикл через кортежное конструирование нового типа, а также сигнальные значения `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — модульный, основанный на свойствах, интеграционный и регрессионный наборы покрывают операции над отдельным битом, маской, маской поля и циклы извлечения-вставки, включая межмодульные вызовы свободных функций. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — варианты `BarrierKind` и их диспетчеризация, `compiler_barrier`/`dmb`, законы битовых полей `MemoryFlags` и `MemoryRegion.end`/`.contains` проходят под `--interp`. Константы `MemoryFlags` и пути с отображением оборудования `MmioRegister<T, MODE>` / `VerifiedRegister` остаются частичными. |

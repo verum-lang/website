@@ -3,10 +3,10 @@ sidebar_position: 6
 title: logic
 description: Logique modale (Kripke), logique linéaire et logique de séparation — la métathéorie sous-jacente aux types de session, aux capacités, aux modificateurs affines et au raisonnement sur la forme du tas.
 status: partial
-status_detail: "core-tests/logic/linear est stable sous l'interpréteur ; core-tests/logic/kripke et core-tests/logic/separation restent non vérifiés dans INVENTORY.md."
+status_detail: "core-tests/logic/linear est stable sous l'interpréteur ; core-tests/logic/kripke et core-tests/logic/separation disposent d'une couverture partielle dans l'interpréteur ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/logic"
-canonicalSha256: "db27716d284249c8"
+canonicalSha256: "9f6bde067f14e3fc"
 slug: "/fr/docs/stdlib/logic"
 ---
 

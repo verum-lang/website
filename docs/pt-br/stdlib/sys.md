@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ligações de syscalls de plataforma, pontes de tempo/processo/memória do SO e abstrações V-LLSI possuem cobertura parcial no interpretador e em código nativo no Linux, macOS e Windows; módulos embedded e no-runtime são restritos por build e testados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/pt-br/docs/stdlib/sys"
 ---
 
@@ -988,7 +988,7 @@ módulo conforme exercitada por `core-tests/sys/<module>/` tanto sob
 | Módulo | Status | Suíte de conformidade |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — a superfície em nível de tipos é coberta: `PAGE_SIZE`, os auxiliares de alinhamento de página, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` e as famílias de constantes `ACCESS_*` / `SEEK_*` / `F_*LCK`, além dos limites de slots de contexto. |
-| `error.vr`         | **unverified** | Taxonomia portável de 15 variantes `OSErrorKind` e classificação de código por alvo (`native_error_kind`, `native_error_message`), exercitada transitivamente via `core-tests/sys/common`. |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — taxonomia portável de 15 variantes `OSErrorKind` coberta diretamente no interpretador; classificação de código por alvo (`native_error_kind`, `native_error_message`) exercitada transitivamente via `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — suítes unitárias, de propriedade e de regressão cobrem cada alias de ABI C (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) em ida e volta por construção de tuple-newtype e os sentinelas `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — suítes unitárias, de propriedade, de integração e de regressão cobrem operações de bit único, máscara, máscara de campo e ida e volta extract-insert, incluindo chamadas de funções livres entre módulos. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — variantes e despacho de `BarrierKind`, `compiler_barrier`/`dmb`, leis de campo de bits de `MemoryFlags` e `MemoryRegion.end`/`.contains` passam sob `--interp`. Constantes de `MemoryFlags` e caminhos mapeados em hardware de `MmioRegister<T, MODE>` / `VerifiedRegister` permanecem parciais. |

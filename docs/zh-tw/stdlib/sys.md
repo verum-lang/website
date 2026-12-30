@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系統呼叫繫結、作業系統時間／行程／記憶體橋接，以及 V-LLSI 抽象在 Linux、macOS 與 Windows 上具備直譯器與原生的 partial 涵蓋率；嵌入式與無執行期（no-runtime）模組則受建置閘控並單獨測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/zh-tw/docs/stdlib/sys"
 ---
 
@@ -779,7 +779,7 @@ implement RawUdpSocket {
 | 模組 | 狀態 | 一致性測試套件 |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 已涵蓋型別層級介面：`PAGE_SIZE`、頁面對齊輔助函式、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysMemoryOrdering`、`SysContextError`、`FcntlLockKind` 與 `ACCESS_*` / `SEEK_*` / `F_*LCK` 常數家族，以及上下文槽位上限。 |
-| `error.vr`         | **unverified** | `OSErrorKind` 15 變體可攜式分類法與每目標錯誤碼分類（`native_error_kind`、`native_error_message`），透過 `core-tests/sys/common` 間接行使。 |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — `OSErrorKind` 15 變體可攜式分類法已在直譯器下直接涵蓋；每目標錯誤碼分類（`native_error_kind`、`native_error_message`）透過 `core-tests/sys/common` 間接行使。 |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — 單元、性質與迴歸測試套件涵蓋所有 C ABI 別名（`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`）透過元組新型別建構的往返轉換，以及 `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` 哨兵值。 |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — 單元、性質、整合與迴歸測試套件涵蓋單一位元、遮罩、欄位遮罩與擷取／插入往返操作，包含跨模組自由函式呼叫。 |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` 變體與派送、`compiler_barrier`/`dmb`、`MemoryFlags` 位元欄位定律與 `MemoryRegion.end`/`.contains` 在 `--interp` 下通過測試。`MemoryFlags` 常數與 `MmioRegister<T, MODE>` / `VerifiedRegister` 硬體映射路徑仍為部分覆蓋。 |

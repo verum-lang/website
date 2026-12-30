@@ -3,10 +3,10 @@ sidebar_position: 1
 title: context
 description: "Области видимости, провайдеры, слои, 10 стандартных контекстов, асинхронное распространение — сторона среды выполнения для using / provide."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе покрывают core.context.{scope,error,provider,standard,mod} (при этом выбранные случаи provider и mod верифицированы на обоих уровнях); композиция слоёв понижается компилятором и тестируется в наборе тестов соответствия языка."
+status_detail: "Тесты соответствия в интерпретаторе покрывают core.context.{scope,error,provider,random,standard,mod} (при этом выбранные случаи provider и mod верифицированы на обоих уровнях); композиция слоёв понижается компилятором и тестируется в наборе тестов соответствия языка."
 locale: "ru"
 canonicalId: "stdlib/context"
-canonicalSha256: "b08590d569a516a4"
+canonicalSha256: "1d203b21399fdd75"
 slug: "/ru/docs/stdlib/context"
 ---
 

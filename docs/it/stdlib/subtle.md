@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — operazioni a tempo costante, azzeramento"
 description: "Operazioni definite da ciò che la macchina NON deve fare — rivelare i tempi di esecuzione o elidere una cancellazione."
 status: partial
-status_detail: "core-tests/subtle/constant_time è stable e core-tests/security/util/constant_time dispone di copertura parziale nell'interprete e nativa; zeroize resta non verificato in core-tests/security/util/zeroize (con la preservazione di memset volatile fissata a livello di codegen)."
+status_detail: "core-tests/subtle/constant_time è stabile sotto l'interprete, mentre core-tests/subtle/zeroize e core-tests/security/util/constant_time dispongono di copertura parziale nell'interprete (con la preservazione di memset volatile fissata a livello di codegen); core-tests/security/util/zeroize resta non verificato e la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "57a502dae98d039c"
+canonicalSha256: "3d3de11d73323223"
 slug: "/it/docs/stdlib/subtle"
 ---
 

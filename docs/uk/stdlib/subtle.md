@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — операції сталого часу, занулення"
 description: "Операції, визначені тим, чого машина НЕ повинна робити — розкривати часові характеристики чи усувати очищення пам'яті."
 status: partial
-status_detail: "core-tests/subtle/constant_time має статус stable, а core-tests/security/util/constant_time має часткове (partial) покриття в інтерпретаторі та нативному виконанні; zeroize залишається неверифікованим (unverified) у core-tests/security/util/zeroize (при цьому збереження волатильного memset зафіксовано на рівні кодогенерації)."
+status_detail: "core-tests/subtle/constant_time має статус stable в інтерпретаторі, а core-tests/subtle/zeroize та core-tests/security/util/constant_time мають часткове покриття в інтерпретаторі (при цьому збереження волатильного memset зафіксовано на рівні кодогенерації); core-tests/security/util/zeroize залишається неверифікованим (unverified), а нативний паритет AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "57a502dae98d039c"
+canonicalSha256: "3d3de11d73323223"
 slug: "/uk/docs/stdlib/subtle"
 ---
 

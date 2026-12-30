@@ -6,7 +6,7 @@ status: partial
 status_detail: "Платформні прив'язки системних викликів, мости часу/процесів/пам'яті ОС і абстракції V-LLSI мають часткове (partial) покриття в інтерпретаторі та нативному виконанні на Linux, macOS і Windows; вбудовані модулі та модулі без середовища виконання обмежені прапорцями збирання й тестуються окремо."
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "156cfd00a8b6bcdf"
+canonicalSha256: "b3c6bb1dbdbb5110"
 slug: "/uk/docs/stdlib/sys"
 ---
 
@@ -821,7 +821,7 @@ implement RawUdpSocket {
 | Модуль | Статус | Набір тестів відповідності |
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — покрито інтерфейс рівня типів: `PAGE_SIZE`, допоміжні функції вирівнювання за сторінками, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` та сімейства констант `ACCESS_*` / `SEEK_*` / `F_*LCK`, а також обмеження слотів контексту. |
-| `error.vr`         | **unverified** | 15-варіантна переносима таксономія `OSErrorKind` і поцільова класифікація кодів (`native_error_kind`, `native_error_message`), транзитивно перевіряється через `core-tests/sys/common`. |
+| `error.vr`         | **partial** | [core-tests/sys/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/error) — 15-варіантна переносима таксономія `OSErrorKind` покрита безпосередньо в інтерпретаторі; поцільова класифікація кодів (`native_error_kind`, `native_error_message`) транзитивно перевіряється через `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — модульний, властивісний і регресійний набори покривають кожен псевдонім C ABI (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) із повним циклом через конструювання кортежного нового типу та сигнальні значення `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — модульні, властивісні та регресійні тести покривають кожен псевдонім C ABI (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) із проходженням через конструювання кортежного нового типу та сигнальні значення `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — модульний, властивісний, інтеграційний і регресійний набори тестів покривають операції з окремим бітом, маскою, маскою поля та пряме/зворотне перетворення extract-insert, включно з міжмодульними викликами вільних функцій. |

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: konteks
 description: "Cakupan, penyedia, lapisan, 10 konteks standar, propagasi asinkron — sisi runtime dari using / provide."
 status: partial
-status_detail: "Uji kesesuaian interpreter mencakup core.context.{scope,error,provider,standard,mod} (dengan kasus provider dan mod terpilih terverifikasi dua-tingkat); komposisi lapisan diturunkan oleh kompilator dan diuji dalam rangkaian kesesuaian bahasa."
+status_detail: "Uji kesesuaian interpreter mencakup core.context.{scope,error,provider,random,standard,mod} (dengan kasus provider dan mod terpilih terverifikasi dua-tingkat); komposisi lapisan diturunkan oleh kompilator dan diuji dalam rangkaian kesesuaian bahasa."
 locale: "id"
 canonicalId: "stdlib/context"
-canonicalSha256: "b08590d569a516a4"
+canonicalSha256: "1d203b21399fdd75"
 slug: "/id/docs/stdlib/context"
 ---
 

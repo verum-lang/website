@@ -19,7 +19,7 @@ status_defects:
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c6c9e42840b955a6"
+canonicalSha256: "e78d61edeb4f4214"
 slug: "/vi/docs/stdlib/runtime"
 ---
 
@@ -63,15 +63,15 @@ cung cấp các nguyên thủy luồng hệ điều hành và nhóm worker nền
 | Mô-đun | Trạng thái | Bộ kiểm thử tuân thủ & ghi chú |
 |---|---|---|
 | `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
-| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — tái xuất chuẩn hóa bề mặt runtime CBGR |
-| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — lớp tái xuất mỏng chỉ chứa `spin_loop_hint` (từ `core.intrinsics.runtime.sync`) |
-| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — lớp tái xuất mỏng chuẩn hóa các hàm nội tại syscall thô |
-| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — lớp tái xuất mỏng của `core.intrinsics.runtime.time` |
+| `runtime.cbgr` | `partial` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — tái xuất chuẩn hóa bề mặt runtime CBGR |
+| `runtime.sync` | `partial` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — lớp tái xuất mỏng của `spin_loop_hint` (từ `core.intrinsics.runtime.sync`) |
+| `runtime.syscall` | `partial` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — lớp tái xuất mỏng chuẩn hóa các hàm nội tại syscall thô |
+| `runtime.time` | `partial` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — lớp tái xuất mỏng của `core.intrinsics.runtime.time` |
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — tái xuất các khe cục bộ theo luồng |
-| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — một cặp phân loại chữ hoa/thường Unicode bị phân loại sai |
+| `runtime.text` | `partial` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — các hàm nội tại phân tích văn bản, định dạng, mã hóa UTF-8 và phân loại ký tự |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — thời gian trôi qua đo được trong khoảng tạm ngủ không đáng tin cậy dưới trình thông dịch |
 | `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — các kiểm thử đang hoạt động trên trình thông dịch và native đều vượt qua; việc ghi song song vào cùng một khe ngữ cảnh vẫn đang được theo dõi |
-| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit và join chạy được; `ThreadPool` chấp nhận các hàm gọi lại `fn(Int) -> Int` / `fn(Int)` |
+| `runtime.pool` | `partial` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit và join chạy được; `ThreadPool` chấp nhận các hàm gọi lại `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — được giới hạn trong `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; luồng gốc macOS hỗ trợ spawn/join/detach trong khi trình thông dịch từ chối tạo luồng gốc |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — cấu hình hồ sơ (`RuntimeConfig`, `IoOp`); hai đường dẫn hiển thị chưa hoàn thiện |
 | `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — các bộ cấp phát ngăn xếp, arena và pool chạy được trong VBC biên dịch từ mã nguồn và VBC đã lưu; việc tra cứu kho lưu trữ cho các phương thức hằng số tổng quát có một giới hạn riêng biệt |

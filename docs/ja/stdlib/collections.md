@@ -3,10 +3,10 @@ sidebar_position: 2
 title: コレクション
 description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — 意味論に忠実なすべてのコレクション。"
 status: partial
-status_detail: "インタープリタ適合性スイートは List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList、および ByteTrie をカバーしています。BTree、TtlCache、および AliasSampler は regression-only であり、Reservoir/Toposort/UnionFind は INVENTORY.md において unverified のままです。"
+status_detail: "インタープリタ適合性スイートは core.collections の全 21 サブモジュールをカバーしています。LruCache（complete）、および List、Map、Set、Multiset、Deque、BinaryHeap、BTree、Slice、TtlCache、BloomFilter、HyperLogLog、CountMinSketch、Reservoir、ConsistentHash、AdjacencyList、AliasSampler、Toposort、ByteTrie、UnionFind、Graph（partial）です。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ae30916c995985c2"
+canonicalSha256: "4390c53f0c320206"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -82,20 +82,21 @@ fn main() {
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — コンストラクタ、借用クエリ、個数代数、および中断された retain 処理がインタプリタで合格しています。ネイティブ実行では、アフィン型キーの重複挿入で誤った個数が報告されることがあります。[Multiset](#multiset-hash-bag-with-multiplicities)を参照してください。 |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — インタプリタカバレッジには `get`、ラップアラウンド時の `get_mut`、`contains`、`clear` + 再補充、`with_capacity`、単一要素エッジケース、連続 `push_front`、空までの drain 後の再補充、および交互の `push`/`pop` が含まれます。 |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — 構築、各バリアントでの `push_pop` と `replace`、`try_push`、単一要素、いずれの順序での挿入、重複要素、リスト変換、`clear`、および一括 drain が安全なインデックス付きアクセサを用いてカバーされています。 |
-| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — インタプリタは挿入、可変検索、削除、ルート分割、マージ、およびユーザー定義キーの順序付けを実行します。インベントリのステータスは `regression-only` です。 |
+| `btree.vr` | **partial** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — インタプリタはユニット、プロパティ、統合、および回帰の各スイートにわたって、挿入、可変検索、削除、ルート分割、マージ、およびユーザー定義キーの順序付けを実行します。 |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 借用アクセス、キーによる検索、アフィン要素の安定ソート、連続した chunks、および window イテレータと split イテレータの最初の結果がインタプリタでカバーされています。[スライスユーティリティ](#slice-utilities-slice-vr) |
 | `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — ユニット、プロパティ、統合、および回帰の各スイートが `--interp` 下でパスし、容量クランピング、最近使用順（recency）の更新、追い出し（eviction）、衝突、統計情報、および所有された置換値をカバーしています。[キャッシュ](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 生存中の値の借用、期限切れ判定、パージ、および容量追い出し（eviction）がインタプリタで検証されています。インベントリのステータスは `regression-only` です。[キャッシュ](#caches) |
+| `ttl_cache.vr` | **partial** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 生存中の値の借用、期限切れ判定、パージ、および容量追い出し（eviction）が、ユニット、プロパティ、統合、および回帰の各スイートにわたってインタプリタ下でパスします。[キャッシュ](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — コンストラクタ、所属判定、カウンタ、リセット、`BloomFilter.try_new`、およびエラーバリアントがカバーされています。 |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — コンストラクタ、精度定数、エラーバリアント、および `merge` の精度不一致ケースがすべてカバーされています。 |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — 構築とエラー代数がカバーされています。 |
-| `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) では充填、一様置換、所有権、リセット、およびストリーム数上限について説明していますが、インベントリのステータスは `unverified` です。 |
+| `reservoir.vr` | **partial** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) は、充填、一様置換、所有権、リセット、およびストリーム数上限をインタプリタ下でカバーしています。 |
 | `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — 空リングの API サーフェス（`new`、`with_virtual_nodes`、`node_count`、`position_count`、`node_for_key`、`nodes_for_key`、`DEFAULT_VIRTUAL_NODES`）がカバーされています。`add_node` の統合は適合性スイートではカバーされていません。 |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — 孤立頂点、多重辺、自己ループ、および借用された辺リストがインタプリタでカバーされています。[グラフコレクション](#graph-collections) |
-| `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — `AliasSampler` の構築は乱数生成器（RNG）およびラッパーレコードのレイアウトによりブロックされています。`AliasError` の各バリアントはカバーされています。 |
-| `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [グラフコレクション](#graph-collections) では依存順序、衝突、重複辺、循環、および消費型走査について説明していますが、インベントリのステータスは `unverified` です。 |
+| `graph.vr` | **partial** | [core-tests/collections/graph](https://github.com/verum-lang/verum/tree/main/core-tests/collections/graph) — 有向辺 `Edge<V, L>` の構築、フィールドアクセス、`Clone`、およびラベルなしエイリアス `UEdge<V>` がインタプリタ下でカバーされています。 |
+| `alias_sampler.vr`  | **partial** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — ユニット、プロパティ、統合、および回帰の各スイートがインタプリタ下でパスし、`AliasError` の各バリアントおよびサンプラーのメタデータをカバーしています。 |
+| `toposort.vr` | **partial** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [グラフコレクション](#graph-collections) では、インタプリタ下でカバーされている依存順序、衝突、重複辺、循環、および消費型走査について説明しています。 |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — 完全一致検索、前方一致列挙、空キー、およびアフィン値の所有権がインタプリタでカバーされています。[バイトトライ](#byte-trie) |
-| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — 経路圧縮および衝突処理を備えた密表現（`UnionFindInt`）および汎用（`UnionFind<T>`）素集合フォレスト。インベントリのステータスは `unverified` です。[素集合データ構造](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **partial** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — 経路圧縮および衝突処理を備えた密表現（`UnionFindInt`）および汎用（`UnionFind<T>`）素集合フォレストがインタプリタ下でカバーされています。[素集合データ構造](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### バイトトライ {#byte-trie}
 
@@ -1288,7 +1289,7 @@ fn pick_backend() -> Result<Text, AliasError> {
 ```
 
 :::note{title="現在の適合性ステータス"}
-`core.collections.alias_sampler` は適合性インベントリで **regression-only** ステータスとなっています。`AliasError` の各バリアントはカバーされていますが、`AliasSampler` の構築は[コレクションのアーキテクチャ](#collection-architecture)で述べたモジュール間解決の制限により引き続きブロックされています。
+`core.collections.alias_sampler` は適合性インベントリで **partial** ステータスとなっています。ユニット、プロパティ、統合、および回帰の各スイートがインタプリタ下でパスしており（`AliasError` の各バリアントおよびサンプラーのメタデータ）、より広範なネイティブ AOT パリティは別途追跡されています。
 :::
 
 ---
