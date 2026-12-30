@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { useIsClient, usePrismContext } from '@omnitron-dev/prism/core';
+import { useIsClient } from '@omnitron-dev/prism/core';
+import { usePrismContext } from '@omnitron-dev/prism/core/ltr';
 import { Lightbox, useLightbox, type LightboxSlide } from '@omnitron-dev/prism/components';
 import { Tabs } from '@omnitron-dev/prism/components/tabs';
 import { Box, Button, Chip, IconButton, Stack, Typography } from '@omnitron-dev/prism/ui';

@@ -1,7 +1,7 @@
 import './highlight.ts';
 import React from 'react';
 import { renderCodeBlockHtml } from '@omnitron-dev/lumen-ast';
-import { PrismProvider, PrismThemeScript } from '@omnitron-dev/prism/core';
+import { PrismProvider, PrismThemeScript } from '@omnitron-dev/prism/core/ltr';
 import { Breadcrumbs } from '@omnitron-dev/prism/components/breadcrumbs';
 import { SectionIndex, sectionSize } from './sidebar.tsx';
 import { ArticleFeed, type ArticleFeedLabels } from '@omnitron-dev/lumen-ui/blocks';
@@ -373,6 +373,8 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
   return (
     <PrismProvider modeStorageKey="verum-theme" defaultMode="dark" themeOverrides={verumTheme}>
+      {/* Release the first paint at the article opening, even for streamed long pages. */}
+      <link rel="expect" href="#content-start" blocking="render" />
       <link rel="icon" href="/favicon.ico" />
       <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon.cce4bc5b59a3afdc.png" />
       <link rel="icon" type="image/svg+xml" sizes="any" href="/img/verum-micro.svg" />
@@ -449,6 +451,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
           <Home {...homeProps} />
         ) : isBlog ? (
           <main id="main-content" className="blog-index" tabIndex={-1}>
+            <span id="content-start" hidden />
             {children}
             <ArticleFeed
               items={blogPosts(documents, locale)}
@@ -517,6 +520,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
                 </details>
               </div>
               <div id="main-content" tabIndex={-1}>
+                <span id="content-start" hidden />
                 {contentWithConformance}
               </div>
               {(pagination.prev || pagination.next) && (

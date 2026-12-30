@@ -1,9 +1,9 @@
 import React from 'react';
 import { IconButton } from '@omnitron-dev/prism/ui';
 import { Menu, useMenu } from '@omnitron-dev/prism/components';
-import { usePrismContext } from '@omnitron-dev/prism/core';
+import { usePrismContext } from '@omnitron-dev/prism/core/ltr';
 import type { ThemeMode } from '@omnitron-dev/prism/theme';
-import { ThemeModeIcon } from '@omnitron-dev/prism/icons';
+import { ThemeModeIcon, ThemePickerIcon } from '@omnitron-dev/prism/icons';
 import { SITE_STRINGS, type SiteLocale } from './i18n.ts';
 
 export function ThemeSelector({ locale = 'en' }: { locale?: SiteLocale }) {
@@ -43,7 +43,7 @@ export function ThemeSelectorPlaceholder({ locale = 'en' }: { locale?: SiteLocal
   const strings = SITE_STRINGS[locale];
   return (
     <IconButton disabled aria-label={strings.themeChoose} title={strings.themeChoose}>
-      <ThemeModeIcon mode="dark" />
+      <ThemePickerIcon />
     </IconButton>
   );
 }

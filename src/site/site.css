@@ -29,6 +29,9 @@
 }
 * { box-sizing: border-box; }
 :root { scroll-behavior: auto; }
+/* Match Prism's canvas even while the parser is still reading the outer
+   Lumen shell. A partial document must not expose its default dark palette. */
+html body, html body > .lumen-shell { background-color: var(--verum-bg, transparent); }
 body { margin: 0; }
 button, a, summary { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
@@ -736,6 +739,8 @@ button, summary { cursor: pointer; }
   border-radius: var(--verum-radius);
   background: var(--verum-surface);
   margin: 22px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .lumen-admonition[data-kind="warning"],
 .lumen-admonition[data-kind="caution"] {
@@ -802,6 +807,8 @@ button, summary { cursor: pointer; }
   background: var(--verum-surface);
   padding: 16px 20px;
   margin: 18px 0 28px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .conformance-status[data-conformance-status="complete"] { border-left-color: var(--verum-success); }
 .conformance-status[data-conformance-status="stable"] { border-left-color: var(--verum-info); }
@@ -853,6 +860,7 @@ button, summary { cursor: pointer; }
   font-size: 0.9rem;
   color: var(--verum-text-muted);
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .conformance-status__limitations {
   margin-top: 12px;
@@ -877,6 +885,7 @@ button, summary { cursor: pointer; }
   padding: 8px 12px;
   text-align: start;
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 .conformance-status__limitations th {
   background: var(--verum-surface-raised);
@@ -935,7 +944,7 @@ button, summary { cursor: pointer; }
   :scope p { max-inline-size: 74ch; margin: 14px 0; overflow-wrap: anywhere; }
   :scope a { color: var(--verum-accent); text-decoration: underline; text-underline-offset: 3px; }
   :scope :where(ul, ol) { padding-left: 22px; }
-  :scope :where(li) { margin: 5px 0; }
+  :scope :where(li) { margin: 5px 0; overflow-wrap: anywhere; }
   :scope pre {
     font-size: var(--lumen-code-font-size, 0.85rem);
     padding: 18px 20px;
@@ -979,6 +988,7 @@ button, summary { cursor: pointer; }
     margin: 22px 0;
     padding: 2px 20px;
     color: var(--verum-text-muted);
+    overflow-wrap: anywhere;
   }
   :scope img { max-width: 100%; height: auto; border-radius: var(--verum-radius); }
   :scope svg { max-width: 100%; height: auto; }

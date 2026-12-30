@@ -406,6 +406,7 @@ export function Home({
 
   return (
     <main id="main-content" className="home" tabIndex={-1}>
+      <span id="content-start" hidden />
       <header className="home-hero">
         <div className="hero-grid">
           <div className="hero-copy">

@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { DocSectionNav } from '@omnitron-dev/lumen-ui/layout';
 import { LumenShell } from '@omnitron-dev/lumen-ui/runtime';
 import { LumenSearchDialog } from '@omnitron-dev/lumen-ui/search';
-import { PrismProvider, usePrismContext } from '@omnitron-dev/prism/core';
+import { PrismProvider, usePrismContext } from '@omnitron-dev/prism/core/ltr';
 import { SectionDrawer } from './sidebar.tsx';
 import { verumTheme } from './theme.ts';
 import type { documentIslands } from './islands.ts';
@@ -89,7 +89,7 @@ function SiteClient() {
   useEffect(() => {
     const open = () => setSearchOpen(true);
     const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('[role="dialog"], [role="menu"], dialog, input, textarea, select, [contenteditable]')) return;
       const modifier = event.metaKey || event.ctrlKey;
