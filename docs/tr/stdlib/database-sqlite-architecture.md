@@ -2,11 +2,11 @@
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
 description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
-status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} ile vtabs/rtree/{bbox, node, query, tree} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} ile vtabs/rtree/{bbox, node, query, tree} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -971,13 +971,31 @@ tutar. Kuyruktaki bir konumu onaylamak o giden kutusundan öneki kaldırır.
 Gelecekteki bir konum reddedilir. Bir kopyayı boşaltmak diğerlerini kendi
 tüketicileri için erişilebilir bırakır. Tüketici, sağlanan sayfa
 uygulayıcısı başarılı olduktan sonra konumu ve dönemi (epoch) kaydeder;
-böylece başarısız olan bir yazma yeniden denenebilir.
+böylece başarısız olan bir yazma yeniden denenebilir. Kardeş çoğaltma
+modülleri `ReplicationRole` yükseltme geçişlerini (`Primary ↔ Standby`,
+`Replica → Primary`, `Standby → Primary | Replica`, `Witness` kilitli
+olarak), el sıkışma doğrulamasını (`protocol.validate_hello`) ve
+çerçeve/zaman gecikmesi önem derecesi izlemesini (`lag.LagTracker`)
+tanımlar.
 
 Oturumun `patch.from_changeset` işlevi güncellenen sütunları yama
 hücrelerine yansıtır. `None` içeren bir hücre saklanan değeri korur.
-`Some(Register.RNull)` içeren bir hücre SQL NULL yazar. Bir değişiklik
-kümesini tersine çevirmek olay sırasını tersine döndürür ve eski ile yeni
-satır değerlerini takas eder.
+`Some(Register.RNull)` içeren bir hücre SQL NULL yazar.
+`session.combinator` içinde `invert`, olay sırasını tersine döndürür ve
+eski ile yeni satır değerlerini takas eder; `concat`, `strip_table` ve
+`filter` ise değişiklik kümelerini bellekte birleştirir, budar ve yükleme
+göre filtreler.
+
+Kullanıcı tanımlı SQL işlevleri ve yüklenebilir cog uzantıları
+`core.database.sqlite.native.ext` altında yer alır: `fn_flags`,
+`flags_default`, `flags_pure` (belirlenimci + zararsız) ve `flags_random`
+(yalnızca doğrudan) sağlar; `scalar`, `ScalarFn` ve `ClosureScalar`'ı
+tanımlar; `aggregate`, ilişkili `type State` ile `AggregateFn`'i
+(`CountAll`, `SumInt`, `MaxInt`, `Concat`) tanımlar; `window`, çerçeveye
+duyarlı `WindowFn`'i (`RowNumber` ve `step_forward` ile `step_back`
+destekleyen kayan `WSum`) tanımlar; `loadable.LoadGate` ise Verum-cog
+uzantı giriş noktalarını açık bir etkinleştirme (opt-in) anahtarının
+arkasında denetler.
 
 Uygulamalar ayrıca `core.database.sqlite.native.observability.registry`
 içinden bir `MetricRegistry` içine ölçümler kaydedebilir (`metric` içindeki

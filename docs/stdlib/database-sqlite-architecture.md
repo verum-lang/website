@@ -2,7 +2,7 @@
 title: Loom — SQLite engine deep-dive
 description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, and layer invariants.
 status: partial
-status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, and subsystems alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy}, and vtabs/rtree/{bbox, node, query, tree}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
+status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, and subsystems alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, and vtabs/rtree/{bbox, node, query, tree}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
 sidebar_position: 2
 ---
 
@@ -893,12 +893,27 @@ replica. Acknowledging a queued position removes its prefix from that
 outbox. A future position is refused. Draining one replica leaves the
 others available to their own consumers. The consumer records the
 position and epoch after the supplied page applier succeeds, so a failed
-write can be retried.
+write can be retried. Sibling replication modules define `ReplicationRole`
+promotion transitions (`Primary ↔ Standby`, `Replica → Primary`,
+`Standby → Primary | Replica`, with `Witness` locked), handshake validation
+(`protocol.validate_hello`), and frame/time lag severity tracking
+(`lag.LagTracker`).
 
 The session's `patch.from_changeset` projects updated columns into patch
 cells. A cell containing `None` preserves the stored value. A cell
-containing `Some(Register.RNull)` writes SQL NULL. Inverting a changeset
-reverses event order and swaps the old and new row values.
+containing `Some(Register.RNull)` writes SQL NULL. In `session.combinator`,
+`invert` reverses event order and swaps the old and new row values, while
+`concat`, `strip_table`, and `filter` compose, prune, and predicate-filter
+changesets in memory.
+
+User-defined SQL functions and loadable cog extensions live under
+`core.database.sqlite.native.ext`: `fn_flags` supplies `flags_default`,
+`flags_pure` (deterministic + innocuous), and `flags_random` (direct-only);
+`scalar` defines `ScalarFn` and `ClosureScalar`; `aggregate` defines
+`AggregateFn` with associated `type State` (`CountAll`, `SumInt`, `MaxInt`,
+`Concat`); `window` defines frame-aware `WindowFn` (`RowNumber` and sliding
+`WSum` supporting `step_forward` and `step_back`); and `loadable.LoadGate`
+gates Verum-cog extension entry points behind an explicit opt-in switch.
 
 Applications can also record measurements in a `MetricRegistry` from
 `core.database.sqlite.native.observability.registry` (using `MetricObsCounter`,

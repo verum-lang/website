@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
+status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -319,6 +319,8 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 ### FTS5 포스팅 읽기 {#reading-fts5-postings}
 
 `core.database.sqlite.native.fts5.index` 모듈은 `InvertedIndex.add_posting(term, posting(rowid, column, position))`을 통해 출현 정보를 받습니다. `flush()`는 현재 용어 사전을 L0 세그먼트로 이동합니다. 이후 `lookup(&term)`을 호출하면 모든 세그먼트와 활성 버퍼에서 일치하는 출현 정보를 행 ID, 열, 토큰 위치의 오름차순으로 병합합니다. `PostingList.get(index)`는 이 세 좌표가 담긴 선택적 출현 정보를 반환합니다. `term_frequency()`는 출현 횟수를 세고, `unique_rowids()`는 고유한 부호 있는 행 ID 수를 셉니다.
+
+형제 모듈들이 인메모리 FTS5 파이프라인을 완성합니다. `fts5.tokenizer`는 `simple`, `unicode61`, `porter`, `trigram` 토크나이저를 제공합니다. `fts5.query.{ast, parser, executor, ranker}`는 불리언(`AND`/`OR`/`NOT`), 따옴표로 묶인 구(phrase), `NEAR` 쿼리를 파싱하고 `InvertedIndex`에 대해 실행한 뒤 BM25(`bm25_default()`는 `k1 = 1.2`, `b = 0.75` 사용)로 일치하는 행의 순위를 매깁니다. `fts5.merger`는 `L0`–`L3` 계층 전반의 LSM 컴팩션 결정을 계산하며, `fts5.helpers`는 `highlight` 및 `snippet` 텍스트 서식 지정을 제공합니다.
 
 ### Spindle 어댑터 파사드 {#spindle-adapter-façade}
 

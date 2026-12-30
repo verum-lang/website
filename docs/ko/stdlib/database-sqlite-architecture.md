@@ -2,11 +2,11 @@
 title: "Loom — SQLite 엔진 심층 분석"
 description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름 및 계층 불변성을 제공합니다."
 status: partial
-status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} 및 vtabs/rtree/{bbox, node, query, tree} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
+status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} 및 vtabs/rtree/{bbox, node, query, tree} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -930,13 +930,29 @@ macOS에서 네이티브 코드는 정수 값에 서브타입과 바인딩 플�
 제거됩니다. 미래의 위치는 거부됩니다. 하나의 복제본을 비우더라도 다른
 복제본들은 각자의 소비자가 사용할 수 있도록 유지됩니다. 소비자는 제공된
 페이지 적용기가 성공한 후에 위치와 에포크를 기록하므로, 실패한 쓰기는
-다시 시도할 수 있습니다.
+다시 시도할 수 있습니다. 형제 복제 모듈들은 `ReplicationRole` 승격
+전이(`Primary ↔ Standby`, `Replica → Primary`,
+`Standby → Primary | Replica`, `Witness`는 잠금 상태), 핸드셰이크
+검증(`protocol.validate_hello`), 그리고 프레임/시간 지연 심각도
+추적(`lag.LagTracker`)을 정의합니다.
 
 세션의 `patch.from_changeset`은 업데이트된 컬럼을 패치 셀로 투영합니다.
 `None`을 포함하는 셀은 저장된 값을 보존합니다.
-`Some(Register.RNull)`을 포함하는 셀은 SQL NULL을 기록합니다. 변경
-집합을 반전하면 이벤트 순서가 뒤집히고 이전 행 값과 새 행 값이 서로
-바뀝니다.
+`Some(Register.RNull)`을 포함하는 셀은 SQL NULL을 기록합니다.
+`session.combinator`에서 `invert`는 이벤트 순서를 뒤집고 이전 행 값과
+새 행 값을 서로 바꾸며, `concat`, `strip_table`, `filter`는 메모리
+내에서 변경 집합을 합성, 가지치기 및 술어 필터링합니다.
+
+사용자 정의 SQL 함수와 로드 가능한 cog 확장은
+`core.database.sqlite.native.ext` 아래에 위치합니다. `fn_flags`는
+`flags_default`, `flags_pure`(결정론적 + 무해), `flags_random`(직접
+호출 전용)을 제공합니다. `scalar`는 `ScalarFn`과 `ClosureScalar`를
+정의하고, `aggregate`는 연관 `type State`를 갖춘
+`AggregateFn`(`CountAll`, `SumInt`, `MaxInt`, `Concat`)을 정의하며,
+`window`는 프레임 인식 `WindowFn`(`RowNumber`와 `step_forward` 및
+`step_back`을 지원하는 슬라이딩 `WSum`)을 정의합니다.
+`loadable.LoadGate`는 Verum-cog 확장 진입점을 명시적 옵트인 스위치
+뒤에서 제어합니다.
 
 애플리케이션은 `core.database.sqlite.native.observability.registry`의
 `MetricRegistry`에 측정값을 기록할 수도 있습니다(`metric`의

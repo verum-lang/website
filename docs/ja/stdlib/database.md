@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、constraints、encryption、fts5、observability、pragmas、stmt_cache、vtabs/rtree）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、constraints、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs/rtree）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -319,6 +319,8 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 ### FTS5 ポスティングの読み取り {#reading-fts5-postings}
 
 `core.database.sqlite.native.fts5.index` モジュールは、`InvertedIndex.add_posting(term, posting(rowid, column, position))` を通じて出現情報を受け付けます。`flush()` は現在のターム辞書を L0 セグメントへ移動します。その後の `lookup(&term)` は、すべてのセグメントとライブバッファから一致する出現情報を、行 ID、列、トークン位置の昇順でマージします。`PostingList.get(index)` は、これら 3 つの座標を持つオプショナルな出現情報を返します。`term_frequency()` は出現総数をカウントし、`unique_rowids()` は重複を除いた符号付き行 ID 数をカウントします。
+
+兄弟モジュールがインメモリ FTS5 パイプラインを補完します。`fts5.tokenizer` は `simple`、`unicode61`、`porter`、および `trigram` の各トークナイザを提供します。`fts5.query.{ast, parser, executor, ranker}` はブール（`AND`/`OR`/`NOT`）、引用符付きフレーズ、および `NEAR` クエリを解析して `InvertedIndex` に対して実行し、一致する行を BM25（`bm25_default()` は `k1 = 1.2`、`b = 0.75` を使用）でランク付けします。`fts5.merger` はレベル `L0`–`L3` にわたる LSM コンパクションの判定を計算し、`fts5.helpers` は `highlight` および `snippet` のテキスト整形を提供します。
 
 ### Spindle アダプターファサード {#spindle-adapter-façade}
 

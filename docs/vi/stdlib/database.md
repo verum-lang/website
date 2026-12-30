@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -467,6 +467,15 @@ bộ đệm trực tiếp theo thứ tự tăng dần của row ID, cột và v�
 `PostingList.get(index)` trả về một lần xuất hiện tùy chọn với ba tọa độ đó.
 `term_frequency()` đếm số lần xuất hiện và `unique_rowids()` đếm số row ID
 có dấu phân biệt.
+
+Các mô-đun anh em hoàn thiện đường ống FTS5 trong bộ nhớ: `fts5.tokenizer`
+cung cấp các bộ tách token `simple`, `unicode61`, `porter` và `trigram`;
+`fts5.query.{ast, parser, executor, ranker}` phân tích cú pháp các truy vấn
+boolean (`AND`/`OR`/`NOT`), cụm từ trong dấu ngoặc kép và `NEAR`, thực thi
+chúng trên một `InvertedIndex` và xếp hạng các hàng khớp bằng BM25
+(`bm25_default()` dùng `k1 = 1.2`, `b = 0.75`); `fts5.merger` tính toán các
+quyết định nén LSM trên các mức `L0`–`L3`; và `fts5.helpers` cung cấp định
+dạng văn bản `highlight` và `snippet`.
 
 ### Mặt tiền bộ điều hợp Spindle {#spindle-adapter-façade}
 

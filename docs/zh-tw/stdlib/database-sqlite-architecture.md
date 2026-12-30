@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分層架構——從 VFS 到公開 API，包含模組級拆解、資料流與分層不變量。"
 status: partial
-status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系統 alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、fts5/{helpers, index, posting, segment}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, registry}、stmt_cache/{cache, entry, key, policy} 與 vtabs/rtree/{bbox, node, query, tree} 上具備直譯器一致性涵蓋；完整的多頁分頁器持久化、即時磁碟復原與跨引擎 SQL 差異驗證仍屬部分支援。"
+status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系統 alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy} 與 vtabs/rtree/{bbox, node, query, tree} 上具備直譯器一致性涵蓋；完整的多頁分頁器持久化、即時磁碟復原與跨引擎 SQL 差異驗證仍屬部分支援。"
 sidebar_position: 2
 locale: "zh-tw"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -812,12 +812,13 @@ SQLite 的十進位 PRAGMA 指派行為。
 複寫生產者（replication producer）會為每個已註冊的複本（replica）維護一
 個獨立的寄件匣（outbox）。確認一個已排隊的位置會從該寄件匣移除其前綴；未
 來的位置會遭到拒絕。排空一個複本不會影響其他複本對其各自消費者的可用性。
-消費者會在提供的分頁套用器成功後記錄位置與世代，因此失敗的寫入可以重試。
+消費者會在提供的分頁套用器成功後記錄位置與世代，因此失敗的寫入可以重試。兄弟複寫模組定義了 `ReplicationRole` 晉升狀態轉換（`Primary ↔ Standby`、`Replica → Primary`、`Standby → Primary | Replica`，且 `Witness` 維持鎖定）、交握驗證（`protocol.validate_hello`），以及訊框／時間延遲嚴重程度追蹤（`lag.LagTracker`）。
 
 工作階段的 `patch.from_changeset` 會將更新後的欄位投影至修補儲存格
 （patch cells）。包含 `None` 的儲存格會保留已儲存的值；包含
-`Some(Register.RNull)` 的儲存格則會寫入 SQL NULL。反轉（inverting）變更
-集會反轉事件順序並交換舊與新的資料列值。
+`Some(Register.RNull)` 的儲存格則會寫入 SQL NULL。在 `session.combinator` 中，`invert` 會反轉事件順序並交換舊與新的資料列值，而 `concat`、`strip_table` 與 `filter` 則會在記憶體內組合、修剪並依述詞篩選變更集。
+
+使用者自訂 SQL 函式與可載入 cog 擴充功能位於 `core.database.sqlite.native.ext` 底下：`fn_flags` 提供 `flags_default`、`flags_pure`（具確定性 + 無害）與 `flags_random`（僅限直接呼叫）；`scalar` 定義了 `ScalarFn` 與 `ClosureScalar`；`aggregate` 定義了帶有關聯 `type State` 的 `AggregateFn`（`CountAll`、`SumInt`、`MaxInt`、`Concat`）；`window` 定義了感知視窗框的 `WindowFn`（`RowNumber` 以及支援 `step_forward` 與 `step_back` 的滑動 `WSum`）；而 `loadable.LoadGate` 則將 Verum-cog 擴充進入點置於明確啟用開關之後加以把關。
 
 應用程式也可在來自 `core.database.sqlite.native.observability.registry`
 的 `MetricRegistry` 中記錄量測值（使用來自 `metric` 的 `MetricObsCounter`、

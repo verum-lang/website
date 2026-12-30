@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流与层级不变量。"
 status: partial
-status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系统 alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、fts5/{helpers, index, posting, segment}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, registry}、stmt_cache/{cache, entry, key, policy} 与 vtabs/rtree/{bbox, node, query, tree} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
+status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系统 alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy} 与 vtabs/rtree/{bbox, node, query, tree} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -764,11 +764,14 @@ Lookaside 分配命中次数及两种未命中原因出现在其第二分量中�
 未来位置会被拒绝。
 排空一个副本不影响其他副本供其各自消费者使用。
 消费者在所提供的页应用器成功执行后记录位置与纪元（epoch），因此失败的写入可以重试。
+同级复制模块定义了 `ReplicationRole` 提升状态转移（`Primary ↔ Standby`、`Replica → Primary`、`Standby → Primary | Replica`，其中 `Witness` 被锁定）、握手验证（`protocol.validate_hello`）以及帧/时间延迟严重程度追踪（`lag.LagTracker`）。
 
 会话的 `patch.from_changeset` 将已更新的列投影到补丁单元中。
 包含 `None` 的单元保留已存储的值。
 包含 `Some(Register.RNull)` 的单元写入 SQL NULL。
-对变更集求逆会反转事件顺序并交换旧行值与新行值。
+在 `session.combinator` 中，`invert` 会反转事件顺序并交换旧行值与新行值，而 `concat`、`strip_table` 和 `filter` 会在内存中对变更集进行组合、裁剪和谓词过滤。
+
+用户自定义 SQL 函数与可加载 cog 扩展位于 `core.database.sqlite.native.ext` 下：`fn_flags` 提供 `flags_default`、`flags_pure`（确定性 + 无害）和 `flags_random`（仅直接调用）；`scalar` 定义了 `ScalarFn` 和 `ClosureScalar`；`aggregate` 定义了带有关联 `type State` 的 `AggregateFn`（`CountAll`、`SumInt`、`MaxInt`、`Concat`）；`window` 定义了感知窗口帧的 `WindowFn`（`RowNumber` 以及支持 `step_forward` 和 `step_back` 的滑动 `WSum`）；`loadable.LoadGate` 则将 Verum-cog 扩展入口点置于显式启用开关之后。
 
 应用程序还可以使用 `core.database.sqlite.native.observability.registry` 中的 `MetricRegistry` 记录测量值（搭配来自 `metric` 的 `MetricObsCounter`、`MetricObsGauge` 以及按延迟分桶的 `MetricObsHistogram`）。
 同级 `exporter` 模块提供 `prometheus()`（Prometheus 文本导出格式）、`json_lines()`（每个指标一行 JSON 对象，保留引号、反斜杠、控制字符和 Unicode），以及 `otlp()` / `otlp_export`（结构化的 `OtlpDataPoint` 记录）。

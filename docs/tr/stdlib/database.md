@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -479,6 +479,15 @@ belirteç konumu sırasıyla birleştirir. `PostingList.get(index)` bu üç
 koordinata sahip isteğe bağlı bir oluşum döndürür. `term_frequency()`
 oluşumları sayar ve `unique_rowids()` farklı işaretli satır kimliklerini
 sayar.
+
+Kardeş modüller bellek içi FTS5 boru hattını tamamlar: `fts5.tokenizer`
+modülü `simple`, `unicode61`, `porter` ve `trigram` belirteçleştiricilerini
+sağlar; `fts5.query.{ast, parser, executor, ranker}` boole (`AND`/`OR`/`NOT`),
+tırnaklı ifade ve `NEAR` sorgularını ayrıştırır, bunları bir `InvertedIndex`
+üzerinde yürütür ve eşleşen satırları BM25 ile sıralar (`bm25_default()`,
+`k1 = 1.2`, `b = 0.75` kullanır); `fts5.merger`, `L0`–`L3` düzeyleri
+boyunca LSM sıkıştırma kararlarını hesaplar; `fts5.helpers` ise `highlight`
+ve `snippet` metin biçimlendirmesini sağlar.
 
 ### Spindle bağdaştırıcı cephesi {#spindle-adapter-façade}
 

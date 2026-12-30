@@ -2,11 +2,11 @@
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
 description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
-status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy}, và vtabs/rtree/{bbox, node, query, tree}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, và vtabs/rtree/{bbox, node, query, tree}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -892,12 +892,28 @@ Bên tạo nhân bản (replication producer) giữ một hộp thư đi (outbox
 hộp thư đi đó. Một vị trí ở tương lai sẽ bị từ chối. Việc rút cạn một bản sao giữ cho
 các bản sao khác sẵn sàng đối với các bên tiêu thụ của riêng chúng. Bên tiêu thụ ghi lại
 vị trí và epoch sau khi trình áp dụng trang được cung cấp thành công, để một lần ghi
-thất bại có thể được thử lại.
+thất bại có thể được thử lại. Các mô-đun nhân bản anh em định nghĩa các chuyển đổi
+thăng cấp của `ReplicationRole` (`Primary ↔ Standby`, `Replica → Primary`,
+`Standby → Primary | Replica`, với `Witness` bị khóa), xác thực bắt tay
+(`protocol.validate_hello`), và theo dõi mức độ nghiêm trọng của độ trễ
+theo khung/thời gian (`lag.LagTracker`).
 
 `patch.from_changeset` của phiên chiếu các cột được cập nhật vào các ô
 vá (patch cell). Một ô chứa `None` bảo toàn giá trị đã lưu. Một ô
-chứa `Some(Register.RNull)` ghi SQL NULL. Việc đảo ngược một changeset
-đảo ngược thứ tự sự kiện và hoán đổi các giá trị hàng cũ và mới.
+chứa `Some(Register.RNull)` ghi SQL NULL. Trong `session.combinator`,
+`invert` đảo ngược thứ tự sự kiện và hoán đổi các giá trị hàng cũ và mới,
+trong khi `concat`, `strip_table` và `filter` kết hợp, cắt tỉa và lọc
+changeset theo vị từ trong bộ nhớ.
+
+Các hàm SQL do người dùng định nghĩa và các phần mở rộng cog có thể tải
+nằm dưới `core.database.sqlite.native.ext`: `fn_flags` cung cấp
+`flags_default`, `flags_pure` (tất định + vô hại) và `flags_random`
+(chỉ gọi trực tiếp); `scalar` định nghĩa `ScalarFn` và `ClosureScalar`;
+`aggregate` định nghĩa `AggregateFn` với kiểu liên kết `type State`
+(`CountAll`, `SumInt`, `MaxInt`, `Concat`); `window` định nghĩa `WindowFn`
+nhận biết khung (`RowNumber` và `WSum` trượt hỗ trợ `step_forward` và
+`step_back`); và `loadable.LoadGate` bảo vệ các điểm nhập phần mở rộng
+Verum-cog đằng sau một công tắc bật tường minh (opt-in).
 
 Ứng dụng cũng có thể ghi nhận các phép đo trong một `MetricRegistry` từ
 `core.database.sqlite.native.observability.registry` (sử dụng `MetricObsCounter`,

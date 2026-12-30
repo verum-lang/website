@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 資料庫框架與原生 SQLite（\"loom\"）"
 description: "Spindle — Verum 統一的多後端資料庫框架（SQLite、PostgreSQL、MySQL），具備廠商無關協定、仿射交易、連線池，以及純 Verum 內嵌式 SQLite 引擎（\"loom\"）。"
 status: partial
-status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、constraints、encryption、fts5、observability、pragmas、stmt_cache、vtabs/rtree）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
+status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、constraints、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs/rtree）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -319,6 +319,8 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 ### 讀取 FTS5 倒排項目 {#reading-fts5-postings}
 
 `core.database.sqlite.native.fts5.index` 模組透過 `InvertedIndex.add_posting(term, posting(rowid, column, position))` 接受出現記錄。`flush()` 會將目前的詞彙字典移入 L0 區段。隨後的 `lookup(&term)` 會依遞增的 row ID、欄位與語彙基元位置，合併來自每個區段與即時緩衝區中相符的出現記錄。`PostingList.get(index)` 會傳回包含這三個座標的選擇性出現記錄。`term_frequency()` 計算出現次數，`unique_rowids()` 則計算不重複的有號 row ID 數量。
+
+同層模組補齊了記憶體內的 FTS5 管線：`fts5.tokenizer` 提供 `simple`、`unicode61`、`porter` 與 `trigram` 斷詞器；`fts5.query.{ast, parser, executor, ranker}` 會剖析布林（`AND`/`OR`/`NOT`）、引號片語與 `NEAR` 查詢，針對 `InvertedIndex` 執行這些查詢，並以 BM25 對相符資料列進行排序（`bm25_default()` 使用 `k1 = 1.2`、`b = 0.75`）；`fts5.merger` 計算跨 `L0`–`L3` 層級的 LSM 壓實決策；而 `fts5.helpers` 則提供 `highlight` 與 `snippet` 文字格式化功能。
 
 ### Spindle 配接器外觀 {#spindle-adapter-façade}
 

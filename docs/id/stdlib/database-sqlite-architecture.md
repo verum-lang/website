@@ -2,11 +2,11 @@
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
 description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
-status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy}, serta vtabs/rtree/{bbox, node, query, tree}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, serta vtabs/rtree/{bbox, node, query, tree}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -951,12 +951,29 @@ terdaftar. Mengakui posisi yang antre menghapus awalannya dari kotak keluar
 tersebut. Posisi masa depan ditolak. Menguras satu replika membiarkan replika
 lainnya tersedia bagi konsumennya masing-masing. Konsumen mencatat posisi dan
 epoch setelah penerap halaman yang disediakan berhasil, sehingga penulisan yang
-gagal dapat dicoba lagi.
+gagal dapat dicoba lagi. Modul replikasi saudara mendefinisikan transisi promosi
+`ReplicationRole` (`Primary ↔ Standby`, `Replica → Primary`,
+`Standby → Primary | Replica`, dengan `Witness` terkunci), validasi jabat tangan
+(`protocol.validate_hello`), dan pelacakan tingkat keparahan keterlambatan
+bingkai/waktu (`lag.LagTracker`).
 
 `patch.from_changeset` milik sesi memproyeksikan kolom yang diperbarui ke dalam
 sel patch. Sel yang berisi `None` mempertahankan nilai tersimpan. Sel yang
-berisi `Some(Register.RNull)` menulis SQL NULL. Membalikkan changeset membalik
-urutan peristiwa dan menukar nilai baris lama dan baru.
+berisi `Some(Register.RNull)` menulis SQL NULL. Di `session.combinator`,
+`invert` membalik urutan peristiwa dan menukar nilai baris lama dan baru,
+sementara `concat`, `strip_table`, dan `filter` menyusun, memangkas, dan
+memfilter changeset berdasarkan predikat di dalam memori.
+
+Fungsi SQL yang didefinisikan pengguna dan ekstensi cog yang dapat dimuat
+berada di bawah `core.database.sqlite.native.ext`: `fn_flags` menyediakan
+`flags_default`, `flags_pure` (deterministik + tidak berbahaya), dan
+`flags_random` (khusus pemanggilan langsung); `scalar` mendefinisikan
+`ScalarFn` dan `ClosureScalar`; `aggregate` mendefinisikan `AggregateFn`
+dengan `type State` terkait (`CountAll`, `SumInt`, `MaxInt`, `Concat`);
+`window` mendefinisikan `WindowFn` sadar-bingkai (`RowNumber` dan `WSum`
+geser yang mendukung `step_forward` dan `step_back`); serta
+`loadable.LoadGate` membatasi titik masuk ekstensi Verum-cog di balik
+sakelar opt-in eksplisit.
 
 Aplikasi juga dapat mencatat pengukuran di `MetricRegistry` dari
 `core.database.sqlite.native.observability.registry` (menggunakan

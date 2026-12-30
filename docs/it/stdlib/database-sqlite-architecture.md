@@ -2,11 +2,11 @@
 title: Loom — Approfondimento sul motore SQLite
 description: Architettura strato per strato di core.database.sqlite.native — dal VFS all'API pubblica, con suddivisione per moduli, flusso dei dati e invarianti degli strati.
 status: partial
-status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 dispongono di copertura di conformità nell'interprete su l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} e nei sottosistemi alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} e vtabs/rtree/{bbox, node, query, tree}; la persistenza completa del pager multi-pagina, il ripristino su disco live e la validazione differenziale SQL cross-engine rimangono parziali."
+status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 dispongono di copertura di conformità nell'interprete su l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} e nei sottosistemi alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} e vtabs/rtree/{bbox, node, query, tree}; la persistenza completa del pager multi-pagina, il ripristino su disco live e la validazione differenziale SQL cross-engine rimangono parziali."
 sidebar_position: 2
 locale: "it"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/it/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -930,12 +930,28 @@ Confermare la ricezione di una posizione in coda rimuove il suo prefisso da quel
 outbox. Una posizione futura viene rifiutata. Lo svuotamento di una replica lascia
 le altre disponibili ai rispettivi consumatori. Il consumatore registra la posizione
 e l'epoca dopo che l'applicatore di pagine fornito ha successo, in modo che una
-scrittura fallita possa essere ritentata.
+scrittura fallita possa essere ritentata. I moduli fratelli della replica definiscono
+le transizioni di promozione di `ReplicationRole` (`Primary ↔ Standby`,
+`Replica → Primary`, `Standby → Primary | Replica`, con `Witness` bloccato), la
+validazione dell'handshake (`protocol.validate_hello`) e il tracciamento della
+gravità del ritardo di frame/tempo (`lag.LagTracker`).
 
 `patch.from_changeset` della sessione proietta le colonne aggiornate in celle di
 patch. Una cella contenente `None` preserva il valore memorizzato. Una cella
-contenente `Some(Register.RNull)` scrive SQL NULL. L'inversione di un changeset
-inverte l'ordine degli eventi e scambia i valori vecchi e nuovi delle righe.
+contenente `Some(Register.RNull)` scrive SQL NULL. In `session.combinator`,
+`invert` inverte l'ordine degli eventi e scambia i valori vecchi e nuovi delle
+righe, mentre `concat`, `strip_table` e `filter` compongono, potano e filtrano
+per predicato i changeset in memoria.
+
+Le funzioni SQL definite dall'utente e le estensioni cog caricabili risiedono
+sotto `core.database.sqlite.native.ext`: `fn_flags` fornisce `flags_default`,
+`flags_pure` (deterministico + innocuo) e `flags_random` (solo invocazione
+diretta); `scalar` definisce `ScalarFn` e `ClosureScalar`; `aggregate` definisce
+`AggregateFn` con `type State` associato (`CountAll`, `SumInt`, `MaxInt`,
+`Concat`); `window` definisce `WindowFn` consapevole dei frame (`RowNumber` e
+`WSum` scorrevole con supporto a `step_forward` e `step_back`); e
+`loadable.LoadGate` protegge i punti di ingresso delle estensioni cog Verum
+dietro un selettore esplicito di opt-in.
 
 Le applicazioni possono anche registrare misurazioni in un `MetricRegistry` da
 `core.database.sqlite.native.observability.registry` (utilizzando `MetricObsCounter`,

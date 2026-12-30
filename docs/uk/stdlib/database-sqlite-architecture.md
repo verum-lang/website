@@ -2,11 +2,11 @@
 title: "Loom — поглиблений огляд рушія SQLite"
 description: "Пошарова архітектура core.database.sqlite.native — від VFS до публічного API, з розбором модулів, потоком даних та інваріантами шарів."
 status: partial
-status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} і vtabs/rtree/{bbox, node, query, tree}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
+status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} і vtabs/rtree/{bbox, node, query, tree}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -895,12 +895,28 @@ BLOB за його індексом параметра з нумерацією �
 вихідної черги. Майбутня позиція відхиляється. Спустошення однієї репліки залишає
 інші доступними для їхніх власних споживачів. Споживач записує
 позицію та епоху після того, як наданий застосовувач сторінок завершиться успішно, щоб невдалий
-запис можна було повторити.
+запис можна було повторити. Сусідні модулі реплікації визначають переходи
+підвищення ролі `ReplicationRole` (`Primary ↔ Standby`, `Replica → Primary`,
+`Standby → Primary | Replica`, із заблокованою роллю `Witness`), перевірку
+рукостискання (`protocol.validate_hello`) та відстеження рівня серйозності
+відставання за кадрами й часом (`lag.LagTracker`).
 
 `patch.from_changeset` сесії проєктує оновлені стовпці в комірки
 патча. Комірка, що містить `None`, зберігає збережене значення. Комірка, що
-містить `Some(Register.RNull)`, записує SQL NULL. Інвертування набору змін
-змінює порядок подій на зворотний і міняє місцями старі та нові значення рядків.
+містить `Some(Register.RNull)`, записує SQL NULL. У `session.combinator`
+функція `invert` змінює порядок подій на зворотний і міняє місцями старі та нові
+значення рядків, тоді як `concat`, `strip_table` і `filter` компонують,
+проріджують і фільтрують за предикатом набори змін у пам'яті.
+
+Користувацькі функції SQL і завантажувані розширення cog розміщено в
+`core.database.sqlite.native.ext`: `fn_flags` надає `flags_default`,
+`flags_pure` (детерміновані + нешкідливі) і `flags_random` (лише прямий виклик);
+`scalar` визначає `ScalarFn` і `ClosureScalar`; `aggregate` визначає
+`AggregateFn` з асоційованим `type State` (`CountAll`, `SumInt`, `MaxInt`,
+`Concat`); `window` визначає `WindowFn` з урахуванням віконного кадру
+(`RowNumber` і ковзну `WSum` із підтримкою `step_forward` та `step_back`); а
+`loadable.LoadGate` захищає точки входу розширень Verum-cog за явним
+перемикачем увімкнення (opt-in).
 
 Застосунки також можуть записувати вимірювання в `MetricRegistry` з
 `core.database.sqlite.native.observability.registry` (використовуючи

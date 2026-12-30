@@ -3,7 +3,7 @@ sidebar_position: 41
 title: core.database — Spindle database framework & native SQLite ("loom")
 description: Spindle — Verum's unified multi-backend database framework (SQLite, PostgreSQL, MySQL) with vendor-neutral protocols, affine transactions, pooling, and the pure-Verum embedded SQLite engine ("loom").
 status: partial
-status_detail: "Ring 5 (domain). Common arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, and types suites plus sqlite/{error, pool, typed_database}, native SQLite L0–L7 layer suites (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) and subsystems (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), and MySQL/PostgreSQL wire, auth, codec, pool, typed_database, row, notify, session, async connection/copy/typed-database, and logical-replication suites carry interpreter coverage in core-tests/database; live multi-backend network paths and native AOT parity remain partial."
+status_detail: "Ring 5 (domain). Common arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, and types suites plus sqlite/{error, pool, typed_database}, native SQLite L0–L7 layer suites (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) and subsystems (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), and MySQL/PostgreSQL wire, auth, codec, pool, typed_database, row, notify, session, async connection/copy/typed-database, and logical-replication suites carry interpreter coverage in core-tests/database; live multi-backend network paths and native AOT parity remain partial."
 ---
 
 # `core.database` — Spindle database framework
@@ -426,6 +426,15 @@ live buffer in ascending row ID, column and token position.
 `PostingList.get(index)` returns an optional occurrence with those three
 coordinates. `term_frequency()` counts occurrences and `unique_rowids()`
 counts distinct signed row IDs.
+
+Sibling modules complete the in-memory FTS5 pipeline: `fts5.tokenizer`
+provides `simple`, `unicode61`, `porter`, and `trigram` tokenizers;
+`fts5.query.{ast, parser, executor, ranker}` parses boolean (`AND`/`OR`/`NOT`),
+quoted-phrase, and `NEAR` queries, executes them against an `InvertedIndex`,
+and ranks matching rows with BM25 (`bm25_default()` uses `k1 = 1.2`,
+`b = 0.75`); `fts5.merger` computes LSM compaction decisions across levels
+`L0`–`L3`; and `fts5.helpers` provides `highlight` and `snippet` text
+formatting.
 
 ### Spindle adapter façade
 

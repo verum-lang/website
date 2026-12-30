@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
-status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、constraints、encryption、fts5、observability、pragmas、stmt_cache、vtabs/rtree）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
+status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、constraints、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs/rtree）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -319,6 +319,8 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 ### 读取 FTS5 倒排表 {#reading-fts5-postings}
 
 `core.database.sqlite.native.fts5.index` 模块通过 `InvertedIndex.add_posting(term, posting(rowid, column, position))` 接收词项出现记录。`flush()` 将当前词项词典移入 L0 段。随后的 `lookup(&term)` 会按行 ID、列和词元位置的升序，合并来自每个段和活动缓冲区中的匹配出现记录。`PostingList.get(index)` 返回带有这三个坐标的可选出现记录。`term_frequency()` 统计出现次数，`unique_rowids()` 统计不同的带符号行 ID 数量。
+
+同级模块补全了内存中的 FTS5 流水线：`fts5.tokenizer` 提供 `simple`、`unicode61`、`porter` 和 `trigram` 分词器；`fts5.query.{ast, parser, executor, ranker}` 解析布尔（`AND`/`OR`/`NOT`）、引号短语和 `NEAR` 查询，在 `InvertedIndex` 上执行它们，并使用 BM25 对匹配行进行排序（`bm25_default()` 使用 `k1 = 1.2`、`b = 0.75`）；`fts5.merger` 计算跨 `L0`–`L3` 层的 LSM 压缩决策；`fts5.helpers` 提供 `highlight` 和 `snippet` 文本格式化功能。
 
 ### Spindle 适配器外观（façade） {#spindle-adapter-façade}
 

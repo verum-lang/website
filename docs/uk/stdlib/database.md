@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз даних Spindle і вбудований рушій SQLite («loom»)"
 description: "Spindle — уніфікований багатобекендний фреймворк баз даних Verum (SQLite, PostgreSQL, MySQL) із вендорно-незалежними протоколами, афінними транзакціями, пулінгом та вбудованим рушієм SQLite повністю на Verum («loom»)."
 status: partial
-status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool, typed_database}, набори шарів L0–L7 нативного рушія SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) і підсистеми (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree) та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій, асинхронних з'єднань/COPY/typed-database і логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; живі багатобекендні мережеві шляхи та паритет нативного AOT залишаються частковими."
+status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool, typed_database}, набори шарів L0–L7 нативного рушія SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) і підсистеми (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree) та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій, асинхронних з'єднань/COPY/typed-database і логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; живі багатобекендні мережеві шляхи та паритет нативного AOT залишаються частковими."
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/uk/docs/stdlib/database"
 ---
 
@@ -476,6 +476,14 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 `PostingList.get(index)` повертає опційне входження з цими трьома
 координатами. `term_frequency()` підраховує входження, а `unique_rowids()`
 підраховує унікальні знакові rowid.
+
+Сусідні модулі доповнюють конвеєр FTS5 у пам'яті: `fts5.tokenizer` надає
+токенізатори `simple`, `unicode61`, `porter` і `trigram`;
+`fts5.query.{ast, parser, executor, ranker}` розбирає булеві (`AND`/`OR`/`NOT`),
+фразові (у лапках) та `NEAR`-запити, виконує їх на `InvertedIndex` і ранжує
+відповідні рядки за допомогою BM25 (`bm25_default()` використовує `k1 = 1.2`,
+`b = 0.75`); `fts5.merger` обчислює рішення щодо ущільнення LSM на рівнях
+`L0`–`L3`; а `fts5.helpers` надає форматування тексту `highlight` і `snippet`.
 
 ### Фасад адаптера Spindle {#spindle-adapter-façade}
 

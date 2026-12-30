@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — szkielet bazodanowy Spindle i natywny SQLite ("loom")'
 description: "Spindle — zunifikowany, wielobackendowy szkielet bazodanowy Verum (SQLite, PostgreSQL, MySQL) z niezależnymi od dostawcy protokołami, transakcjami afinicznymi, pulowaniem połączeń oraz wbudowanym silnikiem SQLite w czystym Verum („loom”)."
 status: partial
-status_detail: "Pierścień 5 (domain). Wspólne zestawy arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff i types, a także sqlite/{error, pool, typed_database}, zestawy natywnych warstw SQLite L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) i podsystemów (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree) oraz zestawy wire, uwierzytelniania, kodeków, pool, typed_database, row, notify, sesji, asynchronicznego połączenia/copy/typed-database i replikacji logicznej MySQL/PostgreSQL mają pokrycie w interpreterze w core-tests/database; wielobackendowe ścieżki sieciowe na żywo oraz parytet natywnego AOT pozostają częściowe."
+status_detail: "Pierścień 5 (domain). Wspólne zestawy arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff i types, a także sqlite/{error, pool, typed_database}, zestawy natywnych warstw SQLite L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) i podsystemów (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree) oraz zestawy wire, uwierzytelniania, kodeków, pool, typed_database, row, notify, sesji, asynchronicznego połączenia/copy/typed-database i replikacji logicznej MySQL/PostgreSQL mają pokrycie w interpreterze w core-tests/database; wielobackendowe ścieżki sieciowe na żywo oraz parytet natywnego AOT pozostają częściowe."
 locale: "pl"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/pl/docs/stdlib/database"
 ---
 
@@ -422,6 +422,15 @@ poprzez `InvertedIndex.add_posting(term, posting(rowid, column, position))`.
 w porządku rosnącym według identyfikatora wiersza, kolumny i pozycji tokenu.
 `PostingList.get(index)` zwraca opcjonalne wystąpienie z tymi trzema współrzędnymi.
 `term_frequency()` zlicza wystąpienia, a `unique_rowids()` zlicza różne podpisane identyfikatory wierszy.
+
+Bliźniacze moduły uzupełniają potok FTS5 w pamięci: `fts5.tokenizer`
+udostępnia tokenizatory `simple`, `unicode61`, `porter` oraz `trigram`;
+`fts5.query.{ast, parser, executor, ranker}` parsuje zapytania logiczne
+(`AND`/`OR`/`NOT`), frazowe w cudzysłowie oraz `NEAR`, wykonuje je na
+indeksie `InvertedIndex` i szereguje pasujące wiersze za pomocą BM25
+(`bm25_default()` używa `k1 = 1.2`, `b = 0.75`); `fts5.merger` oblicza
+decyzje o kompakcji LSM na poziomach `L0`–`L3`; a `fts5.helpers`
+udostępnia formatowanie tekstu `highlight` i `snippet`.
 
 ### Fasada adaptera Spindle {#spindle-adapter-façade}
 

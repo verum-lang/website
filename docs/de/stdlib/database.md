@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Datenbank-Framework Spindle & natives SQLite („loom“)"
 description: "Spindle — Verums einheitliches Multi-Backend-Datenbank-Framework (SQLite, PostgreSQL, MySQL) mit herstellerneutralen Protokollen, affinen Transaktionen, Pooling und der rein in Verum implementierten eingebetteten SQLite-Engine („loom“)."
 status: partial
-status_detail: "Ring 5 (domain). Die allgemeinen Suiten arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff und types sowie sqlite/{error, pool, typed_database}, die nativen SQLite-Schicht-Suiten L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) und Subsysteme (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree) sowie die MySQL-/PostgreSQL-Suiten für Wire, Authentifizierung, Codecs, Pool, typed_database, row, notify, Sitzungen, asynchrone Verbindung/COPY/typed-database und logische Replikation verfügen über Interpreter-Abdeckung in core-tests/database; Live-Multi-Backend-Netzwerkpfade und native AOT-Parität bleiben partiell."
+status_detail: "Ring 5 (domain). Die allgemeinen Suiten arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff und types sowie sqlite/{error, pool, typed_database}, die nativen SQLite-Schicht-Suiten L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) und Subsysteme (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree) sowie die MySQL-/PostgreSQL-Suiten für Wire, Authentifizierung, Codecs, Pool, typed_database, row, notify, Sitzungen, asynchrone Verbindung/COPY/typed-database und logische Replikation verfügen über Interpreter-Abdeckung in core-tests/database; Live-Multi-Backend-Netzwerkpfade und native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/de/docs/stdlib/database"
 ---
 
@@ -439,6 +439,16 @@ dem Live-Puffer in aufsteigender Reihenfolge von Row-ID, Spalte und
 Token-Position zusammen. `PostingList.get(index)` liefert ein optionales
 Vorkommen mit diesen drei Koordinaten. `term_frequency()` zählt die Vorkommen
 und `unique_rowids()` zählt eindeutige vorzeichenbehaftete Row-IDs.
+
+Geschwistermodule vervollständigen die In-Memory-FTS5-Pipeline: `fts5.tokenizer`
+stellt die Tokenizer `simple`, `unicode61`, `porter` und `trigram` bereit;
+`fts5.query.{ast, parser, executor, ranker}` parst boolesche Abfragen
+(`AND`/`OR`/`NOT`), Phrasenabfragen in Anführungszeichen und `NEAR`-Abfragen,
+führt sie gegen einen `InvertedIndex` aus und erstellt ein BM25-Ranking für
+passende Zeilen (`bm25_default()` verwendet `k1 = 1.2`, `b = 0.75`);
+`fts5.merger` berechnet LSM-Kompaktierungsentscheidungen über die Ebenen
+`L0`–`L3`; und `fts5.helpers` stellt Textformatierung mit `highlight` und
+`snippet` bereit.
 
 ### Spindle-Adapter-Fassade {#spindle-adapter-façade}
 

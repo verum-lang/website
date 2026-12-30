@@ -2,11 +2,11 @@
 title: "Loom — SQLite エンジンの詳細解説"
 description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、およびレイヤー不変条件を解説します。"
 status: partial
-status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、fts5/{helpers, index, posting, segment}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, registry}、stmt_cache/{cache, entry, key, policy}、vtabs/rtree/{bbox, node, query, tree} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
+status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy}、vtabs/rtree/{bbox, node, query, tree} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "2319dce9dafddc6d"
+canonicalSha256: "e8150662b7593c45"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -854,13 +854,24 @@ macOS
 に渡します。ストレージコールバックとリゾルバは各イベントを記録順に借用します。状態を持つリゾルバは、テーブル名または所有権付きスナップショットを保持し、チェンジセットがスコープを抜けた後でそれを検査できます。レポートは適用、スキップ、および置換されたイベントをカウントします。各判定はそのイベントに何が起きたか（省略を含む）を記録します。アボートは次のイベントの手前で停止します。
 
 レプリケーションプロデューサは、登録された各レプリカに対して個別のアウトボックスを保持します。キューに積まれた位置を確認応答（acknowledge）すると、そのアウトボックスからプレフィックスが削除されます。未来の位置は拒否されます。1
-つのレプリカをドレインしても、他のレプリカはそれぞれのコンシューマに対して利用可能なままです。コンシューマは指定されたページアプライヤが成功した後に位置とエポックを記録するため、失敗した書き込みはリトライできます。
+つのレプリカをドレインしても、他のレプリカはそれぞれのコンシューマに対して利用可能なままです。コンシューマは指定されたページアプライヤが成功した後に位置とエポックを記録するため、失敗した書き込みはリトライできます。レプリケーションの兄弟モジュールは、`ReplicationRole` の昇格遷移（`Primary ↔ Standby`、`Replica → Primary`、`Standby → Primary | Replica`、`Witness` は固定）、ハンドシェイク検証（`protocol.validate_hello`）、およびフレーム／時間のラグ重大度追跡（`lag.LagTracker`）を定義します。
 
 セッションの `patch.from_changeset`
 は更新されたカラムをパッチセルへと射影します。`None`
 を含むセルは格納されている値を保持します。`Some(Register.RNull)` を含むセルは SQL
 NULL
-を書き込みます。チェンジセットを反転すると、イベント順が逆になり、旧行値と新行値が入れ替わります。
+を書き込みます。`session.combinator` では、`invert`
+がイベント順を逆にして旧行値と新行値を入れ替える一方、`concat`、`strip_table`、および
+`filter` がインメモリでチェンジセットの合成、除去、および述語フィルタリングを行います。
+
+ユーザー定義 SQL 関数およびロード可能な cog 拡張は `core.database.sqlite.native.ext`
+配下に配置されています。`fn_flags` は `flags_default`、`flags_pure`（決定的 +
+無害）、および `flags_random`（直接呼び出しのみ）を提供し、`scalar` は `ScalarFn` と
+`ClosureScalar` を定義し、`aggregate` は関連型 `type State`（`CountAll`、`SumInt`、`MaxInt`、`Concat`）を持つ
+`AggregateFn` を定義し、`window` はフレーム認識型の `WindowFn`（`RowNumber` および
+`step_forward` と `step_back` に対応するスライディング `WSum`）を定義します。また、
+`loadable.LoadGate` は明示的なオプトインスイッチの背後で Verum cog
+拡張のエントリポイントを制御します。
 
 アプリケーションは `core.database.sqlite.native.observability.registry` の
 `MetricRegistry` に測定値を記録することもできます（`metric` の `MetricObsCounter`、

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Marco de bases de datos Spindle y SQLite nativo («loom»)"
 description: "Spindle: el marco unificado multimotor de bases de datos de Verum (SQLite, PostgreSQL, MySQL) con protocolos independientes del proveedor, transacciones afines, agrupación de conexiones y el motor SQLite embebido en Verum puro («loom»)."
 status: partial
-status_detail: "Anillo 5 (dominio). Las suites comunes arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff y types, junto con sqlite/{error, pool, typed_database}, las suites de las capas nativas L0–L7 de SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) y subsistemas (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), y las suites de protocolo de red, autenticación, códecs, pool, typed_database, row, notify, sesiones, conexión/COPY/typed-database asíncronas y replicación lógica de MySQL y PostgreSQL, cuentan con cobertura en el intérprete en core-tests/database; las rutas de red activas multimotor y la paridad AOT nativa siguen siendo parciales."
+status_detail: "Anillo 5 (dominio). Las suites comunes arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff y types, junto con sqlite/{error, pool, typed_database}, las suites de las capas nativas L0–L7 de SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) y subsistemas (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), y las suites de protocolo de red, autenticación, códecs, pool, typed_database, row, notify, sesiones, conexión/COPY/typed-database asíncronas y replicación lógica de MySQL y PostgreSQL, cuentan con cobertura en el intérprete en core-tests/database; las rutas de red activas multimotor y la paridad AOT nativa siguen siendo parciales."
 locale: "es"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/es/docs/stdlib/database"
 ---
 
@@ -438,6 +438,15 @@ activo en orden ascendente de ID de fila, columna y posición de token.
 `PostingList.get(index)` devuelve una ocurrencia opcional con esas tres
 coordenadas. `term_frequency()` cuenta las ocurrencias y `unique_rowids()`
 cuenta los IDs de fila con signo distintos.
+
+Los módulos hermanos completan la tubería FTS5 en memoria: `fts5.tokenizer`
+proporciona los tokenizadores `simple`, `unicode61`, `porter` y `trigram`;
+`fts5.query.{ast, parser, executor, ranker}` analiza consultas booleanas
+(`AND`/`OR`/`NOT`), de frases entre comillas y `NEAR`, las ejecuta sobre un
+`InvertedIndex` y clasifica las filas coincidentes con BM25 (`bm25_default()`
+usa `k1 = 1.2`, `b = 0.75`); `fts5.merger` calcula decisiones de compactación
+LSM entre los niveles `L0`–`L3`; y `fts5.helpers` proporciona formateo de texto
+`highlight` y `snippet`.
 
 ### Fachada del adaptador Spindle {#spindle-adapter-façade}
 

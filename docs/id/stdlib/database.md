@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, constraints, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs/rtree), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "dc4d38dc25c58ec2"
+canonicalSha256: "930056ba19d2f52b"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -467,6 +467,15 @@ urutan menaik ID baris, kolom, dan posisi token. `PostingList.get(index)`
 mengembalikan kemunculan opsional dengan ketiga koordinat tersebut.
 `term_frequency()` menghitung kemunculan dan `unique_rowids()` menghitung ID
 baris bertanda yang berbeda.
+
+Modul saudara melengkapi pipeline FTS5 dalam memori: `fts5.tokenizer`
+menyediakan tokenizer `simple`, `unicode61`, `porter`, dan `trigram`;
+`fts5.query.{ast, parser, executor, ranker}` mengurai kueri boolean
+(`AND`/`OR`/`NOT`), frasa berpetik, dan `NEAR`, mengeksekusinya terhadap
+`InvertedIndex`, serta memeringkat baris yang cocok dengan BM25
+(`bm25_default()` menggunakan `k1 = 1.2`, `b = 0.75`); `fts5.merger`
+menghitung keputusan pemadatan LSM di seluruh tingkat `L0`–`L3`; dan
+`fts5.helpers` menyediakan pemformatan teks `highlight` dan `snippet`.
 
 ### Fasad adaptor Spindle {#spindle-adapter-façade}
 
