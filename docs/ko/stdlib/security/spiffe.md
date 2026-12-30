@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "spiffe — 워크로드 신원 (SPIFFE / SPIRE)"
 description: "SPIFFE 워크로드 신원 — X.509-SVID, JWT-SVID, 신뢰 번들, SPIRE 워크로드 API 클라이언트."
 status: partial
-status_detail: "spiffe.id와 spiffe.svid는 Ring 5(domain)에 위치하며 인터프리터에서 통과합니다(core-tests/security/spiffe/{id, svid}). spiffe.workload_api는 Ring 5.5(integration-client)에 위치하며 실행 중인 SPIRE 에이전트 소켓이 필요합니다."
+status_detail: "spiffe.id와 spiffe.svid는 Ring 5(domain)에 위치하며 인터프리터에서 통과합니다(core-tests/security/spiffe/{id, svid}). spiffe.workload_api는 Ring 5.5(integration-client)에 위치하며 core-tests/security/spiffe/workload_api에서 소켓 상수 및 WorkloadApiError 커버리지를 갖추고 있고, 실제 SPIRE 에이전트 UDS RPC에는 실행 중인 에이전트 소켓이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "246daed5f272946b"
+canonicalSha256: "2fef9aca4d0c452c"
 slug: "/ko/docs/stdlib/security/spiffe"
 ---
 
@@ -18,7 +18,7 @@ slug: "/ko/docs/stdlib/security/spiffe"
 
 `core.security.spiffe.workload_api`는 Unix 도메인 소켓(`core.net.unix`, `core.net.http2`, `core.protobuf.wire` 및 `core.security.x509`) 위에서 동작하는 HTTP/2 기반 gRPC로 SPIFFE Workload API를 순수 Verum으로 직접 구현합니다.
 
-SPIFFE ID 파싱, 검증 및 SVID/번들 타입은 `core-tests/security/spiffe/id`와 `core-tests/security/spiffe/svid`에서 테스트됩니다(인터프리터에서 통과). 종단 간 Workload API 호출에는 실행 중인 SPIRE 에이전트 소켓과 비동기 런타임 실행이 필요하므로 아직 표준 라이브러리 적합성 하니스를 통해 검증되지 않았습니다.
+SPIFFE ID 파싱, 검증, SVID/번들 타입 및 Workload API 소켓 상수와 오류 분류는 `core-tests/security/spiffe/{id, svid, workload_api}`에서 테스트됩니다(인터프리터에서 통과). 종단 간 Workload API 호출에는 실행 중인 SPIRE 에이전트 소켓과 비동기 런타임 실행이 필요하므로 별도의 통합 검증이 필요합니다.
 
 :::
 

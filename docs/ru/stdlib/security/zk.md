@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "zk — доказательства с нулевым разглашением Halo2 + STARK"
 description: "Halo2 + KZG10 (в стиле Plonk над BLS12-381) и STARK + FRI (постквантовая стойкость, прозрачная настройка). Две взаимодополняющие системы доказательств с нулевым разглашением и единым DSL-подходом к схемам."
 status: partial
-status_detail: "Кольцо 5 (domain). Движки Halo2 + KZG10 и STARK + FRI на чистом Verum; наборы core-tests/security/zk/halo2/{circuit, prover, srs} и core-tests/security/zk/stark/air проходят в интерпретаторе, тогда как core-tests/security/zk/stark/verifier остаётся непроверенным, а паритет нативного AOT отслеживается отдельно."
+status_detail: "Кольцо 5 (domain). Движки Halo2 + KZG10 и STARK + FRI на чистом Verum; наборы core-tests/security/zk/halo2/{circuit, prover, srs, verifier} и core-tests/security/zk/stark/{air, prover} проходят в интерпретаторе, тогда как core-tests/security/zk/stark/verifier остаётся непроверенным, а паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "1eace98c49b8a2cb"
+canonicalSha256: "454540325b0286db"
 slug: "/ru/docs/stdlib/security/zk"
 ---
 

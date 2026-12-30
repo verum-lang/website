@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — sterownik MySQL 8 w czystym Verum"
 description: "Implementacja protokołu binarnego MySQL 8 w czystym Verum — bez libmysqlclient i bez warstwy FFI. Transakcje afiniczne, zapytania przygotowane COM_STMT_PREPARE/EXECUTE, uwierzytelnianie caching_sha2_password, algebra zbiorów GTID oraz strumieniowanie CDC z binloga."
 status: partial
-status_detail: "Pierścień 5 (domena). caching_sha2_password oraz ramki i typy protokołu sieciowego mają pokrycie w interpreterze w core-tests/database/mysql; pula asynchroniczna, binarny JSON, typowane zapytania przygotowane oraz ścieżki sieciowe na żywo pozostają niezweryfikowane w inwentarzu."
+status_detail: "Pierścień 5 (domena). Pokrycie w interpreterze w core-tests/database/mysql obejmuje auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder oraz wire/{backend, frame, frontend, types}; pula asynchroniczna, binarny JSON oraz ścieżki sieciowe na żywo wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/pl/docs/stdlib/database-mysql"
 ---
 
@@ -261,6 +261,14 @@ wartości kolumn binloga. Przekaż `row.as_slice()` do `T.from_mysql_row`, gdy m
 Indeksy zaczynają się od zera. Dekoder otrzymuje jednokolumnowy widok oryginalnego
 wiersza. Indeks poniżej zera lub poza ostatnią kolumną zwraca `DbError.Adapter`
 z kodem `MYSQL_TYPED_ROW_DECODE`.
+
+## Dekodowanie geometrii przestrzennej (WKB / EWKB → GeoJSON) {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder` dekoduje binarne wartości geometryczne przesyłane w kolumnach `GEOMETRY` MySQL oraz w zdarzeniach wierszy binloga do obiektów `JsonValue` GeoJSON zgodnych z RFC 7946 (`Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon` oraz `GeometryCollection`):
+
+- `decode_wkb(bytes)` oraz `decode_ewkb(bytes)` obsługują nagłówki kolejności bajtów zarówno little-endian (`1`), jak i big-endian (`0`) (w tym zagnieżdżone geometrie o mieszanej kolejności bajtów), flagi typów na wyższych bitach PostGIS EWKB (`EWKB_FLAG_Z`, `EWKB_FLAG_M`, `EWKB_FLAG_SRID`) oraz przesunięcia ISO WKB Z/M/ZM (`+1000`, `+2000`, `+3000`).
+- `decode_geometry_with_srid(bytes)` parsuje 4-bajtowy prefiks SRID little-endian z MySQL przed właściwą zawartością WKB i dołącza pole EPSG `crs`, gdy SRID jest niezerowy (zachowując dowolny wewnętrzny SRID z EWKB, jeśli jest już obecny).
+- Obcięte bufory, nieprawidłowe znaczniki kolejności bajtów oraz nieznane kody typów geometrii zwracają `DbError.Adapter` z kodem `WKB_DECODE`.
 
 ## Binarne pola dziesiętne {#binary-decimal-fields}
 

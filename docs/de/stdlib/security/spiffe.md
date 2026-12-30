@@ -3,10 +3,10 @@ sidebar_position: 10
 title: spiffe — Workload-Identität (SPIFFE / SPIRE)
 description: SPIFFE-Workload-Identität – X.509-SVID, JWT-SVID, Trust-Bundles und der SPIRE-Workload-API-Client.
 status: partial
-status_detail: "spiffe.id und spiffe.svid liegen in Ring 5 (domain) und bestehen im Interpreter (core-tests/security/spiffe/{id, svid}); spiffe.workload_api liegt in Ring 5.5 (integration-client) und erfordert einen laufenden SPIRE-Agent-Socket."
+status_detail: "spiffe.id und spiffe.svid liegen in Ring 5 (domain) und bestehen im Interpreter (core-tests/security/spiffe/{id, svid}); spiffe.workload_api liegt in Ring 5.5 (integration-client) mit Abdeckung der Socket-Konstanten und von WorkloadApiError in core-tests/security/spiffe/workload_api, während Live-UDS-RPC zum SPIRE-Agenten einen laufenden Agent-Socket erfordert."
 locale: "de"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "246daed5f272946b"
+canonicalSha256: "2fef9aca4d0c452c"
 slug: "/de/docs/stdlib/security/spiffe"
 ---
 
@@ -21,12 +21,12 @@ direkt in reinem Verum als gRPC über HTTP/2 auf einem Unix-Domain-Socket
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` und
 `core.security.x509`).
 
-Die Typen zum Parsen und Validieren von SPIFFE-IDs sowie die SVID-/Bundle-Typen
-werden in `core-tests/security/spiffe/id` und `core-tests/security/spiffe/svid`
-getestet (bestehen im Interpreter). End-to-End-Aufrufe der Workload API erfordern
-einen laufenden SPIRE-Agent-Socket sowie asynchrone Laufzeitausführung und
-wurden noch nicht über die Konformitäts-Testsuite der Standardbibliothek
-verifiziert.
+Die Typen zum Parsen und Validieren von SPIFFE-IDs, die SVID-/Bundle-Typen
+sowie die Socket-Konstanten und die Fehlertaxonomie der Workload API werden
+in `core-tests/security/spiffe/{id, svid, workload_api}` getestet (bestehen
+im Interpreter). End-to-End-Aufrufe der Workload API erfordern einen
+laufenden SPIRE-Agent-Socket sowie asynchrone Laufzeitausführung und
+erfordern eine separate Integrationsvalidierung.
 
 :::
 

@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — драйвер PostgreSQL на чистому Verum"
 description: "Реалізація протоколу обміну PostgreSQL v3 на чистому Verum — без libpq і FFI-прошарків. Афінні транзакції, скасування запитів, LISTEN/NOTIFY, потоковий COPY, автентифікація SCRAM-SHA-256, розширений протокол із кешем підготовлених запитів."
 status: partial
-status_detail: "Кільце 5 (domain). SCRAM-SHA-256 має регресійне покриття в core-tests/database/postgres/auth/scram; набори wire, pool, replication та migration залишаються неперевіреними в інвентарі, а потоки запитів і автентифікації відкритим текстом в інтерпретаторі перевірено окремо."
+status_detail: "Кільце 5 (domain). Покриття в інтерпретаторі в core-tests/database/postgres охоплює auth/scram, adapter, base_backup, composite_registry, config, copy, extended, migrations/journal_codec, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, replication_tracker, stmt_cache, transaction, wire/types та async_{base_backup, listener, pgoutput_buffered, replication}; живі мережеві шляхи, пул і нативний AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "394f3514557fe8da"
+canonicalSha256: "818636fb79976771"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 

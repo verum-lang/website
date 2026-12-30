@@ -4,10 +4,10 @@ title: 概览
 description: "Verum TUI 框架 —— 从原始终端到应用运行时的七层架构。"
 locale: "zh"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "d56b4545866b9c4e"
+canonicalSha256: "004803cf1a52857b"
 slug: "/zh/docs/stdlib/term/overview"
 status: partial
-status_detail: "解释器一致性测试已通过 core-tests/term：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{escape, mod}、全部 style/* 子模块、event/{keys, types, mouse, parser}、全部 layout/* 子模块、render/{viewport, buffer, cell}、app/{prompt, subscription} 以及 19 个组件套件中的 18 个具有 partial 覆盖；render/{diff, graphics} 与 widget/canvas 仍为 unverified。"
+status_detail: "解释器一致性测试已通过 core-tests/term：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{clipboard, escape, mod}、全部 style/* 子模块、全部 event/* 子模块（keys、mouse、parser、source、stream、types）、全部 layout/* 子模块、render/{buffer, cell, frame, viewport}、app/{prompt, subscription} 以及组件套件具有 partial 覆盖；render/{diff, graphics} 与 widget/canvas 仍为 unverified。"
 ---
 
 # `core.term` —— 终端 / TUI 框架 {#core-term-terminal-tui-framework}

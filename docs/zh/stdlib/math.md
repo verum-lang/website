@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "math（数学）"
 description: "分层数学栈 —— libm、线性代数、微积分、张量、自动微分、神经网络、状态空间模型、智能体与纯数学。"
 status: partial
-status_detail: "解释器一致性测试已通过 core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete），其余所有已入册数学子树均具备 partial 解释器覆盖（tensor、ieee754_deterministic、autodiff、distributed、simple、checked、category_finite、bits、bytecode、complex、constants、examples、ffi、mlir、tactics、frameworks/owl2_fs 与 frameworks/registry）；原生 AOT 一致性单独追踪。"
+status_detail: "解释器一致性测试已通过 core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete），其余所有已入册数学子树均具备 partial 解释器覆盖（tensor、ieee754_deterministic、autodiff、distributed、simple、checked、category_finite、coding、concrete_accessible、bits、bytecode、complex、constants、examples、ffi、mlir、tactics、frameworks/owl2_fs 与 frameworks/registry）；原生 AOT 一致性单独追踪。"
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "90a7786a76b1e0c4"
+canonicalSha256: "557f53c57fdae0a3"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -52,7 +52,7 @@ slug: "/zh/docs/stdlib/math"
 | `simple.vr` | **partial** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — 解释器与 AOT 下的有符号极值、平局处理与绝对值幅值 |
 | `checked.vr` | **partial** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` 以及带检查/饱和的 `Int64` 运算 |
 | `category_finite.vr` | **partial** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — 有限范畴、对象、态射与复合查找 |
-| `bits.vr`、`bytecode.vr`、`complex.vr`、`constants.vr`、`examples.vr`、`ffi.vr`、`mlir.vr`、`tactics.vr`、`frameworks/owl2_fs`、`frameworks/registry` | **partial** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits)、[core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode)、[core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex)、[core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants)、[core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples)、[core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi)、[core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir)、[core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics)、[core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs)、[core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
+| `bits.vr`、`bytecode.vr`、`coding.vr`、`complex.vr`、`concrete_accessible.vr`、`constants.vr`、`examples.vr`、`ffi.vr`、`mlir.vr`、`tactics.vr`、`frameworks/owl2_fs`、`frameworks/registry` | **partial** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits)、[core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode)、[core-tests/math/coding](https://github.com/verum-lang/verum/tree/main/core-tests/math/coding)、[core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex)、[core-tests/math/concrete_accessible](https://github.com/verum-lang/verum/tree/main/core-tests/math/concrete_accessible)、[core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants)、[core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples)、[core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi)、[core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir)、[core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics)、[core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs)、[core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## 层级概览 {#layer-overview}
 

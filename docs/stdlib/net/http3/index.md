@@ -3,7 +3,7 @@ sidebar_position: 1
 title: core.net.h3 & core.net.http3 — HTTP/3 + QPACK
 description: Pure-Verum HTTP/3 (RFC 9114), QPACK (RFC 9204), extensible priorities (RFC 9218), server push, streaming, and WebTransport over QUIC.
 status: partial
-status_detail: "Interpreter conformance tests pass across all HTTP/3 and QPACK suites: core.net.h3.error and core.net.http3.qpack are stable, and the umbrella net/h3 and net/http3 suites plus frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*, and http3/error carry partial coverage; native AOT parity is tracked separately."
+status_detail: "Interpreter conformance tests pass across all HTTP/3 and QPACK suites: core.net.h3.error and core.net.http3.qpack are stable, and the umbrella net/h3 and net/http3 suites plus h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} and http3/{client, error, frame, server} carry partial coverage; native AOT parity is tracked separately."
 ---
 
 # `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK

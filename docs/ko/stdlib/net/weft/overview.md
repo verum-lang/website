@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "Weft — 검증 가능한 서버 프레임워크"
 description: "Service / Layer / Handler / Router, 전송 계층, 정제 타입 라우트, 슈퍼바이저 통합, 결정론적 시뮬레이션, WASM 필터 및 SPIFFE 신원."
 status: partial
-status_detail: "엄브렐러 core-tests/net/weft와 11개 전용 하위 모듈 스위트 전체(backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport)가 인터프리터에서 통과합니다. 종단 간 네이티브 리스너/종료 서빙과 AOT 동등성은 별도의 검증이 필요합니다."
+status_detail: "엄브렐러 core-tests/net/weft와 전용 하위 모듈 스위트(adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport)가 인터프리터에서 통과합니다. 종단 간 네이티브 리스너/종료 서빙과 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "98495ab042aa90aa"
+canonicalSha256: "f4b52ae69690198a"
 slug: "/ko/docs/stdlib/net/weft/overview"
 ---
 

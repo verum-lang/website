@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "zk — Halo2 + STARK 영지식 증명"
 description: "Halo2 + KZG10(BLS12-381 기반 Plonk 스타일)과 STARK + FRI(양자 내성 보안, 투명 설정)입니다. 회로 DSL 설계를 공유하는 두 가지 상호 보완적인 영지식 증명 시스템입니다."
 status: partial
-status_detail: "Ring 5 (domain). 순수 Verum Halo2 + KZG10 및 STARK + FRI 엔진입니다. core-tests/security/zk/halo2/{circuit, prover, srs}와 core-tests/security/zk/stark/air가 인터프리터에서 통과하며, core-tests/security/zk/stark/verifier는 미검증 상태로 남아 있고 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "Ring 5 (domain). 순수 Verum Halo2 + KZG10 및 STARK + FRI 엔진입니다. core-tests/security/zk/halo2/{circuit, prover, srs, verifier}와 core-tests/security/zk/stark/{air, prover}가 인터프리터에서 통과하며, core-tests/security/zk/stark/verifier는 미검증 상태로 남아 있고 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "1eace98c49b8a2cb"
+canonicalSha256: "454540325b0286db"
 slug: "/ko/docs/stdlib/security/zk"
 ---
 

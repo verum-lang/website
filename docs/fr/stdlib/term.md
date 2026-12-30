@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Framework TUI en sept couches — E/S brutes de terminal, événements ANSI, couleurs et styles adaptatifs, rendu à double tampon, mise en page par contraintes/flex/grille, 19 widgets et runtime d'architecture Elm."
 status: partial
-status_detail: "Les tests de conformité sous l’interpréteur réussissent sur core-tests/term : raw/capabilities et app/accessibility sont complete, app/command est stable, et raw/{escape,mod}, tous les sous-modules style/*, event/{keys,types,mouse,parser}, tous les sous-modules layout/*, render/{viewport,buffer,cell}, app/{prompt,subscription} ainsi que 18 suites de widgets sur 19 disposent d’une couverture partielle ; render/{diff,graphics} et widget/canvas restent non vérifiés."
+status_detail: "Les tests de conformité sous l’interpréteur réussissent sur core-tests/term : raw/capabilities et app/accessibility sont complete, app/command est stable, et raw/{clipboard, escape, mod}, tous les sous-modules style/*, tous les sous-modules event/* (keys, mouse, parser, source, stream, types), tous les sous-modules layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} ainsi que les suites de widgets disposent d’une couverture partielle ; render/{diff, graphics} et widget/canvas restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/term"
-canonicalSha256: "2edd1ca54588cdb2"
+canonicalSha256: "20b331965c41e31c"
 slug: "/fr/docs/stdlib/term"
 ---
 

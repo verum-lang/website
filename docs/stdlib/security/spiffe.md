@@ -3,7 +3,7 @@ sidebar_position: 10
 title: spiffe — workload identity (SPIFFE / SPIRE)
 description: SPIFFE workload identity — X.509-SVID, JWT-SVID, trust bundles, and the SPIRE workload API client.
 status: partial
-status_detail: "spiffe.id and spiffe.svid sit in Ring 5 (domain) and pass under the interpreter (core-tests/security/spiffe/{id, svid}); spiffe.workload_api sits in Ring 5.5 (integration-client) and requires a live SPIRE agent socket."
+status_detail: "spiffe.id and spiffe.svid sit in Ring 5 (domain) and pass under the interpreter (core-tests/security/spiffe/{id, svid}); spiffe.workload_api sits in Ring 5.5 (integration-client) with socket-constant and WorkloadApiError coverage in core-tests/security/spiffe/workload_api, while live SPIRE agent UDS RPC requires a running agent socket."
 ---
 
 # `core.security.spiffe` — workload identity
@@ -17,11 +17,12 @@ directly in pure Verum as gRPC over HTTP/2 on a Unix-domain socket
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire`, and
 `core.security.x509`).
 
-The SPIFFE ID parsing, validation, and SVID/bundle types are exercised in
-`core-tests/security/spiffe/id` and `core-tests/security/spiffe/svid`
-(passing under the interpreter). End-to-end Workload API calls require a
-running SPIRE agent socket and async runtime execution and have not yet
-been verified through the standard-library conformance harness.
+The SPIFFE ID parsing, validation, SVID/bundle types, and Workload API
+socket constants and error taxonomy are exercised in
+`core-tests/security/spiffe/{id, svid, workload_api}` (passing under the
+interpreter). End-to-end Workload API calls require a running SPIRE agent
+socket and async runtime execution and require separate integration
+validation.
 
 :::
 

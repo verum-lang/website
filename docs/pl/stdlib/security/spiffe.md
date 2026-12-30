@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "spiffe — tożsamość obciążeń (SPIFFE / SPIRE)"
 description: "Tożsamość obciążeń SPIFFE — X.509-SVID, JWT-SVID, pakiety zaufania oraz klient SPIRE Workload API."
 status: partial
-status_detail: "spiffe.id i spiffe.svid znajdują się w Pierścieniu 5 (domain) i przechodzą w interpreterze (core-tests/security/spiffe/{id, svid}); spiffe.workload_api znajduje się w Pierścieniu 5.5 (integration-client) i wymaga działającego gniazda agenta SPIRE."
+status_detail: "spiffe.id i spiffe.svid znajdują się w Pierścieniu 5 (domain) i przechodzą w interpreterze (core-tests/security/spiffe/{id, svid}); spiffe.workload_api znajduje się w Pierścieniu 5.5 (integration-client) z pokryciem stałych gniazda oraz WorkloadApiError w core-tests/security/spiffe/workload_api, natomiast wywołania UDS RPC działającego agenta SPIRE wymagają uruchomionego gniazda agenta."
 locale: "pl"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "246daed5f272946b"
+canonicalSha256: "2fef9aca4d0c452c"
 slug: "/pl/docs/stdlib/security/spiffe"
 ---
 
@@ -21,11 +21,12 @@ bezpośrednio w czystym Verum jako gRPC nad HTTP/2 na gnieździe domeny Unix
 (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` oraz
 `core.security.x509`).
 
-Typy parsowania i walidacji identyfikatorów SPIFFE ID oraz typy SVID/pakietów są sprawdzane w
-`core-tests/security/spiffe/id` oraz `core-tests/security/spiffe/svid`
-(przechodzą w interpreterze). Wywołania Workload API end-to-end wymagają
-działającego gniazda agenta SPIRE oraz wykonania asynchronicznego środowiska uruchomieniowego i nie zostały
-jeszcze zweryfikowane przez pakiet testów zgodności biblioteki standardowej.
+Parsowanie i walidacja identyfikatorów SPIFFE ID, typy SVID/pakietów oraz
+stałe gniazda i taksonomia błędów Workload API są sprawdzane w
+`core-tests/security/spiffe/{id, svid, workload_api}` (przechodzą w
+interpreterze). Wywołania Workload API end-to-end wymagają działającego gniazda
+agenta SPIRE oraz wykonania asynchronicznego środowiska uruchomieniowego i
+wymagają osobnej walidacji integracyjnej.
 
 :::
 

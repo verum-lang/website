@@ -4,10 +4,10 @@ title: Descripción general
 description: El marco TUI de Verum — siete capas desde el terminal en bruto hasta el tiempo de ejecución de aplicaciones.
 locale: "es"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "d56b4545866b9c4e"
+canonicalSha256: "004803cf1a52857b"
 slug: "/es/docs/stdlib/term/overview"
 status: partial
-status_detail: "Las pruebas de conformidad del intérprete pasan en core-tests/term: raw/capabilities y app/accessibility son complete, app/command es stable, y raw/{escape, mod}, todos los submódulos de style/*, event/{keys, types, mouse, parser}, todos los submódulos de layout/*, render/{viewport, buffer, cell}, app/{prompt, subscription} y 18 de 19 suites de widgets cuentan con cobertura partial; render/{diff, graphics} y widget/canvas permanecen unverified."
+status_detail: "Las pruebas de conformidad del intérprete pasan en core-tests/term: raw/capabilities y app/accessibility son complete, app/command es stable, y raw/{clipboard, escape, mod}, todos los submódulos de style/*, todos los submódulos de event/* (keys, mouse, parser, source, stream, types), todos los submódulos de layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} y las suites de widgets cuentan con cobertura partial; render/{diff, graphics} y widget/canvas permanecen unverified."
 ---
 
 # `core.term` — Framework de terminal / TUI {#core-term-terminal-tui-framework}

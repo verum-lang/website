@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — 纯 Verum MySQL 8 驱动"
 description: "MySQL 8 二进制协议的纯 Verum 实现——无 libmysqlclient、无 FFI 垫片。仿射事务、COM_STMT_PREPARE/EXECUTE 预处理语句、caching_sha2_password 认证、GTID 集合代数以及 binlog CDC 流式传输。"
 status: partial
-status_detail: "Ring 5（领域层）。caching_sha2_password 与线协议帧/类型在 core-tests/database/mysql 中具有解释器覆盖；异步连接池、二进制 JSON、类型化预处理语句及实时网络路径在清单中仍处于未验证（unverified）状态。"
+status_detail: "Ring 5（领域层）。core-tests/database/mysql 中的解释器覆盖范围包括 auth/caching_sha2、adapter、binlog_rows、config、decimal_codec、gtid、load_data_csv、prepared、async_prepared_session、stmt_cache、transaction、typed_row、wkb_decoder 以及 wire/{backend, frame, frontend, types}；异步连接池、二进制 JSON 与实时网络路径需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/zh/docs/stdlib/database-mysql"
 ---
 
@@ -195,6 +195,14 @@ public type StmtParam is
 ## 解码类型化 binlog 行 {#decoding-typed-binlog-rows}
 
 `core.database.mysql.typed_row.MysqlTypedRow` 读取 binlog 列值的共享切片。当你拥有 `DecodedRow` 时，可将 `row.as_slice()` 传给 `T.from_mysql_row`。如需解码单个列，可调用 `decode_field<T>(row.as_slice(), index)`。索引从零开始。解码器接收原始行的单列视图。索引小于零或超出最后一列时，将返回带有错误码 `MYSQL_TYPED_ROW_DECODE` 的 `DbError.Adapter`。
+
+## 空间几何解码（WKB / EWKB → GeoJSON） {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder` 将 MySQL `GEOMETRY` 列与 binlog 行事件中携带的二进制几何值解码为 RFC 7946 GeoJSON `JsonValue` 对象（`Point`、`LineString`、`Polygon`、`MultiPoint`、`MultiLineString`、`MultiPolygon` 与 `GeometryCollection`）：
+
+- `decode_wkb(bytes)` 与 `decode_ewkb(bytes)` 同时支持小端（`1`）和大端（`0`）字节序头（包括混合字节序的嵌套几何对象）、PostGIS EWKB 高位类型标志（`EWKB_FLAG_Z`、`EWKB_FLAG_M`、`EWKB_FLAG_SRID`）以及 ISO WKB Z/M/ZM 偏移量（`+1000`、`+2000`、`+3000`）。
+- `decode_geometry_with_srid(bytes)` 会解析 WKB 主体之前的 MySQL 4 字节小端 SRID 前缀，并在 SRID 非零时附加一个 EPSG `crs` 成员（若内部 EWKB 已携带 SRID，则予以保留）。
+- 被截断的缓冲区、无效的字节序标记以及未知的几何类型码均会返回带有错误码 `WKB_DECODE` 的 `DbError.Adapter`。
 
 ## 二进制定点数（Decimal）字段 {#binary-decimal-fields}
 

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
 description: "HTTP/3 (RFC 9114), QPACK (RFC 9204), prioritas ekstensibel (RFC 9218), server push, streaming, dan WebTransport di atas QUIC dalam Verum murni."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh rangkaian HTTP/3 dan QPACK: core.net.h3.error dan core.net.http3.qpack berstatus stable, sedangkan rangkaian payung net/h3 dan net/http3 beserta frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*, dan http3/error memiliki cakupan partial; paritas AOT native dilacak secara terpisah."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh rangkaian HTTP/3 dan QPACK: core.net.h3.error dan core.net.http3.qpack berstatus stable, sedangkan rangkaian payung net/h3 dan net/http3 beserta h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} dan http3/{client, error, frame, server} memiliki cakupan partial; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "d176544ed9e6e67d"
+canonicalSha256: "1a6182bad33b7bb3"
 slug: "/id/docs/stdlib/net/http3"
 ---
 

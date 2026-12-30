@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — sterownik PostgreSQL w czystym Verum"
 description: "Implementacja protokołu sieciowego PostgreSQL v3 w czystym Verum — bez libpq i bez warstwy FFI. Transakcje afiniczne, anulowanie zapytań, LISTEN/NOTIFY, strumieniowanie COPY, uwierzytelnianie SCRAM-SHA-256 oraz protokół rozszerzony z pamięcią podręczną zapytań przygotowanych."
 status: partial
-status_detail: "Pierścień 5 (domain). SCRAM-SHA-256 ma pokrycie regresyjne w core-tests/database/postgres/auth/scram; zestawy wire, pool, replication oraz migration pozostają niezweryfikowane w inwentarzu, natomiast nieszyfrowane przepływy zapytań i uwierzytelniania w interpreterze są walidowane osobno."
+status_detail: "Pierścień 5 (domain). Pokrycie w interpreterze w core-tests/database/postgres obejmuje auth/scram, adapter, base_backup, composite_registry, config, copy, extended, migrations/journal_codec, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, replication_tracker, stmt_cache, transaction, wire/types oraz async_{base_backup, listener, pgoutput_buffered, replication}; ścieżki sieciowe na żywo, pula oraz natywne ścieżki AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "394f3514557fe8da"
+canonicalSha256: "818636fb79976771"
 slug: "/pl/docs/stdlib/database-postgres"
 ---
 

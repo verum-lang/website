@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Kerangka kerja TUI tujuh lapisan — I/O terminal mentah, kejadian ANSI, warna dan gaya adaptif, perenderan penyangga ganda, tata letak constraint/flex/grid, 19 widget, dan runtime arsitektur Elm."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh core-tests/term: raw/capabilities dan app/accessibility berstatus complete, app/command berstatus stable, serta raw/{escape,mod}, seluruh submodul style/*, event/{keys,types,mouse,parser}, seluruh submodul layout/*, render/{viewport,buffer,cell}, app/{prompt,subscription}, dan 18 dari 19 rangkaian widget memiliki cakupan partial; render/{diff,graphics} dan widget/canvas tetap berstatus unverified."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh core-tests/term: raw/capabilities dan app/accessibility berstatus complete, app/command berstatus stable, serta raw/{clipboard, escape, mod}, seluruh submodul style/*, seluruh submodul event/* (keys, mouse, parser, source, stream, types), seluruh submodul layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription}, dan rangkaian widget memiliki cakupan partial; render/{diff, graphics} dan widget/canvas tetap berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/term"
-canonicalSha256: "2edd1ca54588cdb2"
+canonicalSha256: "20b331965c41e31c"
 slug: "/id/docs/stdlib/term"
 ---
 

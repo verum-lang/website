@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "zk — bằng chứng không tiết lộ Halo2 + STARK"
 description: "Halo2 + KZG10 (kiểu Plonk trên BLS12-381) và STARK + FRI (an toàn hậu lượng tử, thiết lập minh bạch). Hai hệ thống bằng chứng không tiết lộ bổ trợ cho nhau cùng chia sẻ thiết kế DSL mạch."
 status: partial
-status_detail: "Vòng 5 (domain). Bộ xử lý Halo2 + KZG10 và STARK + FRI thuần Verum; core-tests/security/zk/halo2/{circuit, prover, srs} và core-tests/security/zk/stark/air đạt dưới trình thông dịch, trong khi core-tests/security/zk/stark/verifier vẫn chưa được xác minh và mức tương đương AOT gốc được theo dõi riêng."
+status_detail: "Vòng 5 (domain). Bộ xử lý Halo2 + KZG10 và STARK + FRI thuần Verum; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} và core-tests/security/zk/stark/{air, prover} đạt dưới trình thông dịch, trong khi core-tests/security/zk/stark/verifier vẫn chưa được xác minh và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "1eace98c49b8a2cb"
+canonicalSha256: "454540325b0286db"
 slug: "/vi/docs/stdlib/security/zk"
 ---
 

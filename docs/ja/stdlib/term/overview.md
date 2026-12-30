@@ -4,10 +4,10 @@ title: "概要"
 description: "Verum TUI フレームワーク — 生のターミナルからアプリケーションランタイムまでの 7 層構造。"
 locale: "ja"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "d56b4545866b9c4e"
+canonicalSha256: "004803cf1a52857b"
 slug: "/ja/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term 全体でインタプリタ適合性テストが通過しています：raw/capabilities および app/accessibility は complete、app/command は stable、raw/{escape, mod}、すべての style/* サブモジュール、event/{keys, types, mouse, parser}、すべての layout/* サブモジュール、render/{viewport, buffer, cell}、app/{prompt, subscription}、および 19 個中 18 個のウィジェットスイートは partial カバレッジを持ち、render/{diff, graphics} および widget/canvas は引き続き unverified です。"
+status_detail: "core-tests/term 全体でインタプリタ適合性テストが通過しています：raw/capabilities および app/accessibility は complete、app/command は stable、raw/{clipboard, escape, mod}、すべての style/* サブモジュール、すべての event/* サブモジュール（keys、mouse、parser、source、stream、types）、すべての layout/* サブモジュール、render/{buffer, cell, frame, viewport}、app/{prompt, subscription}、およびウィジェットスイートは partial カバレッジを持ち、render/{diff, graphics} および widget/canvas は引き続き unverified です。"
 ---
 
 # `core.term` — ターミナル / TUI フレームワーク {#core-term-terminal-tui-framework}

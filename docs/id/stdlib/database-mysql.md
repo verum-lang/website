@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — driver MySQL 8 Verum murni"
 description: "Implementasi Verum murni dari protokol biner MySQL 8 — tanpa libmysqlclient, tanpa shim FFI. Transaksi afin, prepared statement COM_STMT_PREPARE/EXECUTE, autentikasi caching_sha2_password, aljabar himpunan GTID, dan streaming CDC binlog."
 status: partial
-status_detail: "Ring 5 (domain). caching_sha2_password dan frame/tipe wire memiliki cakupan interpreter di core-tests/database/mysql; pool asinkron, JSON biner, prepared bertipe, dan jalur jaringan langsung masih berstatus unverified dalam inventaris."
+status_detail: "Ring 5 (domain). Cakupan interpreter di core-tests/database/mysql mencakup auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder, dan wire/{backend, frame, frontend, types}; pool asinkron, JSON biner, dan jalur jaringan langsung memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/id/docs/stdlib/database-mysql"
 ---
 
@@ -260,6 +260,14 @@ nilai kolom binlog. Teruskan `row.as_slice()` ke `T.from_mysql_row` ketika Anda 
 Indeks dimulai dari nol. Decoder menerima tampilan satu kolom dari baris
 asli. Indeks di bawah nol atau melampaui kolom terakhir mengembalikan `DbError.Adapter`
 dengan kode `MYSQL_TYPED_ROW_DECODE`.
+
+## Pendekodean geometri spasial (WKB / EWKB → GeoJSON) {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder` mendekode nilai geometri biner yang dibawa dalam kolom `GEOMETRY` MySQL dan event baris binlog menjadi objek `JsonValue` GeoJSON RFC 7946 (`Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, dan `GeometryCollection`):
+
+- `decode_wkb(bytes)` dan `decode_ewkb(bytes)` menangani header urutan byte little-endian (`1`) maupun big-endian (`0`) (termasuk geometri bersarang dengan urutan byte campuran), flag tipe bit tinggi PostGIS EWKB (`EWKB_FLAG_Z`, `EWKB_FLAG_M`, `EWKB_FLAG_SRID`), serta offset ISO WKB Z/M/ZM (`+1000`, `+2000`, `+3000`).
+- `decode_geometry_with_srid(bytes)` mengurai prefiks SRID little-endian 4-byte milik MySQL sebelum isi WKB dan melampirkan anggota EPSG `crs` saat SRID bukan nol (dengan mempertahankan SRID EWKB bagian dalam jika sudah ada).
+- Buffer yang terpotong, penanda urutan byte tidak valid, dan kode tipe geometri yang tidak dikenal mengembalikan `DbError.Adapter` dengan kode `WKB_DECODE`.
 
 ## Bidang desimal biner {#binary-decimal-fields}
 

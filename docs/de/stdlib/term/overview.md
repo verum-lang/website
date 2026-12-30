@@ -4,10 +4,10 @@ title: "Überblick"
 description: "Das Verum-TUI-Framework – sieben Schichten vom Raw-Terminal bis zur Anwendungs-Laufzeit."
 locale: "de"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "d56b4545866b9c4e"
+canonicalSha256: "004803cf1a52857b"
 slug: "/de/docs/stdlib/term/overview"
 status: partial
-status_detail: "Interpreter-Konformitätstests bestehen über core-tests/term hinweg: raw/capabilities und app/accessibility sind complete, app/command ist stable, und raw/{escape, mod}, alle style/*-Submodule, event/{keys, types, mouse, parser}, alle layout/*-Submodule, render/{viewport, buffer, cell}, app/{prompt, subscription} sowie 18 von 19 Widget-Suiten weisen partial-Abdeckung auf; render/{diff, graphics} und widget/canvas bleiben unverified."
+status_detail: "Interpreter-Konformitätstests bestehen über core-tests/term hinweg: raw/capabilities und app/accessibility sind complete, app/command ist stable, und raw/{clipboard, escape, mod}, alle style/*-Submodule, alle event/*-Submodule (keys, mouse, parser, source, stream, types), alle layout/*-Submodule, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} sowie die Widget-Suiten weisen partial-Abdeckung auf; render/{diff, graphics} und widget/canvas bleiben unverified."
 ---
 
 # `core.term` – Terminal- / TUI-Framework {#core-term-terminal-tui-framework}

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: math
 description: "階層化数学スタック — libm、線形代数、微分積分、テンソル、自動微分、NN、SSM、エージェント、純粋数学。"
 status: partial
-status_detail: "インタープリタ適合性テストは core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）で通過しており、インベントリに登録されている残りのすべての math サブツリー（tensor、ieee754_deterministic、autodiff、distributed、simple、checked、category_finite、bits、bytecode、complex、constants、examples、ffi、mlir、tactics、frameworks/owl2_fs、および frameworks/registry）は部分的なインタープリタカバレッジを持ちます。ネイティブ AOT パリティは別途追跡されています。"
+status_detail: "インタープリタ適合性テストは core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）で通過しており、インベントリに登録されている残りのすべての math サブツリー（tensor、ieee754_deterministic、autodiff、distributed、simple、checked、category_finite、coding、concrete_accessible、bits、bytecode、complex、constants、examples、ffi、mlir、tactics、frameworks/owl2_fs、および frameworks/registry）は部分的なインタープリタカバレッジを持ちます。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "90a7786a76b1e0c4"
+canonicalSha256: "557f53c57fdae0a3"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -52,7 +52,7 @@ slug: "/ja/docs/stdlib/math"
 | `simple.vr` | **partial** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — インタープリタおよび AOT における符号付き極値、同値、および大きさ |
 | `checked.vr` | **partial** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` およびチェック付き／飽和 `Int64` 演算 |
 | `category_finite.vr` | **partial** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — 有限圏、対象、射、および合成のルックアップ |
-| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **partial** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
+| `bits.vr`, `bytecode.vr`, `coding.vr`, `complex.vr`, `concrete_accessible.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **partial** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/coding](https://github.com/verum-lang/verum/tree/main/core-tests/math/coding), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/concrete_accessible](https://github.com/verum-lang/verum/tree/main/core-tests/math/concrete_accessible), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## レイヤー概要 {#layer-overview}
 

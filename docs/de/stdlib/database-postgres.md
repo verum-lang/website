@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — PostgreSQL-Treiber in reinem Verum"
 description: "Implementierung des PostgreSQL-v3-Wire-Protokolls in reinem Verum — ohne libpq, ohne FFI-Shim. Affine Transaktionen, Abfrageabbruch, LISTEN/NOTIFY, COPY-Streaming, SCRAM-SHA-256-Authentifizierung, Extended Protocol mit Prepared-Statement-Cache."
 status: partial
-status_detail: "Ring 5 (domain). SCRAM-SHA-256 verfügt in core-tests/database/postgres/auth/scram über Regressionsabdeckung; Wire-, Pool-, Replikations- und Migrationssuiten sind im Inventar weiterhin unverifiziert, während Klartext-Abfrage- und -Authentifizierungsabläufe im Interpreter separat validiert wurden."
+status_detail: "Ring 5 (domain). Die Interpreter-Abdeckung in core-tests/database/postgres umfasst auth/scram, adapter, base_backup, composite_registry, config, copy, extended, migrations/journal_codec, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, replication_tracker, stmt_cache, transaction, wire/types und async_{base_backup, listener, pgoutput_buffered, replication}; Live-Netzwerk-, Pool- und native AOT-Pfade erfordern eine separate Validierung."
 locale: "de"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "394f3514557fe8da"
+canonicalSha256: "818636fb79976771"
 slug: "/de/docs/stdlib/database-postgres"
 ---
 

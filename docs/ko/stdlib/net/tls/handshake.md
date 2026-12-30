@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "TLS 1.3 핸드셰이크 (RFC 8446 §4)"
 description: "타입 지정 상태 기반 클라이언트 및 서버 핸드셰이크 상태 머신, 메시지 레이아웃, 트랜스크립트 폴딩 및 세션 티켓 검증."
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay} 및 통합 tls13 스위트가 인터프리터에서 통과합니다. core-tests/net/tls13/handshake/client_sm은 아직 미검증(unverified) 상태로 남아 있으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay} 및 통합 tls13 스위트가 인터프리터에서 통과합니다. core-tests/net/tls13/handshake/client_sm은 아직 미검증(unverified) 상태로 남아 있으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "9c8ec1e71a6205c5"
+canonicalSha256: "3bce0563031a1857"
 slug: "/ko/docs/stdlib/net/tls/handshake"
 ---
 

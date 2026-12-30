@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Siedmiowarstwowy framework TUI — surowe we/wy terminala, zdarzenia ANSI, adaptacyjne kolory i style, renderowanie z podwójnym buforowaniem, układ oparty na ograniczeniach, flexbox i siatce, 19 widżetów oraz środowisko wykonawcze w architekturze Elm."
 status: partial
-status_detail: "Testy zgodności w interpreterze przechodzą w core-tests/term: raw/capabilities i app/accessibility mają status complete, app/command ma status stable, a raw/{escape,mod}, wszystkie podmoduły style/*, event/{keys,types,mouse,parser}, wszystkie podmoduły layout/*, render/{viewport,buffer,cell}, app/{prompt,subscription} oraz 18 z 19 zestawów widżetów mają pokrycie częściowe (partial); render/{diff,graphics} i widget/canvas pozostają niezweryfikowane."
+status_detail: "Testy zgodności w interpreterze przechodzą w core-tests/term: raw/capabilities i app/accessibility mają status complete, app/command ma status stable, a raw/{clipboard, escape, mod}, wszystkie podmoduły style/*, wszystkie podmoduły event/* (keys, mouse, parser, source, stream, types), wszystkie podmoduły layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} oraz zestawy widżetów mają pokrycie częściowe (partial); render/{diff, graphics} i widget/canvas pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/term"
-canonicalSha256: "2edd1ca54588cdb2"
+canonicalSha256: "20b331965c41e31c"
 slug: "/pl/docs/stdlib/term"
 ---
 

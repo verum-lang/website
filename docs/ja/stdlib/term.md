@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "7 層構成の TUI フレームワーク — raw 端末 I/O、ANSI イベント、適応型カラーとスタイル、ダブルバッファレンダリング、制約／Flex／グリッドレイアウト、19 種類のウィジェット、および Elm アーキテクチャランタイム。"
 status: partial
-status_detail: "core-tests/term 全体でインタープリタ適合性テストが通過しています：raw/capabilities および app/accessibility は complete、app/command は stable、raw/{escape,mod}、すべての style/* サブモジュール、event/{keys,types,mouse,parser}、すべての layout/* サブモジュール、render/{viewport,buffer,cell}、app/{prompt,subscription}、および 19 個中 18 個のウィジェットスイートは partial カバレッジを持ち、render/{diff,graphics} および widget/canvas は引き続き unverified です。"
+status_detail: "core-tests/term 全体でインタープリタ適合性テストが通過しています：raw/capabilities および app/accessibility は complete、app/command は stable、raw/{clipboard, escape, mod}、すべての style/* サブモジュール、すべての event/* サブモジュール（keys、mouse、parser、source、stream、types）、すべての layout/* サブモジュール、render/{buffer, cell, frame, viewport}、app/{prompt, subscription}、およびウィジェットスイートは partial カバレッジを持ち、render/{diff, graphics} および widget/canvas は引き続き unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "2edd1ca54588cdb2"
+canonicalSha256: "20b331965c41e31c"
 slug: "/ja/docs/stdlib/term"
 ---
 

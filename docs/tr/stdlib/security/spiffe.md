@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "spiffe — iş yükü kimliği (SPIFFE / SPIRE)"
 description: "SPIFFE iş yükü kimliği — X.509-SVID, JWT-SVID, güven demetleri ve SPIRE iş yükü API istemcisi."
 status: partial
-status_detail: "spiffe.id ve spiffe.svid Halka 5 (domain) içinde yer alır ve yorumlayıcı altında geçer (core-tests/security/spiffe/{id, svid}); spiffe.workload_api Halka 5.5 (integration-client) içindedir ve çalışan bir SPIRE aracı soketi gerektirir."
+status_detail: "spiffe.id ve spiffe.svid Halka 5 (domain) içinde yer alır ve yorumlayıcı altında geçer (core-tests/security/spiffe/{id, svid}); spiffe.workload_api Halka 5.5 (integration-client) içinde yer alır ve core-tests/security/spiffe/workload_api altında soket sabiti ile WorkloadApiError kapsamına sahiptir; canlı SPIRE aracı UDS RPC çağrıları ise çalışan bir aracı soketi gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "246daed5f272946b"
+canonicalSha256: "2fef9aca4d0c452c"
 slug: "/tr/docs/stdlib/security/spiffe"
 ---
 
@@ -21,11 +21,12 @@ Verum içinde bir Unix etki alanı soketi (`core.net.unix`, `core.net.http2`,
 `core.protobuf.wire` ve `core.security.x509`) üzerinde HTTP/2 aracılığıyla
 gRPC olarak gerçekler.
 
-SPIFFE ID ayrıştırma, doğrulama ve SVID/demet türleri
-`core-tests/security/spiffe/id` ve `core-tests/security/spiffe/svid` içinde test
-edilir (yorumlayıcı altında geçer). Uçtan uca Workload API çağrıları çalışan bir SPIRE
-aracı soketi ve eşzamansız çalışma zamanı yürütümü gerektirir ve henüz
-standart kütüphane uyumluluk test düzeneği üzerinden doğrulanmamıştır.
+SPIFFE ID ayrıştırma, doğrulama, SVID/demet türleri ile Workload API soket
+sabitleri ve hata taksonomisi
+`core-tests/security/spiffe/{id, svid, workload_api}` içinde test edilir
+(yorumlayıcı altında geçer). Uçtan uca Workload API çağrıları, çalışan bir
+SPIRE aracı soketi ile eşzamansız çalışma zamanı yürütümüne ihtiyaç duyar ve
+ayrı entegrasyon doğrulaması gerektirir.
 
 :::
 

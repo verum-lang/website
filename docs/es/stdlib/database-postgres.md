@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — controlador PostgreSQL en Verum puro"
 description: "Implementación en Verum puro del protocolo de cable v3 de PostgreSQL: sin libpq ni capa intermedia FFI. Transacciones afines, cancelación de consultas, LISTEN/NOTIFY, transmisión COPY, autenticación SCRAM-SHA-256 y protocolo extendido con caché de sentencias preparadas."
 status: partial
-status_detail: "Ring 5 (domain). SCRAM-SHA-256 cuenta con cobertura de regresión en core-tests/database/postgres/auth/scram; las suites de protocolo de cable, pool, replicación y migración siguen sin verificarse en el inventario, mientras que los flujos de consulta y autenticación en texto plano del intérprete se validan por separado."
+status_detail: "Ring 5 (domain). La cobertura en el intérprete en core-tests/database/postgres incluye auth/scram, adapter, base_backup, composite_registry, config, copy, extended, migrations/journal_codec, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, replication_tracker, stmt_cache, transaction, wire/types y async_{base_backup, listener, pgoutput_buffered, replication}; las rutas de red en vivo, el pool y AOT nativo requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "394f3514557fe8da"
+canonicalSha256: "818636fb79976771"
 slug: "/es/docs/stdlib/database-postgres"
 ---
 

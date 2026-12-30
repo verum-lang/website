@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — trình điều khiển MySQL 8 thuần Verum"
 description: "Triển khai thuần Verum cho giao thức nhị phân MySQL 8 — không dùng libmysqlclient, không lớp đệm FFI. Giao dịch affine, câu lệnh chuẩn bị trước COM_STMT_PREPARE/EXECUTE, xác thực caching_sha2_password, đại số tập hợp GTID và truyền luồng binlog CDC."
 status: partial
-status_detail: "Ring 5 (miền ứng dụng). caching_sha2_password và khung/kiểu truyền dẫn có độ bao phủ trình thông dịch trong core-tests/database/mysql; pool bất đồng bộ, JSON nhị phân, câu lệnh chuẩn bị định kiểu và các đường dẫn mạng trực tiếp vẫn ở trạng thái chưa xác minh trong bảng kiểm kê."
+status_detail: "Ring 5 (miền ứng dụng). Độ bao phủ trình thông dịch trong core-tests/database/mysql bao gồm auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder và wire/{backend, frame, frontend, types}; pool bất đồng bộ, JSON nhị phân và các đường dẫn mạng trực tiếp cần xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 
@@ -202,6 +202,14 @@ Nhận biết `CAP_DEPRECATE_EOF`: MySQL 8+ bỏ qua các gói tin EOF trung gia
 ## Giải mã các hàng binlog định kiểu {#decoding-typed-binlog-rows}
 
 `core.database.mysql.typed_row.MysqlTypedRow` đọc một lát cắt (slice) dùng chung gồm các giá trị cột binlog. Truyền `row.as_slice()` cho `T.from_mysql_row` khi bạn có một `DecodedRow`. Để giải mã một cột, hãy gọi `decode_field<T>(row.as_slice(), index)`. Chỉ số bắt đầu từ không. Bộ giải mã nhận một khung nhìn một cột của hàng ban đầu. Chỉ số nhỏ hơn không hoặc vượt quá cột cuối cùng trả về `DbError.Adapter` với mã `MYSQL_TYPED_ROW_DECODE`.
+
+## Giải mã hình học không gian (WKB / EWKB → GeoJSON) {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder` giải mã các giá trị hình học nhị phân trong các cột `GEOMETRY` của MySQL và các sự kiện hàng binlog thành các đối tượng `JsonValue` chuẩn RFC 7946 GeoJSON (`Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon` và `GeometryCollection`):
+
+- `decode_wkb(bytes)` và `decode_ewkb(bytes)` xử lý cả phần đầu thứ tự byte little-endian (`1`) và big-endian (`0`) (bao gồm các hình học lồng nhau có thứ tự byte hỗn hợp), các cờ kiểu bit cao PostGIS EWKB (`EWKB_FLAG_Z`, `EWKB_FLAG_M`, `EWKB_FLAG_SRID`), và các độ lệch ISO WKB Z/M/ZM (`+1000`, `+2000`, `+3000`).
+- `decode_geometry_with_srid(bytes)` phân tích tiền tố SRID little-endian 4 byte của MySQL đứng trước phần thân WKB và gắn một thành phần EPSG `crs` khi SRID khác không (giữ nguyên mọi SRID EWKB bên trong nếu đã có).
+- Các bộ đệm bị cắt cụt, dấu hiệu thứ tự byte không hợp lệ và mã kiểu hình học không xác định trả về `DbError.Adapter` với mã `WKB_DECODE`.
 
 ## Trường decimal nhị phân {#binary-decimal-fields}
 

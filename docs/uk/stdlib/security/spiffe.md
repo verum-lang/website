@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "spiffe — ідентичність робочих навантажень (SPIFFE / SPIRE)"
 description: "Ідентичність робочих навантажень SPIFFE — X.509-SVID, JWT-SVID, пакети довіри та клієнт SPIRE Workload API."
 status: partial
-status_detail: "spiffe.id та spiffe.svid розташовані в Кільці 5 (domain) і проходять під інтерпретатором (core-tests/security/spiffe/{id, svid}); spiffe.workload_api — у Кільці 5.5 (integration-client) і вимагає запущеного сокета агента SPIRE."
+status_detail: "spiffe.id та spiffe.svid розташовані в Кільці 5 (domain) і проходять під інтерпретатором (core-tests/security/spiffe/{id, svid}); spiffe.workload_api — у Кільці 5.5 (integration-client) із покриттям констант сокета та WorkloadApiError у core-tests/security/spiffe/workload_api, тоді як живі UDS RPC-виклики агента SPIRE вимагають запущеного сокета агента."
 locale: "uk"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "246daed5f272946b"
+canonicalSha256: "2fef9aca4d0c452c"
 slug: "/uk/docs/stdlib/security/spiffe"
 ---
 
@@ -21,12 +21,12 @@ slug: "/uk/docs/stdlib/security/spiffe"
 домену Unix (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` та
 `core.security.x509`).
 
-Типи розбору й валідації SPIFFE ID, а також типи SVID і пакетів довіри перевіряються у
-`core-tests/security/spiffe/id` та `core-tests/security/spiffe/svid`
-(проходять під інтерпретатором). Наскрізні виклики Workload API вимагають
-запущеного сокета агента SPIRE та асинхронного виконання в середовищі
-виконання, і ще не верифіковані через набір тестів відповідності
-стандартної бібліотеки.
+Розбір і валідація SPIFFE ID, типи SVID і пакетів довіри, а також константи
+сокета й таксономія помилок Workload API перевіряються у
+`core-tests/security/spiffe/{id, svid, workload_api}` (проходять під
+інтерпретатором). Наскрізні виклики Workload API вимагають запущеного сокета
+агента SPIRE та асинхронного виконання в середовищі виконання й потребують
+окремої інтеграційної валідації.
 
 :::
 

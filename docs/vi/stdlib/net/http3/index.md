@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
 description: "HTTP/3 thuần Verum (RFC 9114), QPACK (RFC 9204), độ ưu tiên mở rộng (RFC 9218), server push, truyền phát luồng và WebTransport trên nền QUIC."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ các bộ kiểm thử HTTP/3 và QPACK: core.net.h3.error và core.net.http3.qpack đã ổn định, còn các bộ kiểm thử bao quát net/h3 và net/http3 cùng frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.* và http3/error có độ bao phủ một phần; tính tương đương AOT gốc được theo dõi riêng."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ các bộ kiểm thử HTTP/3 và QPACK: core.net.h3.error và core.net.http3.qpack đã ổn định, còn các bộ kiểm thử bao quát net/h3 và net/http3 cùng h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} và http3/{client, error, frame, server} có độ bao phủ một phần; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "d176544ed9e6e67d"
+canonicalSha256: "1a6182bad33b7bb3"
 slug: "/vi/docs/stdlib/net/http3"
 ---
 

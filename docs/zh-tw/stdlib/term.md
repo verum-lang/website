@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term — 終端機與 TUI 框架"
 description: "七層式 TUI 框架 — 原始終端機 I/O、ANSI 事件、自適應色彩與樣式、雙緩衝區渲染、約束／彈性／網格版面配置、19 種小工具與 Elm 架構執行期。"
 status: partial
-status_detail: "直譯器一致性測試已通過 core-tests/term：raw/capabilities 與 app/accessibility 為 complete，app/command 為 stable，raw/{escape,mod}、全部 style/* 子模組、event/{keys,types,mouse,parser}、全部 layout/* 子模組、render/{viewport,buffer,cell}、app/{prompt,subscription} 以及 19 個小工具測試套件中的 18 個具備 partial 涵蓋範圍；render/{diff,graphics} 與 widget/canvas 仍為 unverified。"
+status_detail: "直譯器一致性測試已通過 core-tests/term：raw/capabilities 與 app/accessibility 為 complete，app/command 為 stable，raw/{clipboard, escape, mod}、全部 style/* 子模組、全部 event/* 子模組（keys、mouse、parser、source、stream、types）、全部 layout/* 子模組、render/{buffer, cell, frame, viewport}、app/{prompt, subscription} 以及小工具測試套件具備 partial 涵蓋範圍；render/{diff, graphics} 與 widget/canvas 仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term"
-canonicalSha256: "2edd1ca54588cdb2"
+canonicalSha256: "20b331965c41e31c"
 slug: "/zh-tw/docs/stdlib/term"
 ---
 

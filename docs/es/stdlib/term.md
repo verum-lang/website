@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Framework TUI de siete capas — E/S de terminal sin procesar, eventos ANSI, color y estilos adaptativos, renderizado con doble búfer, disposición por restricciones/flex/cuadrícula, 19 widgets y entorno de ejecución con arquitectura Elm."
 status: partial
-status_detail: "Las pruebas de conformidad del intérprete pasan en core-tests/term: raw/capabilities y app/accessibility son complete, app/command es stable, y raw/{escape,mod}, todos los submódulos de style/*, event/{keys,types,mouse,parser}, todos los submódulos de layout/*, render/{viewport,buffer,cell}, app/{prompt,subscription} y 18 de 19 suites de widgets cuentan con cobertura partial; render/{diff,graphics} y widget/canvas permanecen unverified."
+status_detail: "Las pruebas de conformidad del intérprete pasan en core-tests/term: raw/capabilities y app/accessibility son complete, app/command es stable, y raw/{clipboard, escape, mod}, todos los submódulos de style/*, todos los submódulos de event/* (keys, mouse, parser, source, stream, types), todos los submódulos de layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} y las suites de widgets cuentan con cobertura partial; render/{diff, graphics} y widget/canvas permanecen unverified."
 locale: "es"
 canonicalId: "stdlib/term"
-canonicalSha256: "2edd1ca54588cdb2"
+canonicalSha256: "20b331965c41e31c"
 slug: "/es/docs/stdlib/term"
 ---
 

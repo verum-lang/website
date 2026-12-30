@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — 순수 Verum MySQL 8 드라이버"
 description: "libmysqlclient나 FFI 심(shim) 없이 구현한 순수 Verum 기반 MySQL 8 바이너리 프로토콜 드라이버입니다. 아핀 트랜잭션, COM_STMT_PREPARE/EXECUTE 프리페어드 스테이트먼트, caching_sha2_password 인증, GTID 집합 대수 및 binlog CDC 스트리밍을 지원합니다."
 status: partial
-status_detail: "Ring 5(도메인). caching_sha2_password와 와이어 프레임/타입은 core-tests/database/mysql에서 인터프리터 커버리지를 보유하며, 비동기 풀, 바이너리 JSON, 타입 지정 프리페어드 및 실제 네트워크 경로는 인벤토리에서 미검증 상태입니다."
+status_detail: "Ring 5(도메인). core-tests/database/mysql의 인터프리터 커버리지에는 auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder 및 wire/{backend, frame, frontend, types}가 포함되며, 비동기 풀, 바이너리 JSON 및 실제 네트워크 경로는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/ko/docs/stdlib/database-mysql"
 ---
 
@@ -262,6 +262,14 @@ public type StmtParam is
 인덱스는 0부터 시작합니다. 디코더는 원본 행의 1컬럼 뷰를 받습니다.
 인덱스가 0보다 작거나 마지막 컬럼을 벗어나면 코드가 `MYSQL_TYPED_ROW_DECODE`인
 `DbError.Adapter`를 반환합니다.
+
+## 공간 기하 디코딩 (WKB / EWKB → GeoJSON) {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder`는 MySQL `GEOMETRY` 컬럼과 binlog 행 이벤트에 담긴 바이너리 기하(geometry) 값을 RFC 7946 GeoJSON `JsonValue` 객체(`Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon` 및 `GeometryCollection`)로 디코딩합니다.
+
+- `decode_wkb(bytes)`와 `decode_ewkb(bytes)`는 리틀 엔디안(`1`) 및 빅 엔디안(`0`) 바이트 순서 헤더(엔디안이 혼합된 중첩 기하 객체 포함), PostGIS EWKB 상위 비트 타입 플래그(`EWKB_FLAG_Z`, `EWKB_FLAG_M`, `EWKB_FLAG_SRID`), 그리고 ISO WKB Z/M/ZM 오프셋(`+1000`, `+2000`, `+3000`)을 모두 처리합니다.
+- `decode_geometry_with_srid(bytes)`는 WKB 본문 앞에 오는 MySQL의 4바이트 리틀 엔디안 SRID 접두사를 파싱하며, SRID가 0이 아닌 경우 EPSG `crs` 멤버를 추가합니다(내부 EWKB SRID가 이미 존재하면 이를 보존합니다).
+- 잘린 버퍼, 유효하지 않은 바이트 순서 표식 및 알 수 없는 기하 타입 코드는 코드가 `WKB_DECODE`인 `DbError.Adapter`를 반환합니다.
 
 ## 바이너리 decimal 필드 {#binary-decimal-fields}
 

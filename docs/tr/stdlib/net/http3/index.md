@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 ve core.net.http3 — HTTP/3 + QPACK"
 description: "QUIC üzerinden saf Verum HTTP/3 (RFC 9114), QPACK (RFC 9204), genişletilebilir öncelikler (RFC 9218), sunucu itmesi (server push), akış ve WebTransport."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri tüm HTTP/3 ve QPACK paketlerinde geçer: core.net.h3.error ve core.net.http3.qpack kararlıdır, şemsiye net/h3 ve net/http3 paketleri ile frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.* ve http3/error kısmi kapsama sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
+status_detail: "Yorumlayıcı uyumluluk testleri tüm HTTP/3 ve QPACK paketlerinde geçer: core.net.h3.error ve core.net.http3.qpack kararlıdır, şemsiye net/h3 ve net/http3 paketleri ile h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} ve http3/{client, error, frame, server} kısmi kapsama sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "d176544ed9e6e67d"
+canonicalSha256: "1a6182bad33b7bb3"
 slug: "/tr/docs/stdlib/net/http3"
 ---
 

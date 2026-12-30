@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "spiffe — identidad de cargas de trabajo (SPIFFE / SPIRE)"
 description: Identidad de cargas de trabajo SPIFFE — X.509-SVID, JWT-SVID, paquetes de confianza y el cliente de la API de carga de trabajo de SPIRE.
 status: partial
-status_detail: "spiffe.id y spiffe.svid residen en Ring 5 (domain) y pasan bajo el intérprete (core-tests/security/spiffe/{id, svid}); spiffe.workload_api reside en Ring 5.5 (integration-client) y requiere un socket de agente SPIRE en ejecución."
+status_detail: "spiffe.id y spiffe.svid residen en Ring 5 (domain) y pasan bajo el intérprete (core-tests/security/spiffe/{id, svid}); spiffe.workload_api reside en Ring 5.5 (integration-client) con cobertura de constantes de socket y WorkloadApiError en core-tests/security/spiffe/workload_api, mientras que las llamadas UDS RPC en vivo al agente SPIRE requieren un socket de agente en ejecución."
 locale: "es"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "246daed5f272946b"
+canonicalSha256: "2fef9aca4d0c452c"
 slug: "/es/docs/stdlib/security/spiffe"
 ---
 
@@ -21,12 +21,12 @@ SPIFFE directamente en Verum puro como gRPC sobre HTTP/2 en un socket de
 dominio Unix (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` y
 `core.security.x509`).
 
-Los tipos de análisis y validación de ID de SPIFFE, así como los tipos de SVID y paquetes, se ejercitan en
-`core-tests/security/spiffe/id` y `core-tests/security/spiffe/svid`
-(pasan bajo el intérprete). Las llamadas de extremo a extremo de la
-Workload API requieren un socket de agente SPIRE en ejecución y ejecución del
-entorno asíncrono, y aún no se han verificado mediante el arnés de
-conformidad de la biblioteca estándar.
+El análisis y la validación de ID de SPIFFE, los tipos de SVID y paquetes, así
+como las constantes de socket y la taxonomía de errores de la Workload API, se
+ejercitan en `core-tests/security/spiffe/{id, svid, workload_api}` (pasan bajo
+el intérprete). Las llamadas de extremo a extremo de la Workload API requieren
+un socket de agente SPIRE en ejecución y ejecución del entorno asíncrono, y
+requieren validación de integración por separado.
 
 :::
 

@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "spiffe — identité des charges de travail (SPIFFE / SPIRE)"
 description: "Identité des charges de travail SPIFFE — X.509-SVID, JWT-SVID, paquets de confiance et client de l’API Workload SPIRE."
 status: partial
-status_detail: "spiffe.id et spiffe.svid résident dans l’anneau 5 (domain) et réussissent sous l’interpréteur (core-tests/security/spiffe/{id, svid}) ; spiffe.workload_api réside dans l’anneau 5.5 (integration-client) et nécessite un socket d’agent SPIRE actif."
+status_detail: "spiffe.id et spiffe.svid résident dans l’anneau 5 (domain) et réussissent sous l’interpréteur (core-tests/security/spiffe/{id, svid}) ; spiffe.workload_api réside dans l’anneau 5.5 (integration-client) avec une couverture des constantes de socket et de WorkloadApiError dans core-tests/security/spiffe/workload_api, tandis que le RPC UDS en direct vers l’agent SPIRE nécessite un socket d’agent actif."
 locale: "fr"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "246daed5f272946b"
+canonicalSha256: "2fef9aca4d0c452c"
 slug: "/fr/docs/stdlib/security/spiffe"
 ---
 
@@ -21,12 +21,13 @@ directement en Verum pur sous forme de gRPC sur HTTP/2 via un socket de domaine
 Unix (`core.net.unix`, `core.net.http2`, `core.protobuf.wire` et
 `core.security.x509`).
 
-Les types d’analyse et de validation des identifiants SPIFFE ainsi que les types
-SVID/paquet sont exercés dans `core-tests/security/spiffe/id` et
-`core-tests/security/spiffe/svid` (réussissant sous l’interpréteur). Les appels
-de bout en bout à l’API Workload nécessitent un socket d’agent SPIRE actif ainsi
-que l’exécution du moteur asynchrone et n’ont pas encore été vérifiés via le
-harnais de conformité de la bibliothèque standard.
+Les types d’analyse et de validation des identifiants SPIFFE, les types
+SVID/paquet ainsi que les constantes de socket et la taxonomie d’erreurs de
+l’API Workload sont exercés dans
+`core-tests/security/spiffe/{id, svid, workload_api}` (réussissant sous
+l’interpréteur). Les appels de bout en bout à l’API Workload nécessitent un
+socket d’agent SPIRE actif ainsi que l’exécution du moteur asynchrone et
+nécessitent une validation d’intégration distincte.
 
 :::
 

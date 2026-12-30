@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — 純粋 Verum 製 MySQL 8 ドライバ"
 description: "MySQL 8 バイナリプロトコルの純粋 Verum 実装 — libmysqlclient 不要、FFI シム不要。アフィントランザクション、COM_STMT_PREPARE/EXECUTE プリペアドステートメント、caching_sha2_password 認証、GTID 集合代数、および binlog CDC ストリーミング。"
 status: partial
-status_detail: "Ring 5（domain）。caching_sha2_password とワイヤフレーム／型は core-tests/database/mysql にインタープリタカバレッジがありますが、非同期プール、バイナリ JSON、型付きプリペアド、およびライブネットワーク経路はインベントリにおいて unverified のままです。"
+status_detail: "Ring 5（domain）。core-tests/database/mysql におけるインタープリタカバレッジには、auth/caching_sha2、adapter、binlog_rows、config、decimal_codec、gtid、load_data_csv、prepared、async_prepared_session、stmt_cache、transaction、typed_row、wkb_decoder、および wire/{backend, frame, frontend, types} が含まれます。非同期プール、バイナリ JSON、およびライブネットワーク経路には個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 
@@ -195,6 +195,14 @@ CAP_DEPRECATE_EOF 対応: MySQL 8 以降では ColumnDefinition 間の中間 EOF
 ## 型付きバイナリログ行のデコード {#decoding-typed-binlog-rows}
 
 `core.database.mysql.typed_row.MysqlTypedRow` はバイナリログ（binlog）カラム値の共有スライスを読み取ります。`DecodedRow` がある場合は `row.as_slice()` を `T.from_mysql_row` に渡してください。単一のカラムをデコードするには `decode_field<T>(row.as_slice(), index)` を呼び出します。インデックスは 0 から始まります。デコーダには元の行の 1 カラム分のビューが渡されます。0 未満または最終カラムを超えるインデックスは、コード `MYSQL_TYPED_ROW_DECODE` を伴う `DbError.Adapter` を返します。
+
+## 空間ジオメトリのデコード（WKB / EWKB → GeoJSON） {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder` は、MySQL の `GEOMETRY` カラムおよびバイナリログの行イベントに含まれるバイナリジオメトリ値を、RFC 7946 GeoJSON の `JsonValue` オブジェクト（`Point`、`LineString`、`Polygon`、`MultiPoint`、`MultiLineString`、`MultiPolygon`、および `GeometryCollection`）へとデコードします：
+
+- `decode_wkb(bytes)` および `decode_ewkb(bytes)` は、リトルエンディアン（`1`）およびビッグエンディアン（`0`）双方のバイトオーダーヘッダ（エンディアンが混在するネストされたジオメトリを含む）、PostGIS EWKB の上位ビット型フラグ（`EWKB_FLAG_Z`、`EWKB_FLAG_M`、`EWKB_FLAG_SRID`）、および ISO WKB の Z/M/ZM オフセット（`+1000`、`+2000`、`+3000`）に対応しています。
+- `decode_geometry_with_srid(bytes)` は、WKB 本体の前にある MySQL 独自の 4 バイト・リトルエンディアン SRID プレフィックスをパースし、SRID が 0 以外のときに EPSG の `crs` メンバを付与します（内部の EWKB SRID がすでに存在する場合はそれを保持します）。
+- 切り詰められたバッファ、無効なバイトオーダーマーカ、および不明なジオメトリ型コードは、コード `WKB_DECODE` を伴う `DbError.Adapter` を返します。
 
 ## バイナリ DECIMAL フィールド {#binary-decimal-fields}
 

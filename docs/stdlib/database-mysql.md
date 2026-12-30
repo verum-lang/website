@@ -3,7 +3,7 @@ sidebar_position: 43
 title: core.database.mysql — pure-Verum MySQL 8 driver
 description: Pure-Verum implementation of the MySQL 8 binary protocol — no libmysqlclient, no FFI shim. Affine transactions, COM_STMT_PREPARE/EXECUTE prepared statements, caching_sha2_password authentication, GTID set algebra, and binlog CDC streaming.
 status: partial
-status_detail: "Ring 5 (domain). caching_sha2_password and wire frame/types carry interpreter coverage in core-tests/database/mysql; async pool, binary JSON, typed prepared, and live network paths remain unverified in the inventory."
+status_detail: "Ring 5 (domain). Interpreter coverage in core-tests/database/mysql includes auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder, and wire/{backend, frame, frontend, types}; async pool, binary JSON, and live network paths require separate validation."
 ---
 
 # `core.database.mysql` — pure-Verum MySQL 8 driver
@@ -256,6 +256,14 @@ column values. Pass `row.as_slice()` to `T.from_mysql_row` when you have a
 Indices start at zero. The decoder receives a one-column view of the original
 row. An index below zero or beyond the last column returns `DbError.Adapter`
 with code `MYSQL_TYPED_ROW_DECODE`.
+
+## Spatial geometry decoding (WKB / EWKB → GeoJSON)
+
+`core.database.mysql.wkb_decoder` decodes binary geometry values carried in MySQL `GEOMETRY` columns and binlog row events into RFC 7946 GeoJSON `JsonValue` objects (`Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, and `GeometryCollection`):
+
+- `decode_wkb(bytes)` and `decode_ewkb(bytes)` handle both little-endian (`1`) and big-endian (`0`) byte-order headers (including mixed-endian nested geometries), PostGIS EWKB high-bit type flags (`EWKB_FLAG_Z`, `EWKB_FLAG_M`, `EWKB_FLAG_SRID`), and ISO WKB Z/M/ZM offsets (`+1000`, `+2000`, `+3000`).
+- `decode_geometry_with_srid(bytes)` parses MySQL's 4-byte little-endian SRID prefix before the WKB body and attaches an EPSG `crs` member when the SRID is non-zero (preserving any inner EWKB SRID when already present).
+- Truncated buffers, invalid byte-order markers, and unknown geometry type codes return `DbError.Adapter` with code `WKB_DECODE`.
 
 ## Binary decimal fields
 

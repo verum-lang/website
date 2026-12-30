@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
 description: "Реалізація HTTP/3 (RFC 9114), QPACK (RFC 9204), розширюваних пріоритетів (RFC 9218), server push, потокового передавання та WebTransport поверх QUIC чистою мовою Verum."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі проходять для всіх наборів HTTP/3 і QPACK: core.net.h3.error та core.net.http3.qpack стабільні, а парасолькові набори net/h3 і net/http3 разом із frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.* та http3/error мають часткове покриття; паритет нативного AOT відстежується окремо."
+status_detail: "Тести відповідності в інтерпретаторі проходять для всіх наборів HTTP/3 і QPACK: core.net.h3.error та core.net.http3.qpack стабільні, а парасолькові набори net/h3 і net/http3 разом із h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} та http3/{client, error, frame, server} мають часткове покриття; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "d176544ed9e6e67d"
+canonicalSha256: "1a6182bad33b7bb3"
 slug: "/uk/docs/stdlib/net/http3"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "zk — Halo2 + STARK 零知識證明"
 description: "Halo2 + KZG10（基於 BLS12-381 的 Plonk 風格）與 STARK + FRI（後量子安全、透明設定）。兩種共享電路 DSL 設計的互補零知識證明系統。"
 status: partial
-status_detail: "Ring 5 (domain)。純 Verum 實作的 Halo2 + KZG10 與 STARK + FRI 引擎；core-tests/security/zk/halo2/{circuit, prover, srs} 與 core-tests/security/zk/stark/air 已在直譯器下通過，而 core-tests/security/zk/stark/verifier 仍為未驗證，原生 AOT 對等性另行追蹤。"
+status_detail: "Ring 5 (domain)。純 Verum 實作的 Halo2 + KZG10 與 STARK + FRI 引擎；core-tests/security/zk/halo2/{circuit, prover, srs, verifier} 與 core-tests/security/zk/stark/{air, prover} 已在直譯器下通過，而 core-tests/security/zk/stark/verifier 仍為未驗證，原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "1eace98c49b8a2cb"
+canonicalSha256: "454540325b0286db"
 slug: "/zh-tw/docs/stdlib/security/zk"
 ---
 

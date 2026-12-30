@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — 純粋 Verum 製 PostgreSQL ドライバ"
 description: "PostgreSQL v3 ワイヤプロトコルの純粋 Verum 実装 — libpq も FFI シムも不要。アフィン・トランザクション、クエリキャンセル、LISTEN/NOTIFY、COPY ストリーミング、SCRAM-SHA-256 認証、プリペアドステートメントキャッシュ付き拡張プロトコル。"
 status: partial
-status_detail: "Ring 5（domain）。SCRAM-SHA-256 は core-tests/database/postgres/auth/scram でリグレッションカバレッジを持っています。wire、pool、replication、および migration スイートはインベントリ上で未検証のままであり、平文インタプリタでのクエリ／認証フローは別途検証済みです。"
+status_detail: "Ring 5（domain）。core-tests/database/postgres におけるインタプリタカバレッジには、auth/scram、adapter、base_backup、composite_registry、config、copy、extended、migrations/journal_codec、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、replication_tracker、stmt_cache、transaction、wire/types、および async_{base_backup, listener, pgoutput_buffered, replication} が含まれます。ライブネットワーク、プール、およびネイティブ AOT 経路には個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "394f3514557fe8da"
+canonicalSha256: "818636fb79976771"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 

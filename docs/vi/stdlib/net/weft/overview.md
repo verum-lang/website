@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "Weft — khung máy chủ có thể kiểm chứng"
 description: "Service / Layer / Handler / Router, tầng truyền tải, định tuyến theo kiểu tinh chỉnh, tích hợp bộ giám sát, mô phỏng tất định, bộ lọc WASM và định danh SPIFFE."
 status: partial
-status_detail: "Bộ kiểm thử gộp core-tests/net/weft cùng toàn bộ 11 bộ kiểm thử mô-đun con chuyên biệt (backpressure, connection, dst, error, handler, listener, refined_routes, router, service, spiffe, transport) vượt qua dưới trình thông dịch; việc phục vụ listener/tắt máy mã gốc đầu-cuối và tính tương đương AOT cần xác thực riêng biệt."
+status_detail: "Bộ kiểm thử gộp core-tests/net/weft cùng các bộ kiểm thử mô-đun con chuyên biệt (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, listener, refined_routes, router, service, spiffe, transport) vượt qua dưới trình thông dịch; việc phục vụ listener/tắt máy mã gốc đầu-cuối và tính tương đương AOT cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "98495ab042aa90aa"
+canonicalSha256: "f4b52ae69690198a"
 slug: "/vi/docs/stdlib/net/weft/overview"
 ---
 

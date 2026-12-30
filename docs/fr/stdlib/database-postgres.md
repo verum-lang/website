@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — pilote PostgreSQL en pur Verum"
 description: "Implémentation en pur Verum du protocole réseau PostgreSQL v3 — sans libpq ni shim FFI. Transactions affines, annulation de requêtes, LISTEN/NOTIFY, flux COPY, authentification SCRAM-SHA-256, protocole étendu avec cache de requêtes préparées."
 status: partial
-status_detail: "Anneau 5 (domaine). SCRAM-SHA-256 dispose d'une couverture de régression dans core-tests/database/postgres/auth/scram ; les suites filaire, pool, réplication et migration restent non vérifiées dans l'inventaire, tandis que les flux de requêtes et d'authentification en clair sous l'interpréteur sont validés séparément."
+status_detail: "Anneau 5 (domaine). La couverture sous l'interpréteur dans core-tests/database/postgres inclut auth/scram, adapter, base_backup, composite_registry, config, copy, extended, migrations/journal_codec, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, replication_tracker, stmt_cache, transaction, wire/types et async_{base_backup, listener, pgoutput_buffered, replication} ; les chemins réseau en direct, pool et AOT natifs nécessitent une validation séparée."
 locale: "fr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "394f3514557fe8da"
+canonicalSha256: "818636fb79976771"
 slug: "/fr/docs/stdlib/database-postgres"
 ---
 

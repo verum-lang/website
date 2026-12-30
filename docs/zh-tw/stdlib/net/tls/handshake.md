@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "TLS 1.3 交握 (RFC 8446 §4)"
 description: "具型別狀態的用戶端與伺服器端交握狀態機、訊息佈局、交握記錄摺疊與工作階段票證驗證。"
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay} 與傘狀 tls13 測試套件皆已在直譯器下通過；core-tests/net/tls13/handshake/client_sm 仍為 unverified，且原生 AOT 對等性另行追蹤。"
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay} 與傘狀 tls13 測試套件皆已在直譯器下通過；core-tests/net/tls13/handshake/client_sm 仍為 unverified，且原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "9c8ec1e71a6205c5"
+canonicalSha256: "3bce0563031a1857"
 slug: "/zh-tw/docs/stdlib/net/tls/handshake"
 ---
 

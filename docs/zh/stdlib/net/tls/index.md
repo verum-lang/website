@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "纯 Verum 实现的 RFC 8446、RFC 8449 与 RFC 8879，具有类型化握手阶段、线性 HKDF 密钥编排以及纯 Verum X25519/Ed25519 原语。"
 status: partial
-status_detail: "码点子模块（alert、cipher_suite、named_group、sig_scheme、version）在解释器下已稳定（stable）；伞形 tls13、cert_compress、error、handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay}、keyschedule.{derive_secret, hkdf_label, schedule}、record.{aead, content_type, fragment, plaintext} 与 session.state 测试套件均在解释器下通过（partial），而 handshake.client_sm 仍处于未验证（unverified）状态。"
+status_detail: "码点子模块（alert、cipher_suite、named_group、sig_scheme、version）在解释器下已稳定（stable）；伞形 tls13、cert_compress、error、handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}、keyschedule.{derive_secret, hkdf_label, schedule}、record.{aead, content_type, fragment, plaintext} 与 session.state 测试套件均在解释器下通过（partial），而 handshake.client_sm 仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "a06b42bbdd13e8a3"
+canonicalSha256: "547f1b3d1aff5551"
 slug: "/zh/docs/stdlib/net/tls"
 ---
 
@@ -199,7 +199,7 @@ zero_salt                        PSK (or zero)
 | `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
 | `core.net.tls13.cert_compress` | **partial** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
 | `core.net.tls13.error` | **partial** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
-| `core.net.tls13.handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, ticket_issuer, transcript, zero_rtt_antireplay}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
 | `core.net.tls13.handshake.client_sm` | **unverified** | [core-tests/net/tls13/handshake/client_sm](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake/client_sm) |
 | `core.net.tls13.keyschedule` 与 `keyschedule.{derive_secret, hkdf_label, schedule}` | **partial** | [core-tests/net/tls13/keyschedule](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/keyschedule) |
 | `core.net.tls13.record.{aead, content_type, fragment, plaintext}` | **partial** | [core-tests/net/tls13/record](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record) |

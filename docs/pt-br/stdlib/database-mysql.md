@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — driver MySQL 8 em Verum puro"
 description: "Implementação em Verum puro do protocolo binário do MySQL 8 — sem libmysqlclient, sem shim de FFI. Transações afins, instruções preparadas COM_STMT_PREPARE/EXECUTE, autenticação caching_sha2_password, álgebra de conjuntos GTID e streaming CDC de binlog."
 status: partial
-status_detail: "Ring 5 (domain). caching_sha2_password e quadros/tipos de rede contam com cobertura no interpretador em core-tests/database/mysql; pool assíncrono, JSON binário, preparadas tipadas e caminhos de rede ao vivo permanecem não verificados no inventário."
+status_detail: "Ring 5 (domain). A cobertura no interpretador em core-tests/database/mysql inclui auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder e wire/{backend, frame, frontend, types}; pool assíncrono, JSON binário e caminhos de rede ao vivo exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/pt-br/docs/stdlib/database-mysql"
 ---
 
@@ -263,6 +263,14 @@ quando você tiver um `DecodedRow`. Para decodificar uma coluna, chame
 decodificador recebe uma visão de uma coluna da linha original. Um índice abaixo
 de zero ou além da última coluna retorna `DbError.Adapter` com código
 `MYSQL_TYPED_ROW_DECODE`.
+
+## Decodificação de geometria espacial (WKB / EWKB → GeoJSON) {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder` decodifica valores binários de geometria transportados em colunas `GEOMETRY` do MySQL e em eventos de linha de binlog em objetos `JsonValue` GeoJSON RFC 7946 (`Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon` e `GeometryCollection`):
+
+- `decode_wkb(bytes)` e `decode_ewkb(bytes)` tratam cabeçalhos de ordem de bytes little-endian (`1`) e big-endian (`0`) (incluindo geometrias aninhadas com endianness mista), flags de tipo de bit alto EWKB do PostGIS (`EWKB_FLAG_Z`, `EWKB_FLAG_M`, `EWKB_FLAG_SRID`) e deslocamentos ISO WKB Z/M/ZM (`+1000`, `+2000`, `+3000`).
+- `decode_geometry_with_srid(bytes)` analisa o prefixo SRID little-endian de 4 bytes do MySQL antes do corpo WKB e anexa um membro EPSG `crs` quando o SRID é diferente de zero (preservando qualquer SRID EWKB interno quando já presente).
+- Buffers truncados, marcadores de ordem de bytes inválidos e códigos de tipo de geometria desconhecidos retornam `DbError.Adapter` com código `WKB_DECODE`.
 
 ## Campos decimais binários {#binary-decimal-fields}
 

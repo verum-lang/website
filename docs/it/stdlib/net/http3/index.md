@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 e core.net.http3 — HTTP/3 + QPACK"
 description: "HTTP/3 (RFC 9114), QPACK (RFC 9204), priorità estensibili (RFC 9218), server push, streaming e WebTransport su QUIC in puro Verum."
 status: partial
-status_detail: "I test di conformità dell'interprete passano su tutte le suite HTTP/3 e QPACK: core.net.h3.error e core.net.http3.qpack sono stabili, mentre le suite ombrello net/h3 e net/http3, insieme a frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.* e http3/error, dispongono di copertura parziale; la parità AOT nativa è tracciata separatamente."
+status_detail: "I test di conformità dell'interprete passano su tutte le suite HTTP/3 e QPACK: core.net.h3.error e core.net.http3.qpack sono stabili, mentre le suite ombrello net/h3 e net/http3, insieme a h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} e http3/{client, error, frame, server}, dispongono di copertura parziale; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "d176544ed9e6e67d"
+canonicalSha256: "1a6182bad33b7bb3"
 slug: "/it/docs/stdlib/net/http3"
 ---
 

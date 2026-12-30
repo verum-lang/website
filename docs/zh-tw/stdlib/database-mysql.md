@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — 純 Verum 實作的 MySQL 8 驅動程式"
 description: "純 Verum 實作的 MySQL 8 二進位協定 — 不依賴 libmysqlclient，無需 FFI 墊片。支援仿射（affine）交易、COM_STMT_PREPARE/EXECUTE 預備陳述式、caching_sha2_password 驗證、GTID 集合代數與 binlog CDC 串流。"
 status: partial
-status_detail: "Ring 5（領域層）。caching_sha2_password 與線路訊框／型別在 core-tests/database/mysql 中具有直譯器測試涵蓋率；非同步連線池、二進位 JSON、具型別預備陳述式與即時網路路徑在清單中仍為 unverified。"
+status_detail: "Ring 5（領域層）。core-tests/database/mysql 中的直譯器涵蓋範圍包含 auth/caching_sha2、adapter、binlog_rows、config、decimal_codec、gtid、load_data_csv、prepared、async_prepared_session、stmt_cache、transaction、typed_row、wkb_decoder 與 wire/{backend, frame, frontend, types}；非同步連線池、二進位 JSON 與即時網路路徑需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/zh-tw/docs/stdlib/database-mysql"
 ---
 
@@ -195,6 +195,14 @@ public type StmtParam is
 ## 解碼型別化 binlog 資料列 {#decoding-typed-binlog-rows}
 
 `core.database.mysql.typed_row.MysqlTypedRow` 會讀取 binlog 欄位值的共用切片（slice）。當您擁有 `DecodedRow` 時，請將 `row.as_slice()` 傳遞給 `T.from_mysql_row`。若要解碼單一欄位，請呼叫 `decode_field<T>(row.as_slice(), index)`。索引從零開始。解碼器會收到原始資料列的單一欄位檢視。索引小於零或超過最後一個欄位時，會傳回錯誤碼為 `MYSQL_TYPED_ROW_DECODE` 的 `DbError.Adapter`。
+
+## 空間幾何解碼（WKB / EWKB → GeoJSON） {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder` 會將 MySQL `GEOMETRY` 欄位與 binlog 資料列事件中承載的二進位幾何值，解碼為 RFC 7946 GeoJSON `JsonValue` 物件（`Point`、`LineString`、`Polygon`、`MultiPoint`、`MultiLineString`、`MultiPolygon` 與 `GeometryCollection`）：
+
+- `decode_wkb(bytes)` 與 `decode_ewkb(bytes)` 同時支援小端序（`1`）與大端序（`0`）位元組序標頭（包含混合位元組序的巢狀幾何物件）、PostGIS EWKB 高位元型別旗標（`EWKB_FLAG_Z`、`EWKB_FLAG_M`、`EWKB_FLAG_SRID`），以及 ISO WKB Z/M/ZM 偏移量（`+1000`、`+2000`、`+3000`）。
+- `decode_geometry_with_srid(bytes)` 會剖析 WKB 主體前的 MySQL 4 位元組小端序 SRID 前綴，並在 SRID 非零時附加 EPSG `crs` 成員（若內部 EWKB 已包含 SRID 則予以保留）。
+- 遭截斷的緩衝區、無效的位元組序標記以及未知的幾何型別代碼，皆會傳回錯誤碼為 `WKB_DECODE` 的 `DbError.Adapter`。
 
 ## 二進位十進位欄位 {#binary-decimal-fields}
 

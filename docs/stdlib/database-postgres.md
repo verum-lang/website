@@ -3,7 +3,7 @@ sidebar_position: 42
 title: core.database.postgres — pure-Verum PostgreSQL driver
 description: Pure-Verum implementation of the PostgreSQL v3 wire protocol — no libpq, no FFI shim. Affine transactions, query cancellation, LISTEN/NOTIFY, COPY streaming, SCRAM-SHA-256 auth, extended protocol with prepared-statement cache.
 status: partial
-status_detail: "Ring 5 (domain). SCRAM-SHA-256 carries regression coverage in core-tests/database/postgres/auth/scram; wire, pool, replication, and migration suites remain unverified in the inventory, with plaintext interpreter query/auth flows validated separately."
+status_detail: "Ring 5 (domain). Interpreter coverage in core-tests/database/postgres includes auth/scram, adapter, base_backup, composite_registry, config, copy, extended, migrations/journal_codec, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, replication_tracker, stmt_cache, transaction, wire/types, and async_{base_backup, listener, pgoutput_buffered, replication}; live network, pool, and native AOT paths require separate validation."
 ---
 
 # `core.database.postgres` — pure-Verum PostgreSQL driver

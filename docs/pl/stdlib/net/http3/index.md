@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 i core.net.http3 — HTTP/3 + QPACK"
 description: "HTTP/3 (RFC 9114), QPACK (RFC 9204), rozszerzalne priorytety (RFC 9218), server push, strumieniowanie oraz WebTransport nad QUIC w czystym Verum."
 status: partial
-status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich zestawach HTTP/3 i QPACK: core.net.h3.error oraz core.net.http3.qpack są stabilne, a parasolowe zestawy net/h3 i net/http3 oraz frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.* i http3/error mają pokrycie częściowe; parytet natywnego AOT jest śledzony osobno."
+status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich zestawach HTTP/3 i QPACK: core.net.h3.error oraz core.net.http3.qpack są stabilne, a parasolowe zestawy net/h3 i net/http3 oraz h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} i http3/{client, error, frame, server} mają pokrycie częściowe; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "d176544ed9e6e67d"
+canonicalSha256: "1a6182bad33b7bb3"
 slug: "/pl/docs/stdlib/net/http3"
 ---
 

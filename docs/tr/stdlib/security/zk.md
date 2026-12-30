@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "zk — Halo2 + STARK sıfır bilgi"
 description: "Halo2 + KZG10 (BLS12-381 üzerinde Plonk tarzı) ve STARK + FRI (kuantum sonrası güvenli, şeffaf kurulum). Ortak bir devre-DSL tasarımını paylaşan iki tamamlayıcı sıfır bilgi kanıt sistemi."
 status: partial
-status_detail: "Halka 5 (alan). Saf Verum Halo2 + KZG10 ve STARK + FRI motorları; core-tests/security/zk/halo2/{circuit, prover, srs} ve core-tests/security/zk/stark/air yorumlayıcı altında geçer, core-tests/security/zk/stark/verifier ise doğrulanmamış durumdadır ve yerel AOT eşliği ayrı olarak takip edilir."
+status_detail: "Halka 5 (alan). Saf Verum Halo2 + KZG10 ve STARK + FRI motorları; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} ve core-tests/security/zk/stark/{air, prover} yorumlayıcı altında geçer, core-tests/security/zk/stark/verifier ise doğrulanmamış durumdadır ve yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "1eace98c49b8a2cb"
+canonicalSha256: "454540325b0286db"
 slug: "/tr/docs/stdlib/security/zk"
 ---
 

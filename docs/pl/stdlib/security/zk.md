@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "zk — dowody wiedzy zerowej Halo2 + STARK"
 description: "Halo2 + KZG10 (w stylu Plonk nad BLS12-381) oraz STARK + FRI (bezpieczeństwo postkwantowe, przezroczysta konfiguracja). Dwa uzupełniające się systemy dowodów wiedzy zerowej oparte na wspólnym wzorcu DSL dla obwodów."
 status: partial
-status_detail: "Ring 5 (domain). Silniki Halo2 + KZG10 oraz STARK + FRI w czystym Verum; core-tests/security/zk/halo2/{circuit, prover, srs} oraz core-tests/security/zk/stark/air przechodzą w interpreterze, natomiast core-tests/security/zk/stark/verifier pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
+status_detail: "Ring 5 (domain). Silniki Halo2 + KZG10 oraz STARK + FRI w czystym Verum; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} oraz core-tests/security/zk/stark/{air, prover} przechodzą w interpreterze, natomiast core-tests/security/zk/stark/verifier pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "1eace98c49b8a2cb"
+canonicalSha256: "454540325b0286db"
 slug: "/pl/docs/stdlib/security/zk"
 ---
 

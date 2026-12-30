@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — драйвер MySQL 8 на чистому Verum"
 description: "Реалізація бінарного протоколу MySQL 8 на чистому Verum — без libmysqlclient і без прошарку FFI. Афінні транзакції, підготовлені запити COM_STMT_PREPARE/EXECUTE, автентифікація caching_sha2_password, алгебра множин GTID і потокове CDC binlog."
 status: partial
-status_detail: "Рівень 5 (доменний). caching_sha2_password і мережеві кадри/типи мають покриття в інтерпретаторі в core-tests/database/mysql; асинхронний пул, бінарний JSON, типізовані підготовлені запити та живі мережеві шляхи залишаються неперевіреними в інвентарі."
+status_detail: "Рівень 5 (доменний). Покриття в інтерпретаторі в core-tests/database/mysql охоплює auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder та wire/{backend, frame, frontend, types}; асинхронний пул, бінарний JSON і живі мережеві шляхи потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/uk/docs/stdlib/database-mysql"
 ---
 
@@ -195,6 +195,14 @@ public type StmtParam is
 ## Декодування типізованих рядків binlog {#decoding-typed-binlog-rows}
 
 `core.database.mysql.typed_row.MysqlTypedRow` зчитує спільний зріз значень стовпців binlog. Передавайте `row.as_slice()` до `T.from_mysql_row`, коли маєте `DecodedRow`. Щоб декодувати один стовпець, викличте `decode_field<T>(row.as_slice(), index)`. Індекси починаються з нуля. Декодер отримує одностовпцеве подання вихідного рядка. Індекс менший за нуль або за межами останнього стовпця повертає `DbError.Adapter` із кодом `MYSQL_TYPED_ROW_DECODE`.
+
+## Декодування просторової геометрії (WKB / EWKB → GeoJSON) {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder` декодує бінарні геометричні значення, що передаються у стовпцях MySQL `GEOMETRY` та подіях рядків binlog, в об'єкти `JsonValue` формату RFC 7946 GeoJSON (`Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon` і `GeometryCollection`):
+
+- `decode_wkb(bytes)` та `decode_ewkb(bytes)` обробляють заголовки порядку байтів як little-endian (`1`), так і big-endian (`0`) (включно з вкладеними геометріями зі змішаним порядком байтів), прапори старших бітів типу PostGIS EWKB (`EWKB_FLAG_Z`, `EWKB_FLAG_M`, `EWKB_FLAG_SRID`) та зміщення ISO WKB Z/M/ZM (`+1000`, `+2000`, `+3000`).
+- `decode_geometry_with_srid(bytes)` розбирає 4-байтний little-endian префікс SRID MySQL перед тілом WKB і додає поле `crs` у форматі EPSG, коли SRID ненульовий (зберігаючи внутрішній EWKB SRID, якщо він уже присутній).
+- Урізані буфери, некоректні маркери порядку байтів і невідомі коди типів геометрії повертають `DbError.Adapter` із кодом `WKB_DECODE`.
 
 ## Бінарні десяткові поля {#binary-decimal-fields}
 

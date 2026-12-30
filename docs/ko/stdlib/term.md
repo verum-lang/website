@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term (터미널)"
 description: "7계층 TUI 프레임워크 — 원시 터미널 I/O, ANSI 이벤트, 적응형 색상 및 스타일, 이중 버퍼 렌더링, 제약/플렉스/그리드 레이아웃, 19개 위젯 및 Elm 아키텍처 런타임."
 status: partial
-status_detail: "core-tests/term 전반에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{escape,mod}, 모든 style/* 하위 모듈, event/{keys,types,mouse,parser}, 모든 layout/* 하위 모듈, render/{viewport,buffer,cell}, app/{prompt,subscription} 및 19개 위젯 스위트 중 18개는 partial 커버리지를 보유합니다. render/{diff,graphics} 및 widget/canvas는 여전히 unverified 상태입니다."
+status_detail: "core-tests/term 전반에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{clipboard, escape, mod}, 모든 style/* 하위 모듈, 모든 event/* 하위 모듈(keys, mouse, parser, source, stream, types), 모든 layout/* 하위 모듈, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} 및 위젯 스위트는 partial 커버리지를 보유합니다. render/{diff, graphics} 및 widget/canvas는 여전히 unverified 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "2edd1ca54588cdb2"
+canonicalSha256: "20b331965c41e31c"
 slug: "/ko/docs/stdlib/term"
 ---
 

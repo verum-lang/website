@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
 description: "QUIC 위의 순수 Verum HTTP/3 (RFC 9114), QPACK (RFC 9204), 확장 가능 우선순위 (RFC 9218), 서버 푸시, 스트리밍 및 WebTransport입니다."
 status: partial
-status_detail: "모든 HTTP/3 및 QPACK 스위트에서 인터프리터 적합성 테스트가 통과합니다. core.net.h3.error와 core.net.http3.qpack은 stable 상태이며, 엄브렐러 net/h3 및 net/http3 스위트와 frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*, http3/error는 partial 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "모든 HTTP/3 및 QPACK 스위트에서 인터프리터 적합성 테스트가 통과합니다. core.net.h3.error와 core.net.http3.qpack은 stable 상태이며, 엄브렐러 net/h3 및 net/http3 스위트와 h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} 및 http3/{client, error, frame, server}는 partial 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "d176544ed9e6e67d"
+canonicalSha256: "1a6182bad33b7bb3"
 slug: "/ko/docs/stdlib/net/http3"
 ---
 

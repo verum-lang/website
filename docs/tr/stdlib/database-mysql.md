@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — saf Verum MySQL 8 sürücüsü"
 description: "MySQL 8 ikili protokolünün saf Verum gerçekleştirimi — libmysqlclient yok, FFI ara katmanı yok. Afin işlemler, COM_STMT_PREPARE/EXECUTE hazırlıklı deyimleri, caching_sha2_password kimlik doğrulaması, GTID küme cebiri ve binlog CDC akışı."
 status: partial
-status_detail: "Katman 5 (alan). caching_sha2_password ve wire frame/types core-tests/database/mysql içinde yorumlayıcı kapsamına sahiptir; asenkron havuz, ikili JSON, türlenmiş hazırlıklı deyimler ve canlı ağ yolları envanterde doğrulanmamış durumdadır."
+status_detail: "Katman 5 (alan). core-tests/database/mysql içindeki yorumlayıcı kapsamı auth/caching_sha2, adapter, binlog_rows, config, decimal_codec, gtid, load_data_csv, prepared, async_prepared_session, stmt_cache, transaction, typed_row, wkb_decoder ve wire/{backend, frame, frontend, types} paketlerini içerir; asenkron havuz, ikili JSON ve canlı ağ yolları ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ca6564e064b13a74"
+canonicalSha256: "5a87b83af6a8807d"
 slug: "/tr/docs/stdlib/database-mysql"
 ---
 
@@ -274,6 +274,14 @@ kodunu çözmek için `decode_field<T>(row.as_slice(), index)` çağrısı yapı
 İndisler sıfırdan başlar. Kod çözücü özgün satırın tek sütunlu bir görünümünü
 alır. Sıfırın altında veya son sütunun ötesinde bir indis
 `MYSQL_TYPED_ROW_DECODE` koduyla `DbError.Adapter` döndürür.
+
+## Uzamsal geometri kod çözme (WKB / EWKB → GeoJSON) {#spatial-geometry-decoding-wkb-ewkb-geojson}
+
+`core.database.mysql.wkb_decoder`, MySQL `GEOMETRY` sütunlarında ve binlog satır olaylarında taşınan ikili geometri değerlerinin kodunu çözerek RFC 7946 GeoJSON `JsonValue` nesnelerine (`Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon` ve `GeometryCollection`) dönüştürür:
+
+- `decode_wkb(bytes)` ve `decode_ewkb(bytes)`, hem little-endian (`1`) hem big-endian (`0`) bayt sırası başlıklarını (karma bayt sıralı iç içe geometriler dâhil), PostGIS EWKB yüksek bit tür bayraklarını (`EWKB_FLAG_Z`, `EWKB_FLAG_M`, `EWKB_FLAG_SRID`) ve ISO WKB Z/M/ZM ofsetlerini (`+1000`, `+2000`, `+3000`) işler.
+- `decode_geometry_with_srid(bytes)`, WKB gövdesinden önceki 4 baytlık little-endian MySQL SRID ön ekini ayrıştırır ve SRID sıfır olmadığında bir EPSG `crs` üyesi ekler (hâlihazırda mevcut olan herhangi bir iç EWKB SRID değerini korur).
+- Kesilmiş tamponlar, geçersiz bayt sırası işaretçileri ve bilinmeyen geometri tür kodları `WKB_DECODE` koduyla `DbError.Adapter` döndürür.
 
 ## İkili ondalık alanlar {#binary-decimal-fields}
 
