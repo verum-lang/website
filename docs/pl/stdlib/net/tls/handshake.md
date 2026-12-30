@@ -3,10 +3,10 @@ sidebar_position: 2
 title: Uzgadnianie TLS 1.3 (RFC 8446 §4)
 description: "Maszyny stanów klienta i serwera o typowanych stanach, układy komunikatów, zwijanie transkryptu oraz weryfikacja biletów sesji."
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} oraz zbiorczy zestaw tls13 przechodzą w interpreterze; core-tests/net/tls13/handshake/client_sm pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption} oraz zbiorczy zestaw tls13 przechodzą w interpreterze; core-tests/net/tls13/handshake/client_sm pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "775538ae306df63a"
+canonicalSha256: "6fcf8b7f502b512d"
 slug: "/pl/docs/stdlib/net/tls/handshake"
 ---
 

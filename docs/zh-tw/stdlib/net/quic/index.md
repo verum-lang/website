@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.quic — QUIC v1 傳輸層"
 description: "純 Verum 實作的 RFC 9000、RFC 9001 與 RFC 9002，具備具型別連線階段、可感知取消的 UDP 幫浦與可插拔壅塞控制。"
 status: partial
-status_detail: "版本、連線 ID 與錯誤模組在直譯器下為穩定狀態；傘狀 QUIC 測試套件以及 frame、packet、stream、transport_params、recovery、stream_sm、crypto/labels、key_update、cid_pool、lb_cid、multipath、pacer、path、path_mtu、idle_timeout、address_token、stateless_reset 與 connection_sm.{coalesce, keys, retry, rx, tx} 具備部分涵蓋，而 connection_sm.aead 仍為未驗證狀態。"
+status_detail: "版本、連線 ID 與錯誤模組在直譯器下為穩定狀態；傘狀 QUIC 測試套件以及 ack_ranges、frame、packet、stream、transport_params、recovery、recovery.{rtt, cc.new_reno}、stream_sm、stream_sm.flow_control、crypto.{labels, initial, header_protection, retry}、cid_pool、key_update、lb_cid、multipath、pacer、path、path_mtu、idle_timeout、address_token、stateless_reset、stats、stats_prometheus、transport.abstraction、api.{client, stream} 與 connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} 具備部分涵蓋，而 connection_sm.aead 仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "557d89b5ca440db1"
+canonicalSha256: "300fc2b24e7fae1e"
 slug: "/zh-tw/docs/stdlib/net/quic"
 ---
 
@@ -236,7 +236,7 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, stream, transport_params, recovery, stream_sm, crypto.labels, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` 與 `connection_sm.{coalesce, keys, retry, rx, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{ack_ranges, packet, stream, transport_params, recovery, recovery.rtt, recovery.cc.new_reno, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.abstraction, api.{client, stream}}` 與 `connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.quic.connection_sm.aead` | **unverified** | [core-tests/net/quic/connection_sm/aead](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_sm/aead) |
 
 ## 另請參閱 {#see-also}

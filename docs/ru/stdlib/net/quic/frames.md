@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Фреймы QUIC (RFC 9000 §19)"
 description: "Побайтовый сетевой формат и классификация каждого типа фреймов QUIC в core.net.quic.frame."
 status: partial
-status_detail: "core.net.quic.frame имеет частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/quic/frame и core-tests/net/quic; покрытие диапазонов ACK и полных кодеков полезной нагрузки отслеживается отдельно."
+status_detail: "core.net.quic.frame, core.net.quic.ack_ranges и core.net.quic.connection_sm.stream_assembler имеют частичное покрытие тестами соответствия в интерпретаторе наряду с зонтичным набором core-tests/net/quic; полные кодеки полезной нагрузки и паритет нативного AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "bfd6a5ac69f4c62d"
+canonicalSha256: "0572cceb6dfc0607"
 slug: "/ru/docs/stdlib/net/quic/frames"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak error, types, migrations, arena, capability, copy_metrics, query, retry, schema ve schema_diff paketleri ile seçili MySQL/PostgreSQL hat ve kimlik doğrulama modülleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
+status_detail: "Halka 5 (alan). Ortak error, types, migrations, arena, capability, check_codegen, copy_metrics, pool_impl, pool_supervisor, query, retry, schema ve schema_diff paketleri ile seçili MySQL/PostgreSQL hat ve kimlik doğrulama modülleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "393df85a3163ff58"
+canonicalSha256: "f5645dc0f90a02e1"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -595,6 +595,38 @@ fark bir azaltır. 3 ila 6 ms arasındaki değerler geçerli boyutu korur.
 [Boyutlandırma yapılandırması](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr)
 ·
 [Havuz denetleyicisi](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### İyileştirme yüklemlerini SQL CHECK ifadelerine derleme {#compiling-refinement-predicates-to-sql-check}
+
+`core.database.common.check_codegen`, PostgreSQL, MySQL ve SQLite genelinde derinlemesine savunma amaçlı DDL için yapılandırılmış Verum iyileştirme yüklemlerini (`RefinementPredicate`) lehçeye özgü SQL `CHECK` yan tümce gövdelerine çevirir.
+
+Yüklemleri özlü kurucularla (`int_range`, `int_min`, `int_max`, `positive`, `non_negative`, `len_min`, `len_max`, `len_range`, `not_empty`, `regex`, `one_of_int`, `one_of_text`, `or_null`, `all`, `any`, `not_`) oluşturun ve `to_check_sql(&pred, &col, adapter)` veya `to_check_sql_for_column(&pred, &col, nullable, adapter)` ile SQL'e dönüştürün:
+
+- **Normalleştirme**: aşikar yüklemler (`RpTrue`, boş `all([])` veya `or_null(RpTrue)`), çağıranların boş `CHECK ()` yan tümcelerini atlaması için `Maybe.None` döndürür; ters çevrilmiş aralıklar (`lo > hi`) ve boş `one_of_*` kümeleri `FALSE` değerine indirgenir; dejenere `int_range(v, v)` ifadesi `= v` biçimine daraltılır.
+- **Null olabilirlik**: `to_check_sql_for_column`, `nullable` değeri `false` olduğunda dıştaki `or_null(...)` sarmalayıcısını kaldırır; böylece null olamayan sütunlar gereksiz `IS NULL OR (...)` dalları üretmez.
+- **Lehçe kuralları**: PostgreSQL ve SQLite sütun tanımlayıcılarını çift tırnakla (`"col"`), MySQL ise ters tırnakla (`` `col` ``) alıntılar; uzunluk işlevleri PostgreSQL'de `char_length`, MySQL'de `CHAR_LENGTH` ve SQLite'ta `length` olarak dönüştürülür; düzenli ifade yüklemleri PostgreSQL'de `~`, MySQL'de (dize değişmezleri için ters eğik çizgileri çiftleyerek) ve SQLite'ta `REGEXP` üretir.
+
+```verum
+mount core.database.common.check_codegen.{
+    all, int_range, len_max, not_empty, or_null, to_check_sql_for_column,
+};
+mount core.database.common.error.{AdPostgres, AdMysql, AdSqlite};
+
+fn emit_constraints() {
+    let age_pred = int_range(18, 120);
+    let pg = to_check_sql_for_column(&age_pred, &"age", false, AdPostgres).unwrap();
+    assert_eq(pg, "\"age\" >= 18 AND \"age\" <= 120");
+
+    let tag_pred = or_null(all([not_empty(), len_max(32)]));
+    let my = to_check_sql_for_column(&tag_pred, &"tag", true, AdMysql).unwrap();
+    assert_eq(my, "`tag` IS NULL OR (CHAR_LENGTH(`tag`) >= 1 AND CHAR_LENGTH(`tag`) <= 32)");
+
+    let sq = to_check_sql_for_column(&tag_pred, &"tag", false, AdSqlite).unwrap();
+    assert_eq(sq, "length(\"tag\") >= 1 AND length(\"tag\") <= 32");
+}
+```
+
+[CHECK kod üretimi](https://github.com/verum-lang/verum/blob/main/core/database/common/check_codegen.vr)
 
 ### Yetki türlendirilmiş havuz tutamaçları {#capability-typed-pool-handles}
 

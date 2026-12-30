@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Framework de base de données Spindle et SQLite natif (« loom »)"
 description: "Spindle — le framework de base de données unifié multi-backends de Verum (SQLite, PostgreSQL, MySQL) avec protocoles indépendants des fournisseurs, transactions affines, mise en pool et moteur SQLite embarqué en pur Verum (« loom »)."
 status: partial
-status_detail: "Anneau 5 (domaine). Les suites communes error, types, migrations, arena, capability, copy_metrics, query, retry, schema et schema_diff ainsi que certains modules de protocole filaire et d'authentification MySQL/PostgreSQL disposent d'une couverture sous l'interpréteur dans core-tests/database ; le moteur SQLite natif et les chemins multi-backends en direct restent partiels ou non vérifiés."
+status_detail: "Anneau 5 (domaine). Les suites communes error, types, migrations, arena, capability, check_codegen, copy_metrics, pool_impl, pool_supervisor, query, retry, schema et schema_diff ainsi que certains modules de protocole filaire et d'authentification MySQL/PostgreSQL disposent d'une couverture sous l'interpréteur dans core-tests/database ; le moteur SQLite natif et les chemins multi-backends en direct restent partiels ou non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/database"
-canonicalSha256: "393df85a3163ff58"
+canonicalSha256: "f5645dc0f90a02e1"
 slug: "/fr/docs/stdlib/database"
 ---
 
@@ -584,6 +584,57 @@ enregistrée. Un écart inférieur à 3 ms augmente la recommandation d’une un
 un écart supérieur à 6 ms la réduit d’une unité. Les valeurs de 3 à 6 ms inclus
 maintiennent la taille courante. `resize_count()` compte les changements de la
 taille recommandée. [Configuration du dimensionnement](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [Superviseur de pool](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### Compilation des prédicats de raffinement en SQL CHECK {#compiling-refinement-predicates-to-sql-check}
+
+`core.database.common.check_codegen` traduit les prédicats de raffinement
+structurés de Verum (`RefinementPredicate`) en corps de clauses SQL `CHECK`
+spécifiques à chaque dialecte pour un DDL de défense en profondeur sous
+PostgreSQL, MySQL et SQLite.
+
+Construisez des prédicats à l’aide de constructeurs concis (`int_range`,
+`int_min`, `int_max`, `positive`, `non_negative`, `len_min`, `len_max`,
+`len_range`, `not_empty`, `regex`, `one_of_int`, `one_of_text`, `or_null`,
+`all`, `any`, `not_`) et abaissez-les avec `to_check_sql(&pred, &col, adapter)`
+ou `to_check_sql_for_column(&pred, &col, nullable, adapter)` :
+
+- **Normalisation** : les prédicats triviaux (`RpTrue`, `all([])` vide ou
+  `or_null(RpTrue)`) retournent `Maybe.None` afin que les appelants omettent les
+  clauses `CHECK ()` vides ; les intervalles inversés (`lo > hi`) et les
+  ensembles `one_of_*` vides se réduisent à `FALSE` ; un `int_range(v, v)`
+  dégénéré se contracte en `= v`.
+- **Nullabilité** : `to_check_sql_for_column` retire l’enveloppe externe
+  `or_null(...)` lorsque `nullable` vaut `false`, de sorte que les colonnes non
+  nullables n’émettent pas de branches `IS NULL OR (...)` redondantes.
+- **Règles de dialecte** : PostgreSQL et SQLite entourent les identifiants de
+  colonnes de guillemets doubles (`"col"`), tandis que MySQL utilise des accents
+  graves (`` `col` ``) ; les fonctions de longueur s’abaissent en `char_length`
+  (PostgreSQL), `CHAR_LENGTH` (MySQL) et `length` (SQLite) ; les prédicats
+  d’expression régulière émettent `~` sous PostgreSQL et `REGEXP` sous MySQL (en
+  doublant les barres obliques inverses dans les littéraux de chaîne) ainsi que
+  sous SQLite.
+
+```verum
+mount core.database.common.check_codegen.{
+    all, int_range, len_max, not_empty, or_null, to_check_sql_for_column,
+};
+mount core.database.common.error.{AdPostgres, AdMysql, AdSqlite};
+
+fn emit_constraints() {
+    let age_pred = int_range(18, 120);
+    let pg = to_check_sql_for_column(&age_pred, &"age", false, AdPostgres).unwrap();
+    assert_eq(pg, "\"age\" >= 18 AND \"age\" <= 120");
+
+    let tag_pred = or_null(all([not_empty(), len_max(32)]));
+    let my = to_check_sql_for_column(&tag_pred, &"tag", true, AdMysql).unwrap();
+    assert_eq(my, "`tag` IS NULL OR (CHAR_LENGTH(`tag`) >= 1 AND CHAR_LENGTH(`tag`) <= 32)");
+
+    let sq = to_check_sql_for_column(&tag_pred, &"tag", false, AdSqlite).unwrap();
+    assert_eq(sq, "length(\"tag\") >= 1 AND length(\"tag\") <= 32");
+}
+```
+
+[Génération de code CHECK](https://github.com/verum-lang/verum/blob/main/core/database/common/check_codegen.vr)
 
 ### Descripteurs de pool typés par capacité {#capability-typed-pool-handles}
 

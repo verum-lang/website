@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 error, types, migrations, arena, capability, copy_metrics, query, retry, schema 및 schema_diff 스위트와 일부 MySQL/PostgreSQL 와이어·인증 모듈은 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 네이티브 SQLite 엔진과 라이브 다중 백엔드 경로는 부분적이거나 미검증 상태입니다."
+status_detail: "Ring 5 (도메인). 공통 error, types, migrations, arena, capability, check_codegen, copy_metrics, pool_impl, pool_supervisor, query, retry, schema 및 schema_diff 스위트와 일부 MySQL/PostgreSQL 와이어·인증 모듈은 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 네이티브 SQLite 엔진과 라이브 다중 백엔드 경로는 부분적이거나 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "393df85a3163ff58"
+canonicalSha256: "f5645dc0f90a02e1"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -360,6 +360,38 @@ PostgreSQL COPY 및 MySQL 대량 전송 라이터는 `CopyMetricsSnapshot`을 �
 ### 적응형 풀 크기 조절 {#adaptive-pool-sizing}
 
 `VegasSizerState.new(AdaptiveSizerConfig.default(cpu_count))`는 CPU당 커넥션 1개로 시작하며 최소값은 1입니다. 기본 상한은 초기 크기의 두 배이며 `Int.MAX`로 제한됩니다. 밀리초 단위의 획득 지연 시간을 `record_acquire_latency`에 전달하세요. 양수 지연 시간을 관측한 후 `tick()`은 평활화된 지연 시간을 기록된 최소 지연 시간과 비교합니다. 차이가 3 ms 미만이면 권장 크기를 1 늘리고, 6 ms 초과이면 1 줄입니다. 3 ms 이상 6 ms 이하의 값은 현재 크기를 유지합니다. `resize_count()`는 권장 크기가 변경된 횟수를 셉니다. [크기 조절 설정](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [풀 슈퍼바이저](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### 정제 술어를 SQL CHECK로 컴파일하기 {#compiling-refinement-predicates-to-sql-check}
+
+`core.database.common.check_codegen`은 PostgreSQL, MySQL, SQLite 전반의 심층 방어(defence-in-depth) DDL을 위해 구조화된 Verum 정제 술어(`RefinementPredicate`)를 방언별 SQL `CHECK` 절 본문으로 변환합니다.
+
+간결한 생성자(`int_range`, `int_min`, `int_max`, `positive`, `non_negative`, `len_min`, `len_max`, `len_range`, `not_empty`, `regex`, `one_of_int`, `one_of_text`, `or_null`, `all`, `any`, `not_`)로 술어를 구성한 뒤 `to_check_sql(&pred, &col, adapter)` 또는 `to_check_sql_for_column(&pred, &col, nullable, adapter)`로 SQL로 낮춥니다(lower).
+
+- **정규화**: 자명한 술어(`RpTrue`, 빈 `all([])`, 또는 `or_null(RpTrue)`)는 호출자가 빈 `CHECK ()` 절을 생략할 수 있도록 `Maybe.None`을 반환합니다. 역전된 범위(`lo > hi`)와 빈 `one_of_*` 집합은 `FALSE`로 축약되며, 퇴화된 `int_range(v, v)`는 `= v`로 접힙니다.
+- **Null 허용 여부**: `to_check_sql_for_column`은 `nullable`이 `false`일 때 바깥쪽 `or_null(...)` 래퍼를 제거하여, non-null 열에서 불필요한 `IS NULL OR (...)` 분기가 생성되지 않도록 합니다.
+- **방언 규칙**: PostgreSQL과 SQLite는 열 식별자를 큰따옴표(`"col"`)로 감싸는 반면 MySQL은 백틱(`` `col` ``)을 사용합니다. 길이 함수는 `char_length`(PostgreSQL), `CHAR_LENGTH`(MySQL), `length`(SQLite)로 낮춰지며, 정규식 술어는 PostgreSQL에서 `~`를, MySQL(문자열 리터럴을 위해 백슬래시를 이중 이스케이프)과 SQLite에서는 `REGEXP`를 생성합니다.
+
+```verum
+mount core.database.common.check_codegen.{
+    all, int_range, len_max, not_empty, or_null, to_check_sql_for_column,
+};
+mount core.database.common.error.{AdPostgres, AdMysql, AdSqlite};
+
+fn emit_constraints() {
+    let age_pred = int_range(18, 120);
+    let pg = to_check_sql_for_column(&age_pred, &"age", false, AdPostgres).unwrap();
+    assert_eq(pg, "\"age\" >= 18 AND \"age\" <= 120");
+
+    let tag_pred = or_null(all([not_empty(), len_max(32)]));
+    let my = to_check_sql_for_column(&tag_pred, &"tag", true, AdMysql).unwrap();
+    assert_eq(my, "`tag` IS NULL OR (CHAR_LENGTH(`tag`) >= 1 AND CHAR_LENGTH(`tag`) <= 32)");
+
+    let sq = to_check_sql_for_column(&tag_pred, &"tag", false, AdSqlite).unwrap();
+    assert_eq(sq, "length(\"tag\") >= 1 AND length(\"tag\") <= 32");
+}
+```
+
+[CHECK 코드젠](https://github.com/verum-lang/verum/blob/main/core/database/common/check_codegen.vr)
 
 ### 역량 타입 지정 풀 핸들 {#capability-typed-pool-handles}
 

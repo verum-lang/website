@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "Implementación en Verum puro de RFC 8446, RFC 8449 y RFC 8879 con fases de handshake tipadas, esquema de claves HKDF lineal y primitivas X25519/Ed25519 en Verum puro."
 status: partial
-status_detail: "Los submódulos de puntos de código (alert, cipher_suite, named_group, sig_scheme, version) son estables bajo el intérprete; la suite paraguas tls13 y las suites cert_compress, error, handshake.{extension, grease, messages}, keyschedule y record.content_type pasan bajo el intérprete (partial), mientras que handshake.client_sm permanece sin verificar."
+status_detail: "Los submódulos de puntos de código (alert, cipher_suite, named_group, sig_scheme, version) son estables bajo el intérprete; la suite paraguas tls13 y las suites cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption}, keyschedule y record.content_type pasan bajo el intérprete (partial), mientras que handshake.client_sm permanece sin verificar."
 locale: "es"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "297677c016541cba"
+canonicalSha256: "661e7289b5d60192"
 slug: "/es/docs/stdlib/net/tls"
 ---
 
@@ -199,7 +199,7 @@ Tras recibir el `Finished` del cliente, un servidor puede emitir uno o más mens
 | `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
 | `core.net.tls13.cert_compress` | **partial** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
 | `core.net.tls13.error` | **partial** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
-| `core.net.tls13.handshake.{extension, grease, messages}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
 | `core.net.tls13.handshake.client_sm` | **unverified** | [core-tests/net/tls13/handshake/client_sm](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake/client_sm) |
 | `core.net.tls13.keyschedule` | **partial** | [core-tests/net/tls13/keyschedule](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/keyschedule) |
 | `core.net.tls13.record.content_type` | **partial** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |

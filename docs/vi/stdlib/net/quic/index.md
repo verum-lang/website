@@ -3,10 +3,10 @@ sidebar_position: 1
 title: core.net.quic — Giao vận QUIC v1
 description: "Triển khai thuần Verum cho RFC 9000, RFC 9001 và RFC 9002 với các pha kết nối định kiểu, bơm UDP nhận biết hủy bỏ và điều khiển tắc nghẽn có thể cắm ghép."
 status: partial
-status_detail: "Các mô-đun version, connection_id và error đã ổn định dưới trình thông dịch; bộ kiểm thử bao quát QUIC cùng frame, packet, stream, transport_params, recovery, stream_sm, crypto/labels, key_update, cid_pool, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset và connection_sm.{coalesce, keys, retry, rx, tx} có độ bao phủ một phần, trong khi connection_sm.aead vẫn chưa được kiểm chứng."
+status_detail: "Các mô-đun version, connection_id và error đã ổn định dưới trình thông dịch; bộ kiểm thử bao quát QUIC cùng ack_ranges, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.abstraction, api.{client, stream} và connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} có độ bao phủ một phần, trong khi connection_sm.aead vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "557d89b5ca440db1"
+canonicalSha256: "300fc2b24e7fae1e"
 slug: "/vi/docs/stdlib/net/quic"
 ---
 
@@ -236,7 +236,7 @@ Các mẫu điểm cuối không mang nhãn kết nối; các mẫu kết nối 
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, stream, transport_params, recovery, stream_sm, crypto.labels, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` & `connection_sm.{coalesce, keys, retry, rx, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{ack_ranges, packet, stream, transport_params, recovery, recovery.rtt, recovery.cc.new_reno, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.abstraction, api.{client, stream}}` & `connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.quic.connection_sm.aead` | **unverified** | [core-tests/net/quic/connection_sm/aead](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_sm/aead) |
 
 ## Xem thêm {#see-also}

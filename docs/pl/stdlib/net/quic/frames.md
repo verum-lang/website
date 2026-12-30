@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Ramki QUIC (RFC 9000 §19)"
 description: "Dokładny co do bajtu układ przewodowy i klasyfikacja każdego typu ramki QUIC w core.net.quic.frame."
 status: partial
-status_detail: "core.net.quic.frame ma częściowe pokrycie testami zgodności w interpreterze w core-tests/net/quic/frame oraz core-tests/net/quic; pokrycie zakresów ACK oraz pełnego kodeka ładunku pozostaje śledzone osobno."
+status_detail: "core.net.quic.frame, core.net.quic.ack_ranges oraz core.net.quic.connection_sm.stream_assembler mają częściowe pokrycie testami zgodności w interpreterze obok zbiorczego zestawu core-tests/net/quic; pokrycie pełnego kodeka ładunku oraz parytet natywnego AOT pozostają śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "bfd6a5ac69f4c62d"
+canonicalSha256: "0572cceb6dfc0607"
 slug: "/pl/docs/stdlib/net/quic/frames"
 ---
 

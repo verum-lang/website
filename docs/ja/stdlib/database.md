@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の error、types、migrations、arena、capability、copy_metrics、query、retry、schema、および schema_diff の各スイートと一部の MySQL／PostgreSQL ワイヤ／認証モジュールは core-tests/database でインタープリタカバレッジを持ちます。ネイティブ SQLite エンジンおよびライブなマルチバックエンド経路は部分的または未検証のままです。"
+status_detail: "Ring 5 (domain)。共通の error、types、migrations、arena、capability、check_codegen、copy_metrics、pool_impl、pool_supervisor、query、retry、schema、および schema_diff の各スイートと一部の MySQL／PostgreSQL ワイヤ／認証モジュールは core-tests/database でインタープリタカバレッジを持ちます。ネイティブ SQLite エンジンおよびライブなマルチバックエンド経路は部分的または未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "393df85a3163ff58"
+canonicalSha256: "f5645dc0f90a02e1"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -360,6 +360,38 @@ PostgreSQL の COPY ライターおよび MySQL のバルク転送ライター�
 ### 適応的プールサイジング {#adaptive-pool-sizing}
 
 `VegasSizerState.new(AdaptiveSizerConfig.default(cpu_count))` は CPU ごとに 1 接続（最小 1）から開始します。デフォルトの上限は初期サイズの 2 倍で、最大 `Int.MAX` です。取得レイテンシ（ミリ秒単位）を `record_acquire_latency` に供給します。正のレイテンシが観測された後、`tick()` は平滑化されたレイテンシと記録された最小レイテンシを比較します。差が 3 ms 未満であれば推奨サイズを 1 増やし、6 ms を超えていれば 1 減らします。3〜6 ms の値は現在のサイズを維持します。`resize_count()` は推奨サイズが変更された回数をカウントします。[Sizing configuration](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [Pool supervisor](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### 篩述語の SQL CHECK へのコンパイル {#compiling-refinement-predicates-to-sql-check}
+
+`core.database.common.check_codegen` は、構造化された Verum の篩述語（`RefinementPredicate`）を、PostgreSQL、MySQL、および SQLite にわたる多層防御 DDL 向けの方言固有の SQL `CHECK` 句本体へと変換します。
+
+簡潔なコンストラクタ（`int_range`、`int_min`、`int_max`、`positive`、`non_negative`、`len_min`、`len_max`、`len_range`、`not_empty`、`regex`、`one_of_int`、`one_of_text`、`or_null`、`all`、`any`、`not_`）で述語を構築し、`to_check_sql(&pred, &col, adapter)` または `to_check_sql_for_column(&pred, &col, nullable, adapter)` でローワリングします。
+
+- **正規化**: 自明な述語（`RpTrue`、空の `all([])`、または `or_null(RpTrue)`）は `Maybe.None` を返すため、呼び出し側は空の `CHECK ()` 句を省略できます。反転した範囲（`lo > hi`）および空の `one_of_*` 集合は `FALSE` に簡約され、縮退した `int_range(v, v)` は `= v` にまとめられます。
+- **NULL 許容性**: `nullable` が `false` の場合、`to_check_sql_for_column` は外側の `or_null(...)` ラッパーを取り除くため、非 NULL 列で冗長な `IS NULL OR (...)` 分岐が出力されません。
+- **方言規則**: PostgreSQL と SQLite は列識別子を二重引用符（`"col"`）でクォートし、MySQL はバッククォート（`` `col` ``）を使用します。長さ関数は `char_length`（PostgreSQL）、`CHAR_LENGTH`（MySQL）、および `length`（SQLite）へとローワリングされます。正規表現述語は PostgreSQL では `~` を、MySQL（文字列リテラル向けにバックスラッシュを二重化）および SQLite では `REGEXP` を出力します。
+
+```verum
+mount core.database.common.check_codegen.{
+    all, int_range, len_max, not_empty, or_null, to_check_sql_for_column,
+};
+mount core.database.common.error.{AdPostgres, AdMysql, AdSqlite};
+
+fn emit_constraints() {
+    let age_pred = int_range(18, 120);
+    let pg = to_check_sql_for_column(&age_pred, &"age", false, AdPostgres).unwrap();
+    assert_eq(pg, "\"age\" >= 18 AND \"age\" <= 120");
+
+    let tag_pred = or_null(all([not_empty(), len_max(32)]));
+    let my = to_check_sql_for_column(&tag_pred, &"tag", true, AdMysql).unwrap();
+    assert_eq(my, "`tag` IS NULL OR (CHAR_LENGTH(`tag`) >= 1 AND CHAR_LENGTH(`tag`) <= 32)");
+
+    let sq = to_check_sql_for_column(&tag_pred, &"tag", false, AdSqlite).unwrap();
+    assert_eq(sq, "length(\"tag\") >= 1 AND length(\"tag\") <= 32");
+}
+```
+
+[CHECK コード生成](https://github.com/verum-lang/verum/blob/main/core/database/common/check_codegen.vr)
 
 ### ケイパビリティ型付きプールハンドル {#capability-typed-pool-handles}
 

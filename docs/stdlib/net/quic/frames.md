@@ -3,7 +3,7 @@ sidebar_position: 2
 title: QUIC frames (RFC 9000 §19)
 description: Byte-exact wire layout and classification of every QUIC frame type in core.net.quic.frame.
 status: partial
-status_detail: "core.net.quic.frame carries partial interpreter conformance coverage in core-tests/net/quic/frame and core-tests/net/quic; ACK-range and full payload-codec coverage remains tracked separately."
+status_detail: "core.net.quic.frame, core.net.quic.ack_ranges, and core.net.quic.connection_sm.stream_assembler carry partial interpreter conformance coverage alongside the umbrella core-tests/net/quic suite; full payload-codec and native AOT parity remain tracked separately."
 ---
 
 # QUIC frames — RFC 9000 §19

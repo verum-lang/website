@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Khung QUIC (RFC 9000 §19)"
 description: "Bố cục dây truyền chính xác từng byte và phân loại mọi loại khung QUIC trong core.net.quic.frame."
 status: partial
-status_detail: "core.net.quic.frame có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/quic/frame và core-tests/net/quic; độ bao phủ khoảng ACK và toàn bộ bộ mã hóa/giải mã tải trọng vẫn được theo dõi riêng."
+status_detail: "core.net.quic.frame, core.net.quic.ack_ranges và core.net.quic.connection_sm.stream_assembler có độ bao phủ tuân thủ một phần trên trình thông dịch cùng với bộ kiểm thử tổng thể core-tests/net/quic; toàn bộ bộ mã hóa/giải mã tải trọng và tính tương đương AOT gốc vẫn được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "bfd6a5ac69f4c62d"
+canonicalSha256: "0572cceb6dfc0607"
 slug: "/vi/docs/stdlib/net/quic/frames"
 ---
 

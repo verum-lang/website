@@ -3,10 +3,10 @@ sidebar_position: 6
 title: "Récupération QUIC (RFC 9002)"
 description: "Détection de perte, estimation du RTT, temporisation PTO, contrôleurs de congestion NewReno, CUBIC et BBR, lissage par seau à jetons, plages ACK et DPLPMTUD."
 status: partial
-status_detail: "La détection de perte, le suivi des espaces de numéros de paquet (PN), les contrôleurs de congestion NewReno/CUBIC/BBR, le lissage et PmtuTracker disposent d’une couverture partielle de conformité sous l’interpréteur dans core-tests/net/quic/{recovery, pacer, path_mtu} ; la parité AOT native est suivie séparément."
+status_detail: "La détection de perte, le suivi des espaces de numéros de paquet (PN), l’estimation du RTT, les plages ACK, les contrôleurs de congestion NewReno/CUBIC/BBR, le lissage et PmtuTracker disposent d’une couverture partielle de conformité sous l’interpréteur dans core-tests/net/quic/{ack_ranges, recovery, recovery/rtt, recovery/cc/new_reno, pacer, path_mtu} ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "3665820e5a317f2f"
+canonicalSha256: "4a02fd84d261d4de"
 slug: "/fr/docs/stdlib/net/quic/recovery"
 ---
 

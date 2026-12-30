@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "QUIC 帧 (RFC 9000 §19)"
 description: "core.net.quic.frame 中每一种 QUIC 帧类型的逐字节精确线格式布局与分类。"
 status: partial
-status_detail: "core.net.quic.frame 在 core-tests/net/quic/frame 与 core-tests/net/quic 中具备部分解释器一致性覆盖；ACK 区间与完整载荷编解码覆盖率仍另行跟踪。"
+status_detail: "core.net.quic.frame、core.net.quic.ack_ranges 与 core.net.quic.connection_sm.stream_assembler 连同伞形 core-tests/net/quic 测试套件均具备部分解释器一致性覆盖；完整载荷编解码与原生 AOT 对等性仍另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "bfd6a5ac69f4c62d"
+canonicalSha256: "0572cceb6dfc0607"
 slug: "/zh/docs/stdlib/net/quic/frames"
 ---
 

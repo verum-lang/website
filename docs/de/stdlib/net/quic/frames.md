@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "QUIC-Frames (RFC 9000 §19)"
 description: "Byte-exaktes Wire-Layout und Klassifizierung jedes QUIC-Frame-Typs in core.net.quic.frame."
 status: partial
-status_detail: "core.net.quic.frame verfügt über partielle Interpreter-Konformitätsabdeckung in core-tests/net/quic/frame und core-tests/net/quic; die Abdeckung von ACK-Bereichen und vollständigem Payload-Codec wird weiterhin separat verfolgt."
+status_detail: "core.net.quic.frame, core.net.quic.ack_ranges und core.net.quic.connection_sm.stream_assembler verfügen neben der Dach-Suite core-tests/net/quic über partielle Interpreter-Konformitätsabdeckung; vollständiger Payload-Codec und native AOT-Parität werden weiterhin separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "bfd6a5ac69f4c62d"
+canonicalSha256: "0572cceb6dfc0607"
 slug: "/de/docs/stdlib/net/quic/frames"
 ---
 

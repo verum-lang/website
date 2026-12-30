@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "TLS 1.3 확장 (RFC 8446 §4.2)"
 description: "와이어 레이아웃, 전달자 규칙, GREASE, PSK, 초기 데이터 및 QUIC 전송 매개변수를 포함한 전체 TLS 1.3 확장 카탈로그."
 status: partial
-status_detail: "named_group, sig_scheme 및 version 코드포인트 스위트는 인터프리터에서 stable 상태이며, core-tests/net/tls13/handshake/{extension, grease}와 cert_compress가 인터프리터에서 통과합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "named_group, sig_scheme 및 version 코드포인트 스위트는 인터프리터에서 stable 상태이며, core-tests/net/tls13/handshake/{early_data, extension, grease, psk}와 cert_compress가 인터프리터에서 통과합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "5486923e0afcda27"
+canonicalSha256: "775d712668ec184e"
 slug: "/ko/docs/stdlib/net/tls/extensions"
 ---
 

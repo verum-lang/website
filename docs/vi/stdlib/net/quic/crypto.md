@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "Mật mã học QUIC (RFC 9001)"
 description: "Dẫn xuất bí mật Initial, niêm phong và mở niêm phong AEAD theo từng gói tin, bảo vệ tiêu đề, thẻ toàn vẹn Retry, cập nhật khóa và lắp ráp lại luồng CRYPTO."
 status: partial
-status_detail: "Nhãn mật mã QUIC, dẫn xuất khóa và cập nhật khóa có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}; core-tests/net/quic/connection_sm/aead vẫn chưa được xác minh."
+status_detail: "Nhãn mật mã QUIC, dẫn xuất khóa Initial, bảo vệ tiêu đề, thẻ toàn vẹn Retry, cập nhật khóa và lắp ráp lại luồng CRYPTO có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}; core-tests/net/quic/connection_sm/aead vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5fcaa98148884b0d"
+canonicalSha256: "f5b8f2d596ce26fa"
 slug: "/vi/docs/stdlib/net/quic/crypto"
 ---
 

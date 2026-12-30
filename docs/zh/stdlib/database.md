@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
-status_detail: "Ring 5 (domain)。通用的 error、types、migrations、arena、capability、copy_metrics、query、retry、schema 与 schema_diff 套件以及部分 MySQL/PostgreSQL 线协议与认证模块在 core-tests/database 中具备解释器测试覆盖；原生 SQLite 引擎及实时多后端路径仍处于部分覆盖或未验证状态。"
+status_detail: "Ring 5 (domain)。通用的 error、types、migrations、arena、capability、check_codegen、copy_metrics、pool_impl、pool_supervisor、query、retry、schema 与 schema_diff 套件以及部分 MySQL/PostgreSQL 线协议与认证模块在 core-tests/database 中具备解释器测试覆盖；原生 SQLite 引擎及实时多后端路径仍处于部分覆盖或未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "393df85a3163ff58"
+canonicalSha256: "f5645dc0f90a02e1"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -360,6 +360,38 @@ PostgreSQL COPY 和 MySQL 批量传输写入器公开了 `CopyMetricsSnapshot`�
 ### 自适应连接池大小调整 {#adaptive-pool-sizing}
 
 `VegasSizerState.new(AdaptiveSizerConfig.default(cpu_count))` 以每个 CPU 一个连接作为起点，最小值为 1。默认上限为初始大小的 2 倍，封顶为 `Int.MAX`。将获取延迟（毫秒）输入 `record_acquire_latency`。在观察到正延迟后，`tick()` 会将平滑延迟与记录到的最小延迟进行比较。差值低于 3 ms 时将建议大小加一，高于 6 ms 时减一；3 到 6 ms 之间（含边界）的值保持当前大小不变。`resize_count()` 统计建议大小的变更次数。[调整大小配置](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [连接池监督器](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### 将精化谓词编译为 SQL CHECK {#compiling-refinement-predicates-to-sql-check}
+
+`core.database.common.check_codegen` 将结构化的 Verum 精化谓词（`RefinementPredicate`）转换为面向 PostgreSQL、MySQL 与 SQLite 的特定方言 SQL `CHECK` 子句体，用于纵深防御（defence-in-depth）DDL。
+
+使用简洁的构造器（`int_range`、`int_min`、`int_max`、`positive`、`non_negative`、`len_min`、`len_max`、`len_range`、`not_empty`、`regex`、`one_of_int`、`one_of_text`、`or_null`、`all`、`any`、`not_`）构建谓词，并通过 `to_check_sql(&pred, &col, adapter)` 或 `to_check_sql_for_column(&pred, &col, nullable, adapter)` 将其编译为 SQL：
+
+- **规范化**：平凡谓词（`RpTrue`、空的 `all([])` 或 `or_null(RpTrue)`）返回 `Maybe.None`，以便调用方省略空的 `CHECK ()` 子句；倒置区间（`lo > hi`）与空的 `one_of_*` 集合化简为 `FALSE`；退化的 `int_range(v, v)` 折叠为 `= v`。
+- **可空性**：当 `nullable` 为 `false` 时，`to_check_sql_for_column` 会剥离最外层的 `or_null(...)` 包装，从而避免非空列生成冗余的 `IS NULL OR (...)` 分支。
+- **方言规则**：PostgreSQL 与 SQLite 使用双引号（`"col"`）引用列标识符，而 MySQL 使用反引号（`` `col` ``）；长度函数分别生成 `char_length`（PostgreSQL）、`CHAR_LENGTH`（MySQL）与 `length`（SQLite）；正则谓词在 PostgreSQL 上生成 `~`，在 MySQL（为字符串字面量对反斜杠进行双写转义）与 SQLite 上生成 `REGEXP`。
+
+```verum
+mount core.database.common.check_codegen.{
+    all, int_range, len_max, not_empty, or_null, to_check_sql_for_column,
+};
+mount core.database.common.error.{AdPostgres, AdMysql, AdSqlite};
+
+fn emit_constraints() {
+    let age_pred = int_range(18, 120);
+    let pg = to_check_sql_for_column(&age_pred, &"age", false, AdPostgres).unwrap();
+    assert_eq(pg, "\"age\" >= 18 AND \"age\" <= 120");
+
+    let tag_pred = or_null(all([not_empty(), len_max(32)]));
+    let my = to_check_sql_for_column(&tag_pred, &"tag", true, AdMysql).unwrap();
+    assert_eq(my, "`tag` IS NULL OR (CHAR_LENGTH(`tag`) >= 1 AND CHAR_LENGTH(`tag`) <= 32)");
+
+    let sq = to_check_sql_for_column(&tag_pred, &"tag", false, AdSqlite).unwrap();
+    assert_eq(sq, "length(\"tag\") >= 1 AND length(\"tag\") <= 32");
+}
+```
+
+[CHECK 代码生成](https://github.com/verum-lang/verum/blob/main/core/database/common/check_codegen.vr)
 
 ### 按能力类型化的连接池句柄 {#capability-typed-pool-handles}
 

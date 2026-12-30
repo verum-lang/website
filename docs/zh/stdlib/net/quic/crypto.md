@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "QUIC 密码学（RFC 9001）"
 description: "初始密钥派生、逐包 AEAD 封装与解封、标头保护、Retry 完整性标签、密钥更新与 CRYPTO 重组。"
 status: partial
-status_detail: "QUIC 密码标签、密钥派生与密钥更新在 core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys} 中具备部分解释器一致性覆盖；core-tests/net/quic/connection_sm/aead 仍未验证。"
+status_detail: "QUIC 密码标签、Initial 密钥派生、标头保护、Retry 完整性标签、密钥更新与 CRYPTO 流重组在 core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}} 中具备部分解释器一致性覆盖；core-tests/net/quic/connection_sm/aead 仍未验证。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5fcaa98148884b0d"
+canonicalSha256: "f5b8f2d596ce26fa"
 slug: "/zh/docs/stdlib/net/quic/crypto"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "QUIC kriptografisi (RFC 9001)"
 description: "Initial sırrı türetme, paket başına AEAD mühürleme ve açma, başlık koruması, Retry bütünlük etiketi, anahtar güncellemesi ve CRYPTO akışı yeniden birleştirme."
 status: partial
-status_detail: "QUIC kripto etiketleri, anahtar türetme ve anahtar güncelleme core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys} içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; core-tests/net/quic/connection_sm/aead doğrulanmamış durumdadır."
+status_detail: "QUIC kripto etiketleri, Initial anahtar türetme, başlık koruması, Retry bütünlük etiketi, anahtar güncelleme ve CRYPTO akışı yeniden birleştirme core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}} içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; core-tests/net/quic/connection_sm/aead doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5fcaa98148884b0d"
+canonicalSha256: "f5b8f2d596ce26fa"
 slug: "/tr/docs/stdlib/net/quic/crypto"
 ---
 

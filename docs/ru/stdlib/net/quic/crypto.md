@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "Криптография QUIC (RFC 9001)"
 description: "Выработка начальных секретов, AEAD-запечатывание и открытие на уровне пакетов, защита заголовка, тег целостности Retry, обновление ключей и сборка потока CRYPTO."
 status: partial
-status_detail: "Метки криптографии QUIC, выработка ключей и обновление ключей имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}; набор core-tests/net/quic/connection_sm/aead остаётся непроверенным."
+status_detail: "Метки криптографии QUIC, выработка ключей Initial, защита заголовка, тег целостности Retry, обновление ключей и сборка потока CRYPTO имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}; набор core-tests/net/quic/connection_sm/aead остаётся непроверенным."
 locale: "ru"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5fcaa98148884b0d"
+canonicalSha256: "f5b8f2d596ce26fa"
 slug: "/ru/docs/stdlib/net/quic/crypto"
 ---
 

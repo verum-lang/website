@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung error, types, migrations, arena, capability, copy_metrics, query, retry, schema và schema_diff cùng một số mô-đun giao thức dây và xác thực MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; engine SQLite thuần Verum và các đường dẫn đa backend trực tiếp vẫn ở mức một phần hoặc chưa kiểm chứng."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung error, types, migrations, arena, capability, check_codegen, copy_metrics, pool_impl, pool_supervisor, query, retry, schema và schema_diff cùng một số mô-đun giao thức dây và xác thực MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; engine SQLite thuần Verum và các đường dẫn đa backend trực tiếp vẫn ở mức một phần hoặc chưa kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "393df85a3163ff58"
+canonicalSha256: "f5645dc0f90a02e1"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -571,6 +571,38 @@ dương, `tick()` so sánh độ trễ đã làm mịn với độ trễ tối t
 nhận. Độ chênh lệch dưới 3 ms tăng khuyến nghị lên 1 và độ chênh lệch trên
 6 ms giảm đi 1. Các giá trị từ 3 đến 6 ms giữ nguyên kích thước hiện tại.
 `resize_count()` đếm số lần thay đổi kích thước khuyến nghị. [Cấu hình định cỡ](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [Bộ giám sát pool](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### Biên dịch vị từ tinh chỉnh sang SQL CHECK {#compiling-refinement-predicates-to-sql-check}
+
+`core.database.common.check_codegen` chuyển đổi các vị từ tinh chỉnh có cấu trúc của Verum (`RefinementPredicate`) thành phần thân mệnh đề SQL `CHECK` theo từng phương ngữ cho DDL phòng thủ theo chiều sâu trên PostgreSQL, MySQL và SQLite.
+
+Xây dựng các vị từ bằng những hàm khởi tạo ngắn gọn (`int_range`, `int_min`, `int_max`, `positive`, `non_negative`, `len_min`, `len_max`, `len_range`, `not_empty`, `regex`, `one_of_int`, `one_of_text`, `or_null`, `all`, `any`, `not_`) và hạ mức chúng bằng `to_check_sql(&pred, &col, adapter)` hoặc `to_check_sql_for_column(&pred, &col, nullable, adapter)`:
+
+- **Chuẩn hóa**: các vị từ tầm thường (`RpTrue`, `all([])` rỗng hoặc `or_null(RpTrue)`) trả về `Maybe.None` để bên gọi bỏ qua các mệnh đề `CHECK ()` rỗng; các khoảng bị đảo ngược (`lo > hi`) và tập `one_of_*` rỗng rút gọn thành `FALSE`; `int_range(v, v)` suy biến thu gọn thành `= v`.
+- **Khả năng nhận giá trị null**: `to_check_sql_for_column` bóc lớp bọc `or_null(...)` bên ngoài khi `nullable` là `false` để các cột không cho phép null không sinh ra các nhánh `IS NULL OR (...)` dư thừa.
+- **Quy tắc phương ngữ**: PostgreSQL và SQLite đặt tên định danh cột trong dấu ngoặc kép (`"col"`) trong khi MySQL dùng dấu nháy ngược (`` `col` ``); hàm độ dài hạ mức thành `char_length` (PostgreSQL), `CHAR_LENGTH` (MySQL) và `length` (SQLite); vị từ biểu thức chính quy sinh ra `~` trên PostgreSQL và `REGEXP` trên MySQL (nhân đôi dấu gạch chéo ngược cho chuỗi hằng) cùng SQLite.
+
+```verum
+mount core.database.common.check_codegen.{
+    all, int_range, len_max, not_empty, or_null, to_check_sql_for_column,
+};
+mount core.database.common.error.{AdPostgres, AdMysql, AdSqlite};
+
+fn emit_constraints() {
+    let age_pred = int_range(18, 120);
+    let pg = to_check_sql_for_column(&age_pred, &"age", false, AdPostgres).unwrap();
+    assert_eq(pg, "\"age\" >= 18 AND \"age\" <= 120");
+
+    let tag_pred = or_null(all([not_empty(), len_max(32)]));
+    let my = to_check_sql_for_column(&tag_pred, &"tag", true, AdMysql).unwrap();
+    assert_eq(my, "`tag` IS NULL OR (CHAR_LENGTH(`tag`) >= 1 AND CHAR_LENGTH(`tag`) <= 32)");
+
+    let sq = to_check_sql_for_column(&tag_pred, &"tag", false, AdSqlite).unwrap();
+    assert_eq(sq, "length(\"tag\") >= 1 AND length(\"tag\") <= 32");
+}
+```
+
+[Sinh mã CHECK](https://github.com/verum-lang/verum/blob/main/core/database/common/check_codegen.vr)
 
 ### Tay cầm pool định kiểu theo quyền năng {#capability-typed-pool-handles}
 

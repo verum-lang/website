@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum error, types, migrations, arena, capability, copy_metrics, query, retry, schema, dan schema_diff serta sejumlah modul wire dan autentikasi MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; mesin SQLite natif dan jalur multi-backend langsung masih bersifat parsial atau belum terverifikasi."
+status_detail: "Cincin 5 (domain). Rangkaian umum error, types, migrations, arena, capability, check_codegen, copy_metrics, pool_impl, pool_supervisor, query, retry, schema, dan schema_diff serta sejumlah modul wire dan autentikasi MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; mesin SQLite natif dan jalur multi-backend langsung masih bersifat parsial atau belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "393df85a3163ff58"
+canonicalSha256: "f5645dc0f90a02e1"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -571,6 +571,38 @@ membandingkan latensi yang dihaluskan dengan latensi minimum yang tercatat.
 Selisih di bawah 3 ms menaikkan rekomendasi sebesar satu dan selisih di atas 6 ms
 menurunkannya sebesar satu. Nilai dari 3 hingga 6 ms mempertahankan ukuran saat
 ini. `resize_count()` menghitung perubahan pada ukuran yang direkomendasikan. [Konfigurasi ukuran](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [Pengawas pool](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### Mengompilasi predikat penyempurnaan ke SQL CHECK {#compiling-refinement-predicates-to-sql-check}
+
+`core.database.common.check_codegen` menerjemahkan predikat penyempurnaan Verum terstruktur (`RefinementPredicate`) menjadi badan klausa SQL `CHECK` khusus dialek untuk DDL pertahanan berlapis di seluruh PostgreSQL, MySQL, dan SQLite.
+
+Bangun predikat dengan konstruktor ringkas (`int_range`, `int_min`, `int_max`, `positive`, `non_negative`, `len_min`, `len_max`, `len_range`, `not_empty`, `regex`, `one_of_int`, `one_of_text`, `or_null`, `all`, `any`, `not_`) dan turunkan dengan `to_check_sql(&pred, &col, adapter)` atau `to_check_sql_for_column(&pred, &col, nullable, adapter)`:
+
+- **Normalisasi**: predikat trivial (`RpTrue`, `all([])` kosong, atau `or_null(RpTrue)`) mengembalikan `Maybe.None` sehingga pemanggil dapat melewatkan klausa `CHECK ()` kosong; rentang terbalik (`lo > hi`) dan himpunan `one_of_*` kosong tereduksi menjadi `FALSE`; `int_range(v, v)` degenerat menyusut menjadi `= v`.
+- **Nullabilitas**: `to_check_sql_for_column` melepas pembungkus `or_null(...)` terluar ketika `nullable` bernilai `false` agar kolom non-null tidak memancarkan cabang `IS NULL OR (...)` yang redundan.
+- **Aturan dialek**: PostgreSQL dan SQLite mengutip pengidentifikasi kolom dengan tanda kutip ganda (`"col"`) sementara MySQL menggunakan backtick (`` `col` ``); fungsi panjang diturunkan ke `char_length` (PostgreSQL), `CHAR_LENGTH` (MySQL), dan `length` (SQLite); predikat regex memancarkan `~` pada PostgreSQL serta `REGEXP` pada MySQL (menggandakan garis miring terbalik untuk literal string) dan SQLite.
+
+```verum
+mount core.database.common.check_codegen.{
+    all, int_range, len_max, not_empty, or_null, to_check_sql_for_column,
+};
+mount core.database.common.error.{AdPostgres, AdMysql, AdSqlite};
+
+fn emit_constraints() {
+    let age_pred = int_range(18, 120);
+    let pg = to_check_sql_for_column(&age_pred, &"age", false, AdPostgres).unwrap();
+    assert_eq(pg, "\"age\" >= 18 AND \"age\" <= 120");
+
+    let tag_pred = or_null(all([not_empty(), len_max(32)]));
+    let my = to_check_sql_for_column(&tag_pred, &"tag", true, AdMysql).unwrap();
+    assert_eq(my, "`tag` IS NULL OR (CHAR_LENGTH(`tag`) >= 1 AND CHAR_LENGTH(`tag`) <= 32)");
+
+    let sq = to_check_sql_for_column(&tag_pred, &"tag", false, AdSqlite).unwrap();
+    assert_eq(sq, "length(\"tag\") >= 1 AND length(\"tag\") <= 32");
+}
+```
+
+[Pembangkitan kode CHECK](https://github.com/verum-lang/verum/blob/main/core/database/common/check_codegen.vr)
 
 ### Handle pool bertipe kapabilitas {#capability-typed-pool-handles}
 

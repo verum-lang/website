@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "TLS 1.3-Erweiterungen (RFC 8446 §4.2)"
 description: "Vollständiger Katalog der TLS-1.3-Erweiterungen mit Wire-Layout, Trägerregeln, GREASE, PSK, Early Data und QUIC-Transportparametern."
 status: partial
-status_detail: "Die Codepunkt-Suiten named_group, sig_scheme und version sind im Interpreter stable, und core-tests/net/tls13/handshake/{extension, grease} sowie cert_compress bestehen im Interpreter; die native AOT-Parität wird separat nachverfolgt."
+status_detail: "Die Codepunkt-Suiten named_group, sig_scheme und version sind im Interpreter stable, und core-tests/net/tls13/handshake/{early_data, extension, grease, psk} sowie cert_compress bestehen im Interpreter; die native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "5486923e0afcda27"
+canonicalSha256: "775d712668ec184e"
 slug: "/de/docs/stdlib/net/tls/extensions"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Рукостискання TLS 1.3 (RFC 8446 §4)"
 description: "Типізовані автомати станів рукостискання клієнта та сервера, формати повідомлень, згортання транскрипту та верифікація сесійних квитків."
 status: partial
-status_detail: "Набори core-tests/net/tls13/handshake/{extension, grease, messages} і парасольковий набір tls13 проходять під інтерпретатором; core-tests/net/tls13/handshake/client_sm залишається неперевіреним, а паритет нативного AOT відстежується окремо."
+status_detail: "Набори core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption} і парасольковий набір tls13 проходять під інтерпретатором; core-tests/net/tls13/handshake/client_sm залишається неперевіреним, а паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "775538ae306df63a"
+canonicalSha256: "6fcf8b7f502b512d"
 slug: "/uk/docs/stdlib/net/tls/handshake"
 ---
 

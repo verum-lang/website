@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "型付きハンドシェイクフェーズ、線形 HKDF キースケジュール、および純粋 Verum 製 X25519/Ed25519 プリミティブを備えた、RFC 8446、RFC 8449、および RFC 8879 の純粋 Verum 実装。"
 status: partial
-status_detail: "コードポイントサブモジュール（alert、cipher_suite、named_group、sig_scheme、version）はインタープリタ環境で stable です。アンブレラの tls13、cert_compress、error、handshake.{extension, grease, messages}、keyschedule、および record.content_type スイートはインタープリタ環境で合格しています（partial）が、handshake.client_sm は unverified のままです。"
+status_detail: "コードポイントサブモジュール（alert、cipher_suite、named_group、sig_scheme、version）はインタープリタ環境で stable です。アンブレラの tls13、cert_compress、error、handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption}、keyschedule、および record.content_type スイートはインタープリタ環境で合格しています（partial）が、handshake.client_sm は unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "297677c016541cba"
+canonicalSha256: "661e7289b5d60192"
 slug: "/ja/docs/stdlib/net/tls"
 ---
 
@@ -199,7 +199,7 @@ zero_salt                        PSK (またはゼロ)
 | `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
 | `core.net.tls13.cert_compress` | **partial** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
 | `core.net.tls13.error` | **partial** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
-| `core.net.tls13.handshake.{extension, grease, messages}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption}` | **partial** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
 | `core.net.tls13.handshake.client_sm` | **unverified** | [core-tests/net/tls13/handshake/client_sm](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake/client_sm) |
 | `core.net.tls13.keyschedule` | **partial** | [core-tests/net/tls13/keyschedule](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/keyschedule) |
 | `core.net.tls13.record.content_type` | **partial** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |

@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "TLS 1.3 擴充功能 (RFC 8446 §4.2)"
 description: "完整的 TLS 1.3 擴充功能目錄，包含線路佈局、承載規則、GREASE、PSK、早期資料與 QUIC 傳輸參數。"
 status: partial
-status_detail: "named_group、sig_scheme 與 version 代碼點測試套件在直譯器下為 stable，且 core-tests/net/tls13/handshake/{extension, grease} 與 cert_compress 已在直譯器下通過；原生 AOT 對等性另行追蹤。"
+status_detail: "named_group、sig_scheme 與 version 代碼點測試套件在直譯器下為 stable，且 core-tests/net/tls13/handshake/{early_data, extension, grease, psk} 與 cert_compress 已在直譯器下通過；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "5486923e0afcda27"
+canonicalSha256: "775d712668ec184e"
 slug: "/zh-tw/docs/stdlib/net/tls/extensions"
 ---
 

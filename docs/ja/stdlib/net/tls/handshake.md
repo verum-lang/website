@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "TLS 1.3 ハンドシェイク（RFC 8446 §4）"
 description: "型付き状態のクライアントおよびサーバーハンドシェイク状態マシン、メッセージレイアウト、トランスクリプトの畳み込み、およびセッションチケット検証。"
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} およびアンブレラの tls13 スイートはインタープリタ環境で合格しています。core-tests/net/tls13/handshake/client_sm は未検証のままであり、ネイティブ AOT パリティは個別に追跡されています。"
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption} およびアンブレラの tls13 スイートはインタープリタ環境で合格しています。core-tests/net/tls13/handshake/client_sm は未検証のままであり、ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "775538ae306df63a"
+canonicalSha256: "6fcf8b7f502b512d"
 slug: "/ja/docs/stdlib/net/tls/handshake"
 ---
 

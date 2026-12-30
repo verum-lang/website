@@ -3,10 +3,10 @@ sidebar_position: 4
 title: Kryptografia QUIC (RFC 9001)
 description: "Wyprowadzanie sekretu początkowego, operacje AEAD seal i open na pakiet, ochrona nagłówka, znacznik integralności Retry, aktualizacja kluczy oraz składanie strumienia CRYPTO."
 status: partial
-status_detail: "Etykiety kryptograficzne QUIC, wyprowadzanie kluczy oraz aktualizacja kluczy mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}; zestaw core-tests/net/quic/connection_sm/aead pozostaje niezweryfikowany."
+status_detail: "Etykiety kryptograficzne QUIC, wyprowadzanie kluczy Initial, ochrona nagłówka, znacznik integralności Retry, aktualizacja kluczy oraz składanie strumienia CRYPTO mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}; zestaw core-tests/net/quic/connection_sm/aead pozostaje niezweryfikowany."
 locale: "pl"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5fcaa98148884b0d"
+canonicalSha256: "f5b8f2d596ce26fa"
 slug: "/pl/docs/stdlib/net/quic/crypto"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз даних Spindle і вбудований рушій SQLite («loom»)"
 description: "Spindle — уніфікований багатобекендний фреймворк баз даних Verum (SQLite, PostgreSQL, MySQL) із вендорно-незалежними протоколами, афінними транзакціями, пулінгом та вбудованим рушієм SQLite повністю на Verum («loom»)."
 status: partial
-status_detail: "Кільце 5 (domain). Спільні набори error, types, migrations, arena, capability, copy_metrics, query, retry, schema і schema_diff, а також окремі модулі дротового протоколу й автентифікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; нативний рушій SQLite і живі багатобекендні шляхи залишаються частковими або неперевіреними."
+status_detail: "Кільце 5 (domain). Спільні набори error, types, migrations, arena, capability, check_codegen, copy_metrics, pool_impl, pool_supervisor, query, retry, schema і schema_diff, а також окремі модулі дротового протоколу й автентифікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; нативний рушій SQLite і живі багатобекендні шляхи залишаються частковими або неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "393df85a3163ff58"
+canonicalSha256: "f5645dc0f90a02e1"
 slug: "/uk/docs/stdlib/database"
 ---
 
@@ -585,6 +585,38 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 рекомендацію на одиницю, а різниця понад 6 мс зменшує її на одиницю.
 Значення від 3 до 6 мс включно зберігають поточний розмір. `resize_count()`
 підраховує зміни рекомендованого розміру. [Конфігурація масштабування](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [Наглядач пулу](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### Компіляція предикатів уточнення у SQL CHECK {#compiling-refinement-predicates-to-sql-check}
+
+`core.database.common.check_codegen` транслює структуровані предикати уточнення Verum (`RefinementPredicate`) у тіла виразів SQL `CHECK` з урахуванням діалекту для ешелонованого захисту DDL у PostgreSQL, MySQL та SQLite.
+
+Будуйте предикати за допомогою лаконічних конструкторів (`int_range`, `int_min`, `int_max`, `positive`, `non_negative`, `len_min`, `len_max`, `len_range`, `not_empty`, `regex`, `one_of_int`, `one_of_text`, `or_null`, `all`, `any`, `not_`) та знижуйте їх за допомогою `to_check_sql(&pred, &col, adapter)` або `to_check_sql_for_column(&pred, &col, nullable, adapter)`:
+
+- **Нормалізація**: тривіальні предикати (`RpTrue`, порожній `all([])` або `or_null(RpTrue)`) повертають `Maybe.None`, щоб код виклику не формував порожні вирази `CHECK ()`; інвертовані діапазони (`lo > hi`) та порожні набори `one_of_*` зводяться до `FALSE`; вироджений `int_range(v, v)` згортається до `= v`.
+- **Допустимість NULL**: `to_check_sql_for_column` знімає зовнішню обгортку `or_null(...)`, коли `nullable` має значення `false`, щоб для стовпців без `NULL` не генерувалися надлишкові гілки `IS NULL OR (...)`.
+- **Правила діалектів**: PostgreSQL і SQLite беруть ідентифікатори стовпців у подвійні лапки (`"col"`), тоді як MySQL використовує зворотні апострофи (`` `col` ``); функції довжини знижуються до `char_length` (PostgreSQL), `CHAR_LENGTH` (MySQL) і `length` (SQLite); предикати регулярних виразів генерують `~` у PostgreSQL та `REGEXP` у MySQL (з подвоєнням зворотних скісних рисок для рядкових літералів) і SQLite.
+
+```verum
+mount core.database.common.check_codegen.{
+    all, int_range, len_max, not_empty, or_null, to_check_sql_for_column,
+};
+mount core.database.common.error.{AdPostgres, AdMysql, AdSqlite};
+
+fn emit_constraints() {
+    let age_pred = int_range(18, 120);
+    let pg = to_check_sql_for_column(&age_pred, &"age", false, AdPostgres).unwrap();
+    assert_eq(pg, "\"age\" >= 18 AND \"age\" <= 120");
+
+    let tag_pred = or_null(all([not_empty(), len_max(32)]));
+    let my = to_check_sql_for_column(&tag_pred, &"tag", true, AdMysql).unwrap();
+    assert_eq(my, "`tag` IS NULL OR (CHAR_LENGTH(`tag`) >= 1 AND CHAR_LENGTH(`tag`) <= 32)");
+
+    let sq = to_check_sql_for_column(&tag_pred, &"tag", false, AdSqlite).unwrap();
+    assert_eq(sq, "length(\"tag\") >= 1 AND length(\"tag\") <= 32");
+}
+```
+
+[Генератор коду CHECK](https://github.com/verum-lang/verum/blob/main/core/database/common/check_codegen.vr)
 
 ### Типізовані за повноваженнями дескриптори пулу {#capability-typed-pool-handles}
 

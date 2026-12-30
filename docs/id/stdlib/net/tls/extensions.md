@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "Ekstensi TLS 1.3 (RFC 8446 §4.2)"
 description: "Katalog ekstensi TLS 1.3 lengkap beserta tata letak wire, aturan pembawa, GREASE, PSK, early data, dan parameter transpor QUIC."
 status: partial
-status_detail: "Rangkaian codepoint named_group, sig_scheme, dan version berstatus stable di bawah interpreter, serta core-tests/net/tls13/handshake/{extension, grease} dan cert_compress lulus di bawah interpreter; kesetaraan AOT native dilacak secara terpisah."
+status_detail: "Rangkaian codepoint named_group, sig_scheme, dan version berstatus stable di bawah interpreter, serta core-tests/net/tls13/handshake/{early_data, extension, grease, psk} dan cert_compress lulus di bawah interpreter; kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "5486923e0afcda27"
+canonicalSha256: "775d712668ec184e"
 slug: "/id/docs/stdlib/net/tls/extensions"
 ---
 

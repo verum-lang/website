@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "TLS 1.3 el sıkışması (RFC 8446 §4)"
 description: "Türlenmiş durumlu istemci ve sunucu el sıkışma durum makineleri, ileti yerleşimleri, döküm katlama ve oturum bileti doğrulaması."
 status: partial
-status_detail: "core-tests/net/tls13/handshake/{extension, grease, messages} ve şemsiye tls13 paketi yorumlayıcı altında geçer; core-tests/net/tls13/handshake/client_sm doğrulanmamış durumdadır ve yerel AOT eşliği ayrı olarak takip edilir."
+status_detail: "core-tests/net/tls13/handshake/{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption} ve şemsiye tls13 paketi yorumlayıcı altında geçer; core-tests/net/tls13/handshake/client_sm doğrulanmamış durumdadır ve yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "775538ae306df63a"
+canonicalSha256: "6fcf8b7f502b512d"
 slug: "/tr/docs/stdlib/net/tls/handshake"
 ---
 

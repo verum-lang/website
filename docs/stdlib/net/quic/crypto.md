@@ -3,7 +3,7 @@ sidebar_position: 4
 title: QUIC cryptography (RFC 9001)
 description: Initial secret derivation, per-packet AEAD seal and open, header protection, Retry integrity tag, key update, and CRYPTO reassembly.
 status: partial
-status_detail: "QUIC crypto labels, key derivation, and key update carry partial interpreter conformance coverage in core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}; core-tests/net/quic/connection_sm/aead remains unverified."
+status_detail: "QUIC crypto labels, Initial key derivation, header protection, Retry integrity tag, key update, and CRYPTO stream reassembly carry partial interpreter conformance coverage in core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}; core-tests/net/quic/connection_sm/aead remains unverified."
 ---
 
 # QUIC cryptography — RFC 9001

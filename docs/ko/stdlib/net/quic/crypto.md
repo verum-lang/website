@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "QUIC 암호화 (RFC 9001)"
 description: "초기 비밀키 파생, 패킷별 AEAD 봉인 및 열기, 헤더 보호, Retry 무결성 태그, 키 업데이트 및 CRYPTO 재조립."
 status: partial
-status_detail: "QUIC 암호화 레이블, 키 파생 및 키 업데이트는 core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있으며, core-tests/net/quic/connection_sm/aead는 여전히 미검증(unverified) 상태입니다."
+status_detail: "QUIC 암호화 레이블, Initial 키 파생, 헤더 보호, Retry 무결성 태그, 키 업데이트 및 CRYPTO 스트림 재조립은 core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있으며, core-tests/net/quic/connection_sm/aead는 여전히 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5fcaa98148884b0d"
+canonicalSha256: "f5b8f2d596ce26fa"
 slug: "/ko/docs/stdlib/net/quic/crypto"
 ---
 

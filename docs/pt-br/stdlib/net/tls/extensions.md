@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "Extensões TLS 1.3 (RFC 8446 §4.2)"
 description: "Catálogo completo de extensões TLS 1.3 com layout de rede, regras de portadores, GREASE, PSK, early data e parâmetros de transporte QUIC."
 status: partial
-status_detail: "As suítes de codepoints named_group, sig_scheme e version são stable sob o interpretador, e core-tests/net/tls13/handshake/{extension, grease} e cert_compress passam sob o interpretador; a paridade com AOT nativo é acompanhada separadamente."
+status_detail: "As suítes de codepoints named_group, sig_scheme e version são stable sob o interpretador, e core-tests/net/tls13/handshake/{early_data, extension, grease, psk} e cert_compress passam sob o interpretador; a paridade com AOT nativo é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "5486923e0afcda27"
+canonicalSha256: "775d712668ec184e"
 slug: "/pt-br/docs/stdlib/net/tls/extensions"
 ---
 

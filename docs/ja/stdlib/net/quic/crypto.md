@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "QUIC 暗号処理 (RFC 9001)"
 description: "Initial シークレット導出、パケットごとの AEAD seal/open、ヘッダ保護、Retry 整合性タグ、鍵更新、および CRYPTO 再構成。"
 status: partial
-status_detail: "QUIC 暗号ラベル、鍵導出、および鍵更新は core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys} で部分的なインタプリタ適合性カバレッジを備えています。core-tests/net/quic/connection_sm/aead は未検証のままです。"
+status_detail: "QUIC 暗号ラベル、Initial 鍵導出、ヘッダ保護、Retry 整合性タグ、鍵更新、および CRYPTO ストリーム再構成は core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}} で部分的なインタプリタ適合性カバレッジを備えています。core-tests/net/quic/connection_sm/aead は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5fcaa98148884b0d"
+canonicalSha256: "f5b8f2d596ce26fa"
 slug: "/ja/docs/stdlib/net/quic/crypto"
 ---
 

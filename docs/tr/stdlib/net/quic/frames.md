@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "QUIC çerçeveleri (RFC 9000 §19)"
 description: "core.net.quic.frame içindeki her QUIC çerçeve türünün bayt düzeyinde tel düzeni ve sınıflandırması."
 status: partial
-status_detail: "core.net.quic.frame, core-tests/net/quic/frame ve core-tests/net/quic içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; ACK aralığı ve tam yük kodeği kapsamı ayrı olarak izlenmektedir."
+status_detail: "core.net.quic.frame, core.net.quic.ack_ranges ve core.net.quic.connection_sm.stream_assembler, şemsiye core-tests/net/quic paketinin yanı sıra kısmi yorumlayıcı uyumluluk kapsamına sahiptir; tam yük kodeği ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "bfd6a5ac69f4c62d"
+canonicalSha256: "0572cceb6dfc0607"
 slug: "/tr/docs/stdlib/net/quic/frames"
 ---
 

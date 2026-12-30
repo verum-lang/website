@@ -3,10 +3,10 @@ sidebar_position: 6
 title: "QUIC kurtarma (RFC 9002)"
 description: "Kayıp algılama, RTT kestirimi, PTO geri çekilmesi, NewReno, CUBIC ve BBR tıkanıklık denetleyicileri, belirteç kovası hız düzenleme (pacing), ACK aralıkları ve DPLPMTUD."
 status: partial
-status_detail: "Kayıp algılama, PN alanı izleme, NewReno/CUBIC/BBR tıkanıklık denetleyicileri, hız düzenleme (pacing) ve PmtuTracker core-tests/net/quic/{recovery, pacer, path_mtu} genelinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
+status_detail: "Kayıp algılama, PN alanı izleme, RTT kestirimi, ACK aralıkları, NewReno/CUBIC/BBR tıkanıklık denetleyicileri, hız düzenleme (pacing) ve PmtuTracker core-tests/net/quic/{ack_ranges, recovery, recovery/rtt, recovery/cc/new_reno, pacer, path_mtu} genelinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "3665820e5a317f2f"
+canonicalSha256: "4a02fd84d261d4de"
 slug: "/tr/docs/stdlib/net/quic/recovery"
 ---
 

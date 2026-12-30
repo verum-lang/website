@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Quadros QUIC (RFC 9000 §19)"
 description: "Layout exato em bytes na transmissão e classificação de cada tipo de quadro QUIC em core.net.quic.frame."
 status: partial
-status_detail: "core.net.quic.frame possui cobertura parcial de conformidade no interpretador em core-tests/net/quic/frame e core-tests/net/quic; a cobertura de intervalos ACK e de codec completo de payload permanece acompanhada separadamente."
+status_detail: "core.net.quic.frame, core.net.quic.ack_ranges e core.net.quic.connection_sm.stream_assembler possuem cobertura parcial de conformidade no interpretador junto à suíte guarda-chuva core-tests/net/quic; o codec completo de payload e a paridade com AOT nativo permanecem acompanhados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "bfd6a5ac69f4c62d"
+canonicalSha256: "0572cceb6dfc0607"
 slug: "/pt-br/docs/stdlib/net/quic/frames"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 3
 title: "TLS 1.3 eklentileri (RFC 8446 §4.2)"
 description: "Tel yerleşimi, taşıyıcı kuralları, GREASE, PSK, erken veri ve QUIC aktarım parametreleriyle eksiksiz TLS 1.3 eklenti kataloğu."
 status: partial
-status_detail: "named_group, sig_scheme ve version kod noktası paketleri yorumlayıcı altında kararlıdır; core-tests/net/tls13/handshake/{extension, grease} ve cert_compress yorumlayıcı altında geçer; yerel AOT eşliği ayrı olarak takip edilir."
+status_detail: "named_group, sig_scheme ve version kod noktası paketleri yorumlayıcı altında kararlıdır; core-tests/net/tls13/handshake/{early_data, extension, grease, psk} ve cert_compress yorumlayıcı altında geçer; yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "5486923e0afcda27"
+canonicalSha256: "775d712668ec184e"
 slug: "/tr/docs/stdlib/net/tls/extensions"
 ---
 

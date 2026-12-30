@@ -3,10 +3,10 @@ sidebar_position: 6
 title: "QUIC 復原 (RFC 9002)"
 description: "遺失偵測、RTT 估測、PTO 退避、NewReno／CUBIC／BBR 壅塞控制器、權杖桶步調控制、ACK 區間與 DPLPMTUD。"
 status: partial
-status_detail: "遺失偵測、PN 空間追蹤、NewReno/CUBIC/BBR 壅塞控制器、步調控制與 PmtuTracker 在 core-tests/net/quic/{recovery, pacer, path_mtu} 中具備部分直譯器一致性涵蓋；原生 AOT 對等性另行追蹤。"
+status_detail: "遺失偵測、PN 空間追蹤、RTT 估測、ACK 區間、NewReno/CUBIC/BBR 壅塞控制器、步調控制與 PmtuTracker 在 core-tests/net/quic/{ack_ranges, recovery, recovery/rtt, recovery/cc/new_reno, pacer, path_mtu} 中具備部分直譯器一致性涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "3665820e5a317f2f"
+canonicalSha256: "4a02fd84d261d4de"
 slug: "/zh-tw/docs/stdlib/net/quic/recovery"
 ---
 
