@@ -2,11 +2,11 @@
 title: Loom — углублённый разбор движка SQLite
 description: Поуровневая архитектура core.database.sqlite.native — от VFS до публичного API, с разбором по модулям, потоком данных и инвариантами уровней.
 status: partial
-status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} и l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
+status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, а также подсистемам alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} и vtabs/rtree/{bbox, node, query, tree}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -562,6 +562,11 @@ NOT NULL, UNIQUE или PRIMARY KEY, созданный своим констр�
 регистра. Неизвестное имя даёт `Maybe.None`. `decision_for` отображает ABORT
 и FAIL в ошибку оператора, IGNORE — в пропущенную строку, REPLACE — в замену,
 а ROLLBACK — в откат транзакции.
+Соседний модуль `constraints.enforce` предоставляет `enforce_check`,
+`enforce_not_null`, `enforce_unique`, `enforce_primary_key` и
+`enforce_foreign_key`, возвращая `Maybe.None` при выполнении условия или
+`Maybe.Some(ViolationDecision)`, направленное через политику `OnConflict`
+дескриптора (и `OcAbort` для внешних ключей).
 
 ### Операции ALTER TABLE {#alter-table-operations}
 
@@ -968,10 +973,14 @@ BLOB по его индексу параметра, начиная с едини
 обращает порядок событий и меняет местами старые и новые значения строк.
 
 Приложения также могут записывать измерения в `MetricRegistry` из
-`core.database.sqlite.native.observability.registry`. Экспортёр
-`json_lines()` в соседнем модуле `exporter` формирует по одному JSON-объекту
-на метрику. Чтение его поля `name` как JSON-строки восстанавливает исходный
-текст, включая кавычки, обратные косые черты, управляющие символы и Юникод.
+`core.database.sqlite.native.observability.registry` (используя
+`MetricObsCounter`, `MetricObsGauge` и гистограмму с корзинами задержек
+`MetricObsHistogram` из `metric`). Соседний модуль `exporter` предоставляет
+`prometheus()` (текстовый формат экспозиции Prometheus), `json_lines()`
+(по одному JSON-объекту на метрику с сохранением кавычек, обратных косых
+черт, управляющих символов и Юникода) и `otlp()` / `otlp_export`
+(структурированные записи `OtlpDataPoint`). Для корреляции интервалов (spans)
+`observability.span` предоставляет `TraceCtx`, `TracingSpan` и `BufferingSink`.
 
 ## Как проходит INSERT (снизу вверх) {#how-an-insert-flows-bottom-up}
 
@@ -1048,6 +1057,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+Соседние модули в `core.database.sqlite.native.encryption` охватывают выбор страниц, ротацию ключей и кадрирование AEAD:
+
+- **`encryption.policy`** — `EncryptionPolicy` с помощью `should_encrypt` выбирает, шифровать ли все страницы (`EpEncryptAll`), пользовательские страницы `>= 2`, оставляя заголовок SQLite на первой странице читаемым (`EpUserPagesOnly`), или не шифровать ни одной страницы (`EpNone`).
+- **`encryption.key_ring`** — `KeyRing` отслеживает активный и исторический ключевой материал при ротациях: `install` закрывает окно действия предыдущего активного ключа и возвращает монотонный `key_id`, `lookup` разрешает исторические ключи для расшифровки во время ротации, а `retire` удаляет только исторические ключи, отказываясь выводить из обращения текущий активный ключ.
+- **`encryption.cipher`** — реализации `PageCipher` включают `null_cipher()` (сквозная передача с нулевыми накладными расходами), `aes_gcm_cipher(key)` (AES-256-GCM) и `chacha20_cipher(key)` (ChaCha20-Poly1305); оба шифра оформляют страницы как `nonce (12B) || ciphertext || tag (16B)` и сообщают `CeAuthFailure` при неверных ключах или изменённых байтах и `CeMalformedPage` при усечённых кадрах.
 
 ## Стратегия тестирования по уровням {#testing-strategy-per-layer}
 

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）、および MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、constraints、encryption、fts5、observability、pragmas、stmt_cache、vtabs/rtree）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "17a895f71fd2a97b"
+canonicalSha256: "dc4d38dc25c58ec2"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -481,6 +481,22 @@ public type SqliteApiDbError is
 
 L6 エラーから `SqliteApiDbError` へのマッピングは `db_error_from_conn` で行われます。L6 の `ConnectionError.NotWritable` は `DbReadonly` に、`NotAdmin` は `DbAuthDenied` に変換される、といった具合です。下位の VDBE 実行エラーは `DbStmtError` にラップされます。
 
+### `DbError` の HTTP レスポンスへのマッピング（Weft） {#dberror-into-response}
+
+`core.database.common.into_response` は `DbError` に対して `core.net.weft.error.IntoResponse` を実装しており、HTTP ハンドラが生の SQL テキスト、ベンダーコード、またはサーバー内部の詳細を露出させることなく、一貫性があり外部公開しても安全なレスポンスを返せるようにします。クライアント側の篩型（`RefinementViolated`）およびサーバーの SQLSTATE `22xxx`/`23xxx` コードの両方に由来する制約違反は、汎用カテゴリ表よりも優先されます。
+
+| `DbError` の分類 | HTTP ステータス | レスポンスボディ |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient`（`TimedOut`、`ConnectionFailed`、`PoolFailure`、リトライ可能な `QueryFailed` / `Adapter`） | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity`（`AuthFailed`） | `403 Forbidden` | `"access denied"` |
+| `EcUpstream`（`DecodeFailed`、リトライ不可の `QueryFailed` / `Adapter`） | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient`（`Cancelled`、`EncodeFailed`、`CkOther`） | `400 Bad Request` | 外部公開しても安全な `DbError.message()` の要約 |
+
+ジェネリックな `IntoResponse` 境界を通じて `DbError` 値を変換する際は、`core.net.weft.error.IntoResponse` と併せて `core.database.common.into_response.*` をマウントしてください。[HTTP レスポンスブリッジ](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — 仮想ファイルシステム {#l0-virtual-filesystem}
 
 `VfsProtocol` プロトコルはストレージを抽象化しており、本番コードとテストコードは同じインターフェースを通じて一様にやり取りします。
@@ -587,7 +603,7 @@ public type StepResult is
 
 ## 可観測性 {#observability}
 
-`core.database.sqlite.native.observability` は、アプリケーションレベルの SQLite メトリクス向けに独立した `MetricRegistry` と `json_lines()` エクスポータを提供しています。L0〜L7 全体のエンジン実行パスへの `core.tracing` スパン自動発行および `core.metrics` カウンタの配線はまだ行われていません。
+`core.database.sqlite.native.observability` は、4 つのモジュールにわたる独立したテレメトリプリミティブを提供しています：`metric`（`MetricObsCounter`、`MetricObsGauge`、および累積カウントと分位点推定を備えたレイテンシバケット付き `MetricObsHistogram`）、`registry`（`MetricRegistry` および `register_defaults`）、`exporter`（`PrometheusExporter`、`JsonLineExporter`、および `otlp_export` 経由の `SqliteOtlpExporter`）、および `span`（`TraceCtx`、`TracingSpan`、および `BufferingSink`）。L0〜L7 全体のエンジン実行パスへの `core.tracing` スパン自動発行および `core.metrics` カウンタの配線はまだ行われていません。
 
 ## カタログインベントリ {#catalogue-inventory}
 

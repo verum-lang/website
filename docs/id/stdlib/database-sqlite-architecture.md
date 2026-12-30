@@ -2,11 +2,11 @@
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
 description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
-status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, dan l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy}, serta vtabs/rtree/{bbox, node, query, tree}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -563,7 +563,11 @@ Modul `constraints.conflict` mengurai kelima nama kebijakan ASCII tanpa
 memedulikan huruf besar/kecil. Nama yang tidak dikenal menghasilkan
 `Maybe.None`. `decision_for` memetakan ABORT dan FAIL ke kesalahan pernyataan,
 IGNORE ke baris yang dilewati, REPLACE ke penggantian, dan ROLLBACK ke rollback
-transaksi.
+transaksi. Modul saudara `constraints.enforce` mengekspos `enforce_check`,
+`enforce_not_null`, `enforce_unique`, `enforce_primary_key`, dan
+`enforce_foreign_key`, mengembalikan `Maybe.None` saat terpenuhi atau
+`Maybe.Some(ViolationDecision)` yang diarahkan melalui kebijakan `OnConflict`
+milik deskriptor (dan `OcAbort` untuk kunci asing).
 
 ### Operasi ALTER TABLE {#alter-table-operations}
 
@@ -955,10 +959,14 @@ berisi `Some(Register.RNull)` menulis SQL NULL. Membalikkan changeset membalik
 urutan peristiwa dan menukar nilai baris lama dan baru.
 
 Aplikasi juga dapat mencatat pengukuran di `MetricRegistry` dari
-`core.database.sqlite.native.observability.registry`. Pengekspor `json_lines()`
-di modul saudara `exporter` merender satu objek JSON per metrik. Membaca
-`name`-nya sebagai string JSON memulihkan teks asli, termasuk tanda kutip, garis
-miring terbalik, karakter kontrol, dan Unicode.
+`core.database.sqlite.native.observability.registry` (menggunakan
+`MetricObsCounter`, `MetricObsGauge`, dan `MetricObsHistogram` dengan bucket
+latensi dari `metric`). Modul saudara `exporter` menyediakan `prometheus()`
+(format eksposisi teks Prometheus), `json_lines()` (satu objek JSON per
+metrik, mempertahankan tanda kutip, garis miring terbalik, karakter kontrol,
+dan Unicode), serta `otlp()` / `otlp_export` (rekaman `OtlpDataPoint`
+terstruktur). Untuk korelasi span, `observability.span` menyediakan
+`TraceCtx`, `TracingSpan`, dan `BufferingSink`.
 
 ## Bagaimana INSERT mengalir (dari bawah ke atas) {#how-an-insert-flows-bottom-up}
 
@@ -1034,6 +1042,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+Modul saudara di bawah `core.database.sqlite.native.encryption` mencakup pemilihan halaman, rotasi kunci, dan pembingkaian AEAD:
+
+- **`encryption.policy`** — `EncryptionPolicy` memilih apakah akan mengenkripsi setiap halaman (`EpEncryptAll`), halaman pengguna `>= 2` sambil membiarkan header SQLite halaman-1 tetap dapat dibaca (`EpUserPagesOnly`), atau tidak mengenkripsi halaman mana pun (`EpNone`) melalui `should_encrypt`.
+- **`encryption.key_ring`** — `KeyRing` melacak materi kunci aktif dan historis di seluruh rotasi: `install` menutup jendela validitas kunci aktif sebelumnya dan mengembalikan `key_id` monotonik, `lookup` menyelesaikan kunci historis untuk dekripsi selama rotasi, dan `retire` hanya menghapus kunci historis sambil menolak memensiunkan kunci aktif saat ini.
+- **`encryption.cipher`** — Implementasi `PageCipher` mencakup `null_cipher()` (passthrough overhead 0-byte), `aes_gcm_cipher(key)` (AES-256-GCM), dan `chacha20_cipher(key)` (ChaCha20-Poly1305), keduanya membingkai halaman sebagai `nonce (12B) || ciphertext || tag (16B)` serta melaporkan `CeAuthFailure` pada kunci yang salah atau byte yang dimanipulasi dan `CeMalformedPage` pada bingkai yang terpotong.
 
 ## Strategi pengujian per lapisan {#testing-strategy-per-layer}
 

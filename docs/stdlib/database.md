@@ -3,7 +3,7 @@ sidebar_position: 41
 title: core.database — Spindle database framework & native SQLite ("loom")
 description: Spindle — Verum's unified multi-backend database framework (SQLite, PostgreSQL, MySQL) with vendor-neutral protocols, affine transactions, pooling, and the pure-Verum embedded SQLite engine ("loom").
 status: partial
-status_detail: "Ring 5 (domain). Common arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, and types suites plus sqlite/{error, pool, typed_database}, native SQLite L0–L7 layer suites (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api), and MySQL/PostgreSQL wire, auth, codec, pool, typed_database, row, notify, session, async connection/copy/typed-database, and logical-replication suites carry interpreter coverage in core-tests/database; live multi-backend network paths and native AOT parity remain partial."
+status_detail: "Ring 5 (domain). Common arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, and types suites plus sqlite/{error, pool, typed_database}, native SQLite L0–L7 layer suites (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) and subsystems (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), and MySQL/PostgreSQL wire, auth, codec, pool, typed_database, row, notify, session, async connection/copy/typed-database, and logical-replication suites carry interpreter coverage in core-tests/database; live multi-backend network paths and native AOT parity remain partial."
 ---
 
 # `core.database` — Spindle database framework
@@ -673,6 +673,22 @@ L6's `ConnectionError.NotWritable` becomes `DbReadonly`, `NotAdmin`
 becomes `DbAuthDenied`, and so on. Lower-level VDBE execution errors
 wrap under `DbStmtError`.
 
+### Mapping `DbError` to HTTP responses (Weft) {#dberror-into-response}
+
+`core.database.common.into_response` implements `core.net.weft.error.IntoResponse` for `DbError` so HTTP handlers return consistent, public-safe responses without exposing raw SQL text, vendor codes, or server-internal details. Constraint violations from both client-side refinements (`RefinementViolated`) and server SQLSTATE `22xxx`/`23xxx` codes take precedence over the generic category table:
+
+| `DbError` classification | HTTP status | Response body |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient` (`TimedOut`, `ConnectionFailed`, `PoolFailure`, retryable `QueryFailed` / `Adapter`) | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity` (`AuthFailed`) | `403 Forbidden` | `"access denied"` |
+| `EcUpstream` (`DecodeFailed`, non-retryable `QueryFailed` / `Adapter`) | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient` (`Cancelled`, `EncodeFailed`, `CkOther`) | `400 Bad Request` | Public-safe `DbError.message()` summary |
+
+Mount `core.database.common.into_response.*` alongside `core.net.weft.error.IntoResponse` when converting `DbError` values through generic `IntoResponse` boundaries. [HTTP response bridge](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — virtual filesystem
 
 The `VfsProtocol` protocol abstracts storage; production and test code
@@ -836,10 +852,7 @@ constraint itself.
 
 ## Observability
 
-`core.database.sqlite.native.observability` provides a standalone
-`MetricRegistry` and `json_lines()` exporter for application-level SQLite
-metrics. Automatic `core.tracing` span emission and `core.metrics` counters
-across L0–L7 are not yet wired into the engine execution paths.
+`core.database.sqlite.native.observability` provides standalone telemetry primitives across four modules: `metric` (`MetricObsCounter`, `MetricObsGauge`, and latency-bucketed `MetricObsHistogram` with cumulative counts and quantile estimates), `registry` (`MetricRegistry` and `register_defaults`), `exporter` (`PrometheusExporter`, `JsonLineExporter`, and `SqliteOtlpExporter` via `otlp_export`), and `span` (`TraceCtx`, `TracingSpan`, and `BufferingSink`). Automatic `core.tracing` span emission and `core.metrics` counters across L0–L7 are not yet wired into the engine execution paths.
 
 ## Catalogue inventory
 

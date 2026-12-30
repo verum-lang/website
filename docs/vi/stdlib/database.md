@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "17a895f71fd2a97b"
+canonicalSha256: "dc4d38dc25c58ec2"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -760,6 +760,22 @@ Việc ánh xạ từ lỗi L6 sang `SqliteApiDbError` được thực hiện tr
 `DbReadonly`, `NotAdmin` trở thành `DbAuthDenied`, v.v. Các lỗi thực thi
 VDBE ở tầng thấp hơn được bọc dưới `DbStmtError`.
 
+### Ánh xạ `DbError` sang phản hồi HTTP (Weft) {#dberror-into-response}
+
+`core.database.common.into_response` triển khai `core.net.weft.error.IntoResponse` cho `DbError` để các trình xử lý HTTP trả về phản hồi nhất quán, an toàn để công khai mà không để lộ văn bản SQL thô, mã nhà cung cấp hay chi tiết nội bộ của máy chủ. Các vi phạm ràng buộc từ cả kiểu tinh chỉnh phía máy khách (`RefinementViolated`) lẫn mã SQLSTATE `22xxx`/`23xxx` từ máy chủ được ưu tiên hơn bảng phân loại chung:
+
+| Phân loại `DbError` | Trạng thái HTTP | Nội dung phản hồi |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient` (`TimedOut`, `ConnectionFailed`, `PoolFailure`, `QueryFailed` / `Adapter` có thể thử lại) | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity` (`AuthFailed`) | `403 Forbidden` | `"access denied"` |
+| `EcUpstream` (`DecodeFailed`, `QueryFailed` / `Adapter` không thể thử lại) | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient` (`Cancelled`, `EncodeFailed`, `CkOther`) | `400 Bad Request` | Tóm tắt `DbError.message()` an toàn để công khai |
+
+Hãy mount `core.database.common.into_response.*` cùng với `core.net.weft.error.IntoResponse` khi chuyển đổi các giá trị `DbError` qua ranh giới `IntoResponse` tổng quát. [Cầu nối phản hồi HTTP](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — hệ thống tệp ảo {#l0-virtual-filesystem}
 
 Giao thức `VfsProtocol` trừu tượng hóa lưu trữ; mã sản xuất và mã kiểm thử
@@ -931,11 +947,7 @@ thực thi ràng buộc đó.
 
 ## Khả năng quan sát {#observability}
 
-`core.database.sqlite.native.observability` cung cấp một `MetricRegistry`
-độc lập và bộ xuất `json_lines()` cho các chỉ số SQLite ở mức ứng dụng.
-Việc tự động phát ra các span `core.tracing` và các bộ đếm `core.metrics`
-xuyên suốt L0–L7 hiện chưa được đấu nối vào các đường dẫn thực thi của
-engine.
+`core.database.sqlite.native.observability` cung cấp các thành phần nguyên thủy đo từ xa độc lập trên bốn mô-đun: `metric` (`MetricObsCounter`, `MetricObsGauge` và `MetricObsHistogram` phân nhóm độ trễ kèm số đếm tích lũy và ước lượng phân vị), `registry` (`MetricRegistry` và `register_defaults`), `exporter` (`PrometheusExporter`, `JsonLineExporter` và `SqliteOtlpExporter` qua `otlp_export`), và `span` (`TraceCtx`, `TracingSpan` và `BufferingSink`). Việc tự động phát ra các span `core.tracing` và các bộ đếm `core.metrics` xuyên suốt L0–L7 hiện chưa được đấu nối vào các đường dẫn thực thi của engine.
 
 ## Danh mục các catalogue {#catalogue-inventory}
 

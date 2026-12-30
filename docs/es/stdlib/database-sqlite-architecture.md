@@ -2,11 +2,11 @@
 title: Loom — Análisis en profundidad del motor SQLite
 description: "Arquitectura por capas de core.database.sqlite.native — desde VFS hasta la API pública, con desglose por módulo, flujo de datos e invariantes de capa."
 status: partial
-status_detail: "Ring 5 (domain). Las capas nativas de SQLite L0 a L7 cuentan con cobertura de conformidad en el intérprete en l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} y l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; la persistencia multipágina completa del paginador, la recuperación en disco real y la validación diferencial SQL entre motores siguen siendo parciales."
+status_detail: "Ring 5 (domain). Las capas nativas de SQLite L0 a L7 cuentan con cobertura de conformidad en el intérprete en l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} y los subsistemas alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} y vtabs/rtree/{bbox, node, query, tree}; la persistencia multipágina completa del paginador, la recuperación en disco real y la validación diferencial SQL entre motores siguen siendo parciales."
 sidebar_position: 2
 locale: "es"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/es/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -531,6 +531,11 @@ El módulo `constraints.conflict` analiza los cinco nombres de política ASCII
 sin distinguir mayúsculas y minúsculas. Un nombre desconocido produce `Maybe.None`.
 `decision_for` asigna ABORT y FAIL a un error de sentencia, IGNORE a una fila
 omitida, REPLACE a reemplazo y ROLLBACK a una reversión de transacción.
+El módulo hermano `constraints.enforce` expone `enforce_check`,
+`enforce_not_null`, `enforce_unique`, `enforce_primary_key` y
+`enforce_foreign_key`, devolviendo `Maybe.None` cuando se satisface o
+`Maybe.Some(ViolationDecision)` enrutado a través de la política `OnConflict`
+del descriptor (y `OcAbort` para claves foráneas).
 
 ### Operaciones ALTER TABLE {#alter-table-operations}
 
@@ -902,10 +907,14 @@ contiene `Some(Register.RNull)` escribe NULL SQL. Invertir un conjunto de cambio
 invierte el orden de los eventos e intercambia los valores de fila antiguos y nuevos.
 
 Las aplicaciones también pueden registrar mediciones en un `MetricRegistry` de
-`core.database.sqlite.native.observability.registry`. El exportador `json_lines()`
-en el módulo hermano `exporter` genera un objeto JSON por
-métrica. Leer su `name` como una cadena JSON recupera el texto original,
-incluidas comillas, barras invertidas, caracteres de control y Unicode.
+`core.database.sqlite.native.observability.registry` (usando
+`MetricObsCounter`, `MetricObsGauge` y `MetricObsHistogram` con cubetas de
+latencia desde `metric`). El módulo hermano `exporter` proporciona
+`prometheus()` (formato de exposición de texto de Prometheus), `json_lines()`
+(un objeto JSON por métrica, preservando comillas, barras invertidas,
+caracteres de control y Unicode) y `otlp()` / `otlp_export` (registros
+estructurados `OtlpDataPoint`). Para la correlación de tramos (*spans*),
+`observability.span` proporciona `TraceCtx`, `TracingSpan` y `BufferingSink`.
 
 ## Cómo fluye un INSERT (de abajo hacia arriba) {#how-an-insert-flows-bottom-up}
 
@@ -982,6 +991,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+Los módulos hermanos bajo `core.database.sqlite.native.encryption` cubren la selección de páginas, la rotación de claves y el entramado AEAD:
+
+- **`encryption.policy`** — `EncryptionPolicy` selecciona mediante `should_encrypt` si cifrar todas las páginas (`EpEncryptAll`), las páginas de usuario `>= 2` dejando legible el encabezado de SQLite en la página 1 (`EpUserPagesOnly`) o ninguna página (`EpNone`).
+- **`encryption.key_ring`** — `KeyRing` rastrea el material de claves activo e histórico a lo largo de las rotaciones: `install` cierra la ventana de validez de la clave activa anterior y devuelve un `key_id` monótono, `lookup` resuelve claves históricas para el descifrado durante la rotación y `retire` descarta únicamente claves históricas mientras rechaza retirar la clave activa actual.
+- **`encryption.cipher`** — las implementaciones de `PageCipher` incluyen `null_cipher()` (paso directo con 0 bytes de sobrecarga), `aes_gcm_cipher(key)` (AES-256-GCM) y `chacha20_cipher(key)` (ChaCha20-Poly1305), ambos entramando las páginas como `nonce (12B) || ciphertext || tag (16B)` e informando `CeAuthFailure` ante claves incorrectas o bytes alterados y `CeMalformedPage` ante marcos truncados.
 
 ## Estrategia de pruebas por capa {#testing-strategy-per-layer}
 

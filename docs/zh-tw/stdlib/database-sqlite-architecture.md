@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分層架構——從 VFS 到公開 API，包含模組級拆解、資料流與分層不變量。"
 status: partial
-status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} 與 l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 上具備直譯器一致性涵蓋；完整的多頁分頁器持久化、即時磁碟復原與跨引擎 SQL 差異驗證仍屬部分支援。"
+status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系統 alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、fts5/{helpers, index, posting, segment}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, registry}、stmt_cache/{cache, entry, key, policy} 與 vtabs/rtree/{bbox, node, query, tree} 上具備直譯器一致性涵蓋；完整的多頁分頁器持久化、即時磁碟復原與跨引擎 SQL 差異驗證仍屬部分支援。"
 sidebar_position: 2
 locale: "zh-tw"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -489,7 +489,11 @@ PRIMARY KEY 描述子預設以 `OcAbort` 啟動；設定其 `on_conflict` 欄位
 `constraints.conflict` 模組會以不區分 ASCII 大小寫的方式解析五種策略名稱。
 未知的名稱會產生 `Maybe.None`。`decision_for` 會將 ABORT 與 FAIL 映射為
 陳述式錯誤、IGNORE 映射為略過資料列、REPLACE 映射為替換，以及 ROLLBACK
-映射為交易回滾。
+映射為交易回滾。兄弟模組 `constraints.enforce` 公開了 `enforce_check`、
+`enforce_not_null`、`enforce_unique`、`enforce_primary_key` 與
+`enforce_foreign_key`，在條件滿足時傳回 `Maybe.None`，否則傳回經由描述子
+的 `OnConflict` 策略（外部索引鍵則為 `OcAbort`）路由的
+`Maybe.Some(ViolationDecision)`。
 
 ### ALTER TABLE 操作 {#alter-table-operations}
 
@@ -816,9 +820,13 @@ SQLite 的十進位 PRAGMA 指派行為。
 集會反轉事件順序並交換舊與新的資料列值。
 
 應用程式也可在來自 `core.database.sqlite.native.observability.registry`
-的 `MetricRegistry` 中記錄量測值。兄弟模組 `exporter` 中的
-`json_lines()` 匯出器會為每個指標呈現一個 JSON 物件。將其 `name` 作為
-JSON 字串讀取即可還原原始文字，包括引號、反斜線、控制字元與 Unicode。
+的 `MetricRegistry` 中記錄量測值（使用來自 `metric` 的 `MetricObsCounter`、
+`MetricObsGauge` 以及依延遲分桶的 `MetricObsHistogram`）。兄弟模組
+`exporter` 提供 `prometheus()`（Prometheus 文字呈現格式）、`json_lines()`
+（每個指標一個 JSON 物件，保留引號、反斜線、控制字元與 Unicode），以及
+`otlp()` / `otlp_export`（結構化的 `OtlpDataPoint` 記錄）。針對 span
+關聯，`observability.span` 提供 `TraceCtx`、`TracingSpan` 與
+`BufferingSink`。
 
 ## INSERT 的由下而上執行流程 {#how-an-insert-flows-bottom-up}
 
@@ -890,6 +898,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+`core.database.sqlite.native.encryption` 底下的兄弟模組涵蓋分頁選擇、金鑰輪換與 AEAD 訊框封裝：
+
+- **`encryption.policy`** — `EncryptionPolicy` 透過 `should_encrypt` 選擇要加密所有分頁（`EpEncryptAll`）、僅加密編號 `>= 2` 的使用者分頁同時保留第 1 頁的 SQLite 標頭可讀（`EpUserPagesOnly`），或是不加密任何分頁（`EpNone`）。
+- **`encryption.key_ring`** — `KeyRing` 跨輪換週期追蹤作用中與歷史金鑰材料：`install` 會關閉前一個作用中金鑰的有效視窗並傳回單調遞增的 `key_id`，`lookup` 會在輪換期間解析歷史金鑰以供解密，而 `retire` 僅會移除歷史金鑰並拒絕將目前作用中的金鑰退役。
+- **`encryption.cipher`** — `PageCipher` 的實作包含 `null_cipher()`（零位元組額外負擔的透傳）、`aes_gcm_cipher(key)`（AES-256-GCM）與 `chacha20_cipher(key)`（ChaCha20-Poly1305）；後兩者皆將分頁封裝為 `nonce (12B) || ciphertext || tag (16B)`，在金鑰錯誤或位元組遭竄改時回報 `CeAuthFailure`，在訊框遭截斷時回報 `CeMalformedPage`。
 
 ## 各層測試策略 {#testing-strategy-per-layer}
 

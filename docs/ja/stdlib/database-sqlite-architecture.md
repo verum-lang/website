@@ -2,11 +2,11 @@
 title: "Loom — SQLite エンジンの詳細解説"
 description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、およびレイヤー不変条件を解説します。"
 status: partial
-status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、および l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
+status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、fts5/{helpers, index, posting, segment}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, registry}、stmt_cache/{cache, entry, key, policy}、vtabs/rtree/{bbox, node, query, tree} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -497,7 +497,11 @@ NULL、UNIQUE、または PRIMARY KEY 記述子は `OcAbort`
 ポリシー名を大文字・小文字を区別せずに解析します。未知の名前は `Maybe.None`
 を返します。`decision_for` は ABORT と FAIL をステートメントエラーに、IGNORE
 をスキップされた行に、REPLACE を置換に、ROLLBACK
-をトランザクションのロールバックにそれぞれマッピングします。
+をトランザクションのロールバックにそれぞれマッピングします。兄弟モジュール
+`constraints.enforce` は `enforce_check`、`enforce_not_null`、`enforce_unique`、
+`enforce_primary_key`、および `enforce_foreign_key` を公開しており、制約が満たされている場合は
+`Maybe.None` を、違反している場合は記述子の `OnConflict` ポリシー（外部キーの場合は
+`OcAbort`）に従って振り分けられた `Maybe.Some(ViolationDecision)` を返します。
 
 ### ALTER TABLE 操作 {#alter-table-operations}
 
@@ -859,11 +863,12 @@ NULL
 を書き込みます。チェンジセットを反転すると、イベント順が逆になり、旧行値と新行値が入れ替わります。
 
 アプリケーションは `core.database.sqlite.native.observability.registry` の
-`MetricRegistry` に測定値を記録することもできます。兄弟モジュール `exporter` の
-`json_lines()` エクスポータは、メトリクスごとに 1 つの JSON
-オブジェクトをレンダリングします。その `name` を JSON
-文字列として読み取ると、引用符、バックスラッシュ、制御文字、Unicode
-を含む元のテキストが復元されます。
+`MetricRegistry` に測定値を記録することもできます（`metric` の `MetricObsCounter`、
+`MetricObsGauge`、およびレイテンシバケット付き `MetricObsHistogram` を使用）。兄弟モジュール
+`exporter` は `prometheus()`（Prometheus テキストエクスポジション形式）、`json_lines()`（メトリクスごとに
+1 つの JSON オブジェクトを出力し、引用符、バックスラッシュ、制御文字、Unicode を保持）、および
+`otlp()` / `otlp_export`（構造化された `OtlpDataPoint` レコード）を提供します。スパン相関のために、
+`observability.span` は `TraceCtx`、`TracingSpan`、および `BufferingSink` を提供します。
 
 ## INSERT の流れ（ボトムアップ） {#how-an-insert-flows-bottom-up}
 
@@ -939,6 +944,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+`core.database.sqlite.native.encryption` 配下の兄弟モジュールは、ページ選択、鍵ローテーション、および AEAD フレーミングをカバーします：
+
+- **`encryption.policy`** — `EncryptionPolicy` は、`should_encrypt` を通じてすべてのページを暗号化する（`EpEncryptAll`）、ページ 1 の SQLite ヘッダを読み取り可能なまま維持してユーザーページ `>= 2` のみを暗号化する（`EpUserPagesOnly`）、またはどのページも暗号化しない（`EpNone`）のいずれかを選択します。
+- **`encryption.key_ring`** — `KeyRing` はローテーションをまたいでアクティブな鍵マテリアルと過去の鍵マテリアルを追跡します：`install` は直前のアクティブ鍵の有効期間を閉じて単調増加の `key_id` を返し、`lookup` はローテーション中の復号のために過去の鍵を解決し、`retire` は現在のアクティブ鍵の廃止を拒否しつつ過去の鍵のみを削除します。
+- **`encryption.cipher`** — `PageCipher` 実装には `null_cipher()`（0 バイトオーバーヘッドのパススルー）、`aes_gcm_cipher(key)`（AES-256-GCM）、および `chacha20_cipher(key)`（ChaCha20-Poly1305）が含まれ、後二者はページを `nonce (12B) || ciphertext || tag (16B)` としてフレーミングし、誤った鍵や改ざんされたバイトに対しては `CeAuthFailure` を、切り詰められたフレームに対しては `CeMalformedPage` を報告します。
 
 ## レイヤー別テスト戦略 {#testing-strategy-per-layer}
 

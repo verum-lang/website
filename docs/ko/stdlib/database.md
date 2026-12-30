@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
+status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "17a895f71fd2a97b"
+canonicalSha256: "dc4d38dc25c58ec2"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -482,6 +482,22 @@ public type SqliteApiDbError is
 
 L6 오류에서 `SqliteApiDbError`로의 매핑은 `db_error_from_conn`에서 수행됩니다. L6의 `ConnectionError.NotWritable`은 `DbReadonly`가 되고, `NotAdmin`은 `DbAuthDenied`가 되는 식입니다. 하위 계층 VDBE 실행 오류는 `DbStmtError`로 감싸집니다.
 
+### `DbError`를 HTTP 응답으로 매핑하기 (Weft) {#dberror-into-response}
+
+`core.database.common.into_response`는 `DbError`에 대해 `core.net.weft.error.IntoResponse`를 구현하여, HTTP 핸들러가 원시 SQL 텍스트, 벤더 코드 또는 서버 내부 세부 정보를 노출하지 않고 일관되며 외부 공개에 안전한 응답을 반환하도록 합니다. 클라이언트 측 정제(`RefinementViolated`)와 서버 SQLSTATE `22xxx`/`23xxx` 코드에서 발생한 제약 조건 위반은 일반 범주 표보다 우선합니다.
+
+| `DbError` 분류 | HTTP 상태 | 응답 본문 |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient` (`TimedOut`, `ConnectionFailed`, `PoolFailure`, 재시도 가능한 `QueryFailed` / `Adapter`) | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity` (`AuthFailed`) | `403 Forbidden` | `"access denied"` |
+| `EcUpstream` (`DecodeFailed`, 재시도 불가능한 `QueryFailed` / `Adapter`) | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient` (`Cancelled`, `EncodeFailed`, `CkOther`) | `400 Bad Request` | 외부 공개에 안전한 `DbError.message()` 요약 |
+
+제네릭 `IntoResponse` 경계를 통해 `DbError` 값을 변환할 때는 `core.net.weft.error.IntoResponse`와 함께 `core.database.common.into_response.*`를 마운트하세요. [HTTP 응답 브리지](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — 가상 파일시스템 {#l0-virtual-filesystem}
 
 `VfsProtocol` 프로토콜은 스토리지를 추상화하며, 프로덕션 코드와 테스트 코드 모두 이 표면을 균일하게 사용합니다.
@@ -588,7 +604,7 @@ public type StepResult is
 
 ## 관측 가능성 {#observability}
 
-`core.database.sqlite.native.observability`는 애플리케이션 수준 SQLite 메트릭을 위한 독립 실행형 `MetricRegistry` 및 `json_lines()` 내보내기를 제공합니다. L0–L7 전반에 걸친 자동 `core.tracing` 스팬 방출과 `core.metrics` 카운터는 아직 엔진 실행 경로에 연결되어 있지 않습니다.
+`core.database.sqlite.native.observability`는 네 개의 모듈에 걸쳐 독립 실행형 텔레메트리 프리미티브를 제공합니다: `metric`(`MetricObsCounter`, `MetricObsGauge`, 그리고 누적 카운트와 분위수 추정치를 지원하는 지연 시간 버킷 기반 `MetricObsHistogram`), `registry`(`MetricRegistry` 및 `register_defaults`), `exporter`(`PrometheusExporter`, `JsonLineExporter`, 그리고 `otlp_export`를 통한 `SqliteOtlpExporter`), `span`(`TraceCtx`, `TracingSpan` 및 `BufferingSink`). L0–L7 전반에 걸친 자동 `core.tracing` 스팬 방출과 `core.metrics` 카운터는 아직 엔진 실행 경로에 연결되어 있지 않습니다.
 
 ## 카탈로그 목록 {#catalogue-inventory}
 

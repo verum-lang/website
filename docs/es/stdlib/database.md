@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Marco de bases de datos Spindle y SQLite nativo («loom»)"
 description: "Spindle: el marco unificado multimotor de bases de datos de Verum (SQLite, PostgreSQL, MySQL) con protocolos independientes del proveedor, transacciones afines, agrupación de conexiones y el motor SQLite embebido en Verum puro («loom»)."
 status: partial
-status_detail: "Anillo 5 (dominio). Las suites comunes arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff y types, junto con sqlite/{error, pool, typed_database}, las suites de las capas nativas L0–L7 de SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) y las suites de protocolo de red, autenticación, códecs, pool, typed_database, row, notify, sesiones, conexión/COPY/typed-database asíncronas y replicación lógica de MySQL y PostgreSQL, cuentan con cobertura en el intérprete en core-tests/database; las rutas de red activas multimotor y la paridad AOT nativa siguen siendo parciales."
+status_detail: "Anillo 5 (dominio). Las suites comunes arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff y types, junto con sqlite/{error, pool, typed_database}, las suites de las capas nativas L0–L7 de SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) y subsistemas (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), y las suites de protocolo de red, autenticación, códecs, pool, typed_database, row, notify, sesiones, conexión/COPY/typed-database asíncronas y replicación lógica de MySQL y PostgreSQL, cuentan con cobertura en el intérprete en core-tests/database; las rutas de red activas multimotor y la paridad AOT nativa siguen siendo parciales."
 locale: "es"
 canonicalId: "stdlib/database"
-canonicalSha256: "17a895f71fd2a97b"
+canonicalSha256: "dc4d38dc25c58ec2"
 slug: "/es/docs/stdlib/database"
 ---
 
@@ -693,6 +693,22 @@ El mapeo de los errores de L6 a `SqliteApiDbError` se realiza en
 se convierte en `DbAuthDenied`, y así sucesivamente. Los errores de ejecución
 VDBE de nivel inferior se envuelven bajo `DbStmtError`.
 
+### Mapeo de `DbError` a respuestas HTTP (Weft) {#dberror-into-response}
+
+`core.database.common.into_response` implementa `core.net.weft.error.IntoResponse` para `DbError` de modo que los manejadores HTTP devuelvan respuestas coherentes y seguras para el público sin exponer texto SQL en bruto, códigos del proveedor ni detalles internos del servidor. Las violaciones de restricciones procedentes tanto de refinamientos del lado del cliente (`RefinementViolated`) como de códigos SQLSTATE `22xxx`/`23xxx` del servidor tienen prioridad sobre la tabla genérica de categorías:
+
+| Clasificación de `DbError` | Estado HTTP | Cuerpo de la respuesta |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient` (`TimedOut`, `ConnectionFailed`, `PoolFailure`, `QueryFailed` / `Adapter` reintentables) | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity` (`AuthFailed`) | `403 Forbidden` | `"access denied"` |
+| `EcUpstream` (`DecodeFailed`, `QueryFailed` / `Adapter` no reintentables) | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient` (`Cancelled`, `EncodeFailed`, `CkOther`) | `400 Bad Request` | Resumen seguro para el público de `DbError.message()` |
+
+Importa con `mount` `core.database.common.into_response.*` junto con `core.net.weft.error.IntoResponse` al convertir valores `DbError` a través de fronteras genéricas de `IntoResponse`. [Puente de respuestas HTTP](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — sistema de archivos virtual {#l0-virtual-filesystem}
 
 El protocolo `VfsProtocol` abstrae el almacenamiento; el código de producción y
@@ -865,11 +881,7 @@ solo cuando el cursor aplica la restricción por sí mismo.
 
 ## Observabilidad {#observability}
 
-`core.database.sqlite.native.observability` proporciona un `MetricRegistry`
-independiente y un exportador `json_lines()` para métricas de SQLite a nivel de
-aplicación. La emisión automática de tramos (*spans*) de `core.tracing` y los
-contadores de `core.metrics` en L0–L7 aún no están conectados a las rutas de
-ejecución del motor.
+`core.database.sqlite.native.observability` proporciona primitivas de telemetría independientes en cuatro módulos: `metric` (`MetricObsCounter`, `MetricObsGauge` e histograma con cubetas de latencia `MetricObsHistogram` con recuentos acumulados y estimaciones de cuantiles), `registry` (`MetricRegistry` y `register_defaults`), `exporter` (`PrometheusExporter`, `JsonLineExporter` y `SqliteOtlpExporter` mediante `otlp_export`) y `span` (`TraceCtx`, `TracingSpan` y `BufferingSink`). La emisión automática de tramos (*spans*) de `core.tracing` y los contadores de `core.metrics` en L0–L7 aún no están conectados a las rutas de ejecución del motor.
 
 ## Inventario de catálogos {#catalogue-inventory}
 

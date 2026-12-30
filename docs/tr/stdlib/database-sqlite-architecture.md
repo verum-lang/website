@@ -2,11 +2,11 @@
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
 description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
-status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} ve l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} ile vtabs/rtree/{bbox, node, query, tree} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -563,6 +563,11 @@ tanımlayıcısı `OcAbort` ile başlar. Başka bir ilke seçmek için
 duyarsız olarak ayrıştırır. Bilinmeyen bir ad `Maybe.None` verir.
 `decision_for`; ABORT ve FAIL'i bir deyim hatasına, IGNORE'u atlanan bir
 satıra, REPLACE'i değiştirmeye ve ROLLBACK'i bir işlem geri almasına eşler.
+Kardeş `constraints.enforce` modülü `enforce_check`,
+`enforce_not_null`, `enforce_unique`, `enforce_primary_key` ve
+`enforce_foreign_key` işlevlerini sunar; koşul sağlandığında `Maybe.None`,
+aksi halde tanımlayıcının `OnConflict` ilkesi (ve yabancı anahtarlar için
+`OcAbort`) üzerinden yönlendirilen `Maybe.Some(ViolationDecision)` döndürür.
 
 ### ALTER TABLE işlemleri {#alter-table-operations}
 
@@ -975,11 +980,14 @@ kümesini tersine çevirmek olay sırasını tersine döndürür ve eski ile yen
 satır değerlerini takas eder.
 
 Uygulamalar ayrıca `core.database.sqlite.native.observability.registry`
-içinden bir `MetricRegistry` içine ölçümler kaydedebilir. Kardeş
-`exporter` modülündeki `json_lines()` dışa aktarıcısı metrik başına bir
-JSON nesnesi işler. `name` alanını JSON dizgesi olarak okumak tırnaklar,
-ters eğik çizgiler, denetim karakterleri ve Unicode dahil özgün metni
-geri kazanır.
+içinden bir `MetricRegistry` içine ölçümler kaydedebilir (`metric` içindeki
+`MetricObsCounter`, `MetricObsGauge` ve gecikme kovalı `MetricObsHistogram`
+kullanılarak). Kardeş `exporter` modülü `prometheus()` (Prometheus metin
+sunum biçimi), `json_lines()` (metrik başına bir JSON nesnesi; tırnaklar,
+ters eğik çizgiler, denetim karakterleri ve Unicode korunarak) ve
+`otlp()` / `otlp_export` (yapılandırılmış `OtlpDataPoint` kayıtları)
+işlevlerini sağlar. Aralık (span) korelasyonu için `observability.span`,
+`TraceCtx`, `TracingSpan` ve `BufferingSink` sunar.
 
 ## Bir INSERT işleminin akışı (aşağıdan yukarıya) {#how-an-insert-flows-bottom-up}
 
@@ -1057,6 +1065,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+`core.database.sqlite.native.encryption` altındaki kardeş modüller sayfa seçimi, anahtar döndürme ve AEAD çerçevelemeyi kapsar:
+
+- **`encryption.policy`** — `EncryptionPolicy`, `should_encrypt` aracılığıyla her sayfanın şifrelenip şifrelenmeyeceğini (`EpEncryptAll`), 1. sayfadaki SQLite üstbilgisini okunabilir bırakarak yalnızca `>= 2` kullanıcı sayfalarının şifreleneceğini (`EpUserPagesOnly`) veya hiçbir sayfanın şifrelenmeyeceğini (`EpNone`) seçer.
+- **`encryption.key_ring`** — `KeyRing`, döndürmeler boyunca etkin ve geçmiş anahtar malzemesini izler: `install` önceki etkin anahtarın geçerlilik penceresini kapatır ve tekdüze bir `key_id` döndürür, `lookup` döndürme sırasında şifre çözme için geçmiş anahtarları çözümler ve `retire` geçerli etkin anahtarı kullanımdan kaldırmayı reddederken yalnızca geçmiş anahtarları düşürür.
+- **`encryption.cipher`** — `PageCipher` gerçeklemeleri arasında `null_cipher()` (0 bayt ek yüklü doğrudan geçiş), `aes_gcm_cipher(key)` (AES-256-GCM) ve `chacha20_cipher(key)` (ChaCha20-Poly1305) yer alır; her ikisi de sayfaları `nonce (12B) || ciphertext || tag (16B)` olarak çerçeveler ve yanlış anahtarlar ya da değiştirilmiş baytlarda `CeAuthFailure`, kesilmiş çerçevelerde ise `CeMalformedPage` bildirir.
 
 ## Katman başına test stratejisi {#testing-strategy-per-layer}
 

@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流与层级不变量。"
 status: partial
-status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} 以及 l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
+status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系统 alter/{delta, engine, op, validator}、constraints/{conflict, enforce, spec}、encryption/{cipher, kdf, key_ring, policy}、fts5/{helpers, index, posting, segment}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, registry}、stmt_cache/{cache, entry, key, policy} 与 vtabs/rtree/{bbox, node, query, tree} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -445,6 +445,7 @@ SQLite 在匹配这些标识符时不区分 ASCII 大小写。
 `constraints.conflict` 模块在不区分 ASCII 大小写的情况下解析五种冲突策略名称。
 未知名称产生 `Maybe.None`。
 `decision_for` 将 ABORT 和 FAIL 映射为语句错误，将 IGNORE 映射为跳过该行，将 REPLACE 映射为替换，将 ROLLBACK 映射为事务回滚。
+同级 `constraints.enforce` 模块暴露了 `enforce_check`、`enforce_not_null`、`enforce_unique`、`enforce_primary_key` 和 `enforce_foreign_key`，在满足约束时返回 `Maybe.None`，否则返回经由描述符的 `OnConflict` 策略（外键则使用 `OcAbort`）路由的 `Maybe.Some(ViolationDecision)`。
 
 ### ALTER TABLE 操作 {#alter-table-operations}
 
@@ -769,9 +770,9 @@ Lookaside 分配命中次数及两种未命中原因出现在其第二分量中�
 包含 `Some(Register.RNull)` 的单元写入 SQL NULL。
 对变更集求逆会反转事件顺序并交换旧行值与新行值。
 
-应用程序还可以使用 `core.database.sqlite.native.observability.registry` 中的 `MetricRegistry` 记录测量值。
-同级 `exporter` 模块中的 `json_lines()` 导出器为每个指标渲染一行 JSON 对象。
-以 JSON 字符串形式读取其 `name` 可还原原始文本，包括引号、反斜杠、控制字符和 Unicode。
+应用程序还可以使用 `core.database.sqlite.native.observability.registry` 中的 `MetricRegistry` 记录测量值（搭配来自 `metric` 的 `MetricObsCounter`、`MetricObsGauge` 以及按延迟分桶的 `MetricObsHistogram`）。
+同级 `exporter` 模块提供 `prometheus()`（Prometheus 文本导出格式）、`json_lines()`（每个指标一行 JSON 对象，保留引号、反斜杠、控制字符和 Unicode），以及 `otlp()` / `otlp_export`（结构化的 `OtlpDataPoint` 记录）。
+如需 span 关联，`observability.span` 提供了 `TraceCtx`、`TracingSpan` 和 `BufferingSink`。
 
 ## INSERT 的执行流程（自底向上） {#how-an-insert-flows-bottom-up}
 
@@ -828,6 +829,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+`core.database.sqlite.native.encryption` 下的同级模块涵盖页选择、密钥轮换与 AEAD 帧封装：
+
+- **`encryption.policy`** — `EncryptionPolicy` 通过 `should_encrypt` 决定是加密每一页（`EpEncryptAll`）、仅加密页号 `>= 2` 的用户页同时保持第 1 页的 SQLite 文件头可读（`EpUserPagesOnly`），还是不加密任何页（`EpNone`）。
+- **`encryption.key_ring`** — `KeyRing` 在密钥轮换过程中追踪当前活动密钥与历史密钥材料：`install` 会关闭上一个活动密钥的有效窗口并返回单调递增的 `key_id`，`lookup` 用于在轮换期间解析历史密钥以进行解密，而 `retire` 仅移除历史密钥，并拒绝退役当前活动密钥。
+- **`encryption.cipher`** — `PageCipher` 的实现包括 `null_cipher()`（零字节开销直通）、`aes_gcm_cipher(key)`（AES-256-GCM）和 `chacha20_cipher(key)`（ChaCha20-Poly1305）；后两者均将页封装为 `nonce (12B) || ciphertext || tag (16B)`，在密钥错误或字节被篡改时报告 `CeAuthFailure`，在帧被截断时报告 `CeMalformedPage`。
 
 ## 分层测试策略 {#testing-strategy-per-layer}
 

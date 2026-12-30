@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "17a895f71fd2a97b"
+canonicalSha256: "dc4d38dc25c58ec2"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -802,6 +802,22 @@ içinde yapılır — L6'nın `ConnectionError.NotWritable` hatası `DbReadonly`
 `NotAdmin` hatası `DbAuthDenied` olur ve bu şekilde devam eder. Daha alt
 düzey VDBE yürütme hataları `DbStmtError` altında sarmalanır.
 
+### `DbError` türünü HTTP yanıtlarına eşleme (Weft) {#dberror-into-response}
+
+`core.database.common.into_response`, HTTP işleyicilerinin ham SQL metnini, satıcı kodlarını veya sunucu içi ayrıntıları açığa çıkarmadan tutarlı ve dışa açık güvenli yanıtlar döndürebilmesi için `DbError` üzerinde `core.net.weft.error.IntoResponse` protokolünü uygular. Hem istemci tarafı iyileştirmelerinden (`RefinementViolated`) hem de sunucu SQLSTATE `22xxx`/`23xxx` kodlarından gelen kısıtlama ihlalleri genel kategori tablosuna göre önceliklidir:
+
+| `DbError` sınıflandırması | HTTP durumu | Yanıt gövdesi |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient` (`TimedOut`, `ConnectionFailed`, `PoolFailure`, yeniden denenebilir `QueryFailed` / `Adapter`) | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity` (`AuthFailed`) | `403 Forbidden` | `"access denied"` |
+| `EcUpstream` (`DecodeFailed`, yeniden denenemez `QueryFailed` / `Adapter`) | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient` (`Cancelled`, `EncodeFailed`, `CkOther`) | `400 Bad Request` | Dışa açık güvenli `DbError.message()` özeti |
+
+`DbError` değerlerini genel `IntoResponse` sınırları üzerinden dönüştürürken `core.net.weft.error.IntoResponse` ile birlikte `core.database.common.into_response.*` modülünü bağlayın (`mount`). [HTTP yanıt köprüsü](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — sanal dosya sistemi {#l0-virtual-filesystem}
 
 `VfsProtocol` protokolü depolamayı soyutlar; üretim ve test kodları bu
@@ -976,11 +992,7 @@ imleç kısıtlamayı kendisi zorunlu kıldığında `omit` değerini ayarlayın
 
 ## Gözlemlenebilirlik {#observability}
 
-`core.database.sqlite.native.observability`, uygulama düzeyindeki SQLite
-ölçümleri için bağımsız bir `MetricRegistry` ve `json_lines()` dışa
-aktarıcısı sağlar. L0–L7 katmanları genelinde otomatik `core.tracing` aralık
-yayımı ve `core.metrics` sayaçları henüz motor yürütme yollarına
-bağlanmamıştır.
+`core.database.sqlite.native.observability` dört modül genelinde bağımsız telemetri ilkeleri sunar: `metric` (`MetricObsCounter`, `MetricObsGauge` ve kümülatif sayımlar ile kantil tahminlerine sahip gecikme kovalı `MetricObsHistogram`), `registry` (`MetricRegistry` ve `register_defaults`), `exporter` (`PrometheusExporter`, `JsonLineExporter` ve `otlp_export` üzerinden `SqliteOtlpExporter`) ve `span` (`TraceCtx`, `TracingSpan` ve `BufferingSink`). L0–L7 katmanları genelinde otomatik `core.tracing` aralık yayımı ve `core.metrics` sayaçları henüz motor yürütme yollarına bağlanmamıştır.
 
 ## Katalog envanteri {#catalogue-inventory}
 

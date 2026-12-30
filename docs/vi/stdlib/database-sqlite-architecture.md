@@ -2,11 +2,11 @@
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
 description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
-status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} và l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy}, và vtabs/rtree/{bbox, node, query, tree}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -523,6 +523,11 @@ Mô-đun `constraints.conflict` phân tích năm tên chính sách ASCII
 mà không phân biệt chữ hoa chữ thường. Một tên không xác định cho ra `Maybe.None`.
 `decision_for` ánh xạ ABORT và FAIL thành lỗi câu lệnh, IGNORE thành bỏ qua
 hàng, REPLACE thành thay thế và ROLLBACK thành rollback giao dịch.
+Mô-đun anh em `constraints.enforce` bộc lộ `enforce_check`,
+`enforce_not_null`, `enforce_unique`, `enforce_primary_key` và
+`enforce_foreign_key`, trả về `Maybe.None` khi được thỏa mãn hoặc
+`Maybe.Some(ViolationDecision)` được định tuyến qua chính sách `OnConflict`
+của bộ mô tả (và `OcAbort` đối với khóa ngoại).
 
 ### Các thao tác ALTER TABLE {#alter-table-operations}
 
@@ -895,10 +900,13 @@ chứa `Some(Register.RNull)` ghi SQL NULL. Việc đảo ngược một changes
 đảo ngược thứ tự sự kiện và hoán đổi các giá trị hàng cũ và mới.
 
 Ứng dụng cũng có thể ghi nhận các phép đo trong một `MetricRegistry` từ
-`core.database.sqlite.native.observability.registry`. Bộ xuất `json_lines()`
-trong mô-đun anh em `exporter` kết xuất một đối tượng JSON cho mỗi
-chỉ số. Việc đọc `name` của nó như một chuỗi JSON sẽ khôi phục nguyên văn văn bản gốc,
-bao gồm dấu ngoặc kép, dấu gạch chéo ngược, ký tự điều khiển và Unicode.
+`core.database.sqlite.native.observability.registry` (sử dụng `MetricObsCounter`,
+`MetricObsGauge` và `MetricObsHistogram` phân nhóm độ trễ từ `metric`). Mô-đun
+anh em `exporter` cung cấp `prometheus()` (định dạng xuất văn bản Prometheus),
+`json_lines()` (một đối tượng JSON cho mỗi chỉ số, bảo toàn dấu ngoặc kép,
+dấu gạch chéo ngược, ký tự điều khiển và Unicode), và `otlp()` / `otlp_export`
+(các bản ghi `OtlpDataPoint` có cấu trúc). Để tương quan span, `observability.span`
+cung cấp `TraceCtx`, `TracingSpan` và `BufferingSink`.
 
 ## Cách một lệnh INSERT vận hành (từ dưới lên) {#how-an-insert-flows-bottom-up}
 
@@ -975,6 +983,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+Các mô-đun anh em dưới `core.database.sqlite.native.encryption` đảm nhiệm việc lựa chọn trang, xoay vòng khóa và đóng khung AEAD:
+
+- **`encryption.policy`** — `EncryptionPolicy` chọn mã hóa mọi trang (`EpEncryptAll`), các trang người dùng `>= 2` trong khi giữ phần đầu SQLite ở trang 1 có thể đọc được (`EpUserPagesOnly`), hoặc không mã hóa trang nào (`EpNone`) thông qua `should_encrypt`.
+- **`encryption.key_ring`** — `KeyRing` theo dõi vật liệu khóa đang hoạt động và khóa lịch sử qua các lần xoay vòng: `install` đóng cửa sổ hiệu lực của khóa đang hoạt động trước đó và trả về một `key_id` đơn điệu, `lookup` phân giải các khóa lịch sử để giải mã trong quá trình xoay vòng, và `retire` chỉ loại bỏ các khóa lịch sử đồng thời từ chối thu hồi khóa hiện đang hoạt động.
+- **`encryption.cipher`** — Các hiện thực `PageCipher` bao gồm `null_cipher()` (truyền thẳng với 0 byte phụ trội), `aes_gcm_cipher(key)` (AES-256-GCM) và `chacha20_cipher(key)` (ChaCha20-Poly1305); cả hai đều đóng khung trang theo dạng `nonce (12B) || ciphertext || tag (16B)` và báo `CeAuthFailure` khi sai khóa hoặc byte bị giả mạo và `CeMalformedPage` khi khung bị cắt cụt.
 
 ## Chiến lược kiểm thử theo từng tầng {#testing-strategy-per-layer}
 

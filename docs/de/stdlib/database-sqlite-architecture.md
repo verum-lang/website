@@ -2,11 +2,11 @@
 title: Loom — Tiefenanalyse der SQLite-Engine
 description: "Schichtweise Architektur von core.database.sqlite.native — vom VFS bis zur öffentlichen API, mit Modulaufschlüsselung, Datenfluss und Schichtinvarianten."
 status: partial
-status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 verfügen über Interpreter-Konformitätsabdeckung für l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} und l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; die vollständige Mehrseiten-Pager-Persistenz, Live-Datenträger-Wiederherstellung und engineübergreifende differenzielle SQL-Validierung bleiben partiell."
+status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 verfügen über Interpreter-Konformitätsabdeckung für l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} sowie die Subsysteme alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} und vtabs/rtree/{bbox, node, query, tree}; die vollständige Mehrseiten-Pager-Persistenz, Live-Datenträger-Wiederherstellung und engineübergreifende differenzielle SQL-Validierung bleiben partiell."
 sidebar_position: 2
 locale: "de"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/de/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -546,6 +546,11 @@ Das Modul `constraints.conflict` parst die fünf ASCII-Richtliniennamen unabhän
 von Groß-/Kleinschreibung. Ein unbekannter Name liefert `Maybe.None`. `decision_for`
 bildet `ABORT` und `FAIL` auf einen Anweisungsfehler, `IGNORE` auf eine übersprungene
 Zeile, `REPLACE` auf eine Ersetzung und `ROLLBACK` auf ein Transaktions-Rollback ab.
+Das Geschwistermodul `constraints.enforce` stellt `enforce_check`,
+`enforce_not_null`, `enforce_unique`, `enforce_primary_key` und
+`enforce_foreign_key` bereit und gibt `Maybe.None` zurück, wenn die Bedingung
+erfüllt ist, oder `Maybe.Some(ViolationDecision)`, weitergeleitet über die
+`OnConflict`-Richtlinie des Deskriptors (und `OcAbort` für Fremdschlüssel).
 
 ### ALTER-TABLE-Operationen {#alter-table-operations}
 
@@ -931,10 +936,13 @@ Eine Zelle mit `None` bewahrt den gespeicherten Wert. Eine Zelle mit
 Ereignisreihenfolge um und vertauscht die alten und neuen Zeilenwerte.
 
 Anwendungen können Messwerte auch in einer `MetricRegistry` aus
-`core.database.sqlite.native.observability.registry` aufzeichnen. Der Exporter
-`json_lines()` im Geschwistermodul `exporter` rendert ein JSON-Objekt pro Metrik. Das
-Lesen seines `name` als JSON-String stellt den ursprünglichen Text wieder her,
-einschließlich Anführungszeichen, Backslashes, Steuerzeichen und Unicode.
+`core.database.sqlite.native.observability.registry` aufzeichnen (mit `MetricObsCounter`,
+`MetricObsGauge` und `MetricObsHistogram` mit Latenz-Buckets aus `metric`). Das
+Geschwistermodul `exporter` stellt `prometheus()` (Prometheus-Text-Expositionsformat),
+`json_lines()` (ein JSON-Objekt pro Metrik unter Beibehaltung von Anführungszeichen,
+Backslashes, Steuerzeichen und Unicode) sowie `otlp()` / `otlp_export` (strukturierte
+`OtlpDataPoint`-Records) bereit. Für die Span-Korrelation stellt `observability.span`
+`TraceCtx`, `TracingSpan` und `BufferingSink` bereit.
 
 ## Ablauf eines INSERT (Bottom-up) {#how-an-insert-flows-bottom-up}
 
@@ -1009,6 +1017,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+Geschwistermodule unter `core.database.sqlite.native.encryption` decken Seitenauswahl, Schlüsselrotation und AEAD-Framing ab:
+
+- **`encryption.policy`** — `EncryptionPolicy` wählt über `should_encrypt`, ob jede Seite (`EpEncryptAll`), Benutzerseiten `>= 2` unter Beibehaltung der Lesbarkeit des SQLite-Headers auf Seite 1 (`EpUserPagesOnly`) oder keine Seiten (`EpNone`) verschlüsselt werden.
+- **`encryption.key_ring`** — `KeyRing` verfolgt aktives und historisches Schlüsselmaterial über Rotationen hinweg: `install` schließt das Gültigkeitsfenster des vorherigen aktiven Schlüssels und gibt eine monotone `key_id` zurück, `lookup` löst historische Schlüssel zur Entschlüsselung während der Rotation auf, und `retire` entfernt ausschließlich historische Schlüssel, während es das Zurückziehen des aktuell aktiven Schlüssels ablehnt.
+- **`encryption.cipher`** — Implementierungen von `PageCipher` umfassen `null_cipher()` (Durchleitung mit 0 Byte Overhead), `aes_gcm_cipher(key)` (AES-256-GCM) und `chacha20_cipher(key)` (ChaCha20-Poly1305); beide rahmen Seiten als `nonce (12B) || ciphertext || tag (16B)` ein und melden `CeAuthFailure` bei falschen Schlüsseln oder manipulierten Bytes sowie `CeMalformedPage` bei abgeschnittenen Frames.
 
 ## Teststrategie je Schicht {#testing-strategy-per-layer}
 

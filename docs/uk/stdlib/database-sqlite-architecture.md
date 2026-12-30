@@ -2,11 +2,11 @@
 title: "Loom — поглиблений огляд рушія SQLite"
 description: "Пошарова архітектура core.database.sqlite.native — від VFS до публічного API, з розбором модулів, потоком даних та інваріантами шарів."
 status: partial
-status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} та l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
+status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} і vtabs/rtree/{bbox, node, query, tree}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -527,6 +527,11 @@ PRIMARY KEY, створений своїм конструктором, почи�
 без урахування регістру. Невідоме ім'я дає `Maybe.None`.
 `decision_for` відображає ABORT і FAIL на помилку оператора, IGNORE — на пропущений
 рядок, REPLACE — на заміну, а ROLLBACK — на відкат транзакції.
+Сусідній модуль `constraints.enforce` надає `enforce_check`,
+`enforce_not_null`, `enforce_unique`, `enforce_primary_key` і
+`enforce_foreign_key`, повертаючи `Maybe.None` за дотримання умови або
+`Maybe.Some(ViolationDecision)`, спрямоване через політику `OnConflict`
+дескриптора (та `OcAbort` для зовнішніх ключів).
 
 ### Операції ALTER TABLE {#alter-table-operations}
 
@@ -898,10 +903,14 @@ BLOB за його індексом параметра з нумерацією �
 змінює порядок подій на зворотний і міняє місцями старі та нові значення рядків.
 
 Застосунки також можуть записувати вимірювання в `MetricRegistry` з
-`core.database.sqlite.native.observability.registry`. Експортер `json_lines()`
-у сусідньому модулі `exporter` формує по одному об'єкту JSON на
-метрику. Читання його `name` як рядка JSON відновлює початковий текст,
-включно з лапками, зворотними скісними рисками, керівними символами та Unicode.
+`core.database.sqlite.native.observability.registry` (використовуючи
+`MetricObsCounter`, `MetricObsGauge` та гістограму з кошиками затримок
+`MetricObsHistogram` із `metric`). Сусідній модуль `exporter` надає
+`prometheus()` (текстовий формат експозиції Prometheus), `json_lines()`
+(по одному об'єкту JSON на метрику зі збереженням лапок, зворотних скісних
+рисок, керівних символів та Unicode) і `otlp()` / `otlp_export`
+(структуровані записи `OtlpDataPoint`). Для кореляції діапазонів трасування
+(spans) `observability.span` надає `TraceCtx`, `TracingSpan` і `BufferingSink`.
 
 ## Як виконується INSERT (знизу вгору) {#how-an-insert-flows-bottom-up}
 
@@ -978,6 +987,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+Сусідні модулі в `core.database.sqlite.native.encryption` охоплюють вибір сторінок, ротацію ключів і кадрування AEAD:
+
+- **`encryption.policy`** — `EncryptionPolicy` за допомогою `should_encrypt` визначає, чи шифрувати кожну сторінку (`EpEncryptAll`), користувацькі сторінки `>= 2`, залишаючи заголовок SQLite на першій сторінці читабельним (`EpUserPagesOnly`), чи жодної сторінки (`EpNone`).
+- **`encryption.key_ring`** — `KeyRing` відстежує активний та історичний ключовий матеріал під час ротацій: `install` закриває вікно дії попереднього активного ключа й повертає монотонний `key_id`, `lookup` розв'язує історичні ключі для розшифрування під час ротації, а `retire` вилучає лише історичні ключі, відмовляючись виводити з обігу поточний активний ключ.
+- **`encryption.cipher`** — реалізації `PageCipher` включають `null_cipher()` (наскрізне передавання з 0 байтів накладних витрат), `aes_gcm_cipher(key)` (AES-256-GCM) і `chacha20_cipher(key)` (ChaCha20-Poly1305); обидва кадрують сторінки як `nonce (12B) || ciphertext || tag (16B)` і повідомляють `CeAuthFailure` за неправильних ключів або змінених байтів та `CeMalformedPage` для обрізаних кадрів.
 
 ## Стратегія тестування за шарами {#testing-strategy-per-layer}
 

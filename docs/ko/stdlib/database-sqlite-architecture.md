@@ -2,11 +2,11 @@
 title: "Loom — SQLite 엔진 심층 분석"
 description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름 및 계층 불변성을 제공합니다."
 status: partial
-status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} 및 l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
+status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy} 및 vtabs/rtree/{bbox, node, query, tree} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "f9e707e69fac5f81"
+canonicalSha256: "2319dce9dafddc6d"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -546,7 +546,12 @@ PRIMARY KEY, FOREIGN KEY 및 생성된 컬럼에 대한 스키마 레코드를
 `constraints.conflict` 모듈은 대소문자를 구분하지 않고 5가지 ASCII
 정책 이름을 파싱합니다. 알 수 없는 이름은 `Maybe.None`을 생성합니다.
 `decision_for`는 ABORT와 FAIL을 구문 오류로, IGNORE를 행 건너뛰기로,
-REPLACE를 교체로, ROLLBACK을 트랜잭션 롤백으로 매핑합니다.
+REPLACE를 교체로, ROLLBACK을 트랜잭션 롤백으로 매핑합니다. 형제
+`constraints.enforce` 모듈은 `enforce_check`, `enforce_not_null`,
+`enforce_unique`, `enforce_primary_key`, `enforce_foreign_key`를 노출하며,
+조건이 충족되면 `Maybe.None`을 반환하고 그렇지 않으면 서술자의
+`OnConflict` 정책(외래 키의 경우 `OcAbort`)을 거쳐 라우팅된
+`Maybe.Some(ViolationDecision)`을 반환합니다.
 
 ### ALTER TABLE 연산 {#alter-table-operations}
 
@@ -934,10 +939,14 @@ macOS에서 네이티브 코드는 정수 값에 서브타입과 바인딩 플�
 바뀝니다.
 
 애플리케이션은 `core.database.sqlite.native.observability.registry`의
-`MetricRegistry`에 측정값을 기록할 수도 있습니다. 형제 `exporter`
-모듈의 `json_lines()` 내보내기는 메트릭당 하나의 JSON 객체를
-렌더링합니다. 그 `name`을 JSON 문자열로 읽으면 따옴표, 백슬래시, 제어
-문자 및 유니코드를 포함하여 원래 텍스트가 복원됩니다.
+`MetricRegistry`에 측정값을 기록할 수도 있습니다(`metric`의
+`MetricObsCounter`, `MetricObsGauge`, 지연 시간 버킷 기반
+`MetricObsHistogram` 사용). 형제 `exporter` 모듈은
+`prometheus()`(Prometheus 텍스트 노출 포맷), `json_lines()`(따옴표,
+백슬래시, 제어 문자, 유니코드를 보존하는 메트릭당 하나의 JSON 객체),
+그리고 `otlp()` / `otlp_export`(구조화된 `OtlpDataPoint` 레코드)를
+제공합니다. 스팬 상관관계 추적을 위해 `observability.span`은 `TraceCtx`,
+`TracingSpan`, `BufferingSink`를 제공합니다.
 
 ## INSERT 흐름 (상향식) {#how-an-insert-flows-bottom-up}
 
@@ -1015,6 +1024,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+`core.database.sqlite.native.encryption` 하위의 형제 모듈들은 페이지 선택, 키 순환(rotation) 및 AEAD 프레이밍을 다룹니다:
+
+- **`encryption.policy`** — `EncryptionPolicy`는 `should_encrypt`를 통해 모든 페이지를 암호화할지(`EpEncryptAll`), 1번 페이지의 SQLite 헤더를 읽을 수 있게 남겨 두고 `>= 2`인 사용자 페이지만 암호화할지(`EpUserPagesOnly`), 아니면 어떤 페이지도 암호화하지 않을지(`EpNone`) 선택합니다.
+- **`encryption.key_ring`** — `KeyRing`은 키 순환 전반에 걸쳐 활성 키 및 이전 키 자료를 추적합니다: `install`은 이전 활성 키의 유효 구간을 닫고 단조 증가하는 `key_id`를 반환하며, `lookup`은 순환 중 복호화를 위해 이전 키를 조회하고, `retire`는 현재 활성 키의 폐기를 거부하면서 이전 키만 제거합니다.
+- **`encryption.cipher`** — `PageCipher` 구현에는 `null_cipher()`(0바이트 오버헤드 패스스루), `aes_gcm_cipher(key)`(AES-256-GCM), `chacha20_cipher(key)`(ChaCha20-Poly1305)가 포함되며, 뒤의 두 구현은 모두 페이지를 `nonce (12B) || ciphertext || tag (16B)` 형식으로 프레이밍하고 잘못된 키나 변조된 바이트에 대해 `CeAuthFailure`를, 잘린 프레임에 대해 `CeMalformedPage`를 보고합니다.
 
 ## 계층별 테스트 전략 {#testing-strategy-per-layer}
 

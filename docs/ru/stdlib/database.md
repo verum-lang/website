@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз данных Spindle и встроенный движок SQLite («loom»)"
 description: "Spindle — унифицированный мультибэкендный фреймворк баз данных Verum (SQLite, PostgreSQL, MySQL) с вендоронезависимыми протоколами, аффинными транзакциями, пулингом и встроенным движком SQLite на чистом Verum («loom»)."
 status: partial
-status_detail: "Кольцо 5 (domain). Общие наборы arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff и types, а также sqlite/{error, pool, typed_database}, наборы слоёв L0–L7 нативного движка SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) и наборы протокола, аутентификации, кодеков, пула, typed_database, row, notify, сеансов, асинхронных соединений/COPY/typed-database и логической репликации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; живые мультибэкендные сетевые пути и паритет нативного AOT остаются частичными."
+status_detail: "Кольцо 5 (domain). Общие наборы arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff и types, плюс sqlite/{error, pool, typed_database}, наборы слоёв L0–L7 нативного движка SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) и подсистем (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), а также наборы протокола, аутентификации, кодеков, пула, typed_database, row, notify, сеансов, асинхронных соединений/COPY/typed-database и логической репликации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; живые мультибэкендные сетевые пути и паритет нативного AOT остаются частичными."
 locale: "ru"
 canonicalId: "stdlib/database"
-canonicalSha256: "17a895f71fd2a97b"
+canonicalSha256: "dc4d38dc25c58ec2"
 slug: "/ru/docs/stdlib/database"
 ---
 
@@ -679,6 +679,22 @@ public type SqliteApiDbError is
 `DbReadonly`, `NotAdmin` — в `DbAuthDenied` и так далее. Ошибки выполнения
 более низкого уровня VDBE оборачиваются в `DbStmtError`.
 
+### Отображение `DbError` в HTTP-ответы (Weft) {#dberror-into-response}
+
+`core.database.common.into_response` реализует `core.net.weft.error.IntoResponse` для `DbError`, чтобы HTTP-обработчики возвращали согласованные, безопасные для публичной выдачи ответы без раскрытия сырого текста SQL, кодов вендора или внутренних деталей сервера. Нарушения ограничений как от клиентских уточнений (`RefinementViolated`), так и от серверных кодов SQLSTATE `22xxx`/`23xxx` имеют приоритет над общей таблицей категорий:
+
+| Классификация `DbError` | Статус HTTP | Тело ответа |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient` (`TimedOut`, `ConnectionFailed`, `PoolFailure`, допускающие повтор `QueryFailed` / `Adapter`) | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity` (`AuthFailed`) | `403 Forbidden` | `"access denied"` |
+| `EcUpstream` (`DecodeFailed`, неповторяемые `QueryFailed` / `Adapter`) | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient` (`Cancelled`, `EncodeFailed`, `CkOther`) | `400 Bad Request` | Безопасная для публичной выдачи сводка `DbError.message()` |
+
+Монтируйте `core.database.common.into_response.*` наряду с `core.net.weft.error.IntoResponse` при преобразовании значений `DbError` через обобщённые границы `IntoResponse`. [Мост HTTP-ответов](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — виртуальная файловая система {#l0-virtual-filesystem}
 
 Протокол `VfsProtocol` абстрагирует подсистему хранения; промышленный и тестовый
@@ -845,10 +861,7 @@ FTS, RTree) отражены в каталоге `core.database.sqlite.native` �
 
 ## Наблюдаемость {#observability}
 
-`core.database.sqlite.native.observability` предоставляет автономный
-`MetricRegistry` и экспортёр `json_lines()` для метрик SQLite на уровне
-приложения. Автоматическая генерация интервалов `core.tracing` и счётчиков
-`core.metrics` на уровнях L0–L7 пока не подключена к путям выполнения движка.
+`core.database.sqlite.native.observability` предоставляет автономные примитивы телеметрии в четырёх модулях: `metric` (`MetricObsCounter`, `MetricObsGauge` и гистограмма с корзинами задержек `MetricObsHistogram` с кумулятивными счётчиками и оценками квантилей), `registry` (`MetricRegistry` и `register_defaults`), `exporter` (`PrometheusExporter`, `JsonLineExporter` и `SqliteOtlpExporter` через `otlp_export`) и `span` (`TraceCtx`, `TracingSpan` и `BufferingSink`). Автоматическая генерация интервалов `core.tracing` и счётчиков `core.metrics` на уровнях L0–L7 пока не подключена к путям выполнения движка.
 
 ## Реестр каталогов {#catalogue-inventory}
 

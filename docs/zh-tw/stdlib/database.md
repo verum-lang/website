@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 資料庫框架與原生 SQLite（\"loom\"）"
 description: "Spindle — Verum 統一的多後端資料庫框架（SQLite、PostgreSQL、MySQL），具備廠商無關協定、仿射交易、連線池，以及純 Verum 內嵌式 SQLite 引擎（\"loom\"）。"
 status: partial
-status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
+status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、constraints、encryption、fts5、observability、pragmas、stmt_cache、vtabs/rtree）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "17a895f71fd2a97b"
+canonicalSha256: "dc4d38dc25c58ec2"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -482,6 +482,22 @@ public type SqliteApiDbError is
 
 從 L6 錯誤映射至 `SqliteApiDbError` 是在 `db_error_from_conn` 中完成——L6 的 `ConnectionError.NotWritable` 會轉為 `DbReadonly`，`NotAdmin` 轉為 `DbAuthDenied`，以此類推。較低層級的 VDBE 執行錯誤則包裝於 `DbStmtError` 之下。
 
+### 將 `DbError` 映射為 HTTP 回應（Weft） {#dberror-into-response}
+
+`core.database.common.into_response` 為 `DbError` 實作了 `core.net.weft.error.IntoResponse`，使 HTTP 處理常式能傳回一致且公開安全的回應，而不會暴露原始 SQL 文字、廠商代碼或伺服器內部詳細資訊。來自用戶端精化（`RefinementViolated`）與伺服器 SQLSTATE `22xxx`/`23xxx` 代碼的條件約束違規優先於通用分類表：
+
+| `DbError` 分類 | HTTP 狀態 | 回應主體 |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient`（`TimedOut`、`ConnectionFailed`、`PoolFailure`、可重試的 `QueryFailed` / `Adapter`） | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity`（`AuthFailed`） | `403 Forbidden` | `"access denied"` |
+| `EcUpstream`（`DecodeFailed`、不可重試的 `QueryFailed` / `Adapter`） | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient`（`Cancelled`、`EncodeFailed`、`CkOther`） | `400 Bad Request` | 公開安全的 `DbError.message()` 摘要 |
+
+透過泛型 `IntoResponse` 邊界轉換 `DbError` 值時，請將 `core.database.common.into_response.*` 與 `core.net.weft.error.IntoResponse` 一併掛載。[HTTP 回應橋接](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — 虛擬檔案系統 {#l0-virtual-filesystem}
 
 `VfsProtocol` 協定抽象化了儲存層；正式程式碼與測試程式碼皆統一透過此介面溝通。
@@ -588,7 +604,7 @@ public type StepResult is
 
 ## 可觀測性 {#observability}
 
-`core.database.sqlite.native.observability` 提供了獨立的 `MetricRegistry` 與 `json_lines()` 匯出器，用於應用程式層級的 SQLite 指標。跨 L0–L7 的自動 `core.tracing` span 發射與 `core.metrics` 計數器尚未接線至引擎執行路徑中。
+`core.database.sqlite.native.observability` 在四個模組中提供了獨立的遙測原語：`metric`（`MetricObsCounter`、`MetricObsGauge`，以及具備累計計數與分位數估計的依延遲分桶 `MetricObsHistogram`）、`registry`（`MetricRegistry` 與 `register_defaults`）、`exporter`（`PrometheusExporter`、`JsonLineExporter`，以及透過 `otlp_export` 匯出的 `SqliteOtlpExporter`）與 `span`（`TraceCtx`、`TracingSpan` 與 `BufferingSink`）。跨 L0–L7 的自動 `core.tracing` span 發射與 `core.metrics` 計數器尚未接線至引擎執行路徑中。
 
 ## 目錄清冊 {#catalogue-inventory}
 

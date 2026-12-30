@@ -2,7 +2,7 @@
 title: Loom — SQLite engine deep-dive
 description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, and layer invariants.
 status: partial
-status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, and l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
+status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, and subsystems alter/{delta, engine, op, validator}, constraints/{conflict, enforce, spec}, encryption/{cipher, kdf, key_ring, policy}, fts5/{helpers, index, posting, segment}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, registry}, stmt_cache/{cache, entry, key, policy}, and vtabs/rtree/{bbox, node, query, tree}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
 sidebar_position: 2
 ---
 
@@ -525,6 +525,11 @@ The `constraints.conflict` module parses the five ASCII policy names
 without regard to case. An unknown name yields `Maybe.None`.
 `decision_for` maps ABORT and FAIL to a statement error, IGNORE to a skipped
 row, REPLACE to replacement and ROLLBACK to a transaction rollback.
+The sibling `constraints.enforce` module exposes `enforce_check`,
+`enforce_not_null`, `enforce_unique`, `enforce_primary_key`, and
+`enforce_foreign_key`, returning `Maybe.None` when satisfied or
+`Maybe.Some(ViolationDecision)` routed through the descriptor's `OnConflict`
+policy (and `OcAbort` for foreign keys).
 
 ### ALTER TABLE operations
 
@@ -896,10 +901,13 @@ containing `Some(Register.RNull)` writes SQL NULL. Inverting a changeset
 reverses event order and swaps the old and new row values.
 
 Applications can also record measurements in a `MetricRegistry` from
-`core.database.sqlite.native.observability.registry`. The `json_lines()`
-exporter in the sibling `exporter` module renders one JSON object per
-metric. Reading its `name` as a JSON string recovers the original text,
-including quotes, backslashes, control characters and Unicode.
+`core.database.sqlite.native.observability.registry` (using `MetricObsCounter`,
+`MetricObsGauge`, and latency-bucketed `MetricObsHistogram` from `metric`). The
+sibling `exporter` module provides `prometheus()` (Prometheus text exposition
+format), `json_lines()` (one JSON object per metric, preserving quotes,
+backslashes, control characters, and Unicode), and `otlp()` / `otlp_export`
+(structured `OtlpDataPoint` records). For span correlation, `observability.span`
+provides `TraceCtx`, `TracingSpan`, and `BufferingSink`.
 
 ## How an INSERT flows (bottom-up)
 
@@ -976,6 +984,12 @@ fn main() {
     assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
 }
 ```
+
+Sibling modules under `core.database.sqlite.native.encryption` cover page selection, key rotation, and AEAD framing:
+
+- **`encryption.policy`** — `EncryptionPolicy` selects whether to encrypt every page (`EpEncryptAll`), user pages `>= 2` while leaving the page-1 SQLite header readable (`EpUserPagesOnly`), or no pages (`EpNone`) via `should_encrypt`.
+- **`encryption.key_ring`** — `KeyRing` tracks active and historical key material across rotations: `install` closes the previous active key's validity window and returns a monotonic `key_id`, `lookup` resolves historical keys for decryption during rotation, and `retire` drops only historical keys while refusing to retire the current active key.
+- **`encryption.cipher`** — `PageCipher` implementations include `null_cipher()` (0-byte overhead passthrough), `aes_gcm_cipher(key)` (AES-256-GCM), and `chacha20_cipher(key)` (ChaCha20-Poly1305), both framing pages as `nonce (12B) || ciphertext || tag (16B)` and reporting `CeAuthFailure` on wrong keys or tampered bytes and `CeMalformedPage` on truncated frames.
 
 ## Testing strategy per layer
 

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, constraints, encryption, fts5, observability, pragmas, stmt_cache, vtabs/rtree), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "17a895f71fd2a97b"
+canonicalSha256: "dc4d38dc25c58ec2"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -765,6 +765,22 @@ Pemetaan dari galat L6 ke `SqliteApiDbError` dilakukan di
 menjadi `DbAuthDenied`, dan seterusnya. Galat eksekusi VDBE tingkat rendah
 dibungkus di bawah `DbStmtError`.
 
+### Memetakan `DbError` ke respons HTTP (Weft) {#dberror-into-response}
+
+`core.database.common.into_response` mengimplementasikan `core.net.weft.error.IntoResponse` untuk `DbError` sehingga handler HTTP mengembalikan respons yang konsisten dan aman untuk publik tanpa mengekspos teks SQL mentah, kode vendor, atau rincian internal server. Pelanggaran batasan baik dari penyempurnaan di sisi klien (`RefinementViolated`) maupun kode SQLSTATE server `22xxx`/`23xxx` diutamakan atas tabel kategori generik:
+
+| Klasifikasi `DbError` | Status HTTP | Badan respons |
+|---|---|---|
+| `CkUnique` / `CkForeignKey` / `CkRestrictViolation` | `409 Conflict` | `"conflict"` / `"foreign key violation"` / `"restrict violation"` |
+| `CkCheck` / `CkNotNull` / `CkDataException` | `422 Unprocessable Entity` | `"validation failed"` / `"missing required field"` / `"value out of range"` |
+| `EcTransient` (`TimedOut`, `ConnectionFailed`, `PoolFailure`, `QueryFailed` / `Adapter` yang dapat dicoba ulang) | `503 Service Unavailable` | `"service temporarily unavailable"` |
+| `EcSecurity` (`AuthFailed`) | `403 Forbidden` | `"access denied"` |
+| `EcUpstream` (`DecodeFailed`, `QueryFailed` / `Adapter` yang tidak dapat dicoba ulang) | `502 Bad Gateway` | `"upstream error"` |
+| `EcPermanent` | `500 Internal Server Error` | `"internal error"` |
+| `EcClient` (`Cancelled`, `EncodeFailed`, `CkOther`) | `400 Bad Request` | Ringkasan `DbError.message()` yang aman untuk publik |
+
+Mount `core.database.common.into_response.*` bersama `core.net.weft.error.IntoResponse` saat mengonversi nilai `DbError` melalui batas `IntoResponse` generik. [Jembatan respons HTTP](https://github.com/verum-lang/verum/blob/main/core/database/common/into_response.vr)
+
 ## L0 — sistem berkas virtual {#l0-virtual-filesystem}
 
 Protokol `VfsProtocol` mengabstraksikan penyimpanan; kode produksi dan kode uji
@@ -933,10 +949,7 @@ kursor menegakkan batasan itu sendiri.
 
 ## Observabilitas {#observability}
 
-`core.database.sqlite.native.observability` menyediakan `MetricRegistry`
-mandiri dan pengekspor `json_lines()` untuk metrik SQLite tingkat aplikasi.
-Pemancaran span `core.tracing` dan penghitung `core.metrics` otomatis di
-seluruh L0–L7 belum disambungkan ke jalur eksekusi mesin.
+`core.database.sqlite.native.observability` menyediakan primitif telemetri mandiri di empat modul: `metric` (`MetricObsCounter`, `MetricObsGauge`, dan `MetricObsHistogram` dengan bucket latensi beserta hitungan kumulatif dan estimasi kuantil), `registry` (`MetricRegistry` dan `register_defaults`), `exporter` (`PrometheusExporter`, `JsonLineExporter`, dan `SqliteOtlpExporter` melalui `otlp_export`), serta `span` (`TraceCtx`, `TracingSpan`, dan `BufferingSink`). Pemancaran span `core.tracing` dan penghitung `core.metrics` otomatis di seluruh L0–L7 belum disambungkan ke jalur eksekusi mesin.
 
 ## Inventaris katalog {#catalogue-inventory}
 
