@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP、UDP、Unix ドメインソケット、DNS、HTTP/1.1、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、および RFC ネットワーキングヘルパー。"
 status: partial
-status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、URI テンプレート、および一部の HTTP/2、HTTP/3、QUIC、TLS 1.3 リーフモジュールはインタプリタ下で安定（stable）しています。TCP、UDP、Unix、DNS、名前解決、HTTP、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、リバースプロキシ、Weft（アンブレラおよびサブモジュール別スイート）、シャットダウン、およびコンテンツネゴシエーションは、完全なクロスティアおよび実ソケットパリティの達成待ちとして部分的なインタプリタカバレッジを持ちます。"
+status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、URI テンプレート、および一部の HTTP/2、HTTP/3、QUIC、TLS 1.3 リーフモジュールはインタプリタ下で安定（stable）しています。TCP、UDP、Unix、DNS、名前解決、HTTP、HTTP/1.1 クライアント、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、リバースプロキシ、Weft（アンブレラおよびサブモジュール別スイート）、シャットダウン、およびコンテンツネゴシエーションは、完全なクロスティアおよび実ソケットパリティの達成待ちとして部分的なインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "9aa09ad4c57462c9"
+canonicalSha256: "050ad4e79ba2f197"
 slug: "/ja/docs/stdlib/net"
 ---
 
@@ -31,7 +31,7 @@ slug: "/ja/docs/stdlib/net"
 | DNS | `core.net.dns` | RFC 1035 ワイヤリゾルバ（`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`） | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | 汎用 RFC 3986 `Url`, `UrlError`, `percent_encode`, `percent_decode`（Ring 2） | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | HTTP 型 | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
-| HTTP/1.1 クライアント | `core.net.http1_client` | TCP および TLS 1.3 上で `HttpClient` を実装する `Http1Client` | **unverified** |
+| HTTP/1.1 クライアント | `core.net.http1_client` | TCP および TLS 1.3 上で `HttpClient` を実装する `Http1Client` | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | HTTP/1.1 パーサー | `core.net.http_parser` | ゼロコピー増分 `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS トランスポート | `core.net.tls` | 純粋 Verum TLS 1.3 上の `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | TLS 1.3 エンジン | [`core.net.tls13`](/ja/docs/stdlib/net/tls/) | 純粋 Verum RFC 8446 レコード層、鍵スケジュール、ハンドシェイク状態機械 | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |

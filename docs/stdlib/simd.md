@@ -3,7 +3,7 @@ sidebar_position: 2
 title: simd
 description: Portable SIMD — Vec<T,N>, Mask<N>, arithmetic, reduction, shuffle, gather/scatter, GPU.
 status: partial
-status_detail: "core-tests/simd/bytes is stable under the interpreter and core-tests/simd/gpu carries regression-only coverage for metadata types; hardware vector lowering and native array-return storage proofs remain tracked."
+status_detail: "core-tests/simd/bytes is stable under the interpreter and core-tests/simd/gpu carries partial interpreter coverage for metadata types; hardware vector lowering and native array-return storage proofs remain tracked."
 ---
 
 # `core.simd` — Portable SIMD
@@ -432,7 +432,7 @@ Use cases:
 | Layer | Status / State | Test suite |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — declared with public vector/mask ops; LLVM backend currently lowers `SimdExtended` via single-lane scalar fallback | — |
-| `core.simd.gpu` | `regression-only` — pure-data ADTs, config factories, and device intrinsic declarations | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — pure-data ADTs, config factories, and device intrinsic declarations | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Ring 2) | `stable` — portable scalar byte scans, UTF-8 validation, CRC-32C, Base64/Hex helpers | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | `@multiversion` runtime CPU-feature dispatch | Unimplemented — parsed and retained on declarations; single written body compiled | — |
 

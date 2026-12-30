@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term（终端 / TUI 框架）"
 description: "七层 TUI 框架 —— 原始终端 I/O、ANSI 事件、自适应色彩与样式、双缓冲渲染、约束/弹性/网格布局、19 种组件以及 Elm 架构运行时。"
 status: partial
-status_detail: "解释器一致性测试已通过 core-tests/term 全部 33 个套件中的 30 个：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{escape,mod}、style/color、event/{keys,types}、layout/{constraint,rect}、render/viewport、app/prompt 以及 19 个组件套件中的 18 个（barchart、block、dialog、dropdown、gauge、input、list、menu、notification、paragraph、scrollbar、sparkline、spinner、split、table、tabs、textarea、tree）具有 partial 覆盖；render/diff、render/graphics 与 widget/canvas 仍为 unverified。"
+status_detail: "解释器一致性测试已通过 core-tests/term：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{escape,mod}、全部 style/* 子模块、event/{keys,types,mouse,parser}、全部 layout/* 子模块、render/{viewport,buffer,cell}、app/{prompt,subscription} 以及 19 个组件套件中的 18 个具有 partial 覆盖；render/{diff,graphics} 与 widget/canvas 仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "549f437adcc4ff08"
+canonicalSha256: "2edd1ca54588cdb2"
 slug: "/zh/docs/stdlib/term"
 ---
 
@@ -432,12 +432,11 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.raw`（`mod`） | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
-| `core.term.event.{keys, types}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
-| `core.term.style.color` | **partial** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
-| `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
-| `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
-| `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
+| `core.term.event.{keys, types, mouse, parser}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.style`（`color`、`color_utils`、`convert`、`hyperlink`、`modifier`、`profile`、`style`、`text_builder`、`theme`） | **partial** | [core-tests/term/style](https://github.com/verum-lang/verum/tree/main/core-tests/term/style) |
+| `core.term.layout`（`constraint`、`rect`、`flex`、`grid`、`responsive`、`shortcuts`） | **partial** | [core-tests/term/layout](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout) |
+| `core.term.render.{viewport, buffer, cell}` | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
+| `core.term.app.{prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) |
 | `core.term.widget`（19 种组件中的 18 种：`barchart`、`block`、`dialog`、`dropdown`、`gauge`、`input`、`list`、`menu`、`notification`、`paragraph`、`scrollbar`、`sparkline`、`spinner`、`split`、`table`、`tabs`、`textarea`、`tree`） | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
 | `core.term.render.{diff, graphics}` 与 `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 

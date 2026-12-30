@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: TCP, UDP, sockets de domaine Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket et assistants réseau RFC.
 status: partial
-status_detail: "Les réexportations du chapeau, URL, CIDR, cache HTTP, plages HTTP, modèles d’URI et certains modules feuilles HTTP/2, HTTP/3, QUIC et TLS 1.3 sont stables sous l’interpréteur ; TCP, UDP, Unix, DNS, résolution, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, mandataire inverse, Weft (chapeau plus suites par sous-module), arrêt et négociation de contenu disposent d’une couverture partielle dans l’interpréteur en attente d’une parité complète inter-niveaux et sur sockets réels."
+status_detail: "Les réexportations du chapeau, URL, CIDR, cache HTTP, plages HTTP, modèles d’URI et certains modules feuilles HTTP/2, HTTP/3, QUIC et TLS 1.3 sont stables sous l’interpréteur ; TCP, UDP, Unix, DNS, résolution, HTTP, client HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, mandataire inverse, Weft (chapeau plus suites par sous-module), arrêt et négociation de contenu disposent d’une couverture partielle dans l’interpréteur en attente d’une parité complète inter-niveaux et sur sockets réels."
 locale: "fr"
 canonicalId: "stdlib/net"
-canonicalSha256: "9aa09ad4c57462c9"
+canonicalSha256: "050ad4e79ba2f197"
 slug: "/fr/docs/stdlib/net"
 ---
 
@@ -31,7 +31,7 @@ Importez les types courants directement depuis `core.net` ou depuis les sous-mod
 | DNS | `core.net.dns` | Résolveur filaire RFC 1035 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | `Url` RFC 3986 générale, `UrlError`, `percent_encode`, `percent_decode` (Anneau 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | Types HTTP | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
-| Client HTTP/1.1 | `core.net.http1_client` | `Http1Client` implémentant `HttpClient` sur TCP et TLS 1.3 | **unverified** |
+| Client HTTP/1.1 | `core.net.http1_client` | `Http1Client` implémentant `HttpClient` sur TCP et TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | Analyseur HTTP/1.1 | `core.net.http_parser` | `HttpParser` incrémental sans copie, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Transport TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` sur TLS 1.3 en pur Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | Moteur TLS 1.3 | [`core.net.tls13`](/fr/docs/stdlib/net/tls/) | Couche d’enregistrements RFC 8446, calendrier de clés, machines à états de poignée de main en pur Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |

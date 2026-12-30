@@ -3,10 +3,10 @@ sidebar_position: 2
 title: simd
 description: "Портативный SIMD — Vec<T,N>, Mask<N>, арифметика, редукции, перестановки (shuffle), gather/scatter, GPU."
 status: partial
-status_detail: "core-tests/simd/bytes имеет статус stable в интерпретаторе, а core-tests/simd/gpu имеет покрытие regression-only для типов метаданных; аппаратное векторное понижение и доказательства нативного хранения возвращаемых массивов продолжают отслеживаться."
+status_detail: "core-tests/simd/bytes имеет статус stable в интерпретаторе, а core-tests/simd/gpu имеет частичное покрытие в интерпретаторе для типов метаданных; аппаратное векторное понижение и доказательства нативного хранения возвращаемых массивов продолжают отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/ru/docs/stdlib/simd"
 ---
 
@@ -445,7 +445,7 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 | Уровень | Статус / Состояние | Набор тестов |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — объявлен с публичными операциями над векторами и масками; бэкенд LLVM в настоящее время понижает `SimdExtended` через однодорожечный скалярный откат | — |
-| `core.simd.gpu` | `regression-only` — чистые АТД данных, фабрики конфигураций и объявления интринсиков устройства | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — чистые АТД данных, фабрики конфигураций и объявления интринсиков устройства | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Кольцо 2) | `stable` — переносимое скалярное сканирование байтов, валидация UTF-8, CRC-32C, вспомогательные функции Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | `@multiversion` диспетчеризация возможностей CPU во время выполнения | Не реализована — разбирается и сохраняется на объявлениях; компилируется единственное написанное тело | — |
 

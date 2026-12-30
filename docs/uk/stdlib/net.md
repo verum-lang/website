@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, сокети домену Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket та допоміжні модулі мережевих RFC."
 status: partial
-status_detail: "Парасолькові реекспорти, URL, CIDR, кеш HTTP, діапазони HTTP, шаблони URI та окремі листові модулі HTTP/2, HTTP/3, QUIC і TLS 1.3 стабільні в інтерпретаторі; TCP, UDP, Unix, DNS, розв'язання, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, зворотний проксі, Weft (парасольковий модуль та набори для кожного підмодуля), завершення роботи й узгодження вмісту мають часткове покриття в інтерпретаторі до досягнення повного міжрівневого паритету та паритету на реальних сокетах."
+status_detail: "Парасолькові реекспорти, URL, CIDR, кеш HTTP, діапазони HTTP, шаблони URI та окремі листові модулі HTTP/2, HTTP/3, QUIC і TLS 1.3 стабільні в інтерпретаторі; TCP, UDP, Unix, DNS, розв'язання, HTTP, клієнт HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, зворотний проксі, Weft (парасольковий модуль та набори для кожного підмодуля), завершення роботи й узгодження вмісту мають часткове покриття в інтерпретаторі до досягнення повного міжрівневого паритету та паритету на реальних сокетах."
 locale: "uk"
 canonicalId: "stdlib/net"
-canonicalSha256: "9aa09ad4c57462c9"
+canonicalSha256: "050ad4e79ba2f197"
 slug: "/uk/docs/stdlib/net"
 ---
 
@@ -31,7 +31,7 @@ slug: "/uk/docs/stdlib/net"
 | DNS | `core.net.dns` | Дротовий резолвер RFC 1035 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | Загальний RFC 3986 `Url`, `UrlError`, `percent_encode`, `percent_decode` (Кільце 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | Типи HTTP | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
-| Клієнт HTTP/1.1 | `core.net.http1_client` | `Http1Client`, що реалізує `HttpClient` поверх TCP і TLS 1.3 | **unverified** |
+| Клієнт HTTP/1.1 | `core.net.http1_client` | `Http1Client`, що реалізує `HttpClient` поверх TCP і TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | Парсер HTTP/1.1 | `core.net.http_parser` | Інкрементальний безкопійний `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Транспорт TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` поверх TLS 1.3 чистою мовою Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | Рушій TLS 1.3 | [`core.net.tls13`](/uk/docs/stdlib/net/tls/) | Рівень записів RFC 8446, розклад ключів, скінченні автомати рукостискання чистою мовою Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |

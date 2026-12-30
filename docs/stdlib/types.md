@@ -3,7 +3,7 @@ sidebar_position: 46
 title: core.types — advanced type-system primitives
 description: Polymorphic kinds, quantitative type theory (QTT), and two-level type theory (2LTT) — the research-grade vocabulary on which the verification layer and higher-kinded libraries build.
 status: partial
-status_detail: "core-tests/types/poly_kinds is complete under the interpreter; core-tests/types/qtt and core-tests/types/two_level carry regression-only coverage over QTT and 2LTT data surfaces."
+status_detail: "core-tests/types/poly_kinds is complete under the interpreter; core-tests/types/qtt and core-tests/types/two_level carry partial interpreter coverage over QTT and 2LTT data surfaces; native AOT parity is tracked separately."
 ---
 
 # `core.types` — advanced type-system primitives

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: simd
 description: "Портативний SIMD — Vec<T,N>, Mask<N>, арифметика, редукція, перестановка (shuffle), gather/scatter, GPU."
 status: partial
-status_detail: "core-tests/simd/bytes має статус stable в інтерпретаторі, а core-tests/simd/gpu має покриття regression-only для типів метаданих; апаратне зниження векторів і доведення розміщення масивів, що повертаються у нативному виконанні, відстежуються окремо."
+status_detail: "core-tests/simd/bytes має статус stable в інтерпретаторі, а core-tests/simd/gpu має часткове покриття в інтерпретаторі для типів метаданих; апаратне зниження векторів і доведення розміщення масивів, що повертаються у нативному виконанні, відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/uk/docs/stdlib/simd"
 ---
 
@@ -438,7 +438,7 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 | Шар | Статус / Стан | Набір тестів |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — оголошено з публічними векторними/масковими операціями; бекенд LLVM наразі понижує `SimdExtended` через однодоріжковий скалярний запасний шлях | — |
-| `core.simd.gpu` | `regression-only` — АТД суто даних, фабрики конфігурацій та оголошення інтринсиків пристрою | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — АТД суто даних, фабрики конфігурацій та оголошення інтринсиків пристрою | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Кільце 2) | `stable` — переносне скалярне сканування байтів, валідація UTF-8, CRC-32C, допоміжні функції Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | Диспетчеризація можливостей CPU часу виконання `@multiversion` | Не реалізовано — розбирається і зберігається на оголошеннях; компілюється одне написане тіло | — |
 

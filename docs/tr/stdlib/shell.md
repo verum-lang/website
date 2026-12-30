@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — tür güvenli kabuk betikleme"
 description: "Verum'un tür güvenli kabuk betikleme çerçevesi — sh#\"...\" ShellCommand sabitleri, yeniden deneme/zaman aşımı/iptal destekli Executor, Pipeline ve Transducer bileşimi, GitCmd/DockerCmd/KubectlCmd DSL'leri, CBGR yönetimli dosya tanımlayıcıları ve kilitler, saf yerleşikler, metin araçları, istemler, ilerleme, sinyaller ve betik yardımcıları."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve core-tests/shell içindeki 15 kısmi paket (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, dsl.git, dsl.docker ve dsl.kubectl) için geçer. Executor, jobs, stream ve kalan çalışma zamanı/etkileşimli alt modüller doğrulanmamış durumdadır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
+status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve core-tests/shell içindeki 16 kısmi paket (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker ve dsl.kubectl) için geçer. Executor, jobs, stream ve kalan çalışma zamanı/etkileşimli alt modüller doğrulanmamış durumdadır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "be460feceae620b4"
+canonicalSha256: "ff2a48dfa39621fe"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -543,7 +543,8 @@ async fn main() {
 | `core.shell.progress` | **kısmi** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **kısmi** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **kısmi** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
-| `exec`, `interactive`, `signal`, `transducer`, `watch` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
+| `core.shell.watch` | **kısmi** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
+| `exec`, `interactive`, `signal`, `transducer` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
 
 ## Ayrıca bkz. {#see-also}
 

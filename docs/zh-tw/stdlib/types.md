@@ -3,10 +3,10 @@ sidebar_position: 46
 title: "core.types — 進階型別系統原語"
 description: "多型種類、定量型別理論（QTT）與雙層型別理論（2LTT）—— 驗證層與高階種類程式庫所建構於上的研究級詞彙。"
 status: partial
-status_detail: "core-tests/types/poly_kinds 在直譯器下為完整狀態；core-tests/types/qtt 與 core-tests/types/two_level 在 QTT 與 2LTT 資料介面上具備僅限迴歸的涵蓋率。"
+status_detail: "core-tests/types/poly_kinds 在直譯器下為完整狀態；core-tests/types/qtt 與 core-tests/types/two_level 在 QTT 與 2LTT 資料介面上具備 partial 直譯器涵蓋率；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/types"
-canonicalSha256: "f99f1bdccc8efe5f"
+canonicalSha256: "726c2964d1f277e1"
 slug: "/zh-tw/docs/stdlib/types"
 ---
 

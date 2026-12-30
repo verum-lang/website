@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Pustaka standar keamanan — primitif kriptografi, tag klasifikasi waktu jalan, identitas beban kerja, rahasia, dan region."
 status: partial
-status_detail: "Primitif kriptografi (KDF, sandi, AEAD, ECC, PQ, ZK), JWT, label keamanan, kapabilitas, rahasia, region, SPIFFE, dan modul X.509/rantai pasok memiliki cakupan partial dan regression-only di seluruh core-tests/security/*."
+status_detail: "Primitif kriptografi (KDF, sandi, AEAD, ECC, PQ, ZK), JWT, label keamanan, kapabilitas, rahasia, region, SPIFFE, dan modul X.509/rantai pasok memiliki cakupan interpreter parsial di seluruh core-tests/security/*; argon2, sigstore/rekor, payung x509, webauthn/types, stark/verifier, dan util/zeroize tetap belum terverifikasi dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/id/docs/stdlib/security"
 ---
 

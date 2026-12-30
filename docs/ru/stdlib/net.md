@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, сокеты домена Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket и сетевые вспомогательные модули RFC."
 status: partial
-status_detail: "Зонтичные реэкспорты, модули URL, CIDR, HTTP-кэша, HTTP-диапазонов, URI-шаблонов и отдельные листовые модули HTTP/2, HTTP/3, QUIC и TLS 1.3 стабильны в интерпретаторе; TCP, UDP, Unix, DNS, разрешение имён, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, обратный прокси, Weft (зонтичный модуль и наборы для каждого подмодуля), завершение работы и согласование содержимого имеют частичное покрытие в интерпретаторе в ожидании полного межуровневого паритета и паритета на живых сокетах."
+status_detail: "Зонтичные реэкспорты, модули URL, CIDR, HTTP-кэша, HTTP-диапазонов, URI-шаблонов и отдельные листовые модули HTTP/2, HTTP/3, QUIC и TLS 1.3 стабильны в интерпретаторе; TCP, UDP, Unix, DNS, разрешение имён, HTTP, клиент HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, обратный прокси, Weft (зонтичный модуль и наборы для каждого подмодуля), завершение работы и согласование содержимого имеют частичное покрытие в интерпретаторе в ожидании полного межуровневого паритета и паритета на живых сокетах."
 locale: "ru"
 canonicalId: "stdlib/net"
-canonicalSha256: "9aa09ad4c57462c9"
+canonicalSha256: "050ad4e79ba2f197"
 slug: "/ru/docs/stdlib/net"
 ---
 
@@ -44,7 +44,7 @@ DNS-резолвер на чистом Verum, стеки протоколов TL
 | DNS | `core.net.dns` | Проводной резолвер RFC 1035 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | Общий `Url` по RFC 3986, `UrlError`, `percent_encode`, `percent_decode` (Кольцо 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | Типы HTTP | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
-| Клиент HTTP/1.1 | `core.net.http1_client` | `Http1Client`, реализующий `HttpClient` поверх TCP и TLS 1.3 | **unverified** |
+| Клиент HTTP/1.1 | `core.net.http1_client` | `Http1Client`, реализующий `HttpClient` поверх TCP и TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | Парсер HTTP/1.1 | `core.net.http_parser` | Инкрементальный zero-copy `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Транспорт TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` поверх TLS 1.3 на чистом Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | Движок TLS 1.3 | [`core.net.tls13`](/ru/docs/stdlib/net/tls/) | Уровень записей RFC 8446, расписание ключей, конечные автоматы рукопожатия на чистом Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: simd
 description: "Taşınabilir SIMD — Vec<T,N>, Mask<N>, aritmetik, indirgeme, karıştırma (shuffle), toplama/dağıtma (gather/scatter), GPU."
 status: partial
-status_detail: "core-tests/simd/bytes yorumlayıcı altında stable durumundadır ve core-tests/simd/gpu üstveri türleri için regression-only kapsama sahiptir; donanım vektör indirmesi ve yerel dizi-dönüş depolama kanıtları izlenmektedir."
+status_detail: "core-tests/simd/bytes yorumlayıcı altında stable durumundadır ve core-tests/simd/gpu üstveri türleri için kısmi yorumlayıcı kapsamına sahiptir; donanım vektör indirmesi ve yerel dizi-dönüş depolama kanıtları izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/tr/docs/stdlib/simd"
 ---
 
@@ -445,7 +445,7 @@ Kullanım senaryoları:
 | Katman | Durum | Test paketi |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — genel vektör/maske işlemleriyle bildirilmiştir; LLVM arka ucu şu anda `SimdExtended` işlemlerini tek şeritli skaler geri dönüşle alçaltır | — |
-| `core.simd.gpu` | `regression-only` — saf veri ADT'leri, yapılandırma fabrikaları ve aygıt içsel işlev bildirimleri | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — saf veri ADT'leri, yapılandırma fabrikaları ve aygıt içsel işlev bildirimleri | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Halka 2) | `stable` — taşınabilir skaler bayt taramaları, UTF-8 doğrulaması, CRC-32C, Base64/Hex yardımcıları | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | `@multiversion` çalışma zamanı CPU özelliği dağıtımı | Gerçekleştirilmemiştir — bildirimlerde ayrıştırılır ve korunur; tek yazılı gövde derlenir | — |
 

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, Unix 도메인 소켓, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket 및 RFC 네트워킹 헬퍼."
 status: partial
-status_detail: "통합 재내보내기, URL, CIDR, HTTP 캐시, HTTP 범위, URI 템플릿 및 일부 HTTP/2, HTTP/3, QUIC, TLS 1.3 리프 모듈은 인터프리터에서 stable 상태입니다. TCP, UDP, Unix, DNS, 이름 해석, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, 리버스 프록시, Weft(통합 및 하위 모듈별 스위트), 종료 및 콘텐츠 협상은 전체 계층 간 및 실제 소켓 동등성이 확보될 때까지 partial 인터프리터 커버리지를 가집니다."
+status_detail: "통합 재내보내기, URL, CIDR, HTTP 캐시, HTTP 범위, URI 템플릿 및 일부 HTTP/2, HTTP/3, QUIC, TLS 1.3 리프 모듈은 인터프리터에서 stable 상태입니다. TCP, UDP, Unix, DNS, 이름 해석, HTTP, HTTP/1.1 클라이언트, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, 리버스 프록시, Weft(통합 및 하위 모듈별 스위트), 종료 및 콘텐츠 협상은 전체 계층 간 및 실제 소켓 동등성이 확보될 때까지 partial 인터프리터 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/net"
-canonicalSha256: "9aa09ad4c57462c9"
+canonicalSha256: "050ad4e79ba2f197"
 slug: "/ko/docs/stdlib/net"
 ---
 
@@ -40,7 +40,7 @@ Windows에서는 `kernel32.dll`/`ntdll.dll`/Winsock 시스템 ABI)를 준수해�
 | DNS | `core.net.dns` | RFC 1035 와이어 리졸버 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | 범용 RFC 3986 `Url`, `UrlError`, `percent_encode`, `percent_decode` (Ring 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | HTTP 타입 | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
-| HTTP/1.1 클라이언트 | `core.net.http1_client` | TCP 및 TLS 1.3 위에서 `HttpClient`를 구현하는 `Http1Client` | **unverified** |
+| HTTP/1.1 클라이언트 | `core.net.http1_client` | TCP 및 TLS 1.3 위에서 `HttpClient`를 구현하는 `Http1Client` | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | HTTP/1.1 파서 | `core.net.http_parser` | 제로 카피 증분 `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS 전송 | `core.net.tls` | 순수 Verum TLS 1.3 기반 `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | TLS 1.3 엔진 | [`core.net.tls13`](/ko/docs/stdlib/net/tls/) | 순수 Verum RFC 8446 레코드 계층, 키 스케줄, 핸드셰이크 상태 머신 | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |

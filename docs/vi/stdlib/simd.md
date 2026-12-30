@@ -3,10 +3,10 @@ sidebar_position: 2
 title: simd
 description: "SIMD khả chuyển — Vec<T,N>, Mask<N>, số học, phép rút gọn, xáo trộn, gather/scatter, GPU."
 status: partial
-status_detail: "core-tests/simd/bytes ở trạng thái stable dưới trình thông dịch và core-tests/simd/gpu có độ bao phủ regression-only cho các kiểu siêu dữ liệu; việc hạ bậc vector phần cứng và các chứng minh lưu trữ giá trị trả về mảng trên native vẫn đang được theo dõi."
+status_detail: "core-tests/simd/bytes ở trạng thái stable dưới trình thông dịch và core-tests/simd/gpu có độ bao phủ trình thông dịch một phần cho các kiểu siêu dữ liệu; việc hạ bậc vector phần cứng và các chứng minh lưu trữ giá trị trả về mảng trên native vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/vi/docs/stdlib/simd"
 ---
 
@@ -438,7 +438,7 @@ Các trường hợp sử dụng:
 | Lớp | Trạng thái | Bộ kiểm thử |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — đã khai báo với các phép toán vector/mặt nạ công khai; backend LLVM hiện hạ thấp `SimdExtended` qua dự phòng vô hướng một làn | — |
-| `core.simd.gpu` | `regression-only` — các kiểu dữ liệu đại số thuần dữ liệu, hàm tạo cấu hình và khai báo intrinsic thiết bị | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — các kiểu dữ liệu đại số thuần dữ liệu, hàm tạo cấu hình và khai báo intrinsic thiết bị | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Vành 2) | `stable` — quét byte vô hướng khả chuyển, xác thực UTF-8, CRC-32C, hàm hỗ trợ Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | Điều phối đặc trưng CPU thời gian chạy `@multiversion` | Chưa triển khai — được phân tích cú pháp và giữ lại trên khai báo; biên dịch thân hàm đơn đã viết | — |
 

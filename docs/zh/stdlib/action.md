@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC 侧 Diakrisis 施行"
 description: "AC/OC 对偶中以依赖为中心（DC）的一半：ε-原语、阐述、施行、规范化（gauge canonicalisation）、Kleisli 单子、有界交互博弈逻辑与相干性监控。"
 status: partial
-status_detail: "core.action 的全部 9 个子模块（primitives、articulation、enactments、gauge、verify、effects、ludics、ludics_lazy 以及四个单子测试套件：candidates、exception、pure、writer）均已通过解释器一致性测试；gauge 与 verify 同时具备原生 LLVM 验证证据。monads/io 与 monads/reader_state 仍受阻于函数指针效应约束。"
+status_detail: "core.action 的全部 9 个子模块（primitives、articulation、enactments、gauge、verify、effects、ludics、ludics_lazy 以及七个单子测试套件：candidates、exception、nondeterm、probability、pure、quantum、writer）均已通过解释器一致性测试；gauge 与 verify 同时具备原生 LLVM 验证证据。monads/io 与 monads/reader_state 仍受阻于函数指针效应约束。"
 slug: "/zh/docs/stdlib/action"
 locale: "zh"
 canonicalId: "stdlib/action"
-canonicalSha256: "2964899b29b209a9"
+canonicalSha256: "bd9f2b03483f3c60"
 ---
 
 # `core.action` — DC 侧 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}
@@ -457,7 +457,7 @@ public type CoherenceMonitor is {
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads)（`candidates`、`exception`、`pure` 与 `writer` 在解释器下通过；`io` 与 `reader_state` 仍未验证） |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads)（`candidates`、`exception`、`nondeterm`、`probability`、`pure`、`quantum` 与 `writer` 在解释器下通过；`io` 与 `reader_state` 仍未验证） |
 
 ## 另见 {#see-also}
 

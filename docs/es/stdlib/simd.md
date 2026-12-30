@@ -3,10 +3,10 @@ sidebar_position: 2
 title: simd
 description: "SIMD portable — Vec<T,N>, Mask<N>, aritmética, reducción, permutación (shuffle), gather/scatter, GPU y escaneo de bytes."
 status: partial
-status_detail: "core-tests/simd/bytes es stable bajo el intérprete y core-tests/simd/gpu cuenta con cobertura regression-only para tipos de metadatos; el descenso a vectores de hardware y las pruebas nativas de almacenamiento de retorno de arreglos siguen bajo seguimiento."
+status_detail: "core-tests/simd/bytes es stable bajo el intérprete y core-tests/simd/gpu cuenta con cobertura parcial en el intérprete para tipos de metadatos; el descenso a vectores de hardware y las pruebas nativas de almacenamiento de retorno de arreglos siguen bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/es/docs/stdlib/simd"
 ---
 
@@ -435,7 +435,7 @@ Casos de uso:
 | Capa | Estado | Suite de pruebas |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — declarado con operaciones públicas de vector/máscara; el backend LLVM actualmente desciende `SimdExtended` mediante respaldo escalar de un solo carril | — |
-| `core.simd.gpu` | `regression-only` — ADT de datos puros, factorías de configuración y declaraciones de intrínsecos de dispositivo | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — ADT de datos puros, factorías de configuración y declaraciones de intrínsecos de dispositivo | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Ring 2) | `stable` — escaneos de bytes escalares portables, validación UTF-8, CRC-32C, auxiliares Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | Despacho en tiempo de ejecución de características de CPU `@multiversion` | No implementado — se analiza y conserva en declaraciones; se compila el único cuerpo escrito | — |
 

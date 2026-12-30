@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "security（安全）"
 description: "security 标准库 — 密码学原语、运行时分类标签、工作负载身份、密钥存储与区域隔离。"
 status: partial
-status_detail: "密码学原语（KDF、对称密码、AEAD、ECC、PQ、ZK）、JWT、安全标签、能力、密钥、区域、SPIFFE 与 X.509/供应链模块在 core-tests/security/* 中具有 partial 与 regression-only 覆盖率。"
+status_detail: "密码学原语（KDF、对称密码、AEAD、ECC、PQ、ZK）、JWT、安全标签、能力、密钥、区域、SPIFFE 与 X.509/供应链模块在 core-tests/security/* 中具有 partial 解释器覆盖；argon2、sigstore/rekor、x509 伞形模块、webauthn/types、stark/verifier 与 util/zeroize 仍为 unverified，原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/zh/docs/stdlib/security"
 ---
 

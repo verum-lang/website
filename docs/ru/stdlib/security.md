@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Стандартная библиотека безопасности — криптографические примитивы, теги классификации времени выполнения, идентификация рабочих нагрузок, секреты и регионы."
 status: partial
-status_detail: "Криптографические примитивы (KDF, шифры, AEAD, ECC, PQ, ZK), JWT, метки безопасности, полномочия, секреты, регионы, SPIFFE и модули X.509/цепочек поставок имеют покрытие partial и regression-only в core-tests/security/*."
+status_detail: "Криптографические примитивы (KDF, шифры, AEAD, ECC, PQ, ZK), JWT, метки безопасности, полномочия, секреты, регионы, SPIFFE и модули X.509/цепочек поставок имеют частичное покрытие в интерпретаторе по core-tests/security/*; argon2, sigstore/rekor, зонтичный модуль x509, webauthn/types, stark/verifier и util/zeroize остаются непроверенными, а нативный паритет AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/ru/docs/stdlib/security"
 ---
 

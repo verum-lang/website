@@ -3,10 +3,10 @@ sidebar_position: 2
 title: simd
 description: "SIMD portabel — Vec<T,N>, Mask<N>, aritmetika, reduksi, shuffle, gather/scatter, GPU."
 status: partial
-status_detail: "core-tests/simd/bytes berstatus stable di bawah interpreter dan core-tests/simd/gpu memiliki cakupan regression-only untuk tipe metadata; penurunan vektor perangkat keras dan bukti penyimpanan nilai-kembali array natif tetap dilacak."
+status_detail: "core-tests/simd/bytes berstatus stable di bawah interpreter dan core-tests/simd/gpu memiliki cakupan interpreter parsial untuk tipe metadata; penurunan vektor perangkat keras dan bukti penyimpanan nilai-kembali array natif tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/id/docs/stdlib/simd"
 ---
 
@@ -436,7 +436,7 @@ Kasus penggunaan:
 | Lapisan | Status / Keadaan | Rangkaian uji |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — dideklarasikan dengan operasi vektor/mask publik; backend LLVM saat ini menurunkan `SimdExtended` melalui fallback skalar satu-jalur | — |
-| `core.simd.gpu` | `regression-only` — ADT data murni, pabrik konfigurasi, dan deklarasi intrinsik perangkat | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — ADT data murni, pabrik konfigurasi, dan deklarasi intrinsik perangkat | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Cincin 2) | `stable` — pemindaian byte skalar portabel, validasi UTF-8, CRC-32C, pembantu Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | Pengiriman fitur CPU runtime `@multiversion` | Belum diimplementasikan — diurai dan dipertahankan pada deklarasi; hanya satu bodi tertulis yang dikompilasi | — |
 

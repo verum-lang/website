@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — scripting de shell tipado"
 description: "Framework de scripting de shell tipado de Verum: literales sh#\"...\" ShellCommand, Executor con reintento/tiempo límite/cancelación, composición con Pipeline y Transducer, DSLs GitCmd/DockerCmd/KubectlCmd, descriptores y bloqueos gestionados por CBGR, funciones integradas puras, utilidades de texto, solicitudes interactivas, progreso, señales y auxiliares de scripts."
 status: partial
-status_detail: "Las pruebas de conformidad del intérprete pasan para core.shell.escape (complete) y 15 suites parciales en core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, dsl.git, dsl.docker y dsl.kubectl). Executor, jobs, stream y los restantes submódulos de ejecución e interacción permanecen sin verificar; el despacho de inyección de dependencias con ámbito de ShellContext está conectado en core.shell.exec, ShellCommand y Executor."
+status_detail: "Las pruebas de conformidad del intérprete pasan para core.shell.escape (complete) y 16 suites parciales en core-tests/shell (command, context, permissions, result, builtins, glob, pipeline, progress, resources, script, text_utils, verify, watch, dsl.git, dsl.docker y dsl.kubectl). Executor, jobs, stream y los restantes submódulos de ejecución e interacción permanecen sin verificar; el despacho de inyección de dependencias con ámbito de ShellContext está conectado en core.shell.exec, ShellCommand y Executor."
 slug: "/es/docs/stdlib/shell"
 locale: "es"
 canonicalId: "stdlib/shell"
-canonicalSha256: "be460feceae620b4"
+canonicalSha256: "ff2a48dfa39621fe"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -659,7 +659,8 @@ async fn main() {
 | `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
-| `exec`, `interactive`, `signal`, `transducer`, `watch` | **unverified** | Sin directorio de suite independiente todavía |
+| `core.shell.watch` | **partial** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
+| `exec`, `interactive`, `signal`, `transducer` | **unverified** | Sin directorio de suite independiente todavía |
 
 ## Véase también {#see-also}
 

@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC 측 Diakrisis 실행"
 description: "AC/OC 쌍대성의 의존성 중심(DC) 절반 — ε-기본 연산, 정식화(articulation), 실행(enactment), 게이지 정규화, 클라이슬리 모나드, 유계 루딕스(ludics) 및 일관성 모니터링."
 status: partial
-status_detail: "core.action의 전체 9개 하위 모듈(primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy 및 4개의 모나드 스위트: candidates, exception, pure, writer) 전반에서 인터프리터 적합성 테스트가 통과하며, gauge와 verify는 네이티브 LLVM 검증 근거도 갖추고 있습니다. monads/io 및 monads/reader_state는 함수 포인터 이펙트 경계로 인해 차단되어 있습니다."
+status_detail: "core.action의 전체 9개 하위 모듈(primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy 및 7개의 모나드 스위트: candidates, exception, nondeterm, probability, pure, quantum, writer) 전반에서 인터프리터 적합성 테스트가 통과하며, gauge와 verify는 네이티브 LLVM 검증 근거도 갖추고 있습니다. monads/io 및 monads/reader_state는 함수 포인터 이펙트 경계로 인해 차단되어 있습니다."
 slug: "/ko/docs/stdlib/action"
 locale: "ko"
 canonicalId: "stdlib/action"
-canonicalSha256: "2964899b29b209a9"
+canonicalSha256: "bd9f2b03483f3c60"
 ---
 
 # `core.action` — DC 측 Diakrisis 실행 {#core-action-the-dc-side-diakrisis-enactments}
@@ -518,7 +518,7 @@ public type CoherenceMonitor is {
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure` 및 `writer`는 인터프리터에서 통과; `io` 및 `reader_state`는 미검증 상태로 남음) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `nondeterm`, `probability`, `pure`, `quantum` 및 `writer`는 인터프리터에서 통과; `io` 및 `reader_state`는 미검증 상태로 남음) |
 
 ## 참고 항목 {#see-also}
 

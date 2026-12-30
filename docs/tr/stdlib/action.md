@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC tarafı Diakrisis icraları"
 description: "AC/OC ikiliğinin Bağımlılık-Merkezli (DC) yarısı: ε-ilkelleri, eklemlemeler, icralar, ayar kanonikleştirmesi, Kleisli monadları, sınırlı ludics ve tutarlılık izleme."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core.action modülünün 9 alt modülünün tamamında (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy ve dört monad paketi: candidates, exception, pure, writer) geçer; gauge ve verify ayrıca yerel LLVM kanıtına sahiptir. monads/io ve monads/reader_state işlev işaretçisi etki sınırları nedeniyle engellenmiş durumdadır."
+status_detail: "Yorumlayıcı uyumluluk testleri core.action modülünün 9 alt modülünün tamamında (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy ve yedi monad paketi: candidates, exception, nondeterm, probability, pure, quantum, writer) geçer; gauge ve verify ayrıca yerel LLVM kanıtına sahiptir. monads/io ve monads/reader_state işlev işaretçisi etki sınırları nedeniyle engellenmiş durumdadır."
 slug: "/tr/docs/stdlib/action"
 locale: "tr"
 canonicalId: "stdlib/action"
-canonicalSha256: "2964899b29b209a9"
+canonicalSha256: "bd9f2b03483f3c60"
 ---
 
 # `core.action` — DC tarafı Diakrisis icraları {#core-action-the-dc-side-diakrisis-enactments}
@@ -572,7 +572,7 @@ yalnızca ihtiyacınız olan varyantı içe aktarın.
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure` ve `writer` yorumlayıcı altında geçer; `io` ve `reader_state` doğrulanmamış durumdadır) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `nondeterm`, `probability`, `pure`, `quantum` ve `writer` yorumlayıcı altında geçer; `io` ve `reader_state` doğrulanmamış durumdadır) |
 
 ## Ayrıca bakınız {#see-also}
 

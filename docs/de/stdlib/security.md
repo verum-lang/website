@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: Die Sicherheits-Standardbibliothek – kryptografische Primitive, Laufzeit-Klassifizierungstags, Workload-Identität, Geheimnisse und Regionen.
 status: partial
-status_detail: "Kryptografische Primitive (KDF, Chiffren, AEAD, ECC, PQ, ZK), JWT, Sicherheitslabels, Capabilities, Geheimnisse, Regionen, SPIFFE und X.509-/Lieferkettenmodule tragen partielle und regression-only-Abdeckung in core-tests/security/*."
+status_detail: "Kryptografische Primitive (KDF, Chiffren, AEAD, ECC, PQ, ZK), JWT, Sicherheitslabels, Capabilities, Geheimnisse, Regionen, SPIFFE und X.509-/Lieferkettenmodule verfügen über partielle Interpreter-Abdeckung in core-tests/security/*; argon2, sigstore/rekor, das x509-Dachmodul, webauthn/types, stark/verifier und util/zeroize bleiben unverifiziert, und die native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/de/docs/stdlib/security"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: net
 description: "TCP, UDP, socket miền Unix, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket và các hàm trợ giúp mạng theo RFC."
 status: partial
-status_detail: "Các mô-đun tái xuất tổng hợp, URL, CIDR, bộ nhớ đệm HTTP, khoảng HTTP, mẫu URI và một số mô-đun lá HTTP/2, HTTP/3, QUIC và TLS 1.3 được chọn ổn định dưới trình thông dịch; TCP, UDP, Unix, DNS, phân giải, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, proxy ngược, Weft (mô-đun gộp cùng các bộ kiểm thử theo từng mô-đun con), tắt máy và thương lượng nội dung có độ bao phủ trình thông dịch một phần trong khi chờ tính tương đương đầy đủ xuyên tầng và socket trực tiếp."
+status_detail: "Các mô-đun tái xuất tổng hợp, URL, CIDR, bộ nhớ đệm HTTP, khoảng HTTP, mẫu URI và một số mô-đun lá HTTP/2, HTTP/3, QUIC và TLS 1.3 được chọn ổn định dưới trình thông dịch; TCP, UDP, Unix, DNS, phân giải, HTTP, máy khách HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, proxy ngược, Weft (mô-đun gộp cùng các bộ kiểm thử theo từng mô-đun con), tắt máy và thương lượng nội dung có độ bao phủ trình thông dịch một phần trong khi chờ tính tương đương đầy đủ xuyên tầng và socket trực tiếp."
 locale: "vi"
 canonicalId: "stdlib/net"
-canonicalSha256: "9aa09ad4c57462c9"
+canonicalSha256: "050ad4e79ba2f197"
 slug: "/vi/docs/stdlib/net"
 ---
 
@@ -31,7 +31,7 @@ Mount trực tiếp các kiểu thông dụng từ `core.net` hoặc từ các m
 | DNS | `core.net.dns` | Bộ phân giải dây truyền RFC 1035 (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | `Url` RFC 3986 tổng quát, `UrlError`, `percent_encode`, `percent_decode` (Vòng 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | Kiểu HTTP | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
-| Máy khách HTTP/1.1 | `core.net.http1_client` | `Http1Client` cài đặt `HttpClient` trên TCP và TLS 1.3 | **unverified** |
+| Máy khách HTTP/1.1 | `core.net.http1_client` | `Http1Client` cài đặt `HttpClient` trên TCP và TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | Bộ phân tích HTTP/1.1 | `core.net.http_parser` | Bộ phân tích tăng dần không sao chép `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | Truyền tải TLS | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` trên TLS 1.3 thuần Verum | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | Động cơ TLS 1.3 | [`core.net.tls13`](/vi/docs/stdlib/net/tls/) | Tầng bản ghi, lịch trình khóa, máy trạng thái bắt tay RFC 8446 thuần Verum | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |

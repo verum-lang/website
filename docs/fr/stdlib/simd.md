@@ -3,10 +3,10 @@ sidebar_position: 2
 title: simd
 description: "SIMD portable — Vec<T,N>, Mask<N>, arithmétique, réduction, brassage (shuffle), lecture/écriture dispersée (gather/scatter), GPU."
 status: partial
-status_detail: "core-tests/simd/bytes est stable sous l’interpréteur et core-tests/simd/gpu dispose d’une couverture regression-only pour les types de métadonnées ; l’abaissement vers les vecteurs matériels et les preuves de stockage des retours de tableaux natifs restent suivis."
+status_detail: "core-tests/simd/bytes est stable sous l’interpréteur et core-tests/simd/gpu dispose d’une couverture partielle sous l’interpréteur pour les types de métadonnées ; l’abaissement vers les vecteurs matériels et les preuves de stockage des retours de tableaux natifs restent suivis."
 locale: "fr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/fr/docs/stdlib/simd"
 ---
 
@@ -402,7 +402,7 @@ Cas d’usage :
 | Couche | Statut / État | Suite de tests |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — déclaré avec opérations publiques de vecteurs et de masques ; le backend LLVM abaisse actuellement `SimdExtended` via un repli scalaire à voie unique | — |
-| `core.simd.gpu` | `regression-only` — types algébriques de données pures, fabriques de configuration et déclarations d’intrinsèques de périphérique | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — types algébriques de données pures, fabriques de configuration et déclarations d’intrinsèques de périphérique | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Anneau 2) | `stable` — balayages d’octets scalaires portables, validation UTF-8, CRC-32C, utilitaires Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | Dispatch de fonctionnalités CPU à l’exécution `@multiversion` | Non implémenté — analysé et conservé sur les déclarations ; unique corps écrit compilé | — |
 

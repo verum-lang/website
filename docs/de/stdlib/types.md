@@ -3,10 +3,10 @@ sidebar_position: 46
 title: "core.types — Fortgeschrittene Typsystem-Primitive"
 description: "Polymorphe Kinds, Quantitative Typentheorie (QTT) und Zweistufige Typentheorie (2LTT) — das forschungsnahe Vokabular, auf dem die Verifikationsschicht und höherkindige Bibliotheken aufbauen."
 status: partial
-status_detail: "core-tests/types/poly_kinds ist unter dem Interpreter vollständig; core-tests/types/qtt und core-tests/types/two_level verfügen über reine Regressionsabdeckung für QTT- und 2LTT-Datenoberflächen."
+status_detail: "core-tests/types/poly_kinds ist unter dem Interpreter vollständig; core-tests/types/qtt und core-tests/types/two_level verfügen über partielle Interpreter-Abdeckung für QTT- und 2LTT-Datenoberflächen; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/types"
-canonicalSha256: "f99f1bdccc8efe5f"
+canonicalSha256: "726c2964d1f277e1"
 slug: "/de/docs/stdlib/types"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "보안 (security)"
 description: "보안 표준 라이브러리 — 암호화 프리미티브, 런타임 분류 태그, 워크로드 신원, 시크릿 및 리전을 다룹니다."
 status: partial
-status_detail: "암호화 프리미티브(KDF, 암호, AEAD, ECC, PQ, ZK), JWT, 보안 레이블, 역량(capability), 시크릿, 리전, SPIFFE 및 X.509/공급망 모듈은 core-tests/security/* 전반에서 partial 및 regression-only 커버리지를 보유합니다."
+status_detail: "암호화 프리미티브(KDF, 암호, AEAD, ECC, PQ, ZK), JWT, 보안 레이블, 역량(capability), 시크릿, 리전, SPIFFE 및 X.509/공급망 모듈은 core-tests/security/* 전반에서 partial 인터프리터 커버리지를 보유합니다. argon2, sigstore/rekor, x509 통합 모듈, webauthn/types, stark/verifier 및 util/zeroize는 미검증(unverified) 상태로 남아 있으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/ko/docs/stdlib/security"
 ---
 

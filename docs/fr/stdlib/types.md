@@ -3,10 +3,10 @@ sidebar_position: 46
 title: "core.types — primitives avancées du système de types"
 description: "Sortes polymorphes, théorie quantitative des types (QTT) et théorie des types à deux niveaux (2LTT) — le vocabulaire de recherche sur lequel reposent la couche de vérification et les bibliothèques de sortes supérieures."
 status: partial
-status_detail: "core-tests/types/poly_kinds est complete sous l'interpréteur ; core-tests/types/qtt et core-tests/types/two_level disposent d'une couverture de régression sur les surfaces de données QTT et 2LTT."
+status_detail: "core-tests/types/poly_kinds est complete sous l'interpréteur ; core-tests/types/qtt et core-tests/types/two_level disposent d'une couverture partielle sous l'interpréteur sur les surfaces de données QTT et 2LTT ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/types"
-canonicalSha256: "f99f1bdccc8efe5f"
+canonicalSha256: "726c2964d1f277e1"
 slug: "/fr/docs/stdlib/types"
 ---
 

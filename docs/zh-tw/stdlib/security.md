@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "security（安全性）"
 description: "安全性標準程式庫 — 密碼學原語、執行期分類標籤、工作負載識別、機密資訊與區域隔離。"
 status: partial
-status_detail: "密碼學原語（KDF、加密演算法、AEAD、ECC、PQ、ZK）、JWT、安全標籤、權能、機密資訊、區域隔離、SPIFFE 與 X.509／供應鏈模組在 core-tests/security/* 中具備 partial 與 regression-only 涵蓋率。"
+status_detail: "密碼學原語（KDF、加密演算法、AEAD、ECC、PQ、ZK）、JWT、安全標籤、權能、機密資訊、區域隔離、SPIFFE 與 X.509／供應鏈模組在 core-tests/security/* 中具備 partial 直譯器涵蓋率；argon2、sigstore/rekor、x509 傘狀模組、webauthn/types、stark/verifier 與 util/zeroize 仍為 unverified，且原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/zh-tw/docs/stdlib/security"
 ---
 

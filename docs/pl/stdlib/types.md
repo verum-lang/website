@@ -3,10 +3,10 @@ sidebar_position: 46
 title: core.types — zaawansowane prymitywy systemu typów
 description: Rodzaje polimorficzne, ilościowa teoria typów (QTT) i dwupoziomowa teoria typów (2LTT) — słownictwo o rygorze badawczym, na którym opierają się warstwa weryfikacji oraz biblioteki wyższych rodzajów.
 status: partial
-status_detail: "core-tests/types/poly_kinds ma status complete w interpreterze; core-tests/types/qtt oraz core-tests/types/two_level mają pokrycie wyłącznie regresyjne dla warstw danych QTT i 2LTT."
+status_detail: "core-tests/types/poly_kinds ma status complete w interpreterze; core-tests/types/qtt oraz core-tests/types/two_level mają częściowe pokrycie w interpreterze dla warstw danych QTT i 2LTT; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/types"
-canonicalSha256: "f99f1bdccc8efe5f"
+canonicalSha256: "726c2964d1f277e1"
 slug: "/pl/docs/stdlib/types"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "simd"
 description: "SIMD portável — Vec<T,N>, Mask<N>, aritmética, redução, embaralhamento, gather/scatter e GPU."
 status: partial
-status_detail: "core-tests/simd/bytes é stable no interpretador e core-tests/simd/gpu possui cobertura regression-only para tipos de metadados; o rebaixamento de vetores de hardware e provas de armazenamento de retorno de array nativo permanecem rastreados."
+status_detail: "core-tests/simd/bytes é stable no interpretador e core-tests/simd/gpu possui cobertura parcial no interpretador para tipos de metadados; o rebaixamento de vetores de hardware e provas de armazenamento de retorno de array nativo permanecem rastreados."
 locale: "pt-br"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/pt-br/docs/stdlib/simd"
 ---
 
@@ -438,7 +438,7 @@ Casos de uso:
 | Camada | Status / Estado | Suíte de testes |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — declarado com operações públicas de vetor/máscara; o backend LLVM atualmente rebaixa `SimdExtended` por meio de fallback escalar de pista única | — |
-| `core.simd.gpu` | `regression-only` — ADTs de dados puros, fábricas de configuração e declarações de intrínsecas de dispositivo | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — ADTs de dados puros, fábricas de configuração e declarações de intrínsecas de dispositivo | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Anel 2) | `stable` — varreduras de bytes escalares portáveis, validação UTF-8, CRC-32C, auxiliares Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | Despacho de recursos de CPU em tempo de execução `@multiversion` | Não implementado — analisado e mantido nas declarações; único corpo escrito compilado | — |
 

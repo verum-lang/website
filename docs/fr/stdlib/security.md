@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "La bibliothèque standard de sécurité — primitives cryptographiques, étiquettes de classification à l’exécution, identité des charges de travail, secrets et régions."
 status: partial
-status_detail: "Les primitives cryptographiques (KDF, chiffrements, AEAD, ECC, PQ, ZK), JWT, les étiquettes de sécurité, les capacités, les secrets, les régions, SPIFFE et les modules X.509/chaîne logistique disposent d’une couverture partial et regression-only à travers core-tests/security/*."
+status_detail: "Les primitives cryptographiques (KDF, chiffrements, AEAD, ECC, PQ, ZK), JWT, les étiquettes de sécurité, les capacités, les secrets, les régions, SPIFFE et les modules X.509/chaîne logistique disposent d’une couverture partielle sous l’interpréteur à travers core-tests/security/* ; argon2, sigstore/rekor, le module chapeau x509, webauthn/types, stark/verifier et util/zeroize restent non vérifiés et la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/fr/docs/stdlib/security"
 ---
 

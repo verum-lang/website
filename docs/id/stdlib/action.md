@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — enaktmen Diakrisis sisi-DC"
 description: "Paruh Berpusat-Dependensi (DC) dari dualitas AC/OC: primitif-ε, artikulasi, enaktmen, kanonikalisasi gauge, monad Kleisli, ludik terbatas, dan pemantauan koherensi."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 9 submodul core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy, dan empat rangkaian monad: candidates, exception, pure, writer); gauge dan verify juga membawa bukti LLVM natif. monads/io dan monads/reader_state masih terblokir pada batasan efek penunjuk fungsi."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 9 submodul core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy, dan tujuh rangkaian monad: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge dan verify juga membawa bukti LLVM natif. monads/io dan monads/reader_state masih terblokir pada batasan efek penunjuk fungsi."
 slug: "/id/docs/stdlib/action"
 locale: "id"
 canonicalId: "stdlib/action"
-canonicalSha256: "2964899b29b209a9"
+canonicalSha256: "bd9f2b03483f3c60"
 ---
 
 # `core.action` — enaktmen Diakrisis sisi-DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -576,7 +576,7 @@ atau impor hanya varian yang Anda perlukan.
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure`, dan `writer` lulus di bawah interpreter; `io` dan `reader_state` tetap belum terverifikasi) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `nondeterm`, `probability`, `pure`, `quantum`, dan `writer` lulus di bawah interpreter; `io` dan `reader_state` tetap belum terverifikasi) |
 
 ## Lihat juga {#see-also}
 

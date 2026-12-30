@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "Стандартна бібліотека безпеки — криптографічні примітиви, мітки класифікації часу виконання, ідентичність робочих навантажень, секрети та регіони."
 status: partial
-status_detail: "Криптографічні примітиви (KDF, шифри, AEAD, ECC, PQ, ZK), JWT, мітки безпеки, повноваження, секрети, регіони, SPIFFE та модулі X.509/ланцюга постачання мають покриття partial і regression-only в межах core-tests/security/*."
+status_detail: "Криптографічні примітиви (KDF, шифри, AEAD, ECC, PQ, ZK), JWT, мітки безпеки, повноваження, секрети, регіони, SPIFFE та модулі X.509/ланцюга постачання мають часткове покриття в інтерпретаторі в межах core-tests/security/*; argon2, sigstore/rekor, парасольковий модуль x509, webauthn/types, stark/verifier і util/zeroize залишаються неперевіреними, а нативний паритет AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/uk/docs/stdlib/security"
 ---
 

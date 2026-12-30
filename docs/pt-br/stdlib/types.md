@@ -3,10 +3,10 @@ sidebar_position: 46
 title: "core.types — primitivas avançadas do sistema de tipos"
 description: "Kinds polimórficos, teoria de tipos quantitativa (QTT) e teoria de tipos em dois níveis (2LTT) — o vocabulário de nível de pesquisa sobre o qual se constroem a camada de verificação e as bibliotecas de tipos de ordem superior."
 status: partial
-status_detail: "core-tests/types/poly_kinds está completo sob o interpretador; core-tests/types/qtt e core-tests/types/two_level possuem cobertura apenas de regressão sobre as superfícies de dados QTT e 2LTT."
+status_detail: "core-tests/types/poly_kinds está completo sob o interpretador; core-tests/types/qtt e core-tests/types/two_level possuem cobertura parcial no interpretador sobre as superfícies de dados QTT e 2LTT; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/types"
-canonicalSha256: "f99f1bdccc8efe5f"
+canonicalSha256: "726c2964d1f277e1"
 slug: "/pt-br/docs/stdlib/types"
 ---
 

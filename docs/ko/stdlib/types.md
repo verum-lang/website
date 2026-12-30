@@ -3,10 +3,10 @@ sidebar_position: 46
 title: "core.types — 고급 타입 시스템 기본 요소"
 description: "다형 카인드(polymorphic kinds), 양적 타입 이론(QTT), 2계층 타입 이론(2LTT) — 검증 계층과 고차 카인드 라이브러리가 기반으로 삼는 연구 수준의 어휘입니다."
 status: partial
-status_detail: "core-tests/types/poly_kinds는 인터프리터에서 complete 상태이며, core-tests/types/qtt 및 core-tests/types/two_level은 QTT 및 2LTT 데이터 표면에 대한 회귀 전용 커버리지를 갖추고 있습니다."
+status_detail: "core-tests/types/poly_kinds는 인터프리터에서 complete 상태이며, core-tests/types/qtt 및 core-tests/types/two_level은 QTT 및 2LTT 데이터 표면에 대한 partial 인터프리터 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/types"
-canonicalSha256: "f99f1bdccc8efe5f"
+canonicalSha256: "726c2964d1f277e1"
 slug: "/ko/docs/stdlib/types"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "net — 网络编程"
 description: "TCP、UDP、Unix 域套接字、DNS、HTTP/1.1、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket 与 RFC 网络辅助模块。"
 status: partial
-status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围、URI 模板以及部分 HTTP/2、HTTP/3、QUIC 与 TLS 1.3 叶子模块在解释器下为 stable；TCP、UDP、Unix、DNS、名称解析、HTTP、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、反向代理、Weft（伞形及各子模块套件）、优雅停机与内容协商具备 partial 解释器覆盖，有待完整的跨后端与实时套接字一致性。"
+status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围、URI 模板以及部分 HTTP/2、HTTP/3、QUIC 与 TLS 1.3 叶子模块在解释器下为 stable；TCP、UDP、Unix、DNS、名称解析、HTTP、HTTP/1.1 客户端、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、反向代理、Weft（伞形及各子模块套件）、优雅停机与内容协商具备 partial 解释器覆盖，有待完整的跨后端与实时套接字一致性。"
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "9aa09ad4c57462c9"
+canonicalSha256: "050ad4e79ba2f197"
 slug: "/zh/docs/stdlib/net"
 ---
 
@@ -31,7 +31,7 @@ slug: "/zh/docs/stdlib/net"
 | DNS | `core.net.dns` | RFC 1035 线协议解析器（`Resolver`、`lookup_host`、`lookup_addr`、`DnsRecord`、`DnsError`） | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | 通用 RFC 3986 `Url`、`UrlError`、`percent_encode`、`percent_decode`（Ring 2） | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | HTTP 类型 | `core.net.http` | `Method`、`StatusCode`、`Version`、`Headers`、`Request`、`Response`、`Cookie`、`HttpUrl`、`HttpClient`、`HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
-| HTTP/1.1 客户端 | `core.net.http1_client` | 基于 TCP 与 TLS 1.3 实现 `HttpClient` 的 `Http1Client` | **unverified** |
+| HTTP/1.1 客户端 | `core.net.http1_client` | 基于 TCP 与 TLS 1.3 实现 `HttpClient` 的 `Http1Client` | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | HTTP/1.1 解析器 | `core.net.http_parser` | 零拷贝增量 `HttpParser`、`HeaderView`、`ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS 传输 | `core.net.tls` | 基于纯 Verum TLS 1.3 的 `TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor`、`SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | TLS 1.3 引擎 | [`core.net.tls13`](/zh/docs/stdlib/net/tls/) | 纯 Verum RFC 8446 记录层、密钥编排、握手状态机 | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |

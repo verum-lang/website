@@ -3,10 +3,10 @@ sidebar_position: 46
 title: "core.types — gelişmiş tür sistemi temel birimleri"
 description: "Polimorfik kind'lar, nicel tür kuramı (QTT) ve iki düzeyli tür kuramı (2LTT) — doğrulama katmanının ve yüksek dereceli kütüphanelerin üzerine kurulduğu araştırma düzeyindeki sözcük dağarcığı."
 status: partial
-status_detail: "core-tests/types/poly_kinds yorumlayıcı altında tamamlanmıştır; core-tests/types/qtt ve core-tests/types/two_level ise QTT ve 2LTT veri yüzeyleri üzerinde yalnızca regresyon amaçlı kapsama sahiptir."
+status_detail: "core-tests/types/poly_kinds yorumlayıcı altında tamamlanmıştır; core-tests/types/qtt ve core-tests/types/two_level ise QTT ve 2LTT veri yüzeyleri üzerinde kısmi yorumlayıcı kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/types"
-canonicalSha256: "f99f1bdccc8efe5f"
+canonicalSha256: "726c2964d1f277e1"
 slug: "/tr/docs/stdlib/types"
 ---
 

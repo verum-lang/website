@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "simd"
 description: "可攜式 SIMD — Vec<T,N>、Mask<N>、算術、規約、重排、gather/scatter 與 GPU。"
 status: partial
-status_detail: "core-tests/simd/bytes 在直譯器下為 stable，而 core-tests/simd/gpu 對中繼資料型別具 regression-only 涵蓋率；硬體向量降階與原生陣列回傳儲存空間證明仍在追蹤中。"
+status_detail: "core-tests/simd/bytes 在直譯器下為 stable，而 core-tests/simd/gpu 對中繼資料型別具 partial 直譯器涵蓋率；硬體向量降階與原生陣列回傳儲存空間證明仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/zh-tw/docs/stdlib/simd"
 ---
 
@@ -402,7 +402,7 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 | 層級 | 狀態／現況 | 測試套件 |
 |---|---|---|
 | `core.simd`（`Vec<T, N>`、`Mask<N>`、`SimdElement`） | `unverified` — 已宣告公開向量／遮罩操作；LLVM 後端目前透過單通道純量備援降階 `SimdExtended` | — |
-| `core.simd.gpu` | `regression-only` — 純資料代數資料型別、組態工廠與裝置內建函式宣告 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — 純資料代數資料型別、組態工廠與裝置內建函式宣告 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes`（Ring 2） | `stable` — 可攜式純量位元組掃描、UTF-8 驗證、CRC-32C、Base64/Hex 輔助函式 | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | `@multiversion` 執行期 CPU 功能分派 | 尚未實作 — 僅於宣告上剖析並保留；編譯單一撰寫的本體 | — |
 

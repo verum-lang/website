@@ -3,10 +3,10 @@ sidebar_position: 2
 title: security
 description: "A biblioteca padrão de segurança — primitivos criptográficos, tags de classificação em tempo de execução, identidade de carga de trabalho, segredos e regiões."
 status: partial
-status_detail: "Primitivos criptográficos (KDF, cifras, AEAD, ECC, PQ, ZK), JWT, rótulos de segurança, capacidades, segredos, regiões, SPIFFE e módulos X.509/cadeia de suprimentos possuem cobertura partial e regression-only em core-tests/security/*."
+status_detail: "Primitivos criptográficos (KDF, cifras, AEAD, ECC, PQ, ZK), JWT, rótulos de segurança, capacidades, segredos, regiões, SPIFFE e módulos X.509/cadeia de suprimentos possuem cobertura parcial no interpretador em core-tests/security/*; argon2, sigstore/rekor, o módulo agregador x509, webauthn/types, stark/verifier e util/zeroize permanecem não verificados e a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/security"
-canonicalSha256: "69832506aff9d35d"
+canonicalSha256: "463da78cc47e9d87"
 slug: "/pt-br/docs/stdlib/security"
 ---
 

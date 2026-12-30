@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — акты исполнения стороны DC в Diakrisis"
 description: "Зависимостно-центричная (DC) половина дуальности AC/OC: ε-примитивы, артикуляции, акты исполнения, калибровочная канонизация, монады Клейсли, ограниченная людика и мониторинг когерентности."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят по всем 9 подмодулям core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy и четыре набора монад: candidates, exception, pure, writer); gauge и verify также имеют подтверждение на нативном LLVM. monads/io и monads/reader_state остаются заблокированными из-за ограничений эффектов для указателей на функции."
+status_detail: "Тесты соответствия в интерпретаторе проходят по всем 9 подмодулям core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy и семь наборов монад: candidates, exception, nondeterm, probability, pure, quantum, writer); gauge и verify также имеют подтверждение на нативном LLVM. monads/io и monads/reader_state остаются заблокированными из-за ограничений эффектов для указателей на функции."
 slug: "/ru/docs/stdlib/action"
 locale: "ru"
 canonicalId: "stdlib/action"
-canonicalSha256: "2964899b29b209a9"
+canonicalSha256: "bd9f2b03483f3c60"
 ---
 
 # `core.action` — акты исполнения стороны DC в Diakrisis {#core-action-the-dc-side-diakrisis-enactments}
@@ -584,7 +584,7 @@ public type CoherenceMonitor is {
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure` и `writer` проходят в интерпретаторе; `io` и `reader_state` остаются непроверенными) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `nondeterm`, `probability`, `pure`, `quantum` и `writer` проходят в интерпретаторе; `io` и `reader_state` остаются непроверенными) |
 
 ## См. также {#see-also}
 

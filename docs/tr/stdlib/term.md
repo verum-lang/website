@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Yedi katmanlı TUI çatısı — ham terminal G/Ç, ANSI olayları, uyarlanabilir renk ve stiller, çift tamponlu işleme, kısıt/flex/ızgara yerleşimi, 19 bileşen ve Elm mimarili çalışma zamanı."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core-tests/term içindeki 33 paketten 30'unda geçer: raw/capabilities ve app/accessibility complete durumundadır, app/command stable durumundadır; raw/{escape,mod}, style/color, event/{keys,types}, layout/{constraint,rect}, render/viewport, app/prompt ve 19 bileşen paketinden 18'i (barchart, block, dialog, dropdown, gauge, input, list, menu, notification, paragraph, scrollbar, sparkline, spinner, split, table, tabs, textarea, tree) partial kapsama sahiptir; render/diff, render/graphics ve widget/canvas doğrulanmamış (unverified) olarak kalır."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/term genelinde geçer: raw/capabilities ve app/accessibility complete durumundadır, app/command stable durumundadır; raw/{escape,mod}, tüm style/* alt modülleri, event/{keys,types,mouse,parser}, tüm layout/* alt modülleri, render/{viewport,buffer,cell}, app/{prompt,subscription} ve 19 bileşen paketinden 18'i partial kapsama sahiptir; render/{diff,graphics} ve widget/canvas doğrulanmamış (unverified) olarak kalır."
 locale: "tr"
 canonicalId: "stdlib/term"
-canonicalSha256: "549f437adcc4ff08"
+canonicalSha256: "2edd1ca54588cdb2"
 slug: "/tr/docs/stdlib/term"
 ---
 
@@ -432,12 +432,11 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 | `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.raw` (`mod`) | **partial** | [core-tests/term/raw/mod](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/mod) |
-| `core.term.event.{keys, types}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
-| `core.term.style.color` | **partial** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
-| `core.term.layout.rect` | **partial** | [core-tests/term/layout/rect](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/rect) |
-| `core.term.render.viewport` | **partial** | [core-tests/term/render/viewport](https://github.com/verum-lang/verum/tree/main/core-tests/term/render/viewport) |
-| `core.term.app.prompt` | **partial** | [core-tests/term/app/prompt](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/prompt) |
+| `core.term.event.{keys, types, mouse, parser}` | **partial** | [core-tests/term/event](https://github.com/verum-lang/verum/tree/main/core-tests/term/event) |
+| `core.term.style` (`color`, `color_utils`, `convert`, `hyperlink`, `modifier`, `profile`, `style`, `text_builder`, `theme`) | **partial** | [core-tests/term/style](https://github.com/verum-lang/verum/tree/main/core-tests/term/style) |
+| `core.term.layout` (`constraint`, `rect`, `flex`, `grid`, `responsive`, `shortcuts`) | **partial** | [core-tests/term/layout](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout) |
+| `core.term.render.{viewport, buffer, cell}` | **partial** | [core-tests/term/render](https://github.com/verum-lang/verum/tree/main/core-tests/term/render) |
+| `core.term.app.{prompt, subscription}` | **partial** | [core-tests/term/app](https://github.com/verum-lang/verum/tree/main/core-tests/term/app) |
 | `core.term.widget` (19 bileşenden 18'i: `barchart`, `block`, `dialog`, `dropdown`, `gauge`, `input`, `list`, `menu`, `notification`, `paragraph`, `scrollbar`, `sparkline`, `spinner`, `split`, `table`, `tabs`, `textarea`, `tree`) | **partial** | [core-tests/term/widget](https://github.com/verum-lang/verum/tree/main/core-tests/term/widget) |
 | `core.term.render.{diff, graphics}` ve `core.term.widget.canvas` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 

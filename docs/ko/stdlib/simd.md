@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "simd"
 description: "이식 가능한 SIMD — Vec<T,N>, Mask<N>, 산술, 리덕션, 셔플, gather/scatter, GPU."
 status: partial
-status_detail: "core-tests/simd/bytes는 인터프리터에서 stable 상태이며 core-tests/simd/gpu는 메타데이터 타입에 대한 regression-only 커버리지를 가집니다. 하드웨어 벡터 로어링 및 네이티브 배열 반환 저장소 증명은 계속 추적 중입니다."
+status_detail: "core-tests/simd/bytes는 인터프리터에서 stable 상태이며 core-tests/simd/gpu는 메타데이터 타입에 대한 partial 인터프리터 커버리지를 가집니다. 하드웨어 벡터 로어링 및 네이티브 배열 반환 저장소 증명은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/ko/docs/stdlib/simd"
 ---
 
@@ -402,7 +402,7 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 | 계층 | 상태 / 현황 | 테스트 스위트 |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — 공개 벡터/마스크 연산과 함께 선언됨; LLVM 백엔드는 현재 단일 레인 스칼라 폴백을 통해 `SimdExtended`를 로어링함 | — |
-| `core.simd.gpu` | `regression-only` — 순수 데이터 ADT, 구성 팩토리 및 디바이스 인트린직 선언 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — 순수 데이터 ADT, 구성 팩토리 및 디바이스 인트린직 선언 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Ring 2) | `stable` — 이식 가능한 스칼라 바이트 스캔, UTF-8 유효성 검사, CRC-32C, Base64/Hex 헬퍼 | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | `@multiversion` 런타임 CPU 기능 디스패치 | 미구현 — 선언에 파싱 및 유지되나 작성된 단일 본문만 컴파일됨 | — |
 

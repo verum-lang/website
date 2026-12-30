@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "simd"
 description: "可移植 SIMD —— Vec<T,N>、Mask<N>、算术运算、归约、洗牌、聚集/分散访存与 GPU。"
 status: partial
-status_detail: "core-tests/simd/bytes 在解释器下为 stable，core-tests/simd/gpu 对元数据类型具有 regression-only 覆盖率；硬件向量降级与原生数组返回存储证明仍在跟进中。"
+status_detail: "core-tests/simd/bytes 在解释器下为 stable，core-tests/simd/gpu 对元数据类型具有 partial 解释器覆盖；硬件向量降级与原生数组返回存储证明仍在跟进中。"
 locale: "zh"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/zh/docs/stdlib/simd"
 ---
 
@@ -402,7 +402,7 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 | 层级 | 状态 | 测试套件 |
 |---|---|---|
 | `core.simd`（`Vec<T, N>`、`Mask<N>`、`SimdElement`） | `unverified` — 已声明公共向量/掩码操作；LLVM 后端当前通过单通道标量回退降级 `SimdExtended` | — |
-| `core.simd.gpu` | `regression-only` — 纯数据 ADT、配置工厂与设备内建原语声明 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — 纯数据 ADT、配置工厂与设备内建原语声明 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes`（Ring 2） | `stable` — 可移植标量字节扫描、UTF-8 校验、CRC-32C、Base64/Hex 辅助函数 | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | `@multiversion` 运行时 CPU 特性分派 | 未实现 —— 在声明上解析并保留；仅编译编写的单一函数体 | — |
 

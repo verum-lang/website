@@ -3,7 +3,7 @@ sidebar_position: 1
 title: net
 description: TCP, UDP, Unix-domain sockets, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, and RFC networking helpers.
 status: partial
-status_detail: "Umbrella re-exports, URL, CIDR, HTTP cache, HTTP range, URI template, and selected HTTP/2, HTTP/3, QUIC, and TLS 1.3 leaf modules are stable under the interpreter; TCP, UDP, Unix, DNS, resolution, HTTP, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, reverse proxy, Weft (umbrella plus per-submodule suites), shutdown, and content negotiation carry partial interpreter coverage pending full cross-tier and live-socket parity."
+status_detail: "Umbrella re-exports, URL, CIDR, HTTP cache, HTTP range, URI template, and selected HTTP/2, HTTP/3, QUIC, and TLS 1.3 leaf modules are stable under the interpreter; TCP, UDP, Unix, DNS, resolution, HTTP, HTTP/1.1 client, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, reverse proxy, Weft (umbrella plus per-submodule suites), shutdown, and content negotiation carry partial interpreter coverage pending full cross-tier and live-socket parity."
 ---
 
 # `core.net` — Networking
@@ -27,7 +27,7 @@ Mount common types directly from `core.net` or from the dedicated submodules bel
 | DNS | `core.net.dns` | RFC 1035 wire resolver (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
 | URL | `core.net.url` | General RFC 3986 `Url`, `UrlError`, `percent_encode`, `percent_decode` (Ring 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
 | HTTP types | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
-| HTTP/1.1 client | `core.net.http1_client` | `Http1Client` implementing `HttpClient` over TCP and TLS 1.3 | **unverified** |
+| HTTP/1.1 client | `core.net.http1_client` | `Http1Client` implementing `HttpClient` over TCP and TLS 1.3 | **partial** — [core-tests/net/http1_client](https://github.com/verum-lang/verum/tree/main/core-tests/net/http1_client) |
 | HTTP/1.1 parser | `core.net.http_parser` | Zero-copy incremental `HttpParser`, `HeaderView`, `ChunkedDecoder` | **partial** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
 | TLS transport | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` over pure-Verum TLS 1.3 | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
 | TLS 1.3 engine | [`core.net.tls13`](/docs/stdlib/net/tls/) | Pure-Verum RFC 8446 record layer, key schedule, handshake state machines | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |

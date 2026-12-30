@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "simd"
 description: "ポータブル SIMD — Vec<T,N>、Mask<N>、算術演算、リダクション、シャッフル、ギャザー / スキャッター、GPU。"
 status: partial
-status_detail: "core-tests/simd/bytes はインタープリタ下で stable であり、core-tests/simd/gpu はメタデータ型に対する regression-only カバレッジを持ちます。ハードウェアベクトルローワリングおよびネイティブの配列戻り値ストレージ証明は引き続き追跡されています。"
+status_detail: "core-tests/simd/bytes はインタープリタ下で stable であり、core-tests/simd/gpu はメタデータ型に対する部分的なインタープリタカバレッジを持ちます。ハードウェアベクトルローワリングおよびネイティブの配列戻り値ストレージ証明は引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/simd"
-canonicalSha256: "28110d1d5b0a3ebd"
+canonicalSha256: "6f97e0457c72162e"
 slug: "/ja/docs/stdlib/simd"
 ---
 
@@ -402,7 +402,7 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 | レイヤー | ステータス / 状態 | テストスイート |
 |---|---|---|
 | `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — 公開のベクトル／マスク演算とともに宣言済み。LLVM バックエンドは現在 `SimdExtended` を単一レーンのスカラーフォールバック経由でローワリングします | — |
-| `core.simd.gpu` | `regression-only` — 純粋データ ADT、設定ファクトリ、およびデバイス組み込み関数宣言 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.gpu` | `partial` — 純粋データ ADT、設定ファクトリ、およびデバイス組み込み関数宣言 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
 | `core.simd.bytes` (Ring 2) | `stable` — ポータブルなスカラー・バイトスキャン、UTF-8 検証、CRC-32C、Base64/Hex ヘルパー | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
 | `@multiversion` 実行時 CPU 機能ディスパッチ | 未実装 — 宣言上で解析・保持されますが、記述された単一の本体がコンパイルされます | — |
 

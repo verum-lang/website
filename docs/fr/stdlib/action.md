@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — exécutions Diakrisis côté DC"
 description: "La moitié centrée sur les dépendances (DC) de la dualité AC/OC : primitives ε, articulations, exécutions, canonisation de jauge, monades de Kleisli, ludique bornée et suivi de cohérence."
 status: partial
-status_detail: "Les tests de conformité de l'interpréteur réussissent sur l'ensemble des 9 sous-modules de core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy et quatre suites de monades : candidates, exception, pure, writer) ; gauge et verify disposent également de preuves LLVM natives. monads/io et monads/reader_state restent bloqués par les bornes d'effets sur les pointeurs de fonction."
+status_detail: "Les tests de conformité de l'interpréteur réussissent sur l'ensemble des 9 sous-modules de core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy et sept suites de monades : candidates, exception, nondeterm, probability, pure, quantum, writer) ; gauge et verify disposent également de preuves LLVM natives. monads/io et monads/reader_state restent bloqués par les bornes d'effets sur les pointeurs de fonction."
 slug: "/fr/docs/stdlib/action"
 locale: "fr"
 canonicalId: "stdlib/action"
-canonicalSha256: "2964899b29b209a9"
+canonicalSha256: "bd9f2b03483f3c60"
 ---
 
 # `core.action` — les exécutions Diakrisis côté DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -594,7 +594,7 @@ vous avez besoin.
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure` et `writer` réussissent dans l'interpréteur ; `io` et `reader_state` restent non vérifiés) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `nondeterm`, `probability`, `pure`, `quantum` et `writer` réussissent dans l'interpréteur ; `io` et `reader_state` restent non vérifiés) |
 
 ## Voir aussi {#see-also}
 

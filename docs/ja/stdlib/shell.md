@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 型付きシェルスクリプト"
 description: "Verum の型付きシェルスクリプトフレームワーク — sh#\"...\" ShellCommand リテラル、リトライ・タイムアウト・キャンセル対応の Executor、Pipeline と Transducer の合成、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理 FD とロック、純粋組み込み関数、テキストユーティリティ、プロンプト、プログレス、シグナル、およびスクリプトヘルパー。"
 status: partial
-status_detail: "インタプリタ適合性テストは core.shell.escape（complete）および core-tests/shell の 15 個の部分的スイート（command、context、permissions、result、builtins、glob、pipeline、progress、resources、script、text_utils、verify、dsl.git、dsl.docker、および dsl.kubectl）で合格しています。executor、jobs、stream、および残りのランタイム／対話型サブモジュールは未検証のままです。スコープ付き ShellContext DI ディスパッチは core.shell.exec、ShellCommand、および Executor に配線されています。"
+status_detail: "インタプリタ適合性テストは core.shell.escape（complete）および core-tests/shell の 16 個の部分的スイート（command、context、permissions、result、builtins、glob、pipeline、progress、resources、script、text_utils、verify、watch、dsl.git、dsl.docker、および dsl.kubectl）で合格しています。executor、jobs、stream、および残りのランタイム／対話型サブモジュールは未検証のままです。スコープ付き ShellContext DI ディスパッチは core.shell.exec、ShellCommand、および Executor に配線されています。"
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "be460feceae620b4"
+canonicalSha256: "ff2a48dfa39621fe"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -543,7 +543,8 @@ async fn main() {
 | `core.shell.progress` | **partial** | [core-tests/shell/progress](https://github.com/verum-lang/verum/tree/main/core-tests/shell/progress) |
 | `core.shell.resources` | **partial** | [core-tests/shell/resources](https://github.com/verum-lang/verum/tree/main/core-tests/shell/resources) |
 | `core.shell.script` | **partial** | [core-tests/shell/script](https://github.com/verum-lang/verum/tree/main/core-tests/shell/script) |
-| `exec`, `interactive`, `signal`, `transducer`, `watch` | **unverified** | 独立したスイートディレクトリはまだありません |
+| `core.shell.watch` | **partial** | [core-tests/shell/watch](https://github.com/verum-lang/verum/tree/main/core-tests/shell/watch) |
+| `exec`, `interactive`, `signal`, `transducer` | **unverified** | 独立したスイートディレクトリはまだありません |
 
 ## 関連項目 {#see-also}
 
