@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). Les suites communes arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff et types ainsi que sqlite/{error, pool, typed_database}, les suites des couches SQLite natives L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) et les suites de protocole filaire, d'authentification, de codecs, de pool, typed_database, row, notify, de session, de connexion/COPY/typed-database asynchrones et de réplication logique MySQL/PostgreSQL disposent d'une couverture sous l'interpréteur dans core-tests/database ; les chemins réseau multi-backends en direct et la parité AOT native restent partiels."
 locale: "fr"
 canonicalId: "stdlib/database"
-canonicalSha256: "babe1fc4d10a52ae"
+canonicalSha256: "17a895f71fd2a97b"
 slug: "/fr/docs/stdlib/database"
 ---
 
@@ -1024,11 +1024,11 @@ lire un résultat texte. Il valide les octets accumulés et retourne
 | **L0 VFS**       | `posix_vfs.vr`, `win32_vfs.vr`, `file_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
 | **L1 Pager**     | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `savepoint.vr`, `snapshot.vr`, `wal_*.vr`, `journal/` |
 | **L2 Record**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
-| **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
+| **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `record_compare.vr`, `integrity.vr` |
 | **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
-| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `codegen.vr`, `compile.vr` |
-| **L6 Session**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
-| **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
+| **L6 Session**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `sql_value.vr`, `sqlite_schema_parser.vr`, `statement_cache.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
+| **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `capability.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 
 ## Conventions de nommage {#naming-conventions}
 

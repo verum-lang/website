@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool, typed_database}, набори шарів L0–L7 нативного рушія SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій, асинхронних з'єднань/COPY/typed-database і логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; живі багатобекендні мережеві шляхи та паритет нативного AOT залишаються частковими."
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "babe1fc4d10a52ae"
+canonicalSha256: "17a895f71fd2a97b"
 slug: "/uk/docs/stdlib/database"
 ---
 
@@ -1003,11 +1003,11 @@ SQL або сімейство опкодів) у вигляді типізова
 | **L0 VFS**       | `posix_vfs.vr`, `win32_vfs.vr`, `file_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
 | **L1 Пейджер**   | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `savepoint.vr`, `snapshot.vr`, `wal_*.vr`, `journal/` |
 | **L2 Записи**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
-| **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
+| **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `record_compare.vr`, `integrity.vr` |
 | **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
-| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `codegen.vr`, `compile.vr` |
-| **L6 Сесія**     | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
-| **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `cost_annotated.vr`, `codegen.vr`, `compile.vr` |
+| **L6 Сесія**     | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `sql_value.vr`, `sqlite_schema_parser.vr`, `statement_cache.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
+| **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `capability.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 
 ## Угоди про іменування {#naming-conventions}
 

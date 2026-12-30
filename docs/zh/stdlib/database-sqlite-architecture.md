@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流与层级不变量。"
 status: partial
-status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}、l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, lexer, resolver}、l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} 以及 l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
+status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} 以及 l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -207,6 +207,7 @@ AES-256-GCM 与 ChaCha20-Poly1305 会编码一个 12 字节 nonce、加密后的
 | `page_layout.vr` | 4 种单元类型的页格式：表叶页（0x0D）、表内部页（0x05）、索引叶页（0x0A）、索引内部页（0x02） |
 | `balance.vr` | 遵循 `btree_balance_strategy` 的三策略平衡器（Quick / Deeper / Nonroot） |
 | `overflow.vr` | 单元负载溢出链。最小/最大本地阈值与规范公式一致 |
+| `record_compare.vr` | 遵循 SQLite 存储类顺序的 Binary、NOCASE、RTRIM 与 DESC 记录比较器 |
 | `integrity.vr` | 对 B 树页的结构校验以及独立的空闲列表（freelist）链校验 |
 | `mod.vr` | 公共重导出 |
 
@@ -369,6 +370,8 @@ public type StepResult is
 | `parser/token_stream.vr` | 带前瞻（lookahead）的词元游标 |
 | `resolver.vr` | 名称解析：列引用、表别名、模式查找；产出带亲和性与列类型的完全解析 AST |
 | `planner.vr` | 基于代价的规划器。选择索引还是扫描、连接顺序、物化策略。镜像自目录 `where_loop_cost_model`、`subquery_materialization_api`、`automatic_index_pragma` |
+| `plan_passes.vr` | 内置 `PlanNode` 重写（`flatten_project_chains`、`merge_filter_chains`、`limit_pushdown_unsorted`、`unwrap_distinct_unique`）与不动点流水线运行器 |
+| `cost_annotated.vr` | 带代价标注的计划包装器，为 `PlanNode` 树附加选择率与行数估计 |
 | `codegen.vr` | 代码发射器。遍历已解析的 AST，并发出带可重定位跳转目标的操作码 |
 | `compile.vr` | 顶层流水线驱动器——`compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | 公共重导出 |

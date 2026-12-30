@@ -2,11 +2,11 @@
 title: Loom — Tiefenanalyse der SQLite-Engine
 description: "Schichtweise Architektur von core.database.sqlite.native — vom VFS bis zur öffentlichen API, mit Modulaufschlüsselung, Datenfluss und Schichtinvarianten."
 status: partial
-status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 verfügen über Interpreter-Konformitätsabdeckung für l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} und l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; die vollständige Mehrseiten-Pager-Persistenz, Live-Datenträger-Wiederherstellung und engineübergreifende differenzielle SQL-Validierung bleiben partiell."
+status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 verfügen über Interpreter-Konformitätsabdeckung für l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} und l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; die vollständige Mehrseiten-Pager-Persistenz, Live-Datenträger-Wiederherstellung und engineübergreifende differenzielle SQL-Validierung bleiben partiell."
 sidebar_position: 2
 locale: "de"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/de/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -239,6 +239,7 @@ Ausgewählte Module in `core/database/sqlite/native/l3_btree/`
 | `page_layout.vr` | Das Seitenformat mit 4 Zellarten: Leaf-Table (0x0D), Interior-Table (0x05), Leaf-Index (0x0A), Interior-Index (0x02) |
 | `balance.vr` | Der 3-Strategien-Balancer (Quick / Deeper / Nonroot) gemäß `btree_balance_strategy` |
 | `overflow.vr` | Überlaufkette für Zell-Nutzdaten. Min-/Max-Lokal-Schwellenwerte entsprechen der Spezifikationsformel |
+| `record_compare.vr` | Record-Komparator für Binary, NOCASE, RTRIM und DESC gemäß der Sortierreihenfolge der SQLite-Speicherklassen |
 | `integrity.vr` | Strukturelle Prüfungen auf einer B-Baum-Seite und eine separate Prüfung der Freelist-Kette |
 | `mod.vr` | Öffentliche Re-Exporte |
 
@@ -435,6 +436,8 @@ Sechs-Phasen-Pipeline: **Lexer → Parser → AST → Resolver → Planner → C
 | `parser/token_stream.vr` | Token-Cursor mit Lookahead |
 | `resolver.vr` | Namensauflösung: Spaltenreferenzen, Tabellenaliase, Schemasuche; erzeugt vollständig aufgelösten AST mit Affinitäten und Spaltentypen |
 | `planner.vr` | Kostenbasierter Planer. Wählt Index vs. Scan, Join-Reihenfolge, Materialisierungsstrategie. Spiegelt Kataloge `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `plan_passes.vr` | Eingebaute `PlanNode`-Umschreibungen (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) und Fixpunkt-Pipeline-Runner |
+| `cost_annotated.vr` | Kostenannotierte Plan-Wrapper, die Selektivitäts- und Zeilenschätzungen an `PlanNode`-Bäume anheften |
 | `codegen.vr` | Der Code-Emitter. Durchläuft den aufgelösten AST und gibt Opcodes mit relozierbaren Sprungzielen aus |
 | `compile.vr` | Top-Level-Pipeline-Treiber — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Öffentliche Re-Exporte |

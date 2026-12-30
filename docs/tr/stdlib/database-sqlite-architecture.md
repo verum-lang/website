@@ -2,11 +2,11 @@
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
 description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
-status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} ve l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} ve l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -246,6 +246,7 @@ sırasında sayfaları bölen ve birleştiren dengeleme algoritmasının da sahi
 | `page_layout.vr` | 4 hücre türlü sayfa biçimi: yaprak-tablo (0x0D), iç-tablo (0x05), yaprak-dizin (0x0A), iç-dizin (0x02) |
 | `balance.vr` | `btree_balance_strategy` uyarınca 3 stratejili dengeleyici (Quick / Deeper / Nonroot) |
 | `overflow.vr` | Hücre-yükü taşma zinciri. En az/en çok yerel eşikler belirtim formülüyle eşleşir |
+| `record_compare.vr` | SQLite depolama sınıfı sıralamasını izleyen Binary, NOCASE, RTRIM ve DESC kayıt karşılaştırıcısı |
 | `integrity.vr` | Bir B-ağacı sayfası üzerinde yapısal denetimler ve ayrı bir boş liste (free-list) zinciri denetimi |
 | `mod.vr` | Genel dışa aktarımlar |
 
@@ -451,6 +452,8 @@ codegen**.
 | `parser/token_stream.vr` | İleri bakışlı (lookahead) belirteç imleci |
 | `resolver.vr` | Ad çözümleme: sütun başvuruları, tablo takma adları, şema arama; yakınlıklar ve sütun türleriyle tam çözümlenmiş AST üretir |
 | `planner.vr` | Maliyet tabanlı planlayıcı. Dizin mi tarama mı, birleştirme sırası ve somutlaştırma stratejisini seçer. `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` kataloglarını yansıtır |
+| `plan_passes.vr` | Yerleşik `PlanNode` yeniden yazmaları (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) ve sabit nokta boru hattı çalıştırıcısı |
+| `cost_annotated.vr` | `PlanNode` ağaçlarına seçicilik ve satır tahminleri ekleyen maliyet ek açıklamalı plan sarmalayıcıları |
 | `codegen.vr` | Kod üreticisi. Çözümlenmiş AST'yi dolaşır ve yeri değiştirilebilir atlama hedefleriyle işlem kodları üretir |
 | `compile.vr` | Üst düzey boru hattı sürücüsü — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Genel dışa aktarımlar |

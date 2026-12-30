@@ -2,11 +2,11 @@
 title: "Loom — dogłębna analiza silnika SQLite"
 description: "Architektura poszczególnych warstw core.database.sqlite.native — od VFS po publiczne API, ze szczegółowym podziałem na moduły, przepływem danych i niezmiennikami warstw."
 status: partial
-status_detail: "Pierścień 5 (domain). Natywne warstwy SQLite od L0 do L7 mają pokrycie testami zgodności w interpreterze w zakresach l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} oraz l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; pełna wielostronicowa trwałość pagera, odzyskiwanie z dysku na żywo oraz walidacja różnicowa SQL między silnikami pozostają częściowe."
+status_detail: "Pierścień 5 (domain). Natywne warstwy SQLite od L0 do L7 mają pokrycie testami zgodności w interpreterze w zakresach l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} oraz l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; pełna wielostronicowa trwałość pagera, odzyskiwanie z dysku na żywo oraz walidacja różnicowa SQL między silnikami pozostają częściowe."
 sidebar_position: 2
 locale: "pl"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/pl/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -236,6 +236,7 @@ Wybrane moduły w `core/database/sqlite/native/l3_btree/`
 | `page_layout.vr` | Format stron z 4 rodzajami komórek: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | 3-strategiczny mechanizm równoważenia (Quick / Deeper / Nonroot) zgodnie z `btree_balance_strategy` |
 | `overflow.vr` | Łańcuch przepełnienia ładunku komórki. Progi min/max-local są zgodne ze wzorem ze specyfikacji |
+| `record_compare.vr` | Komparator rekordów (binarny, NOCASE, RTRIM i DESC) zgodny z kolejnością klas składowania SQLite |
 | `integrity.vr` | Sprawdzenia strukturalne strony B-drzewa oraz osobne sprawdzenie łańcucha listy wolnych stron (free-list) |
 | `mod.vr` | Publiczne reeksporty |
 
@@ -429,6 +430,8 @@ generator kodu**.
 | `parser/token_stream.vr` | Kursor tokenów z podglądem w przód |
 | `resolver.vr` | Rozwiązywanie nazw: odwołania do kolumn, aliasy tabel, wyszukiwanie w schemacie; wytwarza w pełni rozwiązane AST z powinowactwami i typami kolumn |
 | `planner.vr` | Planista kosztowy. Wybiera indeks względem pełnego skanu, kolejność złączeń, strategię materializacji. Odzwierciedla katalogi `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `plan_passes.vr` | Wbudowane przepisywania `PlanNode` (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) oraz wykonawca potoku do punktu stałego |
+| `cost_annotated.vr` | Opakowania planu z adnotacjami kosztu dołączające oszacowania selektywności i liczby wierszy do drzew `PlanNode` |
 | `codegen.vr` | Emiter kodu. Przechodzi rozwiązane AST i emituje kody operacji z relokowalnymi celami skoków |
 | `compile.vr` | Główny sterownik potoku — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Publiczne reeksporty |

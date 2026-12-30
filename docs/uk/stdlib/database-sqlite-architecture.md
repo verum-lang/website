@@ -2,11 +2,11 @@
 title: "Loom — поглиблений огляд рушія SQLite"
 description: "Пошарова архітектура core.database.sqlite.native — від VFS до публічного API, з розбором модулів, потоком даних та інваріантами шарів."
 status: partial
-status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} та l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
+status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} та l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -234,6 +234,7 @@ AES-256-GCM і ChaCha20-Poly1305 кодують 12-байтовий nonce, за�
 | `page_layout.vr` | Формат сторінки з 4 видами комірок: листкова таблиці (0x0D), внутрішня таблиці (0x05), листкова індексу (0x0A), внутрішня індексу (0x02) |
 | `balance.vr` | Балансувальник із 3 стратегіями (Quick / Deeper / Nonroot) згідно з `btree_balance_strategy` |
 | `overflow.vr` | Ланцюжок переповнення корисного навантаження комірки. Пороги min/max-local відповідають формулі специфікації |
+| `record_compare.vr` | Компаратор записів Binary, NOCASE, RTRIM і DESC відповідно до порядку класів зберігання SQLite |
 | `integrity.vr` | Структурні перевірки сторінки B-дерева та окрема перевірка ланцюжка списку вільних сторінок |
 | `mod.vr` | Публічні повторні експорти |
 
@@ -422,6 +423,8 @@ public type StepResult is
 | `parser/token_stream.vr` | Курсор токенів із передбаченням |
 | `resolver.vr` | Розв'язання імен: посилання на стовпці, псевдоніми таблиць, пошук за схемою; створює повністю розв'язаний AST зі спорідненостями та типами стовпців |
 | `planner.vr` | Планувальник на основі вартості. Обирає індекс проти сканування, порядок з'єднань, стратегію матеріалізації. Відображає каталоги `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `plan_passes.vr` | Вбудовані переписування `PlanNode` (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) та виконавець конвеєра до нерухомої точки |
+| `cost_annotated.vr` | Обгортки планів з анотаціями вартості, що прикріплюють оцінки селективності та кількості рядків до дерев `PlanNode` |
 | `codegen.vr` | Генератор коду. Обходить розв'язаний AST і генерує опкоди з переміщуваними цілями переходів |
 | `compile.vr` | Драйвер конвеєра верхнього рівня — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Публічні повторні експорти |

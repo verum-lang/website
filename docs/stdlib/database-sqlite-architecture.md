@@ -2,7 +2,7 @@
 title: Loom — SQLite engine deep-dive
 description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, and layer invariants.
 status: partial
-status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle}, and l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
+status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, and l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
 sidebar_position: 2
 ---
 
@@ -232,6 +232,7 @@ Selected modules in `core/database/sqlite/native/l3_btree/`
 | `page_layout.vr` | The 4-cell-kind page format: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | The 3-strategy balancer (Quick / Deeper / Nonroot) per `btree_balance_strategy` |
 | `overflow.vr` | Cell-payload overflow chain.  Min/max-local thresholds match the spec formula |
+| `record_compare.vr` | Binary, NOCASE, RTRIM, and DESC record comparator following SQLite storage-class ordering |
 | `integrity.vr` | Structural checks on a B-tree page and a separate free-list chain check |
 | `mod.vr` | Public re-exports |
 
@@ -420,6 +421,8 @@ codegen**.
 | `parser/token_stream.vr` | Lookahead token cursor |
 | `resolver.vr` | Name resolution: column references, table aliases, schema lookup; produces fully-resolved AST with affinities and column types |
 | `planner.vr` | Cost-based planner.  Picks index vs scan, join order, materialisation strategy.  Mirrors catalogues `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `plan_passes.vr` | Built-in `PlanNode` rewrites (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) and fixed-point pipeline runner |
+| `cost_annotated.vr` | Cost-annotated plan wrappers attaching selectivity and row estimates to `PlanNode` trees |
 | `codegen.vr` | The code-emitter.  Walks the resolved AST and emits opcodes with relocatable jump targets |
 | `compile.vr` | Top-level pipeline driver — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Public re-exports |

@@ -2,11 +2,11 @@
 title: "Loom — SQLite エンジンの詳細解説"
 description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、およびレイヤー不変条件を解説します。"
 status: partial
-status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}、l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, lexer, resolver}、l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle}、および l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
+status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}、l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、および l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -226,6 +226,7 @@ L3 および L4 は B-tree セル内のレコードペイロードを格納・�
 | `page_layout.vr` | 4 種類のセル形式のページフォーマット: leaf-table (0x0D)、interior-table (0x05)、leaf-index (0x0A)、interior-index (0x02) |
 | `balance.vr` | `btree_balance_strategy` に基づく 3 戦略バランサ（Quick / Deeper / Nonroot） |
 | `overflow.vr` | セルペイロードのオーバーフローチェーン。min/max-local しきい値は仕様の計算式に一致 |
+| `record_compare.vr` | SQLite のストレージクラス順序に従う Binary、NOCASE、RTRIM、および DESC レコード比較器 |
 | `integrity.vr` | B-tree ページの構造チェックおよび独立したフリーリストチェーンチェック |
 | `mod.vr` | 公開再エクスポート |
 
@@ -407,6 +408,8 @@ public type StepResult is
 | `parser/token_stream.vr` | 先読みトークンカーソル |
 | `resolver.vr` | 名前解決: カラム参照、テーブルエイリアス、スキーマ検索。親和性とカラム型を備えた完全解決済み AST を生成 |
 | `planner.vr` | コストベースプランナ。インデックス対スキャン、結合順序、実体化戦略を選択。カタログ `where_loop_cost_model`、`subquery_materialization_api`、`automatic_index_pragma` に対応 |
+| `plan_passes.vr` | 組み込みの `PlanNode` 書き換え（`flatten_project_chains`、`merge_filter_chains`、`limit_pushdown_unsorted`、`unwrap_distinct_unique`）および不動点パイプラインランナー |
+| `cost_annotated.vr` | `PlanNode` ツリーに選択率および行数の推定値を付与するコスト注釈付きプランラッパー |
 | `codegen.vr` | コードエミッタ。解決済み AST を走査し、再配置可能なジャンプ先を持つオペコードを出力 |
 | `compile.vr` | トップレベルパイプラインドライバー — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | 公開再エクスポート |

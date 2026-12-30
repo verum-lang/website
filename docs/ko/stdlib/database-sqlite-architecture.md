@@ -2,11 +2,11 @@
 title: "Loom — SQLite 엔진 심층 분석"
 description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름 및 계층 불변성을 제공합니다."
 status: partial
-status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} 및 l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
+status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} 및 l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -238,6 +238,7 @@ L3과 L4는 B-트리 셀 내부에 레코드 페이로드를 저장하고 디코
 | `page_layout.vr` | 4종류의 셀 페이지 포맷: leaf-table(0x0D), interior-table(0x05), leaf-index(0x0A), interior-index(0x02) |
 | `balance.vr` | `btree_balance_strategy`에 따른 3가지 전략 밸런서(Quick / Deeper / Nonroot) |
 | `overflow.vr` | 셀 페이로드 오버플로 체인. 최소/최대 로컬 임계값은 명세 수식과 일치합니다 |
+| `record_compare.vr` | SQLite 저장소 클래스 순서를 따르는 Binary, NOCASE, RTRIM 및 DESC 레코드 비교기 |
 | `integrity.vr` | B-트리 페이지에 대한 구조적 검사 및 별도의 자유 목록 체인 검사 |
 | `mod.vr` | 공개 재내보내기 |
 
@@ -440,6 +441,8 @@ codegen**.
 | `parser/token_stream.vr` | 선행 탐색 토큰 커서 |
 | `resolver.vr` | 이름 해석: 컬럼 참조, 테이블 별칭, 스키마 조회; 친화도와 컬럼 타입이 포함된 완전히 해석된 AST 생성 |
 | `planner.vr` | 비용 기반 플래너. 인덱스 대 스캔, 조인 순서, 구체화 전략을 선택함. 카탈로그 `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma`를 미러링함 |
+| `plan_passes.vr` | 내장 `PlanNode` 재작성(`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) 및 고정점 파이프라인 실행기 |
+| `cost_annotated.vr` | `PlanNode` 트리에 선택도와 행 수 추정치를 부착하는 비용 주석 플랜 래퍼 |
 | `codegen.vr` | 코드 방출기. 해석된 AST를 순회하며 재배치 가능한 점프 대상을 가진 옵코드를 방출함 |
 | `compile.vr` | 최상위 파이프라인 드라이버 — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | 공개 재내보내기 |

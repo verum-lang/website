@@ -2,11 +2,11 @@
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
 description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
-status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} và l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} và l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -231,6 +231,7 @@ Các mô-đun tiêu biểu trong `core/database/sqlite/native/l3_btree/`
 | `page_layout.vr` | Định dạng trang gồm 4 loại ô: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | Bộ cân bằng 3 chiến lược (Quick / Deeper / Nonroot) theo `btree_balance_strategy` |
 | `overflow.vr` | Chuỗi tràn (overflow chain) phần tải ô. Các ngưỡng cục bộ min/max khớp với công thức trong đặc tả |
+| `record_compare.vr` | Bộ so sánh bản ghi Binary, NOCASE, RTRIM và DESC tuân theo thứ tự lớp lưu trữ của SQLite |
 | `integrity.vr` | Kiểm tra cấu trúc trên một trang B-tree và một kiểm tra riêng cho chuỗi danh sách trống (free-list) |
 | `mod.vr` | Các tái xuất công khai |
 
@@ -418,6 +419,8 @@ codegen**.
 | `parser/token_stream.vr` | Con trỏ token nhìn trước (lookahead) |
 | `resolver.vr` | Phân giải tên: tham chiếu cột, bí danh bảng, tra cứu lược đồ; tạo ra AST đã phân giải đầy đủ kèm ái lực và kiểu cột |
 | `planner.vr` | Bộ lập kế hoạch dựa trên chi phí. Chọn dùng chỉ mục hay quét tuần tự, thứ tự nối, chiến lược hiện thực hóa. Phản chiếu các danh mục `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `plan_passes.vr` | Các phép viết lại `PlanNode` tích hợp sẵn (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) và trình chạy đường ống điểm bất động |
+| `cost_annotated.vr` | Các trình bao bọc kế hoạch chú thích chi phí gắn độ chọn lọc và ước lượng số hàng vào các cây `PlanNode` |
 | `codegen.vr` | Bộ phát mã. Duyệt AST đã phân giải và phát ra các opcode với các đích nhảy có thể tái định vị |
 | `compile.vr` | Trình điều phối đường ống cấp cao nhất — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Các tái xuất công khai |

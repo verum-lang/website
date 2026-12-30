@@ -2,11 +2,11 @@
 title: Loom — углублённый разбор движка SQLite
 description: Поуровневая архитектура core.database.sqlite.native — от VFS до публичного API, с разбором по модулям, потоком данных и инвариантами уровней.
 status: partial
-status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} и l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
+status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} и l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -244,6 +244,7 @@ AES-256-GCM и ChaCha20-Poly1305 кодируют 12-байтовый nonce, з�
 | `page_layout.vr` | Формат страниц с 4 видами ячеек: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | Балансировщик с 3 стратегиями (Quick / Deeper / Nonroot) согласно `btree_balance_strategy` |
 | `overflow.vr` | Цепочка переполнения полезной нагрузки ячейки. Пороги min/max-local соответствуют формуле спецификации |
+| `record_compare.vr` | Компаратор записей Binary, NOCASE, RTRIM и DESC в соответствии с порядком классов хранения SQLite |
 | `integrity.vr` | Структурные проверки страницы B-дерева и отдельная проверка цепочки списка свободных страниц |
 | `mod.vr` | Публичный реэкспорт |
 
@@ -453,6 +454,8 @@ public type StepResult is
 | `parser/token_stream.vr` | Курсор токенов с опережающим просмотром |
 | `resolver.vr` | Разрешение имён: ссылки на столбцы, псевдонимы таблиц, поиск по схеме; порождает полностью разрешённое AST со сродством и типами столбцов |
 | `planner.vr` | Стоимостный планировщик. Выбирает индекс или сканирование, порядок соединений, стратегию материализации. Зеркалирует каталоги `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `plan_passes.vr` | Встроенные переписывания `PlanNode` (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) и исполнитель конвейера до неподвижной точки |
+| `cost_annotated.vr` | Обёртки планов с аннотациями стоимости, прикрепляющие оценки селективности и числа строк к деревьям `PlanNode` |
 | `codegen.vr` | Генератор кода. Обходит разрешённое AST и порождает опкоды с перемещаемыми целями переходов |
 | `compile.vr` | Драйвер конвейера верхнего уровня — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Публичный реэкспорт |

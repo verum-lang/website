@@ -2,11 +2,11 @@
 title: "Loom — Exploration approfondie du moteur SQLite"
 description: "Architecture couche par couche de core.database.sqlite.native — du VFS jusqu'à l'API publique, avec détail par module, flux de données et invariants des couches."
 status: partial
-status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 bénéficient d'une couverture de conformité sous l'interpréteur sur l0_vfs/{clock, memdb_vfs, mock_vfs, registry, vfs_protocol}, l1_pager/{checkpointer, db_header, page_cache, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor_seek, integrity, overflow, page_layout}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, lexer, resolver}, l6_session/{sql_value, sqlite_schema_parser, statement_cache, statement_lifecycle} et l7_api/{capability, hook_registry, pragma_api, transaction, typed_connection} ; la persistance complète du pager multi-pages, la récupération sur disque en direct et la validation différentielle SQL inter-moteurs restent partielles."
+status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 bénéficient d'une couverture de conformité sous l'interpréteur sur l0_vfs/{clock, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, opcode, program, register, ssa/*}, l5_sql/{compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle} et l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ; la persistance complète du pager multi-pages, la récupération sur disque en direct et la validation différentielle SQL inter-moteurs restent partielles."
 sidebar_position: 2
 locale: "fr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6fa7953ae576eb88"
+canonicalSha256: "f9e707e69fac5f81"
 slug: "/fr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -237,6 +237,7 @@ Modules sélectionnés dans `core/database/sqlite/native/l3_btree/`
 | `page_layout.vr` | Le format de page à 4 sortes de cellules : table-feuille (0x0D), table-intérieure (0x05), index-feuille (0x0A), index-intérieure (0x02) |
 | `balance.vr` | L'équilibreur à 3 stratégies (Quick / Deeper / Nonroot) selon `btree_balance_strategy` |
 | `overflow.vr` | Chaîne de débordement (overflow) de charge utile de cellule. Les seuils min/max-local correspondent à la formule de spécification |
+| `record_compare.vr` | Comparateur d'enregistrements binaire, NOCASE, RTRIM et DESC suivant l'ordre des classes de stockage SQLite |
 | `integrity.vr` | Vérifications structurelles sur une page de B-arbre et vérification séparée de la chaîne de liste libre |
 | `mod.vr` | Ré-exports publics |
 
@@ -425,6 +426,8 @@ codegen**.
 | `parser/token_stream.vr` | Curseur de jetons avec anticipation |
 | `resolver.vr` | Résolution de noms : références de colonnes, alias de tables, consultation du schéma ; produit un AST entièrement résolu avec affinités et types de colonnes |
 | `planner.vr` | Planificateur basé sur le coût. Choisit index vs balayage, ordre de jointure, stratégie de matérialisation. Reflète les catalogues `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `plan_passes.vr` | Réécritures intégrées de `PlanNode` (`flatten_project_chains`, `merge_filter_chains`, `limit_pushdown_unsorted`, `unwrap_distinct_unique`) et exécuteur de pipeline à point fixe |
+| `cost_annotated.vr` | Enveloppes de plan annotées par le coût attachant des estimations de sélectivité et de nombre de lignes aux arbres `PlanNode` |
 | `codegen.vr` | L'émetteur de code. Parcourt l'AST résolu et émet des opcodes avec cibles de saut relogeables |
 | `compile.vr` | Pilote de pipeline de haut niveau — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Ré-exports publics |
