@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — декларативний фреймворк CLI"
 description: "Створення інструментів командного рядка у стилі Verum: типізовані протоколи аргументів (FromArg / ValueEnum), плавний конструктор AppBuilder, парсер на комбінаторах, структурована діагностика, коди виходу за стандартом sysexits, автодоповнення оболонки, man-сторінки, JSON Schema, розв'язання конфігурації, відстеження забрудненості (taint), хост REPL та верифікація граматики через SAT/структурні перевірки."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі проходять для всіх 23 наборів підмодулів у core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types та verify — при цьому runtime також перевіряє core.cli.prelude і core.cli.example). Derive-макрос @command для типів записів генерує __cli_spec_for_<TypeName>, тоді як підкоманди для сум-типів і завантаження з диска в ConfigSource.FileSource залишаються нереалізованими; паритет нативного AOT відстежується окремо."
+status_detail: "Тести відповідності в інтерпретаторі проходять для наборів підмодулів у core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types та verify — при цьому runtime також перевіряє core.cli.example). Derive-макрос @command для типів записів генерує __cli_spec_for_<TypeName>, тоді як підкоманди для сум-типів і завантаження з диска в ConfigSource.FileSource залишаються нереалізованими; паритет нативного AOT відстежується окремо."
 slug: "/uk/docs/stdlib/cli"
 locale: "uk"
 canonicalId: "stdlib/cli"
-canonicalSha256: "f28dc86a88a195da"
+canonicalSha256: "3ff6c4f112a0e723"
 ---
 
 # `core.cli` — декларативний фреймворк CLI {#core-cli-declarative-cli-framework}
@@ -232,6 +232,8 @@ let outcome: Result<ExitCode, ParseError> =
 let schema: Text = json_schema.render(&spec);
 let compact: Text = json_schema.render_compact(&spec);
 ```
+
+`FlagBuilder.value(...)` створює прапорець з обов'язковою арністю (`Arity.Exact(1)`). Викликайте `.arity(Arity.optional())`, коли прапорець зі значенням може бути відсутнім в `argv`, включно з необов'язковими учасниками групи `ArgGroup.exclusive(...)`.
 
 ## Декларативний API — `@command` derive {#declarative-api-command-derive}
 

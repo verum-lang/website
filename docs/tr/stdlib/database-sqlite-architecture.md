@@ -2,11 +2,11 @@
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
 description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
-status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} ile vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store} ile vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a01c29cf9d1c22e5"
+canonicalSha256: "83398c05e89dd9c0"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -511,7 +511,14 @@ sayısına, ayrık (distinct) sayısı ise NULL olmayan satırların sayısına
 kadar çıkabilir. Geçersiz sayılar `false` döndürür ve önceki ölçümleri
 korur. Eşitlik tahminleri pozitif bir ayrık sayının çarpmaya göre tersini
 kullanır. Eksik veya sıfır ayrık sayısı 0.1 varsayılan tahminini kullanır.
-SQL derleyicisi şu anda her derleme için boş bir istatistik kataloğu oluşturur.
+`planner_cost` altındaki kardeş modüller `AccessMethod` maliyet tahmincileri
+(`cost`: tam tarama, rowid araması, dizin konumlandırma, dizin aralığı,
+kapsayan dizin), yüklem seçicilik birleştiricileri (`selectivity`: `estimate`,
+`and_select`, `or_select`, `not_select`, `estimate_conjunction`), açgözlü ve
+küçük N için dinamik programlama birleştirme sıralayıcıları (`join_order`:
+`greedy`, `dp_choose`) ile yapılandırılmış sorgu planı ağaçları (`explain`:
+`ExplainBuilder`) sağlar. SQL derleyicisi şu anda her derleme için boş bir
+istatistik kataloğu oluşturur.
 
 Sıralı STAT4 örnekleri için `Stat4Histogram.estimate_lt(key)`, tam bir
 örnek anahtarın kesinlikle altındaki kayıtlı satır sayısını döndürür.
@@ -608,6 +615,27 @@ altında başlaması ve 10 veya üzerinde bitmesi gereken bir satır 1'i
 içermelidir. 1 noktasındaki bir yoklama adayları bulur ve çağıran bir
 satırı kabul etmeden önce her iki uç noktayı da denetler. Aynı uç nokta
 üzerindeki uyumsuz sınırlar boş bir sonuç üretir.
+
+### FTS5 ters dizin sanal tablosu {#fts5-vtab}
+
+`core.database.sqlite.native.vtabs.fts5`, sanal tablo tam metin arama
+yığınını yedi modül genelinde gerçekleştirir:
+
+- **`tokenizer`** — `Fts5VtabTokenizer` protokolü ve dört yerleşik
+  belirteçleştirici: `simple_tokenizer` (ASCII noktalama bölmesi +
+  büyük/küçük harf katlama), `porter_tokenizer` (son ek gövdeleme),
+  `unicode61_tokenizer` (isteğe bağlı aksan temizlemeli UTF-8 duyarlı) ve
+  `trigram_tokenizer` (alt dizge araması için örtüşen 3-gramlar).
+- **`segment`, `index` ve `merger`** — `Fts5Index` içindeki düzeylere
+  düzenlenmiş değişmez sıralı `(term → posting_list)` segmentleri
+  (`segment_from_tokens`, `segment_lookup`, `segment_merge`) (`add_document`,
+  segmentler arası `lookup`); arama yayılımını sınırlamak için dolu düzeyleri
+  yükselten `compact_step` ve `compact_to_fixpoint` ile birlikte.
+- **`query`, `dml` ve `functions`** — BM25 alaka düzeyi puanlamalı
+  (`rank_bm25`, `bm25_for_row`), `highlight` / `snippet` alıntılı ve
+  `delete_row` ile `optimize` üzerinden `TombstoneSet` geri kazanımlı
+  özyinelemeli iniş `MATCH` ayrıştırıcısı ve yürütücüsü (`term`, tırnaklı
+  ifadeler, `AND`, `OR`, `NOT`, `NEAR(N)`).
 
 ## L6 — oturum {#l6-session}
 
@@ -1020,6 +1048,38 @@ ters eğik çizgiler, denetim karakterleri ve Unicode korunarak) ve
 `otlp()` / `otlp_export` (yapılandırılmış `OtlpDataPoint` kayıtları)
 işlevlerini sağlar. Aralık (span) korelasyonu için `observability.span`,
 `TraceCtx`, `TracingSpan` ve `BufferingSink` sunar.
+
+### Tetikleyiciler, çevrimiçi yedekleme ve belirlenimci benzetim {#triggers-backup-dst}
+
+Üç ek alt sistem, çekirdek L0–L7 yığınının yanında çalışma zamanı yaşam
+döngüsü ilkelerini modeller:
+
+- **Tetikleyiciler (`core.database.sqlite.native.triggers`)** — `spec`,
+  `has_old_row` / `has_new_row` yüklemlerinin yanında `TriggerTiming`
+  (`BEFORE` / `AFTER` / `INSTEAD OF`) ve `TriggerEvent` (`INSERT`, `DELETE`,
+  `UPDATE`, `UPDATE OF col…`) yapılarını modeller; `store.TriggerStore`
+  tetikleyicileri tablo başına büyük/küçük harf duyarsız olarak dizinler ve
+  kaldırır; `fire` ise `RowBinding` OLD/NEW arama kurallarını,
+  `RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` çakışma semantiğini ve özyineleme
+  derinliği sınırlarını (`check_fire`) uygular.
+- **Çevrimiçi yedekleme (`core.database.sqlite.native.backup`)** —
+  `state.BackupEngineHandle`, eşzamanlı yazmalar halihazırda kopyalanmış
+  sayfaları kirlettiğinde `record_reread()` geri almasıyla
+  `BpInitialised → BpStreaming → BpDone | BpFailed` sayfa kopyalama
+  geçişlerini izler; `policy`, `UnlimitedThrottle`, `BoundedPagesThrottle` ve
+  `AdaptiveThrottle` hız denetimi stratejilerini sunar;
+  `progress.ProgressTracker` ise aktarım hızı/tahmini kalan süre (ETA) anlık
+  görüntüleri ile tek satırlık `render` özetleri üretir.
+- **Belirlenimci benzetim (`core.database.sqlite.native.dst`)** —
+  `seed.DstSeed` (SplitMix64 ile tohumlanmış xoshiro256**), `op.DbOp` /
+  `DstOpStream`, `fault.FaultSchedule` (`FaultPowerLoss` önceliğiyle ikili
+  aranan hata noktaları), `generator.DstGenerator`, kalıcılık/atomiklik kahini
+  `oracle.Oracle` (`oracle_replay`), `harness.DstHarness` (kalıcılık kesiti
+  hesaplaması ve çökme kesilmesi) ve `bridge.drive` (`op_to_sql` ve
+  depolamadan bağımsız yeniden oynatma sürücüsü). Sayfalayıcı düzeyinde VFS
+  hata enjeksiyonu ve dosya destekli güç döngüsü (power-cycling) tamamlanana
+  kadar `dst.bridge`, tam disk üzeri çökme kurtarma doğrulaması yerine
+  yürütme-yeniden oynatma kipinde çalışır.
 
 ## Bir INSERT işleminin akışı (aşağıdan yukarıya) {#how-an-insert-flows-bottom-up}
 

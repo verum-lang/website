@@ -2,11 +2,11 @@
 title: "Loom — SQLite エンジンの詳細解説"
 description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、およびレイヤー不変条件を解説します。"
 status: partial
-status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、distribution/{features, manifest, version}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy}、vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
+status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、backup/{policy, progress, state}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、distribution/{features, manifest, version}、dst/{bridge, fault, generator, harness, op, oracle, seed}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、hooks_api/{callback_registry, dispatcher, engine, op, registration}、observability/{exporter, metric, registry, span}、planner_cost/{cost, explain, join_order, selectivity, stats}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy}、triggers/{fire, spec, store}、vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a01c29cf9d1c22e5"
+canonicalSha256: "83398c05e89dd9c0"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -464,7 +464,7 @@ fn main() {
 行数まで指定できます。不正なカウントは `false`
 を返し、以前の測定値を保持します。等価性推定には正の distinct
 数の逆数を使用します。distinct 数が欠落またはゼロの場合は、デフォルト推定値 0.1
-を使用します。現在、SQL コンパイラは各コンパイルごとに空の統計カタログを作成します。
+を使用します。`planner_cost` 配下の兄弟モジュールは、`AccessMethod` コスト推定器（`cost`: フルスキャン、rowid ルックアップ、インデックスシーク、インデックス範囲、カバリングインデックス）、述語選択率コンビネータ（`selectivity`: `estimate`、`and_select`、`or_select`、`not_select`、`estimate_conjunction`）、貪欲法および小規模 N 向け動的計画法による結合順序決定器（`join_order`: `greedy`、`dp_choose`）、および構造化クエリプランツリー（`explain`: `ExplainBuilder`）を提供します。現在、SQL コンパイラは各コンパイルごとに空の統計カタログを作成します。
 
 ソート済み STAT4 サンプルでは、`Stat4Histogram.estimate_lt(key)`
 は正確なサンプルキーより厳密に小さい記録済み行数を返します。2
@@ -536,6 +536,14 @@ SQL 文をデータベースが受け入れるかはエグゼキュータが決�
 を返します。インデックスはノード分割時や行削除時に各子のバウンディングボックスを維持します。座標述語から構築されたクエリは候補を提供します。たとえば、1
 以下で始まり 10 以上で終わる必要がある行は 1 を含まなければなりません。1
 でのプローブが候補を見つけ、呼び出し元が行を受け入れる前に両端点を検査します。同じ端点に対する非互換な境界条件は空の結果を生成します。
+
+### FTS5 転置インデックス仮想テーブル {#fts5-vtab}
+
+`core.database.sqlite.native.vtabs.fts5` は、7 つのモジュールにわたって仮想テーブルの全文検索スタックを実装します。
+
+- **`tokenizer`** — `Fts5VtabTokenizer` プロトコルと 4 つの組み込みトークナイザ：`simple_tokenizer`（ASCII 句読点での分割 + 大文字・小文字の畳み込み）、`porter_tokenizer`（接尾辞ステミング）、`unicode61_tokenizer`（UTF-8 対応、任意のダイアクリティカルマーク除去付き）、および `trigram_tokenizer`（部分文字列検索向けの重複 3-gram）。
+- **`segment`、`index`、および `merger`** — 不変のソート済み `(term → posting_list)` セグメント（`segment_from_tokens`、`segment_lookup`、`segment_merge`）を `Fts5Index` 内のレベルに編成し（`add_document`、セグメント横断 `lookup`）、`compact_step` および `compact_to_fixpoint` によって満杯のレベルを昇格させることで検索のファンアウトを制限します。
+- **`query`、`dml`、および `functions`** — 再帰下降型の `MATCH` パーサおよびエグゼキュータ（`term`、引用符付きフレーズ、`AND`、`OR`、`NOT`、`NEAR(N)`）、BM25 関連度スコアリング（`rank_bm25`、`bm25_for_row`）、`highlight` / `snippet` 抜粋、および `delete_row` と `optimize` による `TombstoneSet` 回収。
 
 ## L6 — セッション {#l6-session}
 
@@ -883,6 +891,14 @@ NULL
 1 つの JSON オブジェクトを出力し、引用符、バックスラッシュ、制御文字、Unicode を保持）、および
 `otlp()` / `otlp_export`（構造化された `OtlpDataPoint` レコード）を提供します。スパン相関のために、
 `observability.span` は `TraceCtx`、`TracingSpan`、および `BufferingSink` を提供します。
+
+### トリガ、オンラインバックアップ、および決定論的シミュレーション {#triggers-backup-dst}
+
+3 つの追加サブシステムが、中核となる L0〜L7 スタックの横でランタイムのライフサイクルポリシーをモデル化します。
+
+- **トリガ（`core.database.sqlite.native.triggers`）** — `spec` は `TriggerTiming`（`BEFORE` / `AFTER` / `INSTEAD OF`）および `TriggerEvent`（`INSERT`、`DELETE`、`UPDATE`、`UPDATE OF col…`）を `has_old_row` / `has_new_row` 述語と併せてモデル化します。`store.TriggerStore` はテーブルごとに大文字・小文字を区別せずトリガを索引付けおよび削除します。`fire` は `RowBinding` の OLD/NEW ルックアップ規則、`RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` の競合セマンティクス、および再帰深度上限（`check_fire`）を強制します。
+- **オンラインバックアップ（`core.database.sqlite.native.backup`）** — `state.BackupEngineHandle` は `BpInitialised → BpStreaming → BpDone | BpFailed` のページコピー遷移を追跡し、並行書き込みによってコピー済みページがダーティ化された場合は `record_reread()` によるロールバックを行います。`policy` は `UnlimitedThrottle`、`BoundedPagesThrottle`、および `AdaptiveThrottle` のペーシング戦略を提供し、`progress.ProgressTracker` はスループット／ETA スナップショットと 1 行の `render` サマリーを出力します。
+- **決定論的シミュレーション（`core.database.sqlite.native.dst`）** — `seed.DstSeed`（SplitMix64 でシード初期化された xoshiro256**）、`op.DbOp` / `DstOpStream`、`fault.FaultSchedule`（`FaultPowerLoss` 優先で二分探索されるフォールト発生箇所）、`generator.DstGenerator`、永続性／原子性の `oracle.Oracle`（`oracle_replay`）、`harness.DstHarness`（永続性カット計算およびクラッシュ切り詰め）、および `bridge.drive`（`op_to_sql` およびストレージ非依存のリプレイドライバー）。ページャレベルの VFS フォールトインジェクションとファイルバックドの電源断サイクルが実装されるまで、`dst.bridge` は完全なオンディスクのクラッシュリカバリ検証ではなく実行リプレイモードで動作します。
 
 ## INSERT の流れ（ボトムアップ） {#how-an-insert-flows-bottom-up}
 

@@ -2,11 +2,11 @@
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
 description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
-status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, serta vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, serta vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a01c29cf9d1c22e5"
+canonicalSha256: "83398c05e89dd9c0"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -510,8 +510,15 @@ harus nonnegatif. Jumlah NULL dapat mencapai jumlah baris tabel, dan jumlah
 nilai berbeda (distinct) dapat mencapai jumlah baris non-NULL. Hitungan yang
 tidak valid mengembalikan `false` dan mempertahankan pengukuran sebelumnya.
 Estimasi kesetaraan menggunakan kebalikan dari jumlah berbeda yang positif.
-Jumlah berbeda yang hilang atau nol menggunakan estimasi bawaan 0.1. Kompilator
-SQL saat ini membuat katalog statistik kosong untuk setiap kompilasi.
+Jumlah berbeda yang hilang atau nol menggunakan estimasi bawaan 0.1. Modul
+saudara di bawah `planner_cost` menyediakan estimator biaya `AccessMethod`
+(`cost`: pemindaian penuh, pencarian rowid, pencarian indeks, rentang indeks,
+indeks penutup), kombinator selektivitas predikat (`selectivity`: `estimate`,
+`and_select`, `or_select`, `not_select`, `estimate_conjunction`), pengurut
+gabungan serakah (greedy) dan pemrograman dinamis untuk N kecil (`join_order`:
+`greedy`, `dp_choose`), serta pohon rencana kueri terstruktur (`explain`:
+`ExplainBuilder`). Kompilator SQL saat ini membuat katalog statistik kosong
+untuk setiap kompilasi.
 
 Untuk sampel STAT4 terurut, `Stat4Histogram.estimate_lt(key)` mengembalikan
 jumlah baris tercatat yang secara ketat berada di bawah kunci sampel yang
@@ -604,6 +611,28 @@ contoh, baris yang disyaratkan dimulai pada atau di bawah 1 dan berakhir pada
 atau di atas 10 harus memuat 1. Probe pada 1 menemukan kandidat, dan pemanggil
 memeriksa kedua titik ujung sebelum menerima sebuah baris. Batas yang tidak
 kompatibel pada titik ujung yang sama menghasilkan hasil kosong.
+
+### Tabel virtual indeks terbalik FTS5 {#fts5-vtab}
+
+`core.database.sqlite.native.vtabs.fts5` mengimplementasikan tumpukan pencarian
+teks penuh tabel virtual di tujuh modul:
+
+- **`tokenizer`** — protokol `Fts5VtabTokenizer` beserta empat tokenizer
+  bawaan: `simple_tokenizer` (pemecahan tanda baca ASCII + pelipatan huruf
+  besar/kecil), `porter_tokenizer` (pemotongan akhiran / stemming),
+  `unicode61_tokenizer` (sadar-UTF-8 dengan penghapusan diakritik opsional),
+  dan `trigram_tokenizer` (3-gram tumpang tindih untuk pencarian substring).
+- **`segment`, `index`, dan `merger`** — segmen terurut tak berubah
+  `(term → posting_list)` (`segment_from_tokens`, `segment_lookup`,
+  `segment_merge`) yang disusun ke dalam tingkat di dalam `Fts5Index`
+  (`add_document`, `lookup` lintas-segmen), dengan `compact_step` dan
+  `compact_to_fixpoint` yang mempromosikan tingkat penuh guna membatasi
+  percabangan (fan-out) pencarian.
+- **`query`, `dml`, dan `functions`** — parser dan eksekutor `MATCH`
+  turun-rekursif (`term`, frasa berpetik, `AND`, `OR`, `NOT`, `NEAR(N)`)
+  dengan penilaian relevansi BM25 (`rank_bm25`, `bm25_for_row`), cuplikan
+  `highlight` / `snippet`, serta reklamasi `TombstoneSet` melalui
+  `delete_row` dan `optimize`.
 
 ## L6 — sesi {#l6-session}
 
@@ -999,6 +1028,39 @@ metrik, mempertahankan tanda kutip, garis miring terbalik, karakter kontrol,
 dan Unicode), serta `otlp()` / `otlp_export` (rekaman `OtlpDataPoint`
 terstruktur). Untuk korelasi span, `observability.span` menyediakan
 `TraceCtx`, `TracingSpan`, dan `BufferingSink`.
+
+### Pemicu, pencadangan daring, dan simulasi deterministik {#triggers-backup-dst}
+
+Tiga subsistem tambahan memodelkan kebijakan siklus hidup waktu jalan di
+samping tumpukan inti L0–L7:
+
+- **Pemicu (`core.database.sqlite.native.triggers`)** — `spec` memodelkan
+  `TriggerTiming` (`BEFORE` / `AFTER` / `INSTEAD OF`) dan `TriggerEvent`
+  (`INSERT`, `DELETE`, `UPDATE`, `UPDATE OF col…`) bersama predikat
+  `has_old_row` / `has_new_row`; `store.TriggerStore` mengindeks dan
+  menghapus pemicu secara tidak peka huruf besar/kecil per tabel; serta
+  `fire` menegakkan aturan pencarian `OLD`/`NEW` pada `RowBinding`, semantik
+  konflik `RAISE(IGNORE | ROLLBACK | ABORT | FAIL)`, dan batas kedalaman
+  rekursi (`check_fire`).
+- **Pencadangan daring (`core.database.sqlite.native.backup`)** —
+  `state.BackupEngineHandle` melacak transisi penyalinan halaman
+  `BpInitialised → BpStreaming → BpDone | BpFailed` dengan rollback
+  `record_reread()` ketika penulisan konkuren mengotori halaman yang sudah
+  disalin; `policy` menyertakan strategi pengatur laju `UnlimitedThrottle`,
+  `BoundedPagesThrottle`, dan `AdaptiveThrottle`; serta
+  `progress.ProgressTracker` memancarkan snapshot throughput/ETA dan
+  ringkasan `render` satu-baris.
+- **Simulasi deterministik (`core.database.sqlite.native.dst`)** —
+  `seed.DstSeed` (xoshiro256** berbenih SplitMix64), `op.DbOp` /
+  `DstOpStream`, `fault.FaultSchedule` (titik kesalahan dengan pencarian
+  biner yang memprioritaskan `FaultPowerLoss`), `generator.DstGenerator`,
+  `oracle.Oracle` durabilitas/atomisitas (`oracle_replay`),
+  `harness.DstHarness` (perhitungan potongan durabilitas dan pemotongan saat
+  crash), serta `bridge.drive` (`op_to_sql` dan penggerak pemutaran-ulang
+  yang agnostik terhadap penyimpanan). Hingga injeksi kesalahan VFS tingkat
+  pager dan siklus daya (power-cycling) berbasis berkas selesai
+  diimplementasikan, `dst.bridge` beroperasi dalam mode pemutaran-ulang
+  eksekusi alih-alih verifikasi pemulihan crash penuh pada disk.
 
 ## Bagaimana INSERT mengalir (dari bawah ke atas) {#how-an-insert-flows-bottom-up}
 

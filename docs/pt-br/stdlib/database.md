@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Framework de banco de dados Spindle e SQLite nativo (\"loom\")"
 description: "Spindle — o framework de banco de dados multibackend unificado do Verum (SQLite, PostgreSQL, MySQL) com protocolos independentes de fornecedor, transações afins, pooling e o motor SQLite embarcado em Verum puro (\"loom\")."
 status: partial
-status_detail: "Anel 5 (domínio). As suítes comuns arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff e types, além de sqlite/{error, pool, typed_database}, as suítes das camadas nativas L0–L7 do SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) e dos subsistemas (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), e suítes de wire, autenticação, codec, pool, typed_database, row, notify, sessão, conexão/copy/typed-database assíncronos e replicação lógica do MySQL/PostgreSQL, possuem cobertura no interpretador em core-tests/database; caminhos de rede multi-backend ao vivo e paridade AOT nativa permanecem parciais."
+status_detail: "Anel 5 (domínio). As suítes comuns arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff e types, além de sqlite/{error, pool, typed_database}, as suítes das camadas nativas L0–L7 do SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) e dos subsistemas (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs), e suítes de wire, autenticação, codec, pool, typed_database, row, notify, sessão, conexão/copy/typed-database assíncronos e replicação lógica do MySQL/PostgreSQL, possuem cobertura no interpretador em core-tests/database; caminhos de rede multi-backend ao vivo e paridade AOT nativa permanecem parciais."
 locale: "pt-br"
 canonicalId: "stdlib/database"
-canonicalSha256: "80e82a755de6883e"
+canonicalSha256: "6419424a6af42af4"
 slug: "/pt-br/docs/stdlib/database"
 ---
 
@@ -954,9 +954,24 @@ crescentes/decrescentes com `start`/`stop`/`step` ocultos), `csv`
 (`parse_row_at`/`parse_all` conforme RFC-4180, `options_tsv`, `infer_schema`
 sensível a cabeçalhos e `CsvCursor`), `dbstat` (esquema e cursor de
 estatísticas por página), `json_each` (cursores de filhos imediatos
-`json_each` e recursivo `json_tree`), `pragma_table` (wrappers de
-esquema/cursor para PRAGMAs de introspecção) e `rtree` (índice espacial
-N-dimensional em memória).
+`json_each` e recursivo `json_tree`), `pragma_table` (wrappers de esquema/cursor para PRAGMAs de introspecção), `rtree` (índice
+espacial N-dimensional em memória) e `fts5` (busca de texto completo por índice
+invertido multissegmento com os tokenizadores `simple`, `porter`, `unicode61` e
+`trigram`, compactação por níveis via `merger`, avaliação de consultas `MATCH`
+com ranqueamento BM25, recuperação de espaço em DML por tombstones e auxiliares
+`highlight`/`snippet`/`bm25_for_row`).
+
+### Custo do planejador, triggers, backup on-line, hooks e simulação {#loom-subsystems}
+
+Subsistemas autônomos adicionais em Verum puro sob `core.database.sqlite.native` cobrem planejamento de consultas, triggers, backup on-line, despacho de hooks e simulação determinística:
+
+| Subsistema | Módulos | Superfície |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | Modelos de custo `AccessMethod` (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, combinadores de seletividade `PredicateKind`, ordenação de junções `greedy`/`dp_choose` e `ExplainBuilder` |
+| **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (incluindo filtros de coluna `UPDATE OF`), busca e remoção em `TriggerStore`, validação `OLD`/`NEW` de `RowBinding`, ações de conflito `RAISE(...)` e proteções de profundidade de recursão |
+| **`backup`** | `state`, `policy`, `progress` | Máquina de estados de fases `BackupEngineHandle` (`Initialised` → `Streaming` → `Done`/`Failed`) com reversão por releitura, implementações de `ThrottlePolicy` (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`) e snapshots de ETA e `render` em linha única de `ProgressTracker` |
+| **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), registro de handles por troca de slot em `HooksEngine` para seis tipos de hook e despacho tipado em `HookCallbacks` para todos os oito slots de hook |
+| **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | `DstSeed` reproduzível baseado em xoshiro256**, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (precedência de `FaultPowerLoss`), `DstGenerator`, `Oracle` de durabilidade/atomicidade, `DstHarness` e `bridge.drive` independente de armazenamento (modo de reprodução de execução enquanto a injeção de falhas no VFS em nível de pager permanece em andamento) |
 
 ## Observabilidade {#observability}
 

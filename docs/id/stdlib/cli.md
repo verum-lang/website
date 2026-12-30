@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — kerangka kerja CLI deklaratif"
 description: "Bangun alat baris perintah ala Verum: protokol argumen bertipe (FromArg / ValueEnum), AppBuilder yang fasih, pengurai kombinator, diagnostik terstruktur, kode keluar selaras sysexits, pelengkapan shell, halaman manual, skema JSON, resolusi konfigurasi, pelacakan taint, host REPL, dan verifikasi tata bahasa SAT/struktural."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 23 rangkaian submodul dalam core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, dan verify — dengan runtime turut menguji core.cli.prelude dan core.cli.example). Derivasi @command pada tipe rekaman menghasilkan __cli_spec_for_<TypeName>, sementara subperintah tipe jumlah dan pemuatan disk ConfigSource.FileSource belum diimplementasikan; paritas AOT native dilacak secara terpisah."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh rangkaian submodul dalam core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, dan verify — dengan runtime turut menguji core.cli.example). Derivasi @command pada tipe rekaman menghasilkan __cli_spec_for_<TypeName>, sementara subperintah tipe jumlah dan pemuatan disk ConfigSource.FileSource belum diimplementasikan; paritas AOT native dilacak secara terpisah."
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "f28dc86a88a195da"
+canonicalSha256: "3ff6c4f112a0e723"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}
@@ -240,6 +240,8 @@ let outcome: Result<ExitCode, ParseError> =
 let schema: Text = json_schema.render(&spec);
 let compact: Text = json_schema.render_compact(&spec);
 ```
+
+`FlagBuilder.value(...)` membangun bendera dengan aritas wajib (`Arity.Exact(1)`). Panggil `.arity(Arity.optional())` saat bendera pembawa-nilai boleh dihilangkan dari `argv`, termasuk anggota opsional dari grup `ArgGroup.exclusive(...)`.
 
 ## API deklaratif — derivasi `@command` {#declarative-api-command-derive}
 

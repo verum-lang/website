@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 선언형 CLI 프레임워크"
 description: "Verum 방식으로 커맨드라인 도구를 구축합니다: 타입이 지정된 인자 프로토콜(FromArg / ValueEnum), 플루언트 AppBuilder, 콤비네이터 기반 파서, 구조화된 진단, sysexits 규격 종료 코드, 셸 자동 완성, 매뉴얼 페이지, JSON 스키마, 설정 해석, 오염 추적(taint tracking), REPL 호스트 및 SAT/구조적 문법 검증을 제공합니다."
 status: partial
-status_detail: "core-tests/cli의 전체 23개 하위 모듈 스위트(builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types 및 verify — runtime은 core.cli.prelude와 core.cli.example도 함께 검증) 전반에서 인터프리터 적합성 테스트가 통과합니다. 레코드 타입의 @command 파생은 __cli_spec_for_<TypeName>을 생성하는 반면 합 타입 하위 명령과 ConfigSource.FileSource 디스크 로딩은 아직 구현되지 않았으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
+status_detail: "core-tests/cli의 하위 모듈 스위트(builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types 및 verify — runtime은 core.cli.example도 함께 검증) 전반에서 인터프리터 적합성 테스트가 통과합니다. 레코드 타입의 @command 파생은 __cli_spec_for_<TypeName>을 생성하는 반면 합 타입 하위 명령과 ConfigSource.FileSource 디스크 로딩은 아직 구현되지 않았으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 slug: "/ko/docs/stdlib/cli"
 locale: "ko"
 canonicalId: "stdlib/cli"
-canonicalSha256: "f28dc86a88a195da"
+canonicalSha256: "3ff6c4f112a0e723"
 ---
 
 # `core.cli` — 선언형 CLI 프레임워크 {#core-cli-declarative-cli-framework}
@@ -211,6 +211,8 @@ let outcome: Result<ExitCode, ParseError> =
 let schema: Text = json_schema.render(&spec);
 let compact: Text = json_schema.render_compact(&spec);
 ```
+
+`FlagBuilder.value(...)`는 필수 인자 수(`Arity.Exact(1)`)를 갖는 플래그를 생성합니다. `ArgGroup.exclusive(...)` 그룹의 선택적 멤버를 포함하여 값 보유 플래그를 `argv`에서 생략할 수 있어야 하는 경우 `.arity(Arity.optional())`를 호출하십시오.
 
 ## 선언형 API — `@command` 파생 매크로 {#declarative-api-command-derive}
 

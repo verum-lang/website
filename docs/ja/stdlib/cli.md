@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 宣言的 CLI フレームワーク"
 description: "Verum 流のコマンドラインツール構築：型付き引数プロトコル（FromArg / ValueEnum）、流暢な AppBuilder、コンビネータパーサー、構造化診断、sysexits 準拠の終了コード、シェル補完、man ページ、JSON スキーマ、設定解決、テイント追跡、REPL ホスト、および SAT/構造的文法検証。"
 status: partial
-status_detail: "core-tests/cli の全 23 個のサブモジュールスイート（builder、completion、config、context、derive、error、frontmatter、help、json_schema、manpage、parser、permissions、plugin、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types、および verify — runtime は core.cli.prelude と core.cli.example も合わせて検証）にわたってインタプリタ適合性テストが合格しています。レコード型の @command 導出は __cli_spec_for_<TypeName> を生成しますが、直和型サブコマンドおよび ConfigSource.FileSource のディスク読み込みは未実装のままであり、ネイティブ AOT パリティは別途追跡されています。"
+status_detail: "core-tests/cli のサブモジュールスイート（builder、completion、config、context、derive、error、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types、および verify — runtime は core.cli.example も合わせて検証）にわたってインタプリタ適合性テストが合格しています。レコード型の @command 導出は __cli_spec_for_<TypeName> を生成しますが、直和型サブコマンドおよび ConfigSource.FileSource のディスク読み込みは未実装のままであり、ネイティブ AOT パリティは別途追跡されています。"
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "f28dc86a88a195da"
+canonicalSha256: "3ff6c4f112a0e723"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -204,6 +204,8 @@ let outcome: Result<ExitCode, ParseError> =
 let schema: Text = json_schema.render(&spec);
 let compact: Text = json_schema.render_compact(&spec);
 ```
+
+`FlagBuilder.value(...)` は必須アリティ（`Arity.Exact(1)`）を持つフラグを構築します。`ArgGroup.exclusive(...)` グループのオプショナルなメンバーを含め、値付きフラグが `argv` から省略され得る場合は `.arity(Arity.optional())` を呼び出してください。
 
 ## 宣言的 API — `@command` 導出 {#declarative-api-command-derive}
 

@@ -2,11 +2,11 @@
 title: Loom — Approfondimento sul motore SQLite
 description: Architettura strato per strato di core.database.sqlite.native — dal VFS all'API pubblica, con suddivisione per moduli, flusso dei dati e invarianti degli strati.
 status: partial
-status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 dispongono di copertura di conformità nell'interprete su l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} e nei sottosistemi alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} e vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; la persistenza completa del pager multi-pagina, il ripristino su disco live e la validazione differenziale SQL cross-engine rimangono parziali."
+status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 dispongono di copertura di conformità nell'interprete su l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} e nei sottosistemi alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store} e vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; la persistenza completa del pager multi-pagina, il ripristino su disco live e la validazione differenziale SQL cross-engine rimangono parziali."
 sidebar_position: 2
 locale: "it"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a01c29cf9d1c22e5"
+canonicalSha256: "83398c05e89dd9c0"
 slug: "/it/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -497,7 +497,13 @@ devono essere non negativi. Il conteggio NULL può raggiungere il numero di righ
 tabella e il conteggio dei valori distinti può raggiungere il numero di righe non NULL.
 Conteggi non validi restituiscono `false` e preservano le misurazioni precedenti. Le
 stime di uguaglianza usano il reciproco di un conteggio di valori distinti positivo.
-Un conteggio di valori distinti mancante o nullo usa la stima predefinita di 0.1. Il
+Un conteggio di valori distinti mancante o nullo usa la stima predefinita di 0.1. I moduli fratelli sotto `planner_cost` forniscono
+stimatori di costo `AccessMethod` (`cost`: scansione completa, ricerca per rowid,
+ricerca su indice, intervallo di indice, indice di copertura), combinatori di
+selettività dei predicati (`selectivity`: `estimate`, `and_select`, `or_select`,
+`not_select`, `estimate_conjunction`), ordinatori di join greedy e a programmazione
+dinamica per N piccoli (`join_order`: `greedy`, `dp_choose`) e alberi strutturati
+di piani di query (`explain`: `ExplainBuilder`). Il
 compilatore SQL attualmente crea un catalogo di statistiche vuoto per ogni compilazione.
 
 Per campioni STAT4 ordinati, `Stat4Histogram.estimate_lt(key)` restituisce il
@@ -590,6 +596,28 @@ Ad esempio, una riga che deve iniziare a 1 o meno e terminare a 10 o più deve
 contenere 1. Una sonda in 1 trova i candidati e il chiamante verifica entrambi
 gli estremi prima di accettare una riga. Limiti incompatibili sullo stesso
 estremo producono un risultato vuoto.
+
+### Tabella virtuale con indice invertito FTS5 {#fts5-vtab}
+
+`core.database.sqlite.native.vtabs.fts5` implementa lo stack di ricerca
+full-text per tabelle virtuali su sette moduli:
+
+- **`tokenizer`** — protocollo `Fts5VtabTokenizer` e quattro tokenizzatori
+  integrati: `simple_tokenizer` (suddivisione su punteggiatura ASCII + case
+  folding), `porter_tokenizer` (stemming dei suffissi), `unicode61_tokenizer`
+  (consapevole di UTF-8 con rimozione opzionale dei diacritici) e
+  `trigram_tokenizer` (3-grammi sovrapposti per la ricerca di sottostringhe).
+- **`segment`, `index` e `merger`** — segmenti ordinati immutabili
+  `(term → posting_list)` (`segment_from_tokens`, `segment_lookup`,
+  `segment_merge`) organizzati per livelli all'interno di `Fts5Index`
+  (`add_document`, `lookup` tra segmenti), con `compact_step` e
+  `compact_to_fixpoint` che promuovono i livelli pieni per limitare il fan-out
+  delle ricerche.
+- **`query`, `dml` e `functions`** — parser a discesa ricorsiva ed esecutore
+  per `MATCH` (`term`, frasi tra virgolette, `AND`, `OR`, `NOT`, `NEAR(N)`)
+  con punteggio di rilevanza BM25 (`rank_bm25`, `bm25_for_row`), estratti
+  `highlight` / `snippet` e recupero tramite `TombstoneSet` con `delete_row`
+  e `optimize`.
 
 ## L6 — sessione {#l6-session}
 
@@ -976,6 +1004,38 @@ esposizione Prometheus), `json_lines()` (un oggetto JSON per metrica, preservand
 virgolette, barre rovesciate, caratteri di controllo e Unicode) e `otlp()` /
 `otlp_export` (record strutturati `OtlpDataPoint`). Per la correlazione degli
 span, `observability.span` fornisce `TraceCtx`, `TracingSpan` e `BufferingSink`.
+
+### Trigger, backup online e simulazione deterministica {#triggers-backup-dst}
+
+Tre ulteriori sottosistemi modellano le politiche del ciclo di vita a runtime
+accanto allo stack principale L0–L7:
+
+- **Trigger (`core.database.sqlite.native.triggers`)** — `spec` modella
+  `TriggerTiming` (`BEFORE` / `AFTER` / `INSTEAD OF`) e `TriggerEvent`
+  (`INSERT`, `DELETE`, `UPDATE`, `UPDATE OF col…`) accanto ai predicati
+  `has_old_row` / `has_new_row`; `store.TriggerStore` indicizza ed elimina i
+  trigger per tabella ignorando la distinzione tra maiuscole e minuscole; e
+  `fire` applica le regole di lookup OLD/NEW di `RowBinding`, la semantica di
+  conflitto di `RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` e i limiti di
+  profondità di ricorsione (`check_fire`).
+- **Backup online (`core.database.sqlite.native.backup`)** —
+  `state.BackupEngineHandle` traccia le transizioni di copia delle pagine
+  `BpInitialised → BpStreaming → BpDone | BpFailed` con rollback tramite
+  `record_reread()` quando scritture concorrenti sporcano pagine già copiate;
+  `policy` fornisce le strategie di regolazione del ritmo `UnlimitedThrottle`,
+  `BoundedPagesThrottle` e `AdaptiveThrottle`; e `progress.ProgressTracker`
+  emette snapshot di throughput/ETA e riepiloghi `render` su singola riga.
+- **Simulazione deterministica (`core.database.sqlite.native.dst`)** —
+  `seed.DstSeed` (xoshiro256** inizializzato con SplitMix64), `op.DbOp` /
+  `DstOpStream`, `fault.FaultSchedule` (punti di guasto cercati con ricerca
+  binaria con precedenza di `FaultPowerLoss`), `generator.DstGenerator`,
+  `oracle.Oracle` di durabilità/atomicità (`oracle_replay`),
+  `harness.DstHarness` (calcolo del taglio di durabilità e troncamento da
+  crash) e `bridge.drive` (`op_to_sql` e driver di replay indipendente dallo
+  storage). Finché non saranno disponibili l'iniezione di guasti VFS a livello
+  di pager e il ciclo di alimentazione su file, `dst.bridge` opera in modalità
+  di replay dell'esecuzione anziché in verifica completa di ripristino da crash
+  su disco.
 
 ## Flusso di una INSERT (dal basso verso l'alto) {#how-an-insert-flows-bottom-up}
 

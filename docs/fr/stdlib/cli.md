@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — framework CLI déclaratif"
 description: "Construire des outils en ligne de commande à la manière de Verum : protocoles d’arguments typés (FromArg / ValueEnum), constructeur fluide AppBuilder, analyseur à base de combinateurs, diagnostics structurés, codes de sortie alignés sur sysexits, complétions shell, pages man, schéma JSON, résolution de configuration, suivi de souillure, hôte REPL et vérification de grammaire SAT/structurelle."
 status: partial
-status_detail: "Les tests de conformité de l'interpréteur réussissent sur l'ensemble des 23 suites de sous-modules dans core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types et verify — runtime exerçant également core.cli.prelude et core.cli.example). Les dérivations @command sur les types enregistrement génèrent __cli_spec_for_<TypeName>, tandis que les sous-commandes sur les types somme et le chargement sur disque de ConfigSource.FileSource restent non implémentés ; la parité AOT native est suivie séparément."
+status_detail: "Les tests de conformité de l'interpréteur réussissent sur les suites de sous-modules dans core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types et verify — runtime exerçant également core.cli.example). Les dérivations @command sur les types enregistrement génèrent __cli_spec_for_<TypeName>, tandis que les sous-commandes sur les types somme et le chargement sur disque de ConfigSource.FileSource restent non implémentés ; la parité AOT native est suivie séparément."
 slug: "/fr/docs/stdlib/cli"
 locale: "fr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "f28dc86a88a195da"
+canonicalSha256: "3ff6c4f112a0e723"
 ---
 
 # `core.cli` — framework CLI déclaratif {#core-cli-declarative-cli-framework}
@@ -204,6 +204,8 @@ let outcome: Result<ExitCode, ParseError> =
 let schema: Text = json_schema.render(&spec);
 let compact: Text = json_schema.render_compact(&spec);
 ```
+
+`FlagBuilder.value(...)` construit un drapeau doté d’une arité requise (`Arity.Exact(1)`). Appelez `.arity(Arity.optional())` lorsqu’un drapeau portant une valeur peut être omis d’`argv`, y compris pour les membres optionnels d’un groupe `ArgGroup.exclusive(...)`.
 
 ## API déclarative — dérivation `@command` {#declarative-api-command-derive}
 

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — deklaratywny framework CLI"
 description: "Twórz narzędzia wiersza poleceń na sposób Verum: typowane protokoły argumentów (FromArg / ValueEnum), płynny budowniczy AppBuilder, parser kombinatorowy, ustrukturyzowana diagnostyka, kody wyjścia zgodne z sysexits, uzupełnienia powłoki, strony podręcznika man, schemat JSON, rozwiązywanie konfiguracji, śledzenie skażenia danych (taint tracking), host REPL oraz weryfikacja gramatyki metodami SAT i strukturalnymi."
 status: partial
-status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 23 zestawach podmodułów w core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types i verify — przy czym runtime testuje również core.cli.prelude oraz core.cli.example). Derywacje @command na typach rekordowych generują __cli_spec_for_<TypeName>, natomiast podpolecenia na typach sumacyjnych oraz wczytywanie z dysku dla ConfigSource.FileSource pozostają niezaimplementowane; parytet natywnego AOT jest śledzony osobno."
+status_detail: "Testy zgodności w interpreterze przechodzą w zestawach podmodułów w core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types i verify — przy czym runtime testuje również core.cli.example). Derywacje @command na typach rekordowych generują __cli_spec_for_<TypeName>, natomiast podpolecenia na typach sumacyjnych oraz wczytywanie z dysku dla ConfigSource.FileSource pozostają niezaimplementowane; parytet natywnego AOT jest śledzony osobno."
 slug: "/pl/docs/stdlib/cli"
 locale: "pl"
 canonicalId: "stdlib/cli"
-canonicalSha256: "f28dc86a88a195da"
+canonicalSha256: "3ff6c4f112a0e723"
 ---
 
 # `core.cli` — deklaratywny framework CLI {#core-cli-declarative-cli-framework}
@@ -204,6 +204,8 @@ let outcome: Result<ExitCode, ParseError> =
 let schema: Text = json_schema.render(&spec);
 let compact: Text = json_schema.render_compact(&spec);
 ```
+
+`FlagBuilder.value(...)` konstruuje flagę o wymaganej arności (`Arity.Exact(1)`). Wywołaj `.arity(Arity.optional())`, gdy flaga przyjmująca wartość może zostać pominięta w `argv`, w tym w przypadku opcjonalnych członków grupy `ArgGroup.exclusive(...)`.
 
 ## API deklaratywne — makro `@command` {#declarative-api-command-derive}
 

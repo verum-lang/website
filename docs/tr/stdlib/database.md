@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "80e82a755de6883e"
+canonicalSha256: "6419424a6af42af4"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -1030,8 +1030,24 @@ artan/azalan tamsayı dizileri), `csv` (RFC-4180 `parse_row_at`/`parse_all`,
 `options_tsv`, başlık duyarlı `infer_schema` ve `CsvCursor`), `dbstat`
 (sayfa başına istatistik şeması ve imleci), `json_each` (`json_each`
 doğrudan alt öğe ve `json_tree` özyinelemeli imleçleri), `pragma_table`
-(içgözlem PRAGMA'ları için şema/imleç sarmalayıcıları) ve `rtree` (bellek
-içi N-boyutlu uzamsal dizin).
+(içgözlem PRAGMA'ları için şema/imleç sarmalayıcıları), `rtree` (bellek
+içi N-boyutlu uzamsal dizin) ve `fts5` (`simple`, `porter`, `unicode61` ve
+`trigram` belirteçleştiricileriyle çok segmentli ters dizinli tam metin
+araması, `merger` üzerinden düzey sıkıştırması, BM25 sıralamalı `MATCH`
+sorgu değerlendirmesi, silme işareti (tombstone) DML geri kazanımı ile
+`highlight`/`snippet`/`bm25_for_row` yardımcıları).
+
+### Planlayıcı maliyeti, tetikleyiciler, çevrimiçi yedekleme, kancalar ve simülasyon {#loom-subsystems}
+
+`core.database.sqlite.native` altındaki ek bağımsız saf Verum alt sistemleri sorgu planlama, tetikleyiciler, çevrimiçi yedekleme, kanca dağıtımı ve deterministik simülasyonu kapsar:
+
+| Alt sistem | Modüller | Yüzey |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | `AccessMethod` maliyet modelleri (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, `PredicateKind` seçicilik birleştiricileri, `greedy`/`dp_choose` birleştirme sıralaması ve `ExplainBuilder` |
+| **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (`UPDATE OF` sütun filtreleri dahil), `TriggerStore` araması ve kaldırma, `RowBinding` `OLD`/`NEW` doğrulaması, `RAISE(...)` çakışma eylemleri ve özyineleme derinliği korumaları |
+| **`backup`** | `state`, `policy`, `progress` | Yeniden okuma geri alması destekli `BackupEngineHandle` aşama durum makinesi (`Initialised` → `Streaming` → `Done`/`Failed`), `ThrottlePolicy` uygulamaları (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`) ve `ProgressTracker` tahmini kalan süre (ETA) anlık görüntüleri ile tek satırlık `render` |
+| **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), altı kanca türü boyunca yuva takaslı `HooksEngine` tutamaç kaydı ve sekiz kanca yuvasının tamamında türlendirilmiş `HookCallbacks` dağıtımı |
+| **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | Yeniden üretilebilir xoshiro256** `DstSeed`, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (`FaultPowerLoss` önceliği), `DstGenerator`, kalıcılık/atomiklik `Oracle` bileşeni, `DstHarness` ve depolamadan bağımsız `bridge.drive` (sayfalayıcı düzeyinde VFS hata enjeksiyonu geliştirme aşamasındayken yürütme-yeniden oynatma kipinde çalışır) |
 
 ## Gözlemlenebilirlik {#observability}
 

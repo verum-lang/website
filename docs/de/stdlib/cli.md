@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — deklaratives CLI-Framework"
 description: "Kommandozeilenwerkzeuge auf Verum-Art bauen: typisierte Argument-Protokolle (FromArg / ValueEnum), fließender AppBuilder, Kombinator-Parser, strukturierte Diagnosen, sysexits-konforme Exit-Codes, Shell-Vervollständigungen, Manpages, JSON-Schema, Konfigurationsauflösung, Taint-Tracking, REPL-Host sowie SAT-/strukturelle Grammatikverifikation."
 status: partial
-status_detail: "Interpreter-Konformitätstests bestehen über alle 23 Submodul-Suiten in core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types und verify — wobei runtime auch core.cli.prelude und core.cli.example prüft). Record-Typ-@command-Derives erzeugen __cli_spec_for_<TypeName>, während Sum-Typ-Unterbefehle und das Laden von Datenträgern in ConfigSource.FileSource weiterhin unimplementiert sind; native AOT-Parität wird separat verfolgt."
+status_detail: "Interpreter-Konformitätstests bestehen über die Submodul-Suiten in core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types und verify — wobei runtime auch core.cli.example prüft). Record-Typ-@command-Derives erzeugen __cli_spec_for_<TypeName>, während Sum-Typ-Unterbefehle und das Laden von Datenträgern in ConfigSource.FileSource weiterhin unimplementiert sind; native AOT-Parität wird separat verfolgt."
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "f28dc86a88a195da"
+canonicalSha256: "3ff6c4f112a0e723"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -252,6 +252,8 @@ let outcome: Result<ExitCode, ParseError> =
 let schema: Text = json_schema.render(&spec);
 let compact: Text = json_schema.render_compact(&spec);
 ```
+
+`FlagBuilder.value(...)` konstruiert ein Flag mit erforderlicher Stelligkeit (`Arity.Exact(1)`). Rufen Sie `.arity(Arity.optional())` auf, wenn ein werttragendes Flag in `argv` weggelassen werden darf, einschließlich optionaler Mitglieder einer `ArgGroup.exclusive(...)`-Gruppe.
 
 ## Deklarative API — `@command`-Derive {#declarative-api-command-derive}
 

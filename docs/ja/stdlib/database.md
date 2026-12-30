@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、builtins、constraints、distribution、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、backup、builtins、constraints、distribution、dst、encryption、ext、fts5、hooks_api、observability、planner_cost、pragmas、replication、session、stmt_cache、triggers、vtabs）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "80e82a755de6883e"
+canonicalSha256: "6419424a6af42af4"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -620,7 +620,19 @@ public type StepResult is
 
 プロバイダーは `core.database.sqlite.native.vtabs.protocol` の `VirtualTable` を実装します。`create` および `connect` メソッドは、列、そのアフィニティ、およびどの列が隠し列かを記述した `VtabSchema` を返します。`best_index` では、プロバイダーは `IndexInfo` から制約と要求された並び順を読み取ります（`vtabs.index_info` のヘルパー `add_constraint`、`add_order_by`、`use_constraint`、`op_name`、および `count_usable` を使用）。受理する各制約について、対応する `constraint_usage` エントリを設定します。正の `arg_slot` は、カーソルの `filter` メソッドへ渡される 1 始まりの引数を割り当てます。ゼロはその制約を未使用のままにします。`omit` はカーソル自身がその制約を強制する場合にのみ設定してください。
 
-`vtabs.registry` は接続ごとのモジュールバインディングを管理します（`registry_with_builtins` は `dbstat`、`generate_series`、`pragma_table_info`、`pragma_index_list`、`pragma_index_info`、`pragma_foreign_key_list`、`json_each`、および `json_tree` を事前登録し、大文字・小文字を区別しない `find` とユーザーによる `register` をサポートします）。組み込み仮想テーブル実装は `core.database.sqlite.native.vtabs` 配下に同梱されています：`generate_series`（隠し列 `start`/`stop`/`step` を持つ昇順／降順の整数列）、`csv`（RFC-4180 の `parse_row_at`/`parse_all`、`options_tsv`、ヘッダ対応の `infer_schema`、および `CsvCursor`）、`dbstat`（ページ単位統計のスキーマおよびカーソル）、`json_each`（直接の子要素を走査する `json_each` カーソルおよび再帰的な `json_tree` カーソル）、`pragma_table`（イントロスペクション PRAGMA 向けのスキーマ／カーソルラッパー）、および `rtree`（インメモリ N 次元空間インデックス）。
+`vtabs.registry` は接続ごとのモジュールバインディングを管理します（`registry_with_builtins` は `dbstat`、`generate_series`、`pragma_table_info`、`pragma_index_list`、`pragma_index_info`、`pragma_foreign_key_list`、`json_each`、および `json_tree` を事前登録し、大文字・小文字を区別しない `find` とユーザーによる `register` をサポートします）。組み込み仮想テーブル実装は `core.database.sqlite.native.vtabs` 配下に同梱されています：`generate_series`（隠し列 `start`/`stop`/`step` を持つ昇順／降順の整数列）、`csv`（RFC-4180 の `parse_row_at`/`parse_all`、`options_tsv`、ヘッダ対応の `infer_schema`、および `CsvCursor`）、`dbstat`（ページ単位統計のスキーマおよびカーソル）、`json_each`（直接の子要素を走査する `json_each` カーソルおよび再帰的な `json_tree` カーソル）、`pragma_table`（イントロスペクション PRAGMA 向けのスキーマ／カーソルラッパー）、`rtree`（インメモリ N 次元空間インデックス）、および `fts5`（`simple`、`porter`、`unicode61`、`trigram` トークナイザを備えたマルチセグメント転置インデックス全文検索、`merger` によるレベルコンパクション、BM25 ランキング付きの `MATCH` クエリ評価、トゥームストーン DML 回収、および `highlight`/`snippet`/`bm25_for_row` ヘルパー）。
+
+### プランナーコスト、トリガー、オンラインバックアップ、フック、およびシミュレーション {#loom-subsystems}
+
+`core.database.sqlite.native` 配下の追加の独立した純粋 Verum サブシステムが、クエリプランニング、トリガー、オンラインバックアップ、フックディスパッチ、および決定論的シミュレーションをカバーします。
+
+| サブシステム | モジュール | サーフェス |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | `AccessMethod` コストモデル（`estimate_full_scan`、`estimate_rowid_lookup`、`estimate_index_seek`、`estimate_index_range`、`estimate_covering_index`）、`TableStats`/`IndexStats`/`StatsRegistry`、`PredicateKind` 選択率コンビネータ、`greedy`/`dp_choose` 結合順序決定、および `ExplainBuilder` |
+| **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent`（`UPDATE OF` 列フィルタを含む）、`TriggerStore` のルックアップおよび削除、`RowBinding` の `OLD`/`NEW` 検証、`RAISE(...)` 競合アクション、および再帰深度ガード |
+| **`backup`** | `state`, `policy`, `progress` | 再読み取りロールバックを備えた `BackupEngineHandle` フェーズ状態機械（`Initialised` → `Streaming` → `Done`/`Failed`）、`ThrottlePolicy` 実装（`UnlimitedThrottle`、`BoundedPagesThrottle`、`AdaptiveThrottle`）、および `ProgressTracker` の ETA スナップショットと 1 行 `render` |
+| **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp`（`SQLITE_INSERT`/`UPDATE`/`DELETE`）、6 種類のフック種別にわたる `HooksEngine` のスロット交換ハンドル登録、および全 8 フックスロットにわたる `HookCallbacks` の型付きディスパッチ |
+| **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | 再現可能な xoshiro256** `DstSeed`、`DbOp`/`DstOpStream`、`Fault`/`FaultSchedule`（`FaultPowerLoss` 優先）、`DstGenerator`、永続性／原子性 `Oracle`、`DstHarness`、およびストレージ非依存の `bridge.drive`（ページャーレベルの VFS フォールトインジェクションが進行中の間は実行リプレイモードで動作） |
 
 ## 可観測性 {#observability}
 

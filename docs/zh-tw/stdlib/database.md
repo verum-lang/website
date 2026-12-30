@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 資料庫框架與原生 SQLite（\"loom\"）"
 description: "Spindle — Verum 統一的多後端資料庫框架（SQLite、PostgreSQL、MySQL），具備廠商無關協定、仿射交易、連線池，以及純 Verum 內嵌式 SQLite 引擎（\"loom\"）。"
 status: partial
-status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、builtins、constraints、distribution、encryption、ext、fts5、observability、pragmas、replication、session、stmt_cache、vtabs）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
+status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、backup、builtins、constraints、distribution、dst、encryption、ext、fts5、hooks_api、observability、planner_cost、pragmas、replication、session、stmt_cache、triggers、vtabs）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "80e82a755de6883e"
+canonicalSha256: "6419424a6af42af4"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -621,7 +621,19 @@ public type StepResult is
 
 提供者實作來自 `core.database.sqlite.native.vtabs.protocol` 的 `VirtualTable`。其 `create` 與 `connect` 方法會傳回描述欄位、親和性及哪些欄位為隱藏欄位的 `VtabSchema`。在 `best_index` 中，提供者會從 `IndexInfo` 讀取條件約束與請求的排序方式（使用來自 `vtabs.index_info` 的輔助函式：`add_constraint`、`add_order_by`、`use_constraint`、`op_name` 與 `count_usable`）。對於每個接受的條件約束，它會設定對應的 `constraint_usage` 項目。正數的 `arg_slot` 會指派從 1 開始編號的引數給游標的 `filter` 方法；零則保留該條件約束不使用。僅當游標自身強制執行該條件約束時才設定 `omit`。
 
-`vtabs.registry` 維護逐連線的模組繫結（`registry_with_builtins` 預先註冊 `dbstat`、`generate_series`、`pragma_table_info`、`pragma_index_list`、`pragma_index_info`、`pragma_foreign_key_list`、`json_each` 與 `json_tree`，並支援不分大小寫的 `find` 以及使用者 `register`）。內建虛擬資料表實作隨附於 `core.database.sqlite.native.vtabs` 下：`generate_series`（帶有隱藏欄位 `start`/`stop`/`step` 的遞增／遞減整數序列）、`csv`（RFC-4180 `parse_row_at`/`parse_all`、`options_tsv`、具標頭感知的 `infer_schema` 與 `CsvCursor`）、`dbstat`（逐分頁統計結構描述與游標）、`json_each`（`json_each` 直接子項游標與 `json_tree` 遞迴游標）、`pragma_table`（內省 PRAGMA 的結構描述／游標包裝器），以及 `rtree`（記憶體內 N 維空間索引）。
+`vtabs.registry` 維護逐連線的模組繫結（`registry_with_builtins` 預先註冊 `dbstat`、`generate_series`、`pragma_table_info`、`pragma_index_list`、`pragma_index_info`、`pragma_foreign_key_list`、`json_each` 與 `json_tree`，並支援不分大小寫的 `find` 以及使用者 `register`）。內建虛擬資料表實作隨附於 `core.database.sqlite.native.vtabs` 下：`generate_series`（帶有隱藏欄位 `start`/`stop`/`step` 的遞增／遞減整數序列）、`csv`（RFC-4180 `parse_row_at`/`parse_all`、`options_tsv`、具標頭感知的 `infer_schema` 與 `CsvCursor`）、`dbstat`（逐分頁統計結構描述與游標）、`json_each`（`json_each` 直接子項游標與 `json_tree` 遞迴游標）、`pragma_table`（內省 PRAGMA 的結構描述／游標包裝器）、`rtree`（記憶體內 N 維空間索引），以及 `fts5`（多區段倒排索引全文檢索，具備 `simple`、`porter`、`unicode61` 與 `trigram` 斷詞器、透過 `merger` 進行的層級壓實、含 BM25 排序的 `MATCH` 查詢求值、墓碑（tombstone）DML 回收，以及 `highlight`/`snippet`/`bm25_for_row` 輔助函式）。
+
+### 規劃器成本、觸發器、線上備份、掛鉤與確定性模擬 {#loom-subsystems}
+
+`core.database.sqlite.native` 底下另有數個獨立的純 Verum 子系統，涵蓋查詢規劃、觸發器、線上備份、掛鉤分派與確定性模擬：
+
+| 子系統 | 模組 | 介面範圍 |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`、`stats`、`selectivity`、`join_order`、`explain` | `AccessMethod` 成本模型（`estimate_full_scan`、`estimate_rowid_lookup`、`estimate_index_seek`、`estimate_index_range`、`estimate_covering_index`）、`TableStats`/`IndexStats`/`StatsRegistry`、`PredicateKind` 選擇率組合子、`greedy`/`dp_choose` 聯結順序，以及 `ExplainBuilder` |
+| **`triggers`** | `spec`、`store`、`fire` | `TriggerTiming`/`TriggerEvent`（包含 `UPDATE OF` 欄位篩選器）、`TriggerStore` 查詢與卸除、`RowBinding` `OLD`/`NEW` 驗證、`RAISE(...)` 衝突動作，以及遞迴深度防呆檢查 |
+| **`backup`** | `state`、`policy`、`progress` | 具備重讀復原的 `BackupEngineHandle` 階段狀態機（`Initialised` → `Streaming` → `Done`/`Failed`）、`ThrottlePolicy` 實作（`UnlimitedThrottle`、`BoundedPagesThrottle`、`AdaptiveThrottle`），以及 `ProgressTracker` ETA 快照與單行 `render` |
+| **`hooks_api`** | `op`、`registration`、`engine`、`callback_registry`、`dispatcher` | `UpdateOp`（`SQLITE_INSERT`/`UPDATE`/`DELETE`）、跨六種掛鉤類型的 `HooksEngine` 槽位交換控制代碼註冊，以及跨全部八個掛鉤槽位的 `HookCallbacks` 具型別分派 |
+| **`dst`** | `seed`、`op`、`fault`、`generator`、`oracle`、`harness`、`bridge` | 可重現的 xoshiro256** `DstSeed`、`DbOp`/`DstOpStream`、`Fault`/`FaultSchedule`（`FaultPowerLoss` 優先）、`DstGenerator`、持久性／原子性 `Oracle`、`DstHarness`，以及與儲存無關的 `bridge.drive`（在分頁器層級 VFS 錯誤注入仍持續開發期間以執行重播模式運作） |
 
 ## 可觀測性 {#observability}
 

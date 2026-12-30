@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "80e82a755de6883e"
+canonicalSha256: "6419424a6af42af4"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -986,7 +986,23 @@ virtual bawaan disediakan di bawah `core.database.sqlite.native.vtabs`:
 `options_tsv`, `infer_schema` sadar-header, dan `CsvCursor`), `dbstat` (skema
 dan kursor statistik per halaman), `json_each` (kursor anak langsung `json_each`
 dan kursor rekursif `json_tree`), `pragma_table` (pembungkus skema/kursor untuk
-PRAGMA introspeksi), serta `rtree` (indeks spasial N-dimensi dalam memori).
+PRAGMA introspeksi), `rtree` (indeks spasial N-dimensi dalam memori), serta
+`fts5` (pencarian teks penuh indeks terbalik multi-segmen dengan tokenizer
+`simple`, `porter`, `unicode61`, dan `trigram`, pemadatan tingkat melalui
+`merger`, evaluasi kueri `MATCH` dengan pemeringkatan BM25, reklamasi DML
+tombstone, serta pembantu `highlight`/`snippet`/`bm25_for_row`).
+
+### Biaya perencana, trigger, pencadangan daring, hook, dan simulasi {#loom-subsystems}
+
+Subsistem murni-Verum mandiri tambahan di bawah `core.database.sqlite.native` mencakup perencanaan kueri, trigger, pencadangan daring, penyaluran hook, dan simulasi deterministik:
+
+| Subsistem | Modul | Permukaan |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | Model biaya `AccessMethod` (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, kombinator selektivitas `PredicateKind`, pengurutan gabungan `greedy`/`dp_choose`, dan `ExplainBuilder` |
+| **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (termasuk filter kolom `UPDATE OF`), pencarian dan penghapusan `TriggerStore`, validasi `OLD`/`NEW` pada `RowBinding`, tindakan konflik `RAISE(...)`, serta penjaga kedalaman rekursi |
+| **`backup`** | `state`, `policy`, `progress` | Mesin status fase `BackupEngineHandle` (`Initialised` → `Streaming` → `Done`/`Failed`) dengan rollback baca-ulang (reread), implementasi `ThrottlePolicy` (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`), serta snapshot ETA dan `render` satu-baris pada `ProgressTracker` |
+| **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), pendaftaran handle tukar-slot `HooksEngine` di enam jenis hook, serta penyaluran bertipe `HookCallbacks` di seluruh delapan slot hook |
+| **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | `DstSeed` xoshiro256** yang dapat direproduksi, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (presedensi `FaultPowerLoss`), `DstGenerator`, `Oracle` durabilitas/atomisitas, `DstHarness`, serta `bridge.drive` yang agnostik terhadap penyimpanan (mode pemutaran-ulang eksekusi selama injeksi kesalahan VFS tingkat pager masih dalam pengembangan) |
 
 ## Observabilitas {#observability}
 

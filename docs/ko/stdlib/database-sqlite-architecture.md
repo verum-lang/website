@@ -2,11 +2,11 @@
 title: "Loom — SQLite 엔진 심층 분석"
 description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름 및 계층 불변성을 제공합니다."
 status: partial
-status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} 및 vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
+status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store} 및 vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a01c29cf9d1c22e5"
+canonicalSha256: "83398c05e89dd9c0"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -496,7 +496,13 @@ fn main() {
 행 수까지 도달할 수 있고, 고유 개수는 비-NULL 행의 수까지 도달할 수
 있습니다. 유효하지 않은 카운트는 `false`를 반환하고 이전 측정값을
 보존합니다. 등치 추정은 양수인 고유 카운트의 역수를 사용합니다. 고유
-카운트가 누락되었거나 0이면 기본 추정치 0.1을 사용합니다. 현재 SQL
+카운트가 누락되었거나 0이면 기본 추정치 0.1을 사용합니다. `planner_cost`
+하위의 형제 모듈들은 `AccessMethod` 비용 추정기(`cost`: 전체 스캔, rowid
+조회, 인덱스 탐색, 인덱스 범위, 커버링 인덱스), 술어 선택도 콤비네이터
+(`selectivity`: `estimate`, `and_select`, `or_select`, `not_select`,
+`estimate_conjunction`), 탐욕적 및 소규모 N 동적 프로그래밍 조인 순서
+결정기(`join_order`: `greedy`, `dp_choose`), 그리고 구조화된 쿼리 플랜
+트리(`explain`: `ExplainBuilder`)를 제공합니다. 현재 SQL
 컴파일러는 각 컴파일마다 빈 통계 카탈로그를 생성합니다.
 
 정렬된 STAT4 샘플의 경우, `Stat4Histogram.estimate_lt(key)`는 정확한
@@ -589,6 +595,14 @@ ID를 반환합니다. 인덱스는 노드가 분할되거나 행이 삭제될 �
 포함해야 합니다. 1에서의 프로브는 후보를 찾으며, 호출자는 행을 수락하기
 전에 양쪽 끝점을 모두 확인합니다. 동일한 끝점에 호환되지 않는 경계가
 주어지면 빈 결과가 생성됩니다.
+
+### FTS5 역인덱스 가상 테이블 {#fts5-vtab}
+
+`core.database.sqlite.native.vtabs.fts5`는 일곱 개의 모듈에 걸쳐 가상 테이블 전문 검색 스택을 구현합니다.
+
+- **`tokenizer`** — `Fts5VtabTokenizer` 프로토콜과 네 가지 내장 토크나이저: `simple_tokenizer`(ASCII 구두점 분리 + 대소문자 접기), `porter_tokenizer`(접미사 어간 추출), `unicode61_tokenizer`(선택적 발음 구별 기호 제거를 지원하는 UTF-8 인식 토크나이저), `trigram_tokenizer`(부분 문자열 검색을 위한 중첩 3-gram).
+- **`segment`, `index`, `merger`** — `Fts5Index`(`add_document`, 세그먼트 간 `lookup`) 내부에 계층별로 구성되는 불변 정렬 `(term → posting_list)` 세그먼트(`segment_from_tokens`, `segment_lookup`, `segment_merge`)이며, `compact_step`과 `compact_to_fixpoint`가 가득 찬 계층을 승격시켜 조회 팬아웃(fan-out)을 제한합니다.
+- **`query`, `dml`, `functions`** — BM25 관련도 점수 계산(`rank_bm25`, `bm25_for_row`), `highlight` / `snippet` 발췌, 그리고 `delete_row`와 `optimize`를 통한 `TombstoneSet` 회수를 지원하는 재귀 하향 `MATCH` 파서 및 실행기(`term`, 따옴표 구, `AND`, `OR`, `NOT`, `NEAR(N)`).
 
 ## L6 — 세션 {#l6-session}
 
@@ -976,6 +990,14 @@ rtree}`)은 `Register` 위에서 동기 커서 프로토콜을 구현합니다.
 그리고 `otlp()` / `otlp_export`(구조화된 `OtlpDataPoint` 레코드)를
 제공합니다. 스팬 상관관계 추적을 위해 `observability.span`은 `TraceCtx`,
 `TracingSpan`, `BufferingSink`를 제공합니다.
+
+### 트리거, 온라인 백업 및 결정론적 시뮬레이션 {#triggers-backup-dst}
+
+핵심 L0–L7 스택 옆에서 세 개의 추가 서브시스템이 런타임 수명 주기 정책을 모델링합니다.
+
+- **트리거(`core.database.sqlite.native.triggers`)** — `spec`은 `has_old_row` / `has_new_row` 술어와 함께 `TriggerTiming`(`BEFORE` / `AFTER` / `INSTEAD OF`) 및 `TriggerEvent`(`INSERT`, `DELETE`, `UPDATE`, `UPDATE OF col…`)을 모델링합니다. `store.TriggerStore`는 테이블별로 대소문자를 구분하지 않고 트리거를 인덱싱하고 삭제하며, `fire`는 `RowBinding` OLD/NEW 조회 규칙, `RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` 충돌 시맨틱, 그리고 재귀 깊이 제한(`check_fire`)을 강제합니다.
+- **온라인 백업(`core.database.sqlite.native.backup`)** — `state.BackupEngineHandle`은 `BpInitialised → BpStreaming → BpDone | BpFailed` 페이지 복사 전이를 추적하며, 동시 쓰기가 이미 복사된 페이지를 더럽힐 때 `record_reread()` 롤백을 수행합니다. `policy`는 `UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle` 속도 조절 전략을 제공하며, `progress.ProgressTracker`는 처리량/ETA 스냅샷과 한 줄 `render` 요약을 방출합니다.
+- **결정론적 시뮬레이션(`core.database.sqlite.native.dst`)** — `seed.DstSeed`(SplitMix64 시드 기반 xoshiro256**), `op.DbOp` / `DstOpStream`, `fault.FaultSchedule`(`FaultPowerLoss` 우선순위를 갖춘 이진 탐색 결함 지점), `generator.DstGenerator`, 내구성/원자성 `oracle.Oracle`(`oracle_replay`), `harness.DstHarness`(내구성 절단 지점 계산 및 충돌 절단), 그리고 `bridge.drive`(`op_to_sql` 및 스토리지 비의존 재현 드라이버)로 구성됩니다. 페이저 수준 VFS 결함 주입과 파일 기반 전원 주기(power-cycling)가 구현될 때까지 `dst.bridge`는 완전한 디스크 상 충돌 복구 검증 대신 실행 재현(execution-replay) 모드로 동작합니다.
 
 ## INSERT 흐름 (상향식) {#how-an-insert-flows-bottom-up}
 

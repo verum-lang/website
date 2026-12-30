@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "80e82a755de6883e"
+canonicalSha256: "6419424a6af42af4"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -985,7 +985,23 @@ triển khai bảng ảo dựng sẵn nằm dưới `core.database.sqlite.native
 `dbstat` (lược đồ và con trỏ thống kê theo từng trang), `json_each` (con
 trỏ con trực tiếp `json_each` và con trỏ đệ quy `json_tree`),
 `pragma_table` (các trình bao bọc lược đồ/con trỏ cho các PRAGMA tự khảo
-sát) và `rtree` (chỉ mục không gian N chiều trong bộ nhớ).
+sát), `rtree` (chỉ mục không gian N chiều trong bộ nhớ), và `fts5` (tìm
+kiếm toàn văn theo chỉ mục đảo đa phân đoạn với các bộ tách token `simple`,
+`porter`, `unicode61` và `trigram`, nén theo mức qua `merger`, đánh giá
+truy vấn `MATCH` kèm xếp hạng BM25, thu hồi DML bằng tombstone, cùng các
+hàm trợ giúp `highlight`/`snippet`/`bm25_for_row`).
+
+### Chi phí lập kế hoạch, trigger, sao lưu trực tuyến, hook và mô phỏng {#loom-subsystems}
+
+Các hệ thống con thuần Verum độc lập bổ sung dưới `core.database.sqlite.native` bao phủ việc lập kế hoạch truy vấn, trigger, sao lưu trực tuyến, điều phối hook và mô phỏng tất định:
+
+| Hệ thống con | Mô-đun | Bề mặt |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | Các mô hình chi phí `AccessMethod` (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, các tổ hợp tử độ chọn lọc `PredicateKind`, sắp xếp thứ tự nối `greedy`/`dp_choose`, và `ExplainBuilder` |
+| **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (bao gồm bộ lọc cột `UPDATE OF`), tra cứu và gỡ bỏ trên `TriggerStore`, xác thực `OLD`/`NEW` của `RowBinding`, các hành động xung đột `RAISE(...)`, và bộ bảo vệ độ sâu đệ quy |
+| **`backup`** | `state`, `policy`, `progress` | Máy trạng thái pha `BackupEngineHandle` (`Initialised` → `Streaming` → `Done`/`Failed`) kèm quay lui đọc lại (reread rollback), các hiện thực `ThrottlePolicy` (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`), và các ảnh chụp ETA cùng `render` một dòng của `ProgressTracker` |
+| **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), đăng ký tay cầm hoán đổi khe của `HooksEngine` trên sáu loại hook, và điều phối định kiểu `HookCallbacks` trên toàn bộ tám khe hook |
+| **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | `DstSeed` xoshiro256** có thể tái lập, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (ưu tiên `FaultPowerLoss`), `DstGenerator`, `Oracle` kiểm chứng tính bền vững/nguyên tử, `DstHarness`, và `bridge.drive` độc lập lưu trữ (hoạt động ở chế độ phát lại thực thi trong khi tiêm lỗi VFS cấp pager vẫn đang được hoàn thiện) |
 
 ## Khả năng quan sát {#observability}
 

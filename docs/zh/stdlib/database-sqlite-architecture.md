@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流与层级不变量。"
 status: partial
-status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系统 alter/{delta, engine, op, validator}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、distribution/{features, manifest, version}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、observability/{exporter, metric, registry, span}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy} 与 vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
+status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系统 alter/{delta, engine, op, validator}、backup/{policy, progress, state}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、distribution/{features, manifest, version}、dst/{bridge, fault, generator, harness, op, oracle, seed}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、hooks_api/{callback_registry, dispatcher, engine, op, registration}、observability/{exporter, metric, registry, span}、planner_cost/{cost, explain, join_order, selectivity, stats}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy}、triggers/{fire, spec, store} 与 vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 上均具备解释器一致性覆盖；完整的多页页管理器持久化、实时磁盘恢复以及跨引擎 SQL 差分验证仍处于部分完成状态。"
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a01c29cf9d1c22e5"
+canonicalSha256: "83398c05e89dd9c0"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -420,6 +420,7 @@ NULL 行数最高可达表的总行数，而不同值计数最高可达非 NULL 
 无效计数返回 `false` 并保留先前的测量值。
 等值估计使用正不同值计数的倒数。
 缺失或为零的不同值计数采用默认估计值 0.1。
+`planner_cost` 下的同级模块提供了 `AccessMethod` 代价估计器（`cost`：全表扫描、rowid 查找、索引定位、索引范围扫描、覆盖索引）、谓词选择率组合子（`selectivity`：`estimate`、`and_select`、`or_select`、`not_select`、`estimate_conjunction`）、贪心与小规模 N 动态规划连接排序器（`join_order`：`greedy`、`dp_choose`）以及结构化查询计划树（`explain`：`ExplainBuilder`）。
 SQL 编译器目前在每次编译时都会创建一个空的统计信息目录。
 
 对于已排序的 STAT4 样本，`Stat4Histogram.estimate_lt(key)` 返回记录中严格小于某个精确样本键的行数。
@@ -478,6 +479,14 @@ SQLite 在匹配这些标识符时不区分 ASCII 大小写。
 例如，要求起始值 ≤ 1 且结束值 ≥ 10 的行必然包含 1。
 在 1 处的探测会找出候选行，调用方再检查两个端点后决定是否接纳该行。
 同一端点上的不兼容边界会产生空结果。
+
+### FTS5 倒排索引虚拟表 {#fts5-vtab}
+
+`core.database.sqlite.native.vtabs.fts5` 通过七个模块实现了虚拟表全文检索技术栈：
+
+- **`tokenizer`** —— `Fts5VtabTokenizer` 协议及四种内置分词器：`simple_tokenizer`（ASCII 标点切分与大小写折叠）、`porter_tokenizer`（词尾词干提取）、`unicode61_tokenizer`（UTF-8 感知，支持可选的变音符号剥离）和 `trigram_tokenizer`（面向子串检索的重叠三元组）。
+- **`segment`、`index` 与 `merger`** —— 不可变的有序 `(term → posting_list)` 段（`segment_from_tokens`、`segment_lookup`、`segment_merge`），在 `Fts5Index` 内分层组织（`add_document`、跨段 `lookup`），并通过 `compact_step` 与 `compact_to_fixpoint` 提升已满层级以限制查找扇出。
+- **`query`、`dml` 与 `functions`** —— 递归下降 `MATCH` 解析器与执行器（`term`、引号短语、`AND`、`OR`、`NOT`、`NEAR(N)`），支持 BM25 相关性评分（`rank_bm25`、`bm25_for_row`）、`highlight` / `snippet` 摘要片段，以及通过 `delete_row` 与 `optimize` 实现的 `TombstoneSet` 回收。
 
 ## L6 — 会话 {#l6-session}
 
@@ -779,6 +788,14 @@ Lookaside 分配命中次数及两种未命中原因出现在其第二分量中�
 应用程序还可以使用 `core.database.sqlite.native.observability.registry` 中的 `MetricRegistry` 记录测量值（搭配来自 `metric` 的 `MetricObsCounter`、`MetricObsGauge` 以及按延迟分桶的 `MetricObsHistogram`）。
 同级 `exporter` 模块提供 `prometheus()`（Prometheus 文本导出格式）、`json_lines()`（每个指标一行 JSON 对象，保留引号、反斜杠、控制字符和 Unicode），以及 `otlp()` / `otlp_export`（结构化的 `OtlpDataPoint` 记录）。
 如需 span 关联，`observability.span` 提供了 `TraceCtx`、`TracingSpan` 和 `BufferingSink`。
+
+### 触发器、在线备份与确定性模拟 {#triggers-backup-dst}
+
+另有三个子系统在核心 L0–L7 技术栈之外建模运行时生命周期策略：
+
+- **触发器（`core.database.sqlite.native.triggers`）** —— `spec` 建模了 `TriggerTiming`（`BEFORE` / `AFTER` / `INSTEAD OF`）与 `TriggerEvent`（`INSERT`、`DELETE`、`UPDATE`、`UPDATE OF col…`），并附带 `has_old_row` / `has_new_row` 谓词；`store.TriggerStore` 按表以不区分大小写的方式索引与删除触发器；`fire` 强制执行 `RowBinding` 的 OLD/NEW 查找规则、`RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` 冲突语义以及递归深度限制（`check_fire`）。
+- **在线备份（`core.database.sqlite.native.backup`）** —— `state.BackupEngineHandle` 追踪 `BpInitialised → BpStreaming → BpDone | BpFailed` 页复制状态转移，并在并发写入弄脏已复制页时通过 `record_reread()` 回滚；`policy` 提供了 `UnlimitedThrottle`、`BoundedPagesThrottle` 和 `AdaptiveThrottle` 限速策略；`progress.ProgressTracker` 输出吞吐量/ETA 快照以及单行 `render` 摘要。
+- **确定性模拟（`core.database.sqlite.native.dst`）** —— 包含 `seed.DstSeed`（由 SplitMix64 播种的 xoshiro256**）、`op.DbOp` / `DstOpStream`、`fault.FaultSchedule`（带 `FaultPowerLoss` 优先级的二分查找故障点）、`generator.DstGenerator`、持久性/原子性 `oracle.Oracle`（`oracle_replay`）、`harness.DstHarness`（持久性截断点计算与崩溃截断），以及 `bridge.drive`（`op_to_sql` 以及存储无关的重放驱动）。在页管理器级 VFS 故障注入与文件级断电重启落地之前，`dst.bridge` 以执行重放模式运行，而非完整的磁盘崩溃恢复验证。
 
 ## INSERT 的执行流程（自底向上） {#how-an-insert-flows-bottom-up}
 

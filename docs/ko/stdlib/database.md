@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
+status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "80e82a755de6883e"
+canonicalSha256: "6419424a6af42af4"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -621,7 +621,19 @@ public type StepResult is
 
 프로바이더는 `core.database.sqlite.native.vtabs.protocol`의 `VirtualTable`을 구현합니다. `create`와 `connect` 메서드는 열, 열 친화성, 그리고 숨겨진 열 여부를 설명하는 `VtabSchema`를 반환합니다. `best_index`에서 프로바이더는 `IndexInfo`로부터 제약 조건과 요청된 정렬 순서를 읽습니다(`vtabs.index_info`의 헬퍼 `add_constraint`, `add_order_by`, `use_constraint`, `op_name`, `count_usable` 사용). 수락하는 각 제약 조건에 대해 해당하는 `constraint_usage` 항목을 설정합니다. 양수 `arg_slot`은 커서의 `filter` 메서드에 1부터 시작하는 인수를 할당하며, 0은 해당 제약 조건을 미사용 상태로 둡니다. 커서가 자체적으로 제약 조건을 강제하는 경우에만 `omit`을 설정하세요.
 
-`vtabs.registry`는 커넥션별 모듈 바인딩을 유지합니다(`registry_with_builtins`는 `dbstat`, `generate_series`, `pragma_table_info`, `pragma_index_list`, `pragma_index_info`, `pragma_foreign_key_list`, `json_each`, `json_tree`를 사전 등록하며 대소문자를 구분하지 않는 `find`와 사용자 `register`를 지원합니다). 내장 가상 테이블 구현은 `core.database.sqlite.native.vtabs` 아래에 제공됩니다: `generate_series`(숨겨진 `start`/`stop`/`step` 열을 가진 오름차순/내림차순 정수 시퀀스), `csv`(RFC-4180 `parse_row_at`/`parse_all`, `options_tsv`, 헤더 인식 `infer_schema` 및 `CsvCursor`), `dbstat`(페이지별 통계 스키마 및 커서), `json_each`(`json_each` 직계 자식 커서 및 `json_tree` 재귀 커서), `pragma_table`(인트로스펙션 PRAGMA용 스키마/커서 래퍼), `rtree`(인메모리 N차원 공간 인덱스).
+`vtabs.registry`는 커넥션별 모듈 바인딩을 유지합니다(`registry_with_builtins`는 `dbstat`, `generate_series`, `pragma_table_info`, `pragma_index_list`, `pragma_index_info`, `pragma_foreign_key_list`, `json_each`, `json_tree`를 사전 등록하며 대소문자를 구분하지 않는 `find`와 사용자 `register`를 지원합니다). 내장 가상 테이블 구현은 `core.database.sqlite.native.vtabs` 아래에 제공됩니다: `generate_series`(숨겨진 `start`/`stop`/`step` 열을 가진 오름차순/내림차순 정수 시퀀스), `csv`(RFC-4180 `parse_row_at`/`parse_all`, `options_tsv`, 헤더 인식 `infer_schema` 및 `CsvCursor`), `dbstat`(페이지별 통계 스키마 및 커서), `json_each`(`json_each` 직계 자식 커서 및 `json_tree` 재귀 커서), `pragma_table`(인트로스펙션 PRAGMA용 스키마/커서 래퍼), `rtree`(인메모리 N차원 공간 인덱스), `fts5`(`simple`, `porter`, `unicode61`, `trigram` 토크나이저, `merger`를 통한 계층 컴팩션, BM25 순위 지정을 지원하는 `MATCH` 쿼리 평가, 툼스톤 DML 회수, 그리고 `highlight`/`snippet`/`bm25_for_row` 헬퍼를 갖춘 다중 세그먼트 역인덱스 전문 검색).
+
+### 플래너 비용, 트리거, 온라인 백업, 훅 및 시뮬레이션 {#loom-subsystems}
+
+`core.database.sqlite.native` 하위의 추가 독립형 순수 Verum 서브시스템은 쿼리 계획, 트리거, 온라인 백업, 훅 디스패치 및 결정론적 시뮬레이션을 다룹니다.
+
+| 서브시스템 | 모듈 | 표면 |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | `AccessMethod` 비용 모델(`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, `PredicateKind` 선택도 콤비네이터, `greedy`/`dp_choose` 조인 순서 결정, `ExplainBuilder` |
+| **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent`(`UPDATE OF` 열 필터 포함), `TriggerStore` 조회 및 삭제, `RowBinding` `OLD`/`NEW` 검증, `RAISE(...)` 충돌 동작, 재귀 깊이 가드 |
+| **`backup`** | `state`, `policy`, `progress` | 재읽기 롤백을 지원하는 `BackupEngineHandle` 단계 상태 머신(`Initialised` → `Streaming` → `Done`/`Failed`), `ThrottlePolicy` 구현(`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`), `ProgressTracker` ETA 스냅샷 및 한 줄 `render` |
+| **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp`(`SQLITE_INSERT`/`UPDATE`/`DELETE`), 6종 훅 전반의 `HooksEngine` 슬롯 교체 핸들 등록, 8개 훅 슬롯 전체에 대한 `HookCallbacks` 타입 지정 디스패치 |
+| **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | 재현 가능한 xoshiro256** `DstSeed`, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule`(`FaultPowerLoss` 우선), `DstGenerator`, 내구성/원자성 `Oracle`, `DstHarness`, 스토리지 비의존 `bridge.drive`(페이저 수준 VFS 오류 주입이 진행 중인 동안 실행 재현 모드로 동작) |
 
 ## 관측 가능성 {#observability}
 

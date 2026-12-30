@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — framework CLI khai báo"
 description: "Xây dựng công cụ dòng lệnh theo cách của Verum: giao thức tham số định kiểu (FromArg / ValueEnum), AppBuilder chuỗi mượt, bộ phân tích tổ hợp tử, chẩn đoán có cấu trúc, mã thoát chuẩn sysexits, hoàn thiện lệnh shell, trang man, lược đồ JSON, phân giải cấu hình, theo dõi vết nhiễm, máy chủ REPL và xác minh văn phạm SAT/cấu trúc."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 23 bộ kiểm thử mô-đun con trong core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types và verify — trong đó runtime cũng kiểm tra cả core.cli.prelude và core.cli.example). Dẫn xuất @command trên kiểu bản ghi sinh ra __cli_spec_for_<TypeName>, trong khi lệnh con dạng kiểu tổng và việc nạp từ đĩa của ConfigSource.FileSource vẫn chưa được triển khai; mức tương đương AOT gốc được theo dõi riêng."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên các bộ kiểm thử mô-đun con trong core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types và verify — trong đó runtime cũng kiểm tra core.cli.example). Dẫn xuất @command trên kiểu bản ghi sinh ra __cli_spec_for_<TypeName>, trong khi lệnh con dạng kiểu tổng và việc nạp từ đĩa của ConfigSource.FileSource vẫn chưa được triển khai; mức tương đương AOT gốc được theo dõi riêng."
 slug: "/vi/docs/stdlib/cli"
 locale: "vi"
 canonicalId: "stdlib/cli"
-canonicalSha256: "f28dc86a88a195da"
+canonicalSha256: "3ff6c4f112a0e723"
 ---
 
 # `core.cli` — framework CLI khai báo {#core-cli-declarative-cli-framework}
@@ -204,6 +204,8 @@ let outcome: Result<ExitCode, ParseError> =
 let schema: Text = json_schema.render(&spec);
 let compact: Text = json_schema.render_compact(&spec);
 ```
+
+`FlagBuilder.value(...)` tạo một cờ với số ngôi bắt buộc (`Arity.Exact(1)`). Hãy gọi `.arity(Arity.optional())` khi một cờ mang giá trị có thể được lược bỏ khỏi `argv`, bao gồm cả các thành viên tùy chọn trong một nhóm `ArgGroup.exclusive(...)`.
 
 ## API khai báo — dẫn xuất `@command` {#declarative-api-command-derive}
 

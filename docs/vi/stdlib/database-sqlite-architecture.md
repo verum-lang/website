@@ -2,11 +2,11 @@
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
 description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
-status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, và vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, và vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a01c29cf9d1c22e5"
+canonicalSha256: "83398c05e89dd9c0"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -473,7 +473,13 @@ một `TableStats` bằng `table_stats_default(table_name, row_count)`, sau đó
 giá trị phân biệt có thể đạt tới số hàng khác NULL. Các số đếm không hợp lệ trả về
 `false` và giữ nguyên các phép đo trước đó. Ước lượng đẳng thức sử dụng nghịch đảo
 của một số đếm phân biệt dương. Một số đếm phân biệt bị thiếu hoặc bằng không
-sử dụng ước lượng mặc định là 0.1. Trình biên dịch SQL hiện tại tạo một
+sử dụng ước lượng mặc định là 0.1. Các mô-đun anh em dưới `planner_cost` cung
+cấp các bộ ước lượng chi phí `AccessMethod` (`cost`: quét toàn bảng, tra cứu
+rowid, định vị chỉ mục, quét dải chỉ mục, chỉ mục phủ), các tổ hợp tử độ chọn
+lọc vị từ (`selectivity`: `estimate`, `and_select`, `or_select`, `not_select`,
+`estimate_conjunction`), các bộ sắp xếp thứ tự nối tham lam và quy hoạch động
+cho N nhỏ (`join_order`: `greedy`, `dp_choose`), cùng các cây kế hoạch truy vấn
+có cấu trúc (`explain`: `ExplainBuilder`). Trình biên dịch SQL hiện tại tạo một
 danh mục thống kê trống cho mỗi lần biên dịch.
 
 Đối với các mẫu STAT4 đã sắp xếp, `Stat4Histogram.estimate_lt(key)` trả về số lượng
@@ -562,6 +568,28 @@ cung cấp các ứng viên. Ví dụ, một hàng được yêu cầu bắt đ�
 tại hoặc trên 10 phải chứa 1. Một phép dò tìm tại 1 tìm ra các ứng viên, và bên gọi
 kiểm tra cả hai đầu mút trước khi chấp nhận một hàng. Các cận không tương thích trên cùng một
 đầu mút tạo ra kết quả rỗng.
+
+### Bảng ảo chỉ mục đảo FTS5 {#fts5-vtab}
+
+`core.database.sqlite.native.vtabs.fts5` hiện thực ngăn xếp tìm kiếm toàn văn
+dạng bảng ảo qua bảy mô-đun:
+
+- **`tokenizer`** — giao thức `Fts5VtabTokenizer` cùng bốn bộ tách token dựng
+  sẵn: `simple_tokenizer` (tách dấu câu ASCII + gập chữ hoa/thường),
+  `porter_tokenizer` (rút gọn hậu tố gốc từ), `unicode61_tokenizer` (hỗ trợ
+  UTF-8 kèm tùy chọn lược bỏ dấu phụ), và `trigram_tokenizer` (3-gram chồng
+  lấp phục vụ tìm kiếm chuỗi con).
+- **`segment`, `index`, và `merger`** — các phân đoạn bất biến đã sắp xếp
+  `(term → posting_list)` (`segment_from_tokens`, `segment_lookup`,
+  `segment_merge`) được tổ chức thành các mức bên trong `Fts5Index`
+  (`add_document`, `lookup` liên phân đoạn), cùng `compact_step` và
+  `compact_to_fixpoint` thăng cấp các mức đã đầy để giới hạn độ tỏa nhánh
+  (fan-out) khi tra cứu.
+- **`query`, `dml`, và `functions`** — trình phân tích cú pháp đệ quy đi
+  xuống và trình thực thi `MATCH` (`term`, cụm từ trong dấu ngoặc kép, `AND`,
+  `OR`, `NOT`, `NEAR(N)`) kèm chấm điểm mức độ liên quan BM25 (`rank_bm25`,
+  `bm25_for_row`), trích đoạn `highlight` / `snippet`, và thu hồi
+  `TombstoneSet` thông qua `delete_row` cùng `optimize`.
 
 ## L6 — phiên (session) {#l6-session}
 
@@ -937,6 +965,37 @@ anh em `exporter` cung cấp `prometheus()` (định dạng xuất văn bản Pr
 dấu gạch chéo ngược, ký tự điều khiển và Unicode), và `otlp()` / `otlp_export`
 (các bản ghi `OtlpDataPoint` có cấu trúc). Để tương quan span, `observability.span`
 cung cấp `TraceCtx`, `TracingSpan` và `BufferingSink`.
+
+### Trigger, sao lưu trực tuyến và mô phỏng tất định {#triggers-backup-dst}
+
+Ba hệ thống con bổ sung mô hình hóa các chính sách vòng đời tại thời điểm chạy
+nằm cạnh ngăn xếp L0–L7 cốt lõi:
+
+- **Trigger (`core.database.sqlite.native.triggers`)** — `spec` mô hình hóa
+  `TriggerTiming` (`BEFORE` / `AFTER` / `INSTEAD OF`) và `TriggerEvent`
+  (`INSERT`, `DELETE`, `UPDATE`, `UPDATE OF col…`) song song với các vị từ
+  `has_old_row` / `has_new_row`; `store.TriggerStore` lập chỉ mục và gỡ bỏ
+  trigger không phân biệt hoa thường theo từng bảng; còn `fire` thực thi các
+  quy tắc tra cứu `OLD`/`NEW` của `RowBinding`, ngữ nghĩa xung đột
+  `RAISE(IGNORE | ROLLBACK | ABORT | FAIL)`, và giới hạn độ sâu đệ quy
+  (`check_fire`).
+- **Sao lưu trực tuyến (`core.database.sqlite.native.backup`)** —
+  `state.BackupEngineHandle` theo dõi các chuyển trạng thái sao chép trang
+  `BpInitialised → BpStreaming → BpDone | BpFailed` kèm quay lui
+  `record_reread()` khi các thao tác ghi đồng thời làm bẩn những trang đã sao
+  chép; `policy` cung cấp các chiến lược điều tiết tốc độ `UnlimitedThrottle`,
+  `BoundedPagesThrottle` và `AdaptiveThrottle`; còn `progress.ProgressTracker`
+  phát ra các ảnh chụp thông lượng/ETA cùng bản tóm tắt `render` trên một dòng.
+- **Mô phỏng tất định (`core.database.sqlite.native.dst`)** — `seed.DstSeed`
+  (xoshiro256** khởi tạo hạt giống bằng SplitMix64), `op.DbOp` / `DstOpStream`,
+  `fault.FaultSchedule` (các vị trí lỗi tìm kiếm nhị phân với mức ưu tiên
+  `FaultPowerLoss`), `generator.DstGenerator`, bộ kiểm chứng tính bền
+  vững/nguyên tử `oracle.Oracle` (`oracle_replay`), `harness.DstHarness` (tính
+  lát cắt bền vững và cắt cụt khi gặp sự cố), cùng `bridge.drive` (`op_to_sql`
+  và trình điều khiển phát lại độc lập lưu trữ). Cho đến khi cơ chế chèn lỗi
+  VFS cấp pager và chu kỳ ngắt nguồn trên tệp được hoàn thiện, `dst.bridge`
+  vận hành ở chế độ phát lại thực thi thay vì xác minh phục hồi sự cố đầy đủ
+  trên đĩa.
 
 ## Cách một lệnh INSERT vận hành (từ dưới lên) {#how-an-insert-flows-bottom-up}
 

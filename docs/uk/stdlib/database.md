@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз даних Spindle і вбудований рушій SQLite («loom»)"
 description: "Spindle — уніфікований багатобекендний фреймворк баз даних Verum (SQLite, PostgreSQL, MySQL) із вендорно-незалежними протоколами, афінними транзакціями, пулінгом та вбудованим рушієм SQLite повністю на Verum («loom»)."
 status: partial
-status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool, typed_database}, набори шарів L0–L7 нативного рушія SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) і підсистеми (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs) та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій, асинхронних з'єднань/COPY/typed-database і логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; живі багатобекендні мережеві шляхи та паритет нативного AOT залишаються частковими."
+status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool, typed_database}, набори шарів L0–L7 нативного рушія SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) і підсистеми (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs) та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій, асинхронних з'єднань/COPY/typed-database і логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; живі багатобекендні мережеві шляхи та паритет нативного AOT залишаються частковими."
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "80e82a755de6883e"
+canonicalSha256: "6419424a6af42af4"
 slug: "/uk/docs/stdlib/database"
 ---
 
@@ -1006,8 +1006,25 @@ FTS, RTree) представлені через каталог `core.database.sq
 з урахуванням заголовків і `CsvCursor`), `dbstat` (схема й курсор
 посторінкової статистики), `json_each` (курсор безпосередніх дочірніх
 елементів `json_each` і рекурсивний курсор `json_tree`), `pragma_table`
-(обгортки схеми та курсора для інтроспекційних PRAGMA) і `rtree`
-(N-вимірний просторовий індекс у пам'яті).
+(обгортки схеми та курсора для інтроспекційних PRAGMA), `rtree`
+(N-вимірний просторовий індекс у пам'яті) і `fts5` (багатосегментний
+інвертований індекс повнотекстового пошуку з токенізаторами `simple`,
+`porter`, `unicode61` та `trigram`, ущільненням рівнів через `merger`,
+обчисленням запитів `MATCH` із ранжуванням BM25, вивільненням видалених
+записів DML на основі маркерів видалення (tombstone) і допоміжними функціями
+`highlight`/`snippet`/`bm25_for_row`).
+
+### Вартість планувальника, тригери, онлайн-резервне копіювання, хуки та симуляція {#loom-subsystems}
+
+Додаткові автономні підсистеми повністю на Verum у `core.database.sqlite.native` охоплюють планування запитів, тригери, онлайн-резервне копіювання, диспетчеризацію хуків і детерміновану симуляцію:
+
+| Підсистема | Модулі | Поверхня |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | Моделі вартості `AccessMethod` (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, комбінатори селективності `PredicateKind`, упорядкування з'єднань `greedy`/`dp_choose` та `ExplainBuilder` |
+| **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (включно з фільтрами стовпців `UPDATE OF`), пошук і видалення у `TriggerStore`, валідація `OLD`/`NEW` у `RowBinding`, конфліктні дії `RAISE(...)` та обмежувачі глибини рекурсії |
+| **`backup`** | `state`, `policy`, `progress` | Скінченний автомат фаз `BackupEngineHandle` (`Initialised` → `Streaming` → `Done`/`Failed`) із відкочуванням у разі повторного читання, реалізації `ThrottlePolicy` (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`), а також знімки ETA й однорядковий вивід `render` у `ProgressTracker` |
+| **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), реєстрація дескрипторів із заміною слота в `HooksEngine` для шести видів хуків і типізована диспетчеризація `HookCallbacks` по всіх восьми слотах хуків |
+| **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | Відтворюваний `DstSeed` на базі xoshiro256**, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (із пріоритетом `FaultPowerLoss`), `DstGenerator`, `Oracle` довговічності/атомарності, `DstHarness` і незалежний від сховища `bridge.drive` (у режимі відтворення виконання, поки ін'єкція збоїв VFS на рівні пейджера перебуває в розробці) |
 
 ## Спостережуваність {#observability}
 

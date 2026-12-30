@@ -3,7 +3,7 @@ sidebar_position: 41
 title: core.database — Spindle database framework & native SQLite ("loom")
 description: Spindle — Verum's unified multi-backend database framework (SQLite, PostgreSQL, MySQL) with vendor-neutral protocols, affine transactions, pooling, and the pure-Verum embedded SQLite engine ("loom").
 status: partial
-status_detail: "Ring 5 (domain). Common arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, and types suites plus sqlite/{error, pool, typed_database}, native SQLite L0–L7 layer suites (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) and subsystems (alter, builtins, constraints, distribution, encryption, ext, fts5, observability, pragmas, replication, session, stmt_cache, vtabs), and MySQL/PostgreSQL wire, auth, codec, pool, typed_database, row, notify, session, async connection/copy/typed-database, and logical-replication suites carry interpreter coverage in core-tests/database; live multi-backend network paths and native AOT parity remain partial."
+status_detail: "Ring 5 (domain). Common arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, and types suites plus sqlite/{error, pool, typed_database}, native SQLite L0–L7 layer suites (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) and subsystems (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs), and MySQL/PostgreSQL wire, auth, codec, pool, typed_database, row, notify, session, async connection/copy/typed-database, and logical-replication suites carry interpreter coverage in core-tests/database; live multi-backend network paths and native AOT parity remain partial."
 ---
 
 # `core.database` — Spindle database framework
@@ -886,8 +886,23 @@ Built-in virtual-table implementations ship under `core.database.sqlite.native.v
 `csv` (RFC-4180 `parse_row_at`/`parse_all`, `options_tsv`, header-aware `infer_schema`,
 and `CsvCursor`), `dbstat` (per-page statistics schema and cursor), `json_each`
 (`json_each` immediate-child and `json_tree` recursive cursors), `pragma_table`
-(schema/cursor wrappers for introspection PRAGMAs), and `rtree` (in-memory N-dimensional
-spatial index).
+(schema/cursor wrappers for introspection PRAGMAs), `rtree` (in-memory N-dimensional
+spatial index), and `fts5` (multi-segment inverted-index full-text search with
+`simple`, `porter`, `unicode61`, and `trigram` tokenizers, level compaction via
+`merger`, `MATCH` query evaluation with BM25 ranking, tombstone DML reclamation,
+and `highlight`/`snippet`/`bm25_for_row` helpers).
+
+### Planner cost, triggers, online backup, hooks, and simulation {#loom-subsystems}
+
+Additional standalone pure-Verum subsystems under `core.database.sqlite.native` cover query planning, triggers, online backup, hook dispatch, and deterministic simulation:
+
+| Subsystem | Modules | Surface |
+| --- | --- | --- |
+| **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | `AccessMethod` cost models (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, `PredicateKind` selectivity combinators, `greedy`/`dp_choose` join ordering, and `ExplainBuilder` |
+| **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (including `UPDATE OF` column filters), `TriggerStore` lookup and drop, `RowBinding` `OLD`/`NEW` validation, `RAISE(...)` conflict actions, and recursion depth guards |
+| **`backup`** | `state`, `policy`, `progress` | `BackupEngineHandle` phase state machine (`Initialised` → `Streaming` → `Done`/`Failed`) with reread rollback, `ThrottlePolicy` implementations (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`), and `ProgressTracker` ETA snapshots and single-line `render` |
+| **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), `HooksEngine` slot-swap handle registration across six hook kinds, and `HookCallbacks` typed dispatch across all eight hook slots |
+| **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | Reproducible xoshiro256** `DstSeed`, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (`FaultPowerLoss` precedence), `DstGenerator`, durability/atomicity `Oracle`, `DstHarness`, and storage-agnostic `bridge.drive` (execution-replay mode while pager-level VFS fault injection remains in progress) |
 
 ## Observability
 

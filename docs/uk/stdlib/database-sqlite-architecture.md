@@ -2,11 +2,11 @@
 title: "Loom — поглиблений огляд рушія SQLite"
 description: "Пошарова архітектура core.database.sqlite.native — від VFS до публічного API, з розбором модулів, потоком даних та інваріантами шарів."
 status: partial
-status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, compile, cost_annotated, lexer, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, observability/{exporter, metric, registry, span}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy} і vtabs/{csv, dbstat, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
+status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store} і vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a01c29cf9d1c22e5"
+canonicalSha256: "83398c05e89dd9c0"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -477,7 +477,14 @@ API `planner_cost` приймає спостереження для окреми
 кількість різних значень — кількості не-NULL рядків. Неприпустимі кількості повертають
 `false` і зберігають попередні вимірювання. Оцінки рівності використовують
 обернене значення додатного лічильника різних значень. Відсутній або нульовий лічильник різних значень
-використовує типову оцінку 0.1. Нині компілятор SQL створює
+використовує типову оцінку 0.1. Сусідні модулі у `planner_cost` надають
+оцінювачі вартості `AccessMethod` (`cost`: повне сканування, пошук за rowid,
+пошук за індексом, діапазонне сканування індексу, покривальний індекс),
+комбінатори селективності предикатів (`selectivity`: `estimate`, `and_select`,
+`or_select`, `not_select`, `estimate_conjunction`), жадібний алгоритм і
+динамічне програмування для малих N при впорядкуванні з'єднань (`join_order`:
+`greedy`, `dp_choose`), а також структуровані дерева планів запитів (`explain`:
+`ExplainBuilder`). Нині компілятор SQL створює
 порожній каталог статистики для кожної компіляції.
 
 Для відсортованих вибірок STAT4 `Stat4Histogram.estimate_lt(key)` повертає
@@ -566,6 +573,27 @@ PRIMARY KEY, створений своїм конструктором, почи�
 на 10 або вище, повинен містити 1. Перевірка в точці 1 знаходить кандидатів, і викликач
 перевіряє обидва кінці перед прийняттям рядка. Несумісні межі на одному й тому самому
 кінці дають порожній результат.
+
+### Віртуальна таблиця інвертованого індексу FTS5 {#fts5-vtab}
+
+`core.database.sqlite.native.vtabs.fts5` реалізує стек повнотекстового пошуку
+на базі віртуальної таблиці в семи модулях:
+
+- **`tokenizer`** — протокол `Fts5VtabTokenizer` і чотири вбудовані
+  токенізатори: `simple_tokenizer` (розбиття за пунктуацією ASCII +
+  згортання регістру), `porter_tokenizer` (стемінг суфіксів),
+  `unicode61_tokenizer` (підтримка UTF-8 з опційним вилученням діакритики) та
+  `trigram_tokenizer` (триграми з перекриттям для пошуку підрядків).
+- **`segment`, `index` і `merger`** — незмінні відсортовані сегменти
+  `(term → posting_list)` (`segment_from_tokens`, `segment_lookup`,
+  `segment_merge`), організовані за рівнями всередині `Fts5Index`
+  (`add_document`, міжсегментний `lookup`), де `compact_step` і
+  `compact_to_fixpoint` підвищують заповнені рівні для обмеження
+  розгалуження пошуку.
+- **`query`, `dml` і `functions`** — парсер рекурсивного спуску та виконавець
+  `MATCH` (`term`, фрази в лапках, `AND`, `OR`, `NOT`, `NEAR(N)`) з оцінкою
+  релевантності BM25 (`rank_bm25`, `bm25_for_row`), фрагментами `highlight` /
+  `snippet` і вивільненням `TombstoneSet` через `delete_row` та `optimize`.
 
 ## L6 — сесія {#l6-session}
 
@@ -942,6 +970,37 @@ json_each, pragma_table, rtree}`) реалізують синхронний пр
 рисок, керівних символів та Unicode) і `otlp()` / `otlp_export`
 (структуровані записи `OtlpDataPoint`). Для кореляції діапазонів трасування
 (spans) `observability.span` надає `TraceCtx`, `TracingSpan` і `BufferingSink`.
+
+### Тригери, онлайн-резервне копіювання та детермінована симуляція {#triggers-backup-dst}
+
+Три додаткові підсистеми моделюють політики життєвого циклу часу виконання
+поруч з основним стеком L0–L7:
+
+- **Тригери (`core.database.sqlite.native.triggers`)** — `spec` моделює
+  `TriggerTiming` (`BEFORE` / `AFTER` / `INSTEAD OF`) і `TriggerEvent`
+  (`INSERT`, `DELETE`, `UPDATE`, `UPDATE OF col…`) поряд із предикатами
+  `has_old_row` / `has_new_row`; `store.TriggerStore` індексує та видаляє
+  тригери без урахування регістру в межах таблиці; а `fire` забезпечує правила
+  пошуку OLD/NEW у `RowBinding`, семантику конфліктів
+  `RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` і межі глибини рекурсії
+  (`check_fire`).
+- **Онлайн-резервне копіювання (`core.database.sqlite.native.backup`)** —
+  `state.BackupEngineHandle` відстежує переходи копіювання сторінок
+  `BpInitialised → BpStreaming → BpDone | BpFailed` із відкочуванням через
+  `record_reread()`, коли конкурентні записи роблять брудними вже скопійовані
+  сторінки; `policy` постачає стратегії регулювання темпу `UnlimitedThrottle`,
+  `BoundedPagesThrottle` і `AdaptiveThrottle`; а `progress.ProgressTracker`
+  видає знімки пропускної здатності/ETA та однорядкові зведення `render`.
+- **Детермінована симуляція (`core.database.sqlite.native.dst`)** —
+  `seed.DstSeed` (xoshiro256** з ініціалізацією SplitMix64), `op.DbOp` /
+  `DstOpStream`, `fault.FaultSchedule` (точки збоїв із двійковим пошуком і
+  пріоритетом `FaultPowerLoss`), `generator.DstGenerator`, `oracle.Oracle`
+  довговічності/атомарності (`oracle_replay`), `harness.DstHarness`
+  (обчислення межі довговічності та обрізання при збої) і `bridge.drive`
+  (`op_to_sql` та незалежний від сховища драйвер відтворення). Доки не
+  з'являться ін'єкція збоїв VFS на рівні пейджера та імітація циклів живлення
+  для файлового сховища, `dst.bridge` працює в режимі відтворення виконання, а
+  не повної перевірки аварійного відновлення на диску.
 
 ## Як виконується INSERT (знизу вгору) {#how-an-insert-flows-bottom-up}
 
