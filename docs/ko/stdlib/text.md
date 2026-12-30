@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. bigint는 완료되었습니다."
 locale: "ko"
 canonicalId: "stdlib/text"
-canonicalSha256: "54635617122e16d0"
+canonicalSha256: "bfc921436386c28b"
 slug: "/ko/docs/stdlib/text"
 ---
 
@@ -37,16 +37,18 @@ slug: "/ko/docs/stdlib/text"
 - **링 배치(`core/rings.toml`):** `text.text`, `text.char`, `text.binary64`(IEEE 754 10진수-binary64 파싱)는 **Ring 0(`primitive`)**에 위치하며, `Text`는 `core.prelude`에 의해 자동으로 다시 내보내집니다. `core.text` 엄브렐러와 `format`, `regex`, `builder`, `case_fold`, `tagged_literals`, `numeric`은 **Ring 2(`data`)**에 위치합니다.
 - **마운트 경로:** `Text`는 마운트 없이 사용할 수 있습니다. 추가 도우미는 `core.text.{...}`, `core.text.prelude.*`, 또는 개별 하위 모듈(`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`)에서 마운트하십시오.
 
-### 한눈에 보는 변환 {#text-conversions}
+### 텍스트 API 선택하기 {#choosing-a-text-api}
 
-| 변환 방향 | 관용적 표현식 | 비고 |
+| 요구 사항 | API / 하위 모듈 | 이유 |
 |---|---|---|
-| `Text` → `&Text` | `&s` (또는 `&"literal"`) | 제로 카피 대여; `&Text` 매개변수에 필요 |
-| `Text` → `&[Byte]` | `s.as_bytes()` | 할당 없는 UTF-8 바이트 슬라이스 |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 유효성 검증 |
-| 반복 연결 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | 루프 내 2차 재할당 방지 |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result`를 반환하는 검사된 파싱 |
-| 임의 정밀도 정수 / 십진수 | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) 및 `Decimal` |
+| 일반 UTF-8 문자열 | `Text` (`core.prelude`) | `&mut` 제자리(in-place) 변경, 작은 문자열 저장소, 완전한 UTF-8 슬라이싱 및 이터레이터 |
+| 루프 내 점진적 조립 | `TextBuilder` (`core.text.builder`) | 추가(append) 시 2차 재할당을 방지하는 사전 할당 버퍼 |
+| 패턴 매칭 및 추출 | `Regex` (`core.text.regex`) | 순수 Verum 기반의 티어 비의존 정규 표현식 엔진 |
+| 보간 및 사용자 정의 포매팅 | `f"..."` / `core.text.format` | 컴파일 타임 포맷 리터럴과 `Formatter`, 진법 변환, `Display`/`Debug` 헬퍼 |
+| 대소문자를 구분하지 않는 ASCII 비교 | `core.text.case_fold` | SQLite 호환 ASCII `NOCASE` 폴딩 및 비교 |
+| 임의 정밀도 수치 문자열 | `core.text.numeric.{bigint, decimal, rational}` | 정확한 정수(`BigInt`), 십진수(`Decimal`, `BigDecimal`) 및 유리수 |
+
+## 빠른 시작 {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -62,6 +64,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### 한눈에 보는 변환 {#text-conversions}
+
+| 변환 방향 | 관용적 표현식 | 비고 |
+|---|---|---|
+| `Text` → `&Text` | `&s` (또는 `&"literal"`) | 제로 카피 대여; `&Text` 매개변수에 필요 |
+| `Text` → `&[Byte]` | `s.as_bytes()` | 할당 없는 UTF-8 바이트 슬라이스 |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 유효성 검증 |
+| 반복 연결 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | 루프 내 2차 재할당 방지 |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result`를 반환하는 검사된 파싱 |
+| 임의 정밀도 정수 / 십진수 | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) 및 `Decimal` |
 
 | 파일 | 포함된 내용 | 상태 |
 |---|---|---|

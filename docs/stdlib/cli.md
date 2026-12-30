@@ -3,7 +3,7 @@ sidebar_position: 30
 title: "core.cli — declarative CLI framework"
 description: "Build command-line tools the Verum way: typed argument protocols (FromArg / ValueEnum), fluent AppBuilder, combinator parser, structured diagnostics, sysexits-aligned exit codes, shell completions, man pages, JSON schema, config resolution, taint tracking, REPL host, and SAT/structural grammar verification."
 status: partial
-status_detail: "Interpreter conformance tests pass across submodule suites in core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, and verify — with runtime also exercising core.cli.example). Record-type @command derives generate __cli_spec_for_<TypeName>, while sum-type subcommands and ConfigSource.FileSource disk loading remain unimplemented; native AOT parity is tracked separately."
+status_detail: "Interpreter conformance tests pass across submodule suites in core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, and verify). Record-type @command derives generate __cli_spec_for_<TypeName>, while sum-type subcommands and ConfigSource.FileSource disk loading remain unimplemented; native AOT parity is tracked separately."
 slug: /docs/stdlib/cli
 ---
 

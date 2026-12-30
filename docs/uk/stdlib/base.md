@@ -6,13 +6,46 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі проходять для підмодулів core.base (при цьому base/env та base/coercion позначені як complete, а базові типи як partial в INVENTORY.md); паритет із нативним AOT та залишкові крайові випадки ітераторів/даних/відображення відстежуються окремо за підмодулями."
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/uk/docs/stdlib/base"
 ---
 
 # `core.base` — Базові типи та протоколи {#core-base-foundational-types-and-protocols}
 
 `core.base` надає базовий словник, протоколи операторів і можливостей, модель ітерації, комірки внутрішньої мутабельності, розумні вказівники, допоміжні засоби паніки та тверджень, доступ до середовища, динамічні дані JSON, контракти серіалізації, журналювання, версіонування, зіставлення шаблонів, комбінатори повторних спроб і алгоритми відстані між рядками.
+
+### Вибір базового примітива {#choosing-a-core-primitive}
+
+| Потреба | Тип / Підмодуль | Чому |
+|---|---|---|
+| Опціональне значення | `Maybe<T>` (`core.prelude`) | Явна наявність (`Some(v)`) або відсутність (`None`) без нульових вказівників |
+| Відновлювана помилка | `Result<T, E>` (`core.prelude`) | Типізоване поширення помилок через `?` та `try { ... } recover` |
+| Блок у купі з одним власником або спільний дескриптор | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Детерміноване володіння в купі або спільне використання з підрахунком посилань |
+| Однопотокова внутрішня мутабельність | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Контрольована мутація або лінива одноразова ініціалізація |
+| Динамічне дерево значень JSON | `Data`, `parse_json`, `to_json` (`core.base.data`) | Розбір, побудова та обхід шляхів JSON без схеми |
+| Повторні спроби, журналювання, semver, glob-шаблони, нечіткий пошук | `core.base.{retry, log, semver, glob, string_distance}` | Утиліти Кільця 2, які підключаються явно через `mount` за потреби |
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List та assert входять до core.prelude;
+    // підмодулі вищих кілець, як-от core.base.semver, підключаються явно.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Багатокільцева структура та `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/uk/docs/stdlib/base"
 :::info{title="Що core.prelude імпортує автоматично"}
 `core.prelude` (визначено вбудовано в `core/mod.vr`) **суворо курується** згідно із Законом включення мови (Language Inclusion Law) — це **не** підстановка всіх файлів каталогу `core.base.*`. Прелюдія автоматично вводить у область видимості лише те, чого вимагають граматика, перевіряльник типів і `@derive(...)`: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, основні протоколи/діапазони/конструктори `iterator` (не всі імена структур адаптерів), `panic`, `memory`, `cell`, `primitives`, `coercion`, а також `Text`, `List`, `Map` і `Set` із їхніх визначальних модулів Кільця 0. Підмодулі поза Кільцем 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) підключаються явно через `mount` у місці використання.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List та assert входять до core.prelude;
-    // підмодулі вищих кілець, як-от core.base.semver, підключаються явно.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### Шпаргалка з комбінаторів `Result` і `Maybe` {#result-maybe-cheat-sheet}
 

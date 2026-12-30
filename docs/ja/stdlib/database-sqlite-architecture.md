@@ -2,11 +2,11 @@
 title: "Loom — SQLite エンジンの詳細解説"
 description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、およびレイヤー不変条件を解説します。"
 status: partial
-status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、backup/{policy, progress, state}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、distribution/{features, manifest, version}、dst/{bridge, fault, generator, harness, op, oracle, seed}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、hooks_api/{callback_registry, dispatcher, engine, op, registration}、observability/{exporter, metric, registry, span}、planner_cost/{cost, explain, join_order, selectivity, stats}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy}、triggers/{fire, spec, store}、vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
+status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは、l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}、およびサブシステム alter/{delta, engine, op, validator}、backup/{policy, progress, state}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、differential/{case, compare, oracle, result}、distribution/{features, manifest, version}、dst/{bridge, fault, generator, harness, op, oracle, seed}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、hooks_api/{callback_registry, dispatcher, engine, op, registration}、integrity/{engine, error, mode, report}、observability/{exporter, metric, registry, span}、planner_cost/{cost, explain, join_order, selectivity, stats}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、statistics/{analyze, histogram, selectivity, stat1}、stmt_cache/{cache, entry, key, policy}、triggers/{fire, spec, store}、vacuum/{engine, incremental, mode, relocator}、views/{spec, store}、vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} にわたってインタープリタ適合性カバレッジを持ちます。完全なマルチページ・ページャ永続化、ライブディスク復旧、およびエンジン横断の SQL 差分検証は引き続き部分的です。"
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "83398c05e89dd9c0"
+canonicalSha256: "700d4f12c80f5b5c"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -150,6 +150,11 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 | `wal_page_arena.vr` | WAL ページバッファ向けの世代タグ付き `PageSlab` アリーナおよび `PageHandleMap` |
 | `wal_reader.vr` | スナップショット制限付きの WAL フレーム検索およびチェックサム検証 |
 | `wal_state.vr` | WAL のフレーム数、ソルト、およびバックフィルの状態遷移 |
+| `wal_writer.vr` | WAL フレームの追記、`WalIndex` へのコミット公開、ソルト回転を伴うリセット、および切り詰め |
+| `wal_pager.vr` | read-your-writes バッファリング、凍結されたリーダースナップショット、およびベースページャへの `CheckpointMode` ドレインを組み合わせた WAL バックドページャ |
+| `wal_actor_bridge.vr` | ページャアクタープロトコル配下で `WalPager` を公開する `WalPagerActor` メッセージブリッジ（`wal_pager_apply`、`wal_pager_apply_batch`） |
+| `dst_wrapped_pager.vr` | スケジュール駆動のフォールトインジェクタ `DstWrappedPager`（`FaultDiskFull`、終端 `FaultPowerLoss`）およびクラッシュ後再オープンフック |
+| `vfs_injection.vr` | ページャオープン時にバッキング VFS を選択するための `VfsInjection` ファクトリ（`ViMemory`、`ViPosixFile`、`ViDstWrapped`） |
 | `journal/wal.vr` | WAL チェックサムおよびワイヤフォーマット。32 バイトのファイルヘッダに続いて各フレームが並び、各フレームは 24 バイトのヘッダと 1 ページ分のデータで構成されます。 |
 | `journal/rollback.vr` | ロールバックジャーナルのレイアウト — `journal_header_api` に従ってエンコード |
 | `mod.vr` | 公開再エクスポート |
@@ -222,7 +227,9 @@ L3 および L4 は B-tree セル内のレコードペイロードを格納・�
 |---|---|
 | `comparator.vr` | 符号付き 64 ビット rowid を比較し、1 ページ上のキーまたはその挿入位置を特定 |
 | `btree.vr` | 公開非ジェネリック `Btree` 面 — `btree_new`、`btree_root_page` |
+| `btree_ops.vr` | 実体化された `PageStore` ページに対する高レベル操作 `btree_seek`、`btree_insert_at_cursor`、および `btree_delete_at_cursor` |
 | `cursor.vr` | `BtreeCursor` — `cursor_new`、`cursor_root`、`cursor_is_valid`、`cursor_is_at_end`、`cursor_depth`、`cursor_current_page`、`cursor_current_cell`（行の読み書きブリッジ `op_insert`/`op_delete`/`op_column`/`op_rowid` は `l4_vdbe/cursor_btree_bridge.vr` に配置） |
+| `cursor_seek.vr` | ルートからリーフへの降下、二分セル探索、およびページツリーの前後ナビゲーション |
 | `page_layout.vr` | 4 種類のセル形式のページフォーマット: leaf-table (0x0D)、interior-table (0x05)、leaf-index (0x0A)、interior-index (0x02) |
 | `balance.vr` | `btree_balance_strategy` に基づく 3 戦略バランサ（Quick / Deeper / Nonroot） |
 | `overflow.vr` | セルペイロードのオーバーフローチェーン。min/max-local しきい値は仕様の計算式に一致 |
@@ -301,6 +308,8 @@ B-tree 設計には以下の不変条件があります。
 | `opcode.vr` | `Opcode` 列挙型。各バリアントはオペランドレジスタ/ジャンプ先をインラインでエンコードして保持 |
 | `register.vr` | `Register` 値型 — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | ステートメント単位のカーソルテーブル — `cur_idx` でインデックス付けされた N 個のスロット。`cursor_table.vr` を介して L3 カーソルへ橋渡し |
+| `cursor_btree_bridge.vr` | L3 `PageStore` 上のページバックド VDBE カーソル操作（`op_open_read`、`op_rewind`/`op_next`/`op_last`/`op_prev`、`op_rowid`、`op_column`、`op_seek`、`op_insert`、`op_delete`） |
+| `cursor_btree_dispatch.vr` | `CskBtree` を `PageStore` へ、`CskEphemeral` を行ストアへルーティングするデュアルバックエンド・カーソルディスパッチャ（`dispatch_rewind`、`dispatch_column`、`dispatch_next`、`dispatch_rowid`） |
 | `interpreter.vr` | ステップベースのフェッチ・デコード・実行ループ。`step(&mut VdbeState) → StepResult` は `Done` / `Row` / `Yield` / `ExecError` を返す |
 | `optimizer.vr` | バイトコードレベルのピープホール最適化。現在は非活性 |
 | `mod.vr` | 公開再エクスポート |
@@ -899,6 +908,16 @@ NULL
 - **トリガ（`core.database.sqlite.native.triggers`）** — `spec` は `TriggerTiming`（`BEFORE` / `AFTER` / `INSTEAD OF`）および `TriggerEvent`（`INSERT`、`DELETE`、`UPDATE`、`UPDATE OF col…`）を `has_old_row` / `has_new_row` 述語と併せてモデル化します。`store.TriggerStore` はテーブルごとに大文字・小文字を区別せずトリガを索引付けおよび削除します。`fire` は `RowBinding` の OLD/NEW ルックアップ規則、`RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` の競合セマンティクス、および再帰深度上限（`check_fire`）を強制します。
 - **オンラインバックアップ（`core.database.sqlite.native.backup`）** — `state.BackupEngineHandle` は `BpInitialised → BpStreaming → BpDone | BpFailed` のページコピー遷移を追跡し、並行書き込みによってコピー済みページがダーティ化された場合は `record_reread()` によるロールバックを行います。`policy` は `UnlimitedThrottle`、`BoundedPagesThrottle`、および `AdaptiveThrottle` のペーシング戦略を提供し、`progress.ProgressTracker` はスループット／ETA スナップショットと 1 行の `render` サマリーを出力します。
 - **決定論的シミュレーション（`core.database.sqlite.native.dst`）** — `seed.DstSeed`（SplitMix64 でシード初期化された xoshiro256**）、`op.DbOp` / `DstOpStream`、`fault.FaultSchedule`（`FaultPowerLoss` 優先で二分探索されるフォールト発生箇所）、`generator.DstGenerator`、永続性／原子性の `oracle.Oracle`（`oracle_replay`）、`harness.DstHarness`（永続性カット計算およびクラッシュ切り詰め）、および `bridge.drive`（`op_to_sql` およびストレージ非依存のリプレイドライバー）。ページャレベルの VFS フォールトインジェクションとファイルバックドの電源断サイクルが実装されるまで、`dst.bridge` は完全なオンディスクのクラッシュリカバリ検証ではなく実行リプレイモードで動作します。
+
+### ビュー、統計情報、整合性、バキューム、および差分オラクル {#maintenance-and-differential-subsystems}
+
+さらに 5 つの純粋 Verum サブシステムが、スキーマビュー、クエリプランナ統計情報、データベース保守、およびエンジン横断テストをサポートします。
+
+- **ビュー（`core.database.sqlite.native.views`）** — `spec.ViewDef` はビュー SQL、一時／スキーマスコープ、および任意の列エイリアス引数数を記録します。`store.ViewStore` は接続単位の登録機能を提供し、重複拒否（`VseDuplicateName`）または `IF NOT EXISTS` によるべき等性、ルックアップ、名前一覧の取得、および削除セマンティクスを備えています。
+- **プランナ統計情報（`core.database.sqlite.native.statistics`）** — `stat1` は `sqlite_stat1` プレフィックス重複テーブル（`Stat1Row.distinct_keys`、`is_unique_prefix`、`Stat1Table` ルックアップ）をモデル化します。`histogram` は `sqlite_stat4` 累積サンプルヒストグラム（`Stat4Histogram.estimate_eq`/`estimate_lt`/`estimate_range`）を実装します。`analyze.AnalyzeEngine` はテーブルごとの状態機械 `AeInit → AeScanningTable → AeFlushingStat1 → AeSamplingStat4 → AeFlushingStat4 → AeDone` を駆動し、`selectivity` は `PredicateShape` 述語を `combine_and`/`combine_or` を用いて `[0.0, 1.0]` にクランプされた比率へ変換します。
+- **整合性チェック（`core.database.sqlite.native.integrity`）** — `error` は 5 つの `ErrorClass` バケット（`EcStructural`、`EcBtree`、`EcRecord`、`EcForeignKey`、`EcIndex`）に分類された 15 バリアントの `IntegrityError` 分類体系を定義します。`mode` は `CheckMode`（`integrity_check`、`quick_check`、`foreign_key_check`、`cell_size_check`）ごとにエラーをフィルタリングし、`report.IntegrityReport` は巡回ページ数、行数、経過時間、およびクラス別件数を集計します。`engine.IntegrityEngine` は `CmIntegrity` に対して完全な 6 フェーズシーケンスを実行し、`CmQuick` および `CmCellSize` に対しては短縮されたページ／B-tree パスを実行します。
+- **バキュームおよびフリーリスト削減（`core.database.sqlite.native.vacuum`）** — `mode` は `AutoVacuumMode`（`NONE`、`FULL`、`INCREMENTAL`）および `VacuumOp` アクションにわたる `mode_permits` 許可判定をエンコードします。`incremental.IncrementalSession` は SQLite の LIFO 順で有界クォータまでフリーリストページを回収し、`relocator.Relocator` は親ポインタ書き換えのためのべき等な `(src → dst)` ページ対応および破棄ページ記録を保持します。`engine.Engine` は `EpInit → EpCounting → EpCopying → EpRewriting → EpSwapping → EpDone` を通じてフル VACUUM を駆動します。
+- **差分オラクル（`core.database.sqlite.native.differential`）** — `case` および `result` は `DifferentialCase` のセットアップアクション、`CaseMode` の厳密性モード、および `RunResult` の行／副作用スナップショットを定義します。`compare` は `CmExactRows`、`CmRowsetEquivalent`、`CmErrorClass`、`CmSideEffect` にわたって Loom と参照用 C-SQLite の観測結果を突き合わせ、`oracle.DifferentialOracle` は `CaseReport` 結果を記録し、`first_mismatch()` を追跡し、1 行の CI サマリーをフォーマットします。
 
 ## INSERT の流れ（ボトムアップ） {#how-an-insert-flows-bottom-up}
 

@@ -34,16 +34,18 @@ the buffer. These fields do not define a portable external ABI.
 - **Ring placement (`core/rings.toml`):** `text.text`, `text.char`, and `text.binary64` (IEEE 754 decimal-to-binary64 parsing) sit in **Ring 0 (`primitive`)**, and `Text` is re-exported automatically by `core.prelude`. The `core.text` umbrella along with `format`, `regex`, `builder`, `case_fold`, `tagged_literals`, and `numeric` sit in **Ring 2 (`data`)**.
 - **Mount path:** `Text` is available without a mount; mount additional helpers from `core.text.{...}`, `core.text.prelude.*`, or specific submodules (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
 
-### Conversions at a glance {#text-conversions}
+### Choosing a text API {#choosing-a-text-api}
 
-| From → To | Idiomatic expression | Notes |
+| Need | API / Submodule | Why |
 |---|---|---|
-| `Text` → `&Text` | `&s` (or `&"literal"`) | Zero-copy borrow; required by `&Text` parameters |
-| `Text` → `&[Byte]` | `s.as_bytes()` | UTF-8 byte slice without allocation |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Validates UTF-8 |
-| Repeated concatenation → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Avoids quadratic reallocations in loops |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Checked parsing returning `Result` |
-| Arbitrary-precision integers / decimals | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) and `Decimal` |
+| General UTF-8 strings | `Text` (`core.prelude`) | In-place `&mut` mutation, small-string storage, full UTF-8 slicing and iterators |
+| Incremental assembly in loops | `TextBuilder` (`core.text.builder`) | Pre-allocated buffer that avoids quadratic reallocations when appending |
+| Pattern matching and extraction | `Regex` (`core.text.regex`) | Pure-Verum tier-agnostic regular expression engine |
+| Interpolation and custom formatting | `f"..."` / `core.text.format` | Compile-time format literals plus `Formatter`, radix conversion, and `Display`/`Debug` helpers |
+| ASCII case-insensitive comparison | `core.text.case_fold` | SQLite-compatible ASCII `NOCASE` folding and comparison |
+| Arbitrary-precision numeric strings | `core.text.numeric.{bigint, decimal, rational}` | Exact integers (`BigInt`), decimals (`Decimal`, `BigDecimal`), and rationals |
+
+## Quick start {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -59,6 +61,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### Conversions at a glance {#text-conversions}
+
+| From → To | Idiomatic expression | Notes |
+|---|---|---|
+| `Text` → `&Text` | `&s` (or `&"literal"`) | Zero-copy borrow; required by `&Text` parameters |
+| `Text` → `&[Byte]` | `s.as_bytes()` | UTF-8 byte slice without allocation |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Validates UTF-8 |
+| Repeated concatenation → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Avoids quadratic reallocations in loops |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Checked parsing returning `Result` |
+| Arbitrary-precision integers / decimals | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) and `Decimal` |
 
 | File | What's in it | Status |
 |---|---|---|

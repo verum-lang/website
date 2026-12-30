@@ -6,13 +6,46 @@ status: partial
 status_detail: "Les suites de conformité dans l’interpréteur passent sur les sous-modules de core.base (avec base/env et base/coercion marqués complete et les types de base marqués partial dans INVENTORY.md) ; la parité AOT native et les cas limites résiduels d’iterator/data/display restent suivis par sous-module."
 locale: "fr"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/fr/docs/stdlib/base"
 ---
 
 # `core.base` — Types et protocoles fondamentaux {#core-base-foundational-types-and-protocols}
 
 `core.base` fournit le vocabulaire fondamental, les protocoles d’opérateurs et de capacités, le modèle d’itération, les cellules de mutabilité interne, les pointeurs intelligents, les utilitaires de panique et d’assertion, l’accès à l’environnement, les données JSON dynamiques, les contrats de sérialisation, la journalisation, la gestion de versions, le filtrage par motifs, les combinateurs de nouvelle tentative et les algorithmes de distance entre chaînes.
+
+### Choisir une primitive de base {#choosing-a-core-primitive}
+
+| Besoin | Type / Sous-module | Pourquoi |
+|---|---|---|
+| Valeur optionnelle | `Maybe<T>` (`core.prelude`) | Présence (`Some(v)`) ou absence (`None`) explicite sans pointeurs nuls |
+| Erreur récupérable | `Result<T, E>` (`core.prelude`) | Propagation d’erreurs typée avec `?` et `try { ... } recover` |
+| Boîte sur le tas à propriétaire unique ou descripteur partagé | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Possession déterministe sur le tas ou partage par comptage de références |
+| Mutabilité interne mono-thread | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Mutation contrôlée ou initialisation paresseuse unique |
+| Arbre de valeurs JSON dynamique | `Data`, `parse_json`, `to_json` (`core.base.data`) | Analyse JSON sans schéma, construction et parcours par chemin |
+| Nouvelles tentatives, journalisation, semver, motifs glob, recherche floue | `core.base.{retry, log, semver, glob, string_distance}` | Utilitaires de l’anneau 2 importés explicitement selon les besoins |
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List et assert sont dans core.prelude ;
+    // les sous-modules d'anneaux supérieurs tels que core.base.semver s'importent explicitement.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Disposition multi-anneaux et `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/fr/docs/stdlib/base"
 :::info{title="Ce que core.prelude importe automatiquement"}
 `core.prelude` (défini en ligne dans `core/mod.vr`) est **strictement sélectionné** selon la loi d’inclusion du langage — il ne s’agit **pas** d’un import générique de `core.base.*`. Il place automatiquement dans la portée uniquement ce qu’exigent la grammaire, le vérificateur de types et `@derive(...)` : `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, les protocoles, plages et constructeurs de base d’`iterator` (pas tous les noms de structures d’adaptateurs), `panic`, `memory`, `cell`, `primitives`, `coercion`, ainsi que `Text`, `List`, `Map` et `Set` depuis leurs modules de définition de l’anneau 0. Les sous-modules hors de l’anneau 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) s’importent explicitement via `mount` sur leur site d’utilisation.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List et assert sont dans core.prelude ;
-    // les sous-modules d'anneaux supérieurs tels que core.base.semver s'importent explicitement.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### Aide-mémoire des combinateurs `Result` et `Maybe` {#result-maybe-cheat-sheet}
 

@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal — найслабший модуль у дереві: заперечення (negation) на цілочисельному отримувачі не диспетчеризується, і подальші збої випливають саме з цього. bigint завершено."
 locale: "uk"
 canonicalId: "stdlib/text"
-canonicalSha256: "54635617122e16d0"
+canonicalSha256: "bfc921436386c28b"
 slug: "/uk/docs/stdlib/text"
 ---
 
@@ -37,16 +37,18 @@ slug: "/uk/docs/stdlib/text"
 - **Розміщення в кільцях (`core/rings.toml`):** `text.text`, `text.char` та `text.binary64` (розбір десяткових чисел у binary64 за IEEE 754) містяться в **Кільці 0 (`primitive`)**, а `Text` автоматично реекспортується через `core.prelude`. Парасольковий модуль `core.text` разом із `format`, `regex`, `builder`, `case_fold`, `tagged_literals` та `numeric` містяться в **Кільці 2 (`data`)**.
 - **Шлях підключення:** `Text` доступний без `mount`; підключайте додаткові допоміжні засоби з `core.text.{...}`, `core.text.prelude.*` або конкретних підмодулів (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
 
-### Короткий довідник перетворень {#text-conversions}
+### Вибір текстового API {#choosing-a-text-api}
 
-| З → У | Ідіоматичний вираз | Примітки |
+| Потреба | API / Підмодуль | Чому |
 |---|---|---|
-| `Text` → `&Text` | `&s` (або `&"literal"`) | Запозичення без копіювання; потрібне для параметрів `&Text` |
-| `Text` → `&[Byte]` | `s.as_bytes()` | Зріз байтів UTF-8 без алокації |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Перевіряє коректність UTF-8 |
-| Повторна конкатенація → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Уникає квадратичних переалокацій у циклах |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Перевірений розбір із поверненням `Result` |
-| Цілі й десяткові числа довільної точності | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) та `Decimal` |
+| Загальні рядки UTF-8 | `Text` (`core.prelude`) | Зміна на місці через `&mut`, вбудоване зберігання коротких рядків, повні зрізи UTF-8 та ітератори |
+| Інкрементальне складання в циклах | `TextBuilder` (`core.text.builder`) | Попередньо виділений буфер, що дозволяє уникнути квадратичних переалокацій під час дописування |
+| Пошук за шаблоном і видобування | `Regex` (`core.text.regex`) | Рушій регулярних виразів чистою Verum, незалежний від рівня виконання |
+| Інтерполяція та власне форматування | `f"..."` / `core.text.format` | Літерали форматування часу компіляції, а також `Formatter`, перетворення систем числення та допоміжні засоби `Display`/`Debug` |
+| Нечутливе до регістру порівняння ASCII | `core.text.case_fold` | Згортання регістру та порівняння ASCII, сумісне з `NOCASE` у SQLite |
+| Числові рядки довільної точності | `core.text.numeric.{bigint, decimal, rational}` | Точні цілі (`BigInt`), десяткові (`Decimal`, `BigDecimal`) та раціональні числа |
+
+## Швидкий старт {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -62,6 +64,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### Короткий довідник перетворень {#text-conversions}
+
+| З → У | Ідіоматичний вираз | Примітки |
+|---|---|---|
+| `Text` → `&Text` | `&s` (або `&"literal"`) | Запозичення без копіювання; потрібне для параметрів `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Зріз байтів UTF-8 без алокації |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Перевіряє коректність UTF-8 |
+| Повторна конкатенація → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Уникає квадратичних переалокацій у циклах |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Перевірений розбір із поверненням `Result` |
+| Цілі й десяткові числа довільної точності | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) та `Decimal` |
 
 | Файл | Що всередині | Статус |
 |---|---|---|

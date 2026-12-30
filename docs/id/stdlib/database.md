@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "6419424a6af42af4"
+canonicalSha256: "921da2c4f84011ac"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -992,17 +992,22 @@ PRAGMA introspeksi), `rtree` (indeks spasial N-dimensi dalam memori), serta
 `merger`, evaluasi kueri `MATCH` dengan pemeringkatan BM25, reklamasi DML
 tombstone, serta pembantu `highlight`/`snippet`/`bm25_for_row`).
 
-### Biaya perencana, trigger, pencadangan daring, hook, dan simulasi {#loom-subsystems}
+### Subsistem waktu jalan, pemeliharaan, dan verifikasi Loom {#loom-subsystems}
 
-Subsistem murni-Verum mandiri tambahan di bawah `core.database.sqlite.native` mencakup perencanaan kueri, trigger, pencadangan daring, penyaluran hook, dan simulasi deterministik:
+Subsistem murni-Verum mandiri tambahan di bawah `core.database.sqlite.native` mencakup perencanaan kueri, view, statistik, trigger, pencadangan daring, pemeriksaan integritas, vacuum, penyaluran hook, simulasi deterministik, dan pengujian diferensial:
 
 | Subsistem | Modul | Permukaan |
 | --- | --- | --- |
 | **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | Model biaya `AccessMethod` (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, kombinator selektivitas `PredicateKind`, pengurutan gabungan `greedy`/`dp_choose`, dan `ExplainBuilder` |
+| **`views`** | `spec`, `store` | Metadata `ViewDef` (cakupan sementara/skema dan aritas alias kolom eksplisit) serta pendaftaran `ViewStore` per koneksi (`add` dengan penanganan `IF NOT EXISTS`, `lookup`, `names`, dan `drop_named`) |
+| **`statistics`** | `stat1`, `histogram`, `analyze`, `selectivity` | Tabel duplikat-awalan `sqlite_stat1` (`Stat1Row`, `Stat1Table`), histogram sampel kumulatif `sqlite_stat4` (`Stat4Histogram`), mesin status `AnalyzeEngine` multi-tabel, serta estimasi selektivitas `PredicateShape` (`estimate_with_stat1`, `estimate_with_stat4`, `combine_and`, `combine_or`) |
 | **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (termasuk filter kolom `UPDATE OF`), pencarian dan penghapusan `TriggerStore`, validasi `OLD`/`NEW` pada `RowBinding`, tindakan konflik `RAISE(...)`, serta penjaga kedalaman rekursi |
 | **`backup`** | `state`, `policy`, `progress` | Mesin status fase `BackupEngineHandle` (`Initialised` → `Streaming` → `Done`/`Failed`) dengan rollback baca-ulang (reread), implementasi `ThrottlePolicy` (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`), serta snapshot ETA dan `render` satu-baris pada `ProgressTracker` |
+| **`integrity`** | `error`, `mode`, `report`, `engine` | Taksonomi `IntegrityError` lima belas varian di lima wadah `ErrorClass`, penyaringan `CheckMode` (`integrity_check`, `quick_check`, `foreign_key_check`, `cell_size_check`), penghitungan `IntegrityReport`, serta eksekusi bertahap `IntegrityEngine` |
+| **`vacuum`** | `mode`, `incremental`, `relocator`, `engine` | Matriks izin `AutoVacuumMode` / `VacuumOp` (`NONE`, `FULL`, `INCREMENTAL`), pemangkasan daftar-bebas LIFO `IncrementalSession`, pemetaan ulang penunjuk halaman `Relocator`, serta mesin fase `Engine` untuk VACUUM penuh |
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), pendaftaran handle tukar-slot `HooksEngine` di enam jenis hook, serta penyaluran bertipe `HookCallbacks` di seluruh delapan slot hook |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | `DstSeed` xoshiro256** yang dapat direproduksi, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (presedensi `FaultPowerLoss`), `DstGenerator`, `Oracle` durabilitas/atomisitas, `DstHarness`, serta `bridge.drive` yang agnostik terhadap penyimpanan (mode pemutaran-ulang eksekusi selama injeksi kesalahan VFS tingkat pager masih dalam pengembangan) |
+| **`differential`** | `case`, `result`, `compare`, `oracle` | Definisi penyiapan/mode `DifferentialCase`, snapshot baris dan efek samping `RunResult`, `compare` empat mode (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`), serta ringkasan divergensi `DifferentialOracle` |
 
 ## Observabilitas {#observability}
 

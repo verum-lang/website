@@ -6,13 +6,46 @@ status: partial
 status_detail: "Le suite di conformità dell'interprete superano i test nei sottomoduli di core.base (con base/env e base/coercion contrassegnati come complete e i tipi principali come partial in INVENTORY.md); la parità nativa AOT e i casi limite residui di iterator/data/display restano tracciati per singolo sottomodulo."
 locale: "it"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/it/docs/stdlib/base"
 ---
 
 # `core.base` — Tipi e protocolli fondamentali {#core-base-foundational-types-and-protocols}
 
 `core.base` fornisce il vocabolario fondamentale, i protocolli di operatori e capability, il modello di iterazione, le celle con mutabilità interna, i puntatori intelligenti, gli helper per panic e asserzioni, l'accesso all'ambiente, i dati JSON dinamici, i contratti di serializzazione, il logging, il versioning, il pattern matching, i combinatori di retry e gli algoritmi di distanza tra stringhe.
+
+### Scegliere una primitiva di base {#choosing-a-core-primitive}
+
+| Esigenza | Tipo / Sottomodulo | Perché |
+|---|---|---|
+| Valore opzionale | `Maybe<T>` (`core.prelude`) | Presenza (`Some(v)`) o assenza (`None`) esplicita senza puntatori nulli |
+| Errore recuperabile | `Result<T, E>` (`core.prelude`) | Propagazione di errori tipizzati con `?` e `try { ... } recover` |
+| Box su heap a singolo proprietario o handle condiviso | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Proprietà deterministica su heap o condivisione con conteggio dei riferimenti |
+| Mutabilità interna single-thread | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Mutazione controllata o inizializzazione lazy una tantum |
+| Albero dinamico di valori JSON | `Data`, `parse_json`, `to_json` (`core.base.data`) | Parsing, costruzione e navigazione di percorsi JSON senza schema |
+| Retry, logging, semver, glob, corrispondenza fuzzy | `core.base.{retry, log, semver, glob, string_distance}` | Utility dell'Anello 2 importate esplicitamente quando servono |
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List e assert sono in core.prelude;
+    // i sottomoduli di anelli superiori come core.base.semver si importano esplicitamente.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Struttura multi-anello e `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/it/docs/stdlib/base"
 :::info{title="Cosa importa automaticamente core.prelude"}
 `core.prelude` (definito inline in `core/mod.vr`) è **curato in modo rigoroso** secondo la Language Inclusion Law — **non** è un glob della directory `core.base.*`. Porta automaticamente nello scope soltanto ciò che la grammatica, il type checker e `@derive(...)` richiedono: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, i protocolli, gli intervalli e i costruttori fondamentali di `iterator` (non tutti i nomi delle struct degli adattatori), `panic`, `memory`, `cell`, `primitives`, `coercion`, oltre a `Text`, `List`, `Map` e `Set` dai rispettivi moduli di definizione nell'Anello 0. I sottomoduli esterni all'Anello 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) vanno importati esplicitamente nel punto di utilizzo.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List e assert sono in core.prelude;
-    // i sottomoduli di anelli superiori come core.base.semver si importano esplicitamente.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### Tabella riassuntiva dei combinatori di `Result` e `Maybe` {#result-maybe-cheat-sheet}
 

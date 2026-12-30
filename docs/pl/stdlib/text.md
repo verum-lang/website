@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal jest najsłabszym modułem w drzewie — negacja na odbiorniku całkowitoliczbowym nie jest rozsyłana, z czego wynikają kolejne błędy w dalszej części. bigint jest kompletny."
 locale: "pl"
 canonicalId: "stdlib/text"
-canonicalSha256: "54635617122e16d0"
+canonicalSha256: "bfc921436386c28b"
 slug: "/pl/docs/stdlib/text"
 ---
 
@@ -39,16 +39,18 @@ definiują przenośnego zewnętrznego ABI.
 - **Umiejscowienie w pierścieniach (`core/rings.toml`):** `text.text`, `text.char` oraz `text.binary64` (parsowanie liczb dziesiętnych do formatu IEEE 754 binary64) znajdują się w **Ring 0 (`primitive`)**, a `Text` jest automatycznie reeksportowany przez `core.prelude`. Moduł zbiorczy `core.text` wraz z `format`, `regex`, `builder`, `case_fold`, `tagged_literals` oraz `numeric` znajdują się w **Ring 2 (`data`)**.
 - **Ścieżka importu:** `Text` jest dostępny bez jawnego `mount`; dodatkowe funkcje pomocnicze można montować z `core.text.{...}`, `core.text.prelude.*` lub konkretnych podmodułów (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
 
-### Konwersje w skrócie {#text-conversions}
+### Wybór API tekstowego {#choosing-a-text-api}
 
-| Z → Do | Idiomatyczne wyrażenie | Uwagi |
+| Potrzeba | API / Podmoduł | Dlaczego |
 |---|---|---|
-| `Text` → `&Text` | `&s` (lub `&"literal"`) | Pożyczenie bez kopiowania; wymagane przez parametry `&Text` |
-| `Text` → `&[Byte]` | `s.as_bytes()` | Wycinek bajtów UTF-8 bez alokacji |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Waliduje UTF-8 |
-| Powtarzane konkatenacje → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Unika kwadratowych realokacji w pętlach |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Sprawdzane parsowanie zwracające `Result` |
-| Liczby całkowite / dziesiętne dowolnej precyzji | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) i `Decimal` |
+| Ogólne łańcuchy UTF-8 | `Text` (`core.prelude`) | Mutacja w miejscu przez `&mut`, wewnętrzne przechowywanie krótkich łańcuchów, pełne wycinanie UTF-8 i iteratory |
+| Przyrostowe składanie w pętlach | `TextBuilder` (`core.text.builder`) | Wstępnie zaalokowany bufor unikający kwadratowych realokacji podczas dopisywania |
+| Dopasowywanie i wyodrębnianie wzorców | `Regex` (`core.text.regex`) | Silnik wyrażeń regularnych w czystym Verum, niezależny od poziomu wykonania |
+| Interpolacja i własne formatowanie | `f"..."` / `core.text.format` | Literały formatujące czasu kompilacji oraz `Formatter`, konwersja systemów liczbowych i funkcje pomocnicze `Display`/`Debug` |
+| Porównywanie ASCII bez rozróżniania wielkości liter | `core.text.case_fold` | Ujednolicanie wielkości liter i porównywanie ASCII `NOCASE` zgodne z SQLite |
+| Numeryczne łańcuchy o dowolnej precyzji | `core.text.numeric.{bigint, decimal, rational}` | Dokładne liczby całkowite (`BigInt`), dziesiętne (`Decimal`, `BigDecimal`) oraz wymierne |
+
+## Szybki start {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -64,6 +66,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### Konwersje w skrócie {#text-conversions}
+
+| Z → Do | Idiomatyczne wyrażenie | Uwagi |
+|---|---|---|
+| `Text` → `&Text` | `&s` (lub `&"literal"`) | Pożyczenie bez kopiowania; wymagane przez parametry `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Wycinek bajtów UTF-8 bez alokacji |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Waliduje UTF-8 |
+| Powtarzane konkatenacje → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Unika kwadratowych realokacji w pętlach |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Sprawdzane parsowanie zwracające `Result` |
+| Liczby całkowite / dziesiętne dowolnej precyzji | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) i `Decimal` |
 
 | Plik | Zawartość | Status |
 |---|---|---|

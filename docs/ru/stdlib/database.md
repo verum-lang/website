@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз данных Spindle и встроенный движок SQLite («loom»)"
 description: "Spindle — унифицированный мультибэкендный фреймворк баз данных Verum (SQLite, PostgreSQL, MySQL) с вендоронезависимыми протоколами, аффинными транзакциями, пулингом и встроенным движком SQLite на чистом Verum («loom»)."
 status: partial
-status_detail: "Кольцо 5 (domain). Общие наборы arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff и types, плюс sqlite/{error, pool, typed_database}, наборы слоёв L0–L7 нативного движка SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) и подсистем (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs), а также наборы протокола, аутентификации, кодеков, пула, typed_database, row, notify, сеансов, асинхронных соединений/COPY/typed-database и логической репликации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; живые мультибэкендные сетевые пути и паритет нативного AOT остаются частичными."
+status_detail: "Кольцо 5 (domain). Общие наборы arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff и types, плюс sqlite/{error, pool, typed_database}, наборы слоёв L0–L7 нативного движка SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) и подсистем (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs), а также наборы протокола, аутентификации, кодеков, пула, typed_database, row, notify, сеансов, асинхронных соединений/COPY/typed-database и логической репликации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; живые мультибэкендные сетевые пути и паритет нативного AOT остаются частичными."
 locale: "ru"
 canonicalId: "stdlib/database"
-canonicalSha256: "6419424a6af42af4"
+canonicalSha256: "921da2c4f84011ac"
 slug: "/ru/docs/stdlib/database"
 ---
 
@@ -907,17 +907,22 @@ FTS, RTree) отражены в каталоге `core.database.sqlite.native` �
 основе маркеров удаления (tombstone) и вспомогательными функциями
 `highlight`/`snippet`/`bm25_for_row`).
 
-### Стоимость планировщика, триггеры, онлайн-резервное копирование, хуки и симуляция {#loom-subsystems}
+### Подсистемы времени выполнения, обслуживания и верификации Loom {#loom-subsystems}
 
-Дополнительные автономные подсистемы на чистом Verum в `core.database.sqlite.native` охватывают планирование запросов, триггеры, онлайн-резервное копирование, диспетчеризацию хуков и детерминированную симуляцию:
+Дополнительные автономные подсистемы на чистом Verum в `core.database.sqlite.native` охватывают планирование запросов, представления, статистику, триггеры, онлайн-резервное копирование, проверки целостности, очистку (vacuum), диспетчеризацию хуков, детерминированную симуляцию и дифференциальное тестирование:
 
 | Подсистема | Модули | Поверхность |
 | --- | --- | --- |
 | **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | Модели стоимости `AccessMethod` (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, комбинаторы селективности `PredicateKind`, упорядочение соединений `greedy`/`dp_choose` и `ExplainBuilder` |
+| **`views`** | `spec`, `store` | Метаданные `ViewDef` (временная/схемная область видимости и явная арность псевдонимов столбцов) и регистрация на уровне соединения в `ViewStore` (`add` с обработкой `IF NOT EXISTS`, `lookup`, `names` и `drop_named`) |
+| **`statistics`** | `stat1`, `histogram`, `analyze`, `selectivity` | Таблицы префиксных дубликатов `sqlite_stat1` (`Stat1Row`, `Stat1Table`), кумулятивные гистограммы выборок `sqlite_stat4` (`Stat4Histogram`), многотабличный конечный автомат `AnalyzeEngine` и оценка селективности `PredicateShape` (`estimate_with_stat1`, `estimate_with_stat4`, `combine_and`, `combine_or`) |
 | **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (включая фильтры столбцов `UPDATE OF`), поиск и удаление в `TriggerStore`, валидация `OLD`/`NEW` в `RowBinding`, действия при конфликтах `RAISE(...)` и ограничители глубины рекурсии |
 | **`backup`** | `state`, `policy`, `progress` | Конечный автомат фаз `BackupEngineHandle` (`Initialised` → `Streaming` → `Done`/`Failed`) с откатом при повторном чтении, реализации `ThrottlePolicy` (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`), а также снимки ETA и однострочный вывод `render` в `ProgressTracker` |
+| **`integrity`** | `error`, `mode`, `report`, `engine` | Пятнадцативариантная таксономия `IntegrityError` по пяти категориям `ErrorClass`, фильтрация `CheckMode` (`integrity_check`, `quick_check`, `foreign_key_check`, `cell_size_check`), подсчёт в `IntegrityReport` и пофазное выполнение `IntegrityEngine` |
+| **`vacuum`** | `mode`, `incremental`, `relocator`, `engine` | Матрица разрешений `AutoVacuumMode` / `VacuumOp` (`NONE`, `FULL`, `INCREMENTAL`), усечение списка свободных страниц в порядке LIFO в `IncrementalSession`, перепривязка указателей страниц в `Relocator` и конечный автомат фаз полного VACUUM в `Engine` |
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), регистрация дескрипторов с заменой слота в `HooksEngine` для шести видов хуков и типизированная диспетчеризация `HookCallbacks` по всем восьми слотам хуков |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | Воспроизводимый `DstSeed` на базе xoshiro256**, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (с приоритетом `FaultPowerLoss`), `DstGenerator`, `Oracle` долговечности/атомарности, `DstHarness` и независимый от хранилища `bridge.drive` (в режиме воспроизведения выполнения, пока внедрение сбоев VFS на уровне пейджера находится в разработке) |
+| **`differential`** | `case`, `result`, `compare`, `oracle` | Определения настройки и режимов `DifferentialCase`, снимки строк и побочных эффектов `RunResult`, четырёхрежимное сравнение `compare` (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`) и сводки расхождений `DifferentialOracle` |
 
 ## Наблюдаемость {#observability}
 

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — bildirimsel CLI çerçevesi"
 description: "Verum tarzında komut satırı araçları oluşturun: tipli argüman protokolleri (FromArg / ValueEnum), akıcı AppBuilder, birleştirici ayrıştırıcı, yapılandırılmış tanılar, sysexits uyumlu çıkış kodları, kabuk tamamlamaları, man sayfaları, JSON şeması, yapılandırma çözümleme, leke izleme, REPL sunucusu ve SAT/yapısal dilbilgisi doğrulaması."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core-tests/cli içindeki alt modül paketlerinde (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types ve verify — runtime ayrıca core.cli.example modülünü de sınar) geçer. Kayıt türü @command türetmeleri __cli_spec_for_<TypeName> üretirken toplam tür alt komutları ve ConfigSource.FileSource diskten yükleme henüz uygulanmamıştır; yerel AOT denkliği ayrı olarak izlenir."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/cli içindeki alt modül paketlerinde (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types ve verify) geçer. Kayıt türü @command türetmeleri __cli_spec_for_<TypeName> üretirken toplam tür alt komutları ve ConfigSource.FileSource diskten yükleme henüz uygulanmamıştır; yerel AOT denkliği ayrı olarak izlenir."
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3ff6c4f112a0e723"
+canonicalSha256: "d491f5c5d2ddc3b5"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}

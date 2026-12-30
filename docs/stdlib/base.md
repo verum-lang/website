@@ -10,6 +10,39 @@ status_detail: "Interpreter conformance suites pass across core.base submodules 
 
 `core.base` supplies the foundational vocabulary, operator and capability protocols, iteration model, interior mutability cells, smart pointers, panic/assertion helpers, environment access, dynamic JSON data, serialization contracts, logging, versioning, pattern matching, retry combinators, and string-distance algorithms.
 
+### Choosing a core primitive {#choosing-a-core-primitive}
+
+| Need | Type / Submodule | Why |
+|---|---|---|
+| Optional value | `Maybe<T>` (`core.prelude`) | Explicit presence (`Some(v)`) or absence (`None`) without null pointers |
+| Recoverable error | `Result<T, E>` (`core.prelude`) | Typed error propagation with `?` and `try { ... } recover` |
+| Single-owner heap box or shared handle | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Deterministic heap ownership or reference-counted sharing |
+| Single-threaded interior mutability | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Controlled mutation or lazy one-time initialization |
+| Dynamic JSON value tree | `Data`, `parse_json`, `to_json` (`core.base.data`) | Schema-free JSON parsing, construction, and path traversal |
+| Retries, logging, semver, globs, fuzzy match | `core.base.{retry, log, semver, glob, string_distance}` | Ring 2 utilities mounted explicitly when needed |
+
+## Quick start {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List, and assert are in core.prelude;
+    // higher-ring submodules such as core.base.semver are mounted explicitly.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
+
 ### Multi-ring layout and `core.prelude`
 
 `core.base` spans four dependency rings in `core/rings.toml`:
@@ -24,18 +57,6 @@ status_detail: "Interpreter conformance suites pass across core.base submodules 
 :::info{title="What core.prelude imports automatically"}
 `core.prelude` (defined inline in `core/mod.vr`) is **strictly curated** under the Language Inclusion Law — it is **not** a directory glob of `core.base.*`. It automatically brings into scope only what the grammar, type checker, and `@derive(...)` require: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, the core `iterator` protocols/ranges/constructors (not all adapter struct names), `panic`, `memory`, `cell`, `primitives`, `coercion`, plus `Text`, `List`, `Map`, and `Set` from their Ring 0 defining modules. Submodules outside Ring 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) are mounted explicitly at their use site.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List, and assert are in core.prelude;
-    // higher-ring submodules such as core.base.semver are mounted explicitly.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### `Result` and `Maybe` combinator cheat sheet {#result-maybe-cheat-sheet}
 

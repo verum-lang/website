@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. bigint tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "54635617122e16d0"
+canonicalSha256: "bfc921436386c28b"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -40,16 +40,18 @@ vermez. Bu alanlar taşınabilir bir harici ABI tanımlamaz.
 - **Halka yerleşimi (`core/rings.toml`):** `text.text`, `text.char` ve `text.binary64` (IEEE 754 ondalık-binary64 ayrıştırması) **Ring 0 (`primitive`)** katmanında yer alır ve `Text`, `core.prelude` tarafından otomatik olarak yeniden dışa aktarılır. `core.text` şemsiyesi ile `format`, `regex`, `builder`, `case_fold`, `tagged_literals` ve `numeric` **Ring 2 (`data`)** katmanındadır.
 - **Bağlama (mount) yolu:** `Text` herhangi bir `mount` olmadan kullanılabilir; ek yardımcıları `core.text.{...}`, `core.text.prelude.*` veya belirli alt modüllerden (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`) bağlayın.
 
-### Bir bakışta dönüşümler {#text-conversions}
+### Metin API'si seçimi {#choosing-a-text-api}
 
-| Kaynak → Hedef | Deyimsel ifade | Notlar |
+| İhtiyaç | API / Alt modül | Neden |
 |---|---|---|
-| `Text` → `&Text` | `&s` (veya `&"literal"`) | Sıfır kopyalamalı ödünç alma; `&Text` parametreleri için gereklidir |
-| `Text` → `&[Byte]` | `s.as_bytes()` | Ayırma yapmadan UTF-8 bayt dilimi |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 doğrulaması yapar |
-| Yinelenen birleştirme → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Döngülerde karesel yeniden ayırmaları önler |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result` döndüren denetimli ayrıştırma |
-| Keyfi duyarlıklı tamsayılar / ondalıklar | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) ve `Decimal` |
+| Genel UTF-8 dizgileri | `Text` (`core.prelude`) | Yerinde `&mut` değişiklik, küçük-dizgi (small-string) depolaması, tam UTF-8 dilimleme ve yineleyiciler |
+| Döngülerde artımlı birleştirme | `TextBuilder` (`core.text.builder`) | Ekleme sırasında karesel yeniden ayırmaları önleyen önceden ayrılmış arabellek |
+| Örüntü eşleme ve çıkarım | `Regex` (`core.text.regex`) | Katmandan bağımsız, saf Verum düzenli ifade motoru |
+| Araya ekleme ve özel biçimlendirme | `f"..."` / `core.text.format` | Derleme zamanı biçim sabitleri ile `Formatter`, taban dönüşümü ve `Display`/`Debug` yardımcıları |
+| Büyük/küçük harfe duyarsız ASCII karşılaştırma | `core.text.case_fold` | SQLite uyumlu ASCII `NOCASE` katlama ve karşılaştırma |
+| Keyfi duyarlıklı sayısal dizgiler | `core.text.numeric.{bigint, decimal, rational}` | Kesin tamsayılar (`BigInt`), ondalıklar (`Decimal`, `BigDecimal`) ve rasyonel sayılar |
+
+## Hızlı başlangıç {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -65,6 +67,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### Bir bakışta dönüşümler {#text-conversions}
+
+| Kaynak → Hedef | Deyimsel ifade | Notlar |
+|---|---|---|
+| `Text` → `&Text` | `&s` (veya `&"literal"`) | Sıfır kopyalamalı ödünç alma; `&Text` parametreleri için gereklidir |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Ayırma yapmadan UTF-8 bayt dilimi |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 doğrulaması yapar |
+| Yinelenen birleştirme → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Döngülerde karesel yeniden ayırmaları önler |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result` döndüren denetimli ayrıştırma |
+| Keyfi duyarlıklı tamsayılar / ondalıklar | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) ve `Decimal` |
 
 | Dosya | İçeriği | Durum |
 |---|---|---|

@@ -2,11 +2,11 @@
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
 description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
-status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, và vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum có độ bao phủ tuân thủ trên trình thông dịch xuyên suốt l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, và các hệ thống con alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, và vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; tính bền vững pager đa trang đầy đủ, phục hồi đĩa trực tiếp và xác thực vi phân SQL liên engine vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "83398c05e89dd9c0"
+canonicalSha256: "700d4f12c80f5b5c"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -149,6 +149,11 @@ checkpoint. Mọi thành phần phía trên L1 chỉ nhìn thấy trang — khô
 | `wal_page_arena.vr` | Arena `PageSlab` gắn thẻ thế hệ và `PageHandleMap` cho các bộ đệm trang WAL |
 | `wal_reader.vr` | Tra cứu khung WAL giới hạn theo ảnh chụp nhanh và xác minh tổng kiểm |
 | `wal_state.vr` | Các chuyển đổi trạng thái số lượng khung, salt và điền bù (backfill) của WAL |
+| `wal_writer.vr` | Nối thêm khung WAL, công bố commit vào `WalIndex`, đặt lại kèm xoay salt và cắt cụt (truncation) |
+| `wal_pager.vr` | Pager nền tảng WAL kết hợp bộ đệm đọc-dữ-liệu-vừa-ghi (read-your-writes), ảnh chụp nhanh trình đọc đóng băng và xả theo `CheckpointMode` xuống pager cơ sở |
+| `wal_actor_bridge.vr` | Cầu nối thông điệp `WalPagerActor` (`wal_pager_apply`, `wal_pager_apply_batch`) phơi bày `WalPager` dưới giao thức pager actor |
+| `dst_wrapped_pager.vr` | Bộ tiêm lỗi điều khiển theo lịch `DstWrappedPager` (`FaultDiskFull`, `FaultPowerLoss` đầu cuối) và hook mở lại sau sự cố |
+| `vfs_injection.vr` | Bộ khởi tạo `VfsInjection` (`ViMemory`, `ViPosixFile`, `ViDstWrapped`) để chọn VFS nền tảng tại thời điểm mở pager |
 | `journal/wal.vr` | Tổng kiểm (checksum) và định dạng truyền dẫn của WAL. Một phần đầu tệp 32 byte đứng trước các khung (frame), mỗi khung gồm phần đầu 24 byte và một trang dữ liệu. |
 | `journal/rollback.vr` | Bố cục nhật ký rollback — được mã hóa theo `journal_header_api` |
 | `mod.vr` | Các tái xuất công khai |
@@ -227,7 +232,9 @@ Các mô-đun tiêu biểu trong `core/database/sqlite/native/l3_btree/`
 |-----|----------|
 | `comparator.vr` | So sánh các rowid 64 bit có dấu và xác định vị trí một khóa hoặc vị trí chèn của nó trên một trang |
 | `btree.vr` | Bề mặt `Btree` phi tổng quát công khai — `btree_new`, `btree_root_page` |
+| `btree_ops.vr` | Các thao tác cấp cao `btree_seek`, `btree_insert_at_cursor` và `btree_delete_at_cursor` trên các trang `PageStore` đã hiện thực hóa |
 | `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (cầu nối đọc/ghi hàng `op_insert`/`op_delete`/`op_column`/`op_rowid` nằm trong `l4_vdbe/cursor_btree_bridge.vr`) |
+| `cursor_seek.vr` | Duyệt từ gốc xuống lá, tìm kiếm ô nhị phân và điều hướng cây trang tiến/lùi |
 | `page_layout.vr` | Định dạng trang gồm 4 loại ô: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | Bộ cân bằng 3 chiến lược (Quick / Deeper / Nonroot) theo `btree_balance_strategy` |
 | `overflow.vr` | Chuỗi tràn (overflow chain) phần tải ô. Các ngưỡng cục bộ min/max khớp với công thức trong đặc tả |
@@ -312,6 +319,8 @@ máy ảo thanh ghi SSA; `core/database/sqlite/native/l4_vdbe/opcode.vr`
 | `opcode.vr` | Enum `Opcode`. Mỗi biến thể mang toán hạng thanh ghi/đích nhảy được mã hóa nội tuyến |
 | `register.vr` | Kiểu giá trị `Register` — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | Bảng con trỏ theo từng câu lệnh — N khe được đánh chỉ mục bởi `cur_idx`; nối tới các con trỏ L3 thông qua `cursor_table.vr` |
+| `cursor_btree_bridge.vr` | Các thao tác con trỏ VDBE nền tảng trang (`op_open_read`, `op_rewind`/`op_next`/`op_last`/`op_prev`, `op_rowid`, `op_column`, `op_seek`, `op_insert`, `op_delete`) trên `PageStore` của L3 |
+| `cursor_btree_dispatch.vr` | Bộ điều phối con trỏ hai backend (`dispatch_rewind`, `dispatch_column`, `dispatch_next`, `dispatch_rowid`) định tuyến `CskBtree` tới `PageStore` và `CskEphemeral` tới kho lưu trữ hàng |
 | `interpreter.vr` | Vòng lặp tìm nạp-giải mã-thực thi theo từng bước. `step(&mut VdbeState) → StepResult` trả về `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | Tối ưu hóa lỗ nhòm (peephole) ở mức mã byte; hiện đang bất hoạt |
 | `mod.vr` | Các tái xuất công khai |
@@ -996,6 +1005,51 @@ nằm cạnh ngăn xếp L0–L7 cốt lõi:
   VFS cấp pager và chu kỳ ngắt nguồn trên tệp được hoàn thiện, `dst.bridge`
   vận hành ở chế độ phát lại thực thi thay vì xác minh phục hồi sự cố đầy đủ
   trên đĩa.
+
+### Khung nhìn, thống kê, tính toàn vẹn, dọn trống và bộ kiểm chứng vi phân {#maintenance-and-differential-subsystems}
+
+Năm hệ thống con thuần Verum bổ sung hỗ trợ khung nhìn lược đồ, thống kê
+của trình lập kế hoạch truy vấn, bảo trì cơ sở dữ liệu và kiểm thử liên
+engine:
+
+- **Khung nhìn (`core.database.sqlite.native.views`)** — `spec.ViewDef` ghi
+  nhận câu lệnh SQL của khung nhìn, phạm vi tạm/lược đồ và bậc bí danh cột
+  tùy chọn; `store.ViewStore` cung cấp cơ chế đăng ký theo từng kết nối với
+  khả năng từ chối trùng tên (`VseDuplicateName`) hoặc tính lũy đẳng cho
+  `IF NOT EXISTS`, tra cứu, liệt kê tên và ngữ nghĩa gỡ bỏ.
+- **Thống kê trình lập kế hoạch (`core.database.sqlite.native.statistics`)** —
+  `stat1` mô hình hóa các bảng tiền tố trùng lặp `sqlite_stat1`
+  (`Stat1Row.distinct_keys`, `is_unique_prefix`, tra cứu `Stat1Table`);
+  `histogram` hiện thực biểu đồ tần suất mẫu tích lũy `sqlite_stat4`
+  (`Stat4Histogram.estimate_eq`/`estimate_lt`/`estimate_range`);
+  `analyze.AnalyzeEngine` vận hành máy trạng thái theo từng bảng
+  `AeInit → AeScanningTable → AeFlushingStat1 → AeSamplingStat4 → AeFlushingStat4 → AeDone`;
+  còn `selectivity` chuyển đổi các vị từ `PredicateShape` thành tỷ lệ giới hạn
+  trong `[0.0, 1.0]` với `combine_and`/`combine_or`.
+- **Kiểm tra tính toàn vẹn (`core.database.sqlite.native.integrity`)** —
+  `error` định nghĩa hệ phân loại `IntegrityError` gồm 15 biến thể gom vào năm
+  nhóm `ErrorClass` (`EcStructural`, `EcBtree`, `EcRecord`, `EcForeignKey`,
+  `EcIndex`); `mode` lọc lỗi theo `CheckMode` (`integrity_check`,
+  `quick_check`, `foreign_key_check`, `cell_size_check`);
+  `report.IntegrityReport` thống kê số trang đã duyệt, số hàng, thời gian trôi
+  qua và số đếm theo từng lớp; còn `engine.IntegrityEngine` chạy chuỗi đầy đủ
+  sáu pha cho `CmIntegrity` hoặc lượt quét trang/B-tree rút gọn cho `CmQuick`
+  và `CmCellSize`.
+- **Dọn trống và cắt tỉa danh sách trống (`core.database.sqlite.native.vacuum`)** —
+  `mode` mã hóa `AutoVacuumMode` (`NONE`, `FULL`, `INCREMENTAL`) và phân quyền
+  `mode_permits` trên các thao tác `VacuumOp`; `incremental.IncrementalSession`
+  xả các trang danh sách trống theo thứ tự LIFO của SQLite trong hạn mức giới
+  hạn; `relocator.Relocator` duy trì các ánh xạ trang `(src → dst)` có tính
+  lũy đẳng cùng bản ghi trang đã loại bỏ để viết lại con trỏ cha; còn
+  `engine.Engine` điều khiển VACUUM toàn phần qua
+  `EpInit → EpCounting → EpCopying → EpRewriting → EpSwapping → EpDone`.
+- **Bộ kiểm chứng vi phân (`core.database.sqlite.native.differential`)** —
+  `case` và `result` định nghĩa các thao tác thiết lập `DifferentialCase`, các
+  chế độ nghiêm ngặt `CaseMode` và ảnh chụp hàng/hiệu ứng phụ `RunResult`;
+  `compare` đối chiếu quan sát giữa Loom và C-SQLite tham chiếu qua
+  `CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass` và `CmSideEffect`; còn
+  `oracle.DifferentialOracle` ghi lại kết quả `CaseReport`, theo dõi
+  `first_mismatch()` và định dạng bản tóm tắt CI trên một dòng.
 
 ## Cách một lệnh INSERT vận hành (từ dưới lên) {#how-an-insert-flows-bottom-up}
 

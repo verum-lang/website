@@ -2,11 +2,11 @@
 title: "Loom — поглиблений огляд рушія SQLite"
 description: "Пошарова архітектура core.database.sqlite.native — від VFS до публічного API, з розбором модулів, потоком даних та інваріантами шарів."
 status: partial
-status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store} і vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
+status_detail: "Кільце 5 (domain). Нативні шари SQLite від L0 до L7 мають покриття тестами відповідності в інтерпретаторі для l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} та підсистем alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} і vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; повна багатосторінкова персистентність пейджера, реальне відновлення на диску та міжрушійна диференційна валідація SQL залишаються частковими."
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "83398c05e89dd9c0"
+canonicalSha256: "700d4f12c80f5b5c"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -153,6 +153,11 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
 | `wal_page_arena.vr` | Арена `PageSlab` із мітками поколінь та `PageHandleMap` для буферів сторінок WAL |
 | `wal_reader.vr` | Пошук кадрів WAL, обмежений знімком, і перевірка контрольних сум |
 | `wal_state.vr` | Переходи станів лічильника кадрів, солі та зворотного заповнення (backfill) WAL |
+| `wal_writer.vr` | Дописування кадрів WAL, публікація коміту у `WalIndex`, скидання з ротацією солі та обрізання |
+| `wal_pager.vr` | Пейджер на основі WAL, що поєднує буферизацію читання власних записів (read-your-writes), заморожені знімки читачів і скидання до базового пейджера за `CheckpointMode` |
+| `wal_actor_bridge.vr` | Міст повідомлень `WalPagerActor` (`wal_pager_apply`, `wal_pager_apply_batch`), що надає доступ до `WalPager` за протоколом актора пейджера |
+| `dst_wrapped_pager.vr` | Інжектор збоїв за розкладом `DstWrappedPager` (`FaultDiskFull`, термінальний `FaultPowerLoss`) та хук повторного відкриття після збою |
+| `vfs_injection.vr` | Фабрика `VfsInjection` (`ViMemory`, `ViPosixFile`, `ViDstWrapped`) для вибору базової VFS під час відкриття пейджера |
 | `journal/wal.vr` | Контрольна сума WAL і дротовий формат. 32-байтовий заголовок файлу передує кадрам, кожен із яких має 24-байтовий заголовок і одну сторінку даних. |
 | `journal/rollback.vr` | Розташування журналу відкату — кодується згідно з `journal_header_api` |
 | `mod.vr` | Публічні повторні експорти |
@@ -230,7 +235,9 @@ AES-256-GCM і ChaCha20-Poly1305 кодують 12-байтовий nonce, за�
 |------|-------------|
 | `comparator.vr` | Порівнює знакові 64-бітові rowid і знаходить ключ або його позицію вставки на одній сторінці |
 | `btree.vr` | Публічна неузагальнена поверхня `Btree` — `btree_new`, `btree_root_page` |
+| `btree_ops.vr` | Високорівневі операції `btree_seek`, `btree_insert_at_cursor` та `btree_delete_at_cursor` над матеріалізованими сторінками `PageStore` |
 | `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (міст читання/запису рядків `op_insert`/`op_delete`/`op_column`/`op_rowid` живе у `l4_vdbe/cursor_btree_bridge.vr`) |
+| `cursor_seek.vr` | Спуск від кореня до листка, двійковий пошук комірок і навігація деревом сторінок уперед/назад |
 | `page_layout.vr` | Формат сторінки з 4 видами комірок: листкова таблиці (0x0D), внутрішня таблиці (0x05), листкова індексу (0x0A), внутрішня індексу (0x02) |
 | `balance.vr` | Балансувальник із 3 стратегіями (Quick / Deeper / Nonroot) згідно з `btree_balance_strategy` |
 | `overflow.vr` | Ланцюжок переповнення корисного навантаження комірки. Пороги min/max-local відповідають формулі специфікації |
@@ -315,6 +322,8 @@ reserved)`, використовуючи значення заголовка б�
 | `opcode.vr` | Перелік `Opcode`. Кожен варіант несе свій регістр операнда/ціль переходу вбудовано |
 | `register.vr` | Тип значення `Register` — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | Таблиця курсорів на оператор — N слотів, індексованих за `cur_idx`; створює міст до курсорів L3 через `cursor_table.vr` |
+| `cursor_btree_bridge.vr` | Сторінкові операції курсора VDBE (`op_open_read`, `op_rewind`/`op_next`/`op_last`/`op_prev`, `op_rowid`, `op_column`, `op_seek`, `op_insert`, `op_delete`) поверх L3 `PageStore` |
+| `cursor_btree_dispatch.vr` | Двобекендний диспетчер курсорів (`dispatch_rewind`, `dispatch_column`, `dispatch_next`, `dispatch_rowid`), що спрямовує `CskBtree` до `PageStore`, а `CskEphemeral` — до сховища рядків |
 | `interpreter.vr` | Покроковий цикл вибірки-декодування-виконання. `step(&mut VdbeState) → StepResult` повертає `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | Оптимізація за вікном перегляду (peephole) на рівні байткоду; нині неактивна |
 | `mod.vr` | Публічні повторні експорти |
@@ -1001,6 +1010,50 @@ json_each, pragma_table, rtree}`) реалізують синхронний пр
   з'являться ін'єкція збоїв VFS на рівні пейджера та імітація циклів живлення
   для файлового сховища, `dst.bridge` працює в режимі відтворення виконання, а
   не повної перевірки аварійного відновлення на диску.
+
+### Подання, статистика, цілісність, очищення та диференційний оракул {#maintenance-and-differential-subsystems}
+
+П'ять додаткових підсистем чистою Verum підтримують подання схеми, статистику
+планувальника запитів, обслуговування бази даних та міжрушійне тестування:
+
+- **Подання (`core.database.sqlite.native.views`)** — `spec.ViewDef` записує
+  SQL подання, тимчасову/схемну область видимості та опціональну арність
+  псевдонімів стовпців; `store.ViewStore` забезпечує реєстрацію на рівні
+  з'єднання з відхиленням дублікатів (`VseDuplicateName`) або ідемпотентністю
+  `IF NOT EXISTS`, пошук, перелік імен і семантику видалення.
+- **Статистика планувальника (`core.database.sqlite.native.statistics`)** —
+  `stat1` моделює таблиці префіксних дублікатів `sqlite_stat1`
+  (`Stat1Row.distinct_keys`, `is_unique_prefix`, пошук у `Stat1Table`);
+  `histogram` реалізує кумулятивні гістограми вибірок `sqlite_stat4`
+  (`Stat4Histogram.estimate_eq`/`estimate_lt`/`estimate_range`);
+  `analyze.AnalyzeEngine` керує потабличним скінченним автоматом
+  `AeInit → AeScanningTable → AeFlushingStat1 → AeSamplingStat4 → AeFlushingStat4 → AeDone`;
+  а `selectivity` перетворює предикати `PredicateShape` в обмежені діапазоном
+  `[0.0, 1.0]` частки за допомогою `combine_and`/`combine_or`.
+- **Перевірка цілісності (`core.database.sqlite.native.integrity`)** — `error`
+  визначає 15-варіантну таксономію `IntegrityError`, згруповану у п'ять
+  категорій `ErrorClass` (`EcStructural`, `EcBtree`, `EcRecord`,
+  `EcForeignKey`, `EcIndex`); `mode` фільтрує помилки за `CheckMode`
+  (`integrity_check`, `quick_check`, `foreign_key_check`, `cell_size_check`);
+  `report.IntegrityReport` підраховує відвідані сторінки, рядки, витрачений
+  час і лічильники за категоріями; а `engine.IntegrityEngine` виконує повну
+  шестифазну послідовність для `CmIntegrity` або скорочений прохід по
+  сторінках і B-дереву для `CmQuick` та `CmCellSize`.
+- **Очищення та обрізання списку вільних сторінок (`core.database.sqlite.native.vacuum`)** —
+  `mode` кодує `AutoVacuumMode` (`NONE`, `FULL`, `INCREMENTAL`) і перевірку
+  дозволів `mode_permits` для дій `VacuumOp`; `incremental.IncrementalSession`
+  вивільняє сторінки зі списку вільних сторінок у порядку LIFO SQLite в межах
+  обмеженої квоти; `relocator.Relocator` підтримує ідемпотентні відображення
+  сторінок `(src → dst)` і записи про видалені сторінки для перезапису
+  батьківських вказівників; а `engine.Engine` проводить повний VACUUM через
+  фази `EpInit → EpCounting → EpCopying → EpRewriting → EpSwapping → EpDone`.
+- **Диференційний оракул (`core.database.sqlite.native.differential`)** —
+  `case` і `result` визначають дії налаштування `DifferentialCase`, режими
+  суворості `CaseMode` та знімки рядків/побічних ефектів `RunResult`; `compare`
+  зіставляє спостереження Loom і еталонного C-SQLite в режимах `CmExactRows`,
+  `CmRowsetEquivalent`, `CmErrorClass` і `CmSideEffect`; а
+  `oracle.DifferentialOracle` фіксує результати `CaseReport`, відстежує
+  `first_mismatch()` і форматує однорядкові зведення CI.
 
 ## Як виконується INSERT (знизу вгору) {#how-an-insert-flows-bottom-up}
 

@@ -6,13 +6,46 @@ status: partial
 status_detail: "直譯器一致性測試套件在 core.base 各子模組中通過（INVENTORY.md 中將 base/env 與 base/coercion 標記為 complete，核心型別標記為 partial）；原生 AOT 同等支援及殘餘的迭代器／資料／顯示邊界案例仍依各子模組追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/zh-tw/docs/stdlib/base"
 ---
 
 # `core.base` — 基礎型別與協定 {#core-base-foundational-types-and-protocols}
 
 `core.base` 提供基礎詞彙、運算子與權能協定、迭代模型、內部可變性儲存格（cell）、智慧指標、panic／斷言輔助函式、環境存取、動態 JSON 資料、序列化合約、日誌記錄、版本控制、模式比對、重試組合子以及字串距離演算法。
+
+### 選擇核心原語 {#choosing-a-core-primitive}
+
+| 需求 | 型別／子模組 | 原因 |
+|---|---|---|
+| 可選值 | `Maybe<T>`（`core.prelude`） | 無需空指標即可明確表達存在（`Some(v)`）或缺失（`None`） |
+| 可復原錯誤 | `Result<T, E>`（`core.prelude`） | 使用 `?` 與 `try { ... } recover` 進行具型別錯誤傳播 |
+| 單一所有權堆積裝箱或共用控點 | `Heap<T>`、`Shared<T>`、`Weak<T>`（`core.prelude`） | 確定性堆積所有權或參考計數共用 |
+| 單執行緒內部可變性 | `Cell<T>`、`RefCell<T>`、`OnceCell<T>`、`LazyCell<T>`（`core.prelude`） | 受控的可變操作或惰性單次初始化 |
+| 動態 JSON 數值樹 | `Data`、`parse_json`、`to_json`（`core.base.data`） | 無結構描述（schema-free）JSON 剖析、建構與路徑走訪 |
+| 重試、日誌、語意化版本、glob、模糊比對 | `core.base.{retry, log, semver, glob, string_distance}` | 按需明確掛載的環層級 2 實用工具 |
+
+## 快速開始 {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe、Result、Ordering、List 與 assert 皆位於 core.prelude 中；
+    // 較高環層級的子模組（例如 core.base.semver）需明確掛載。
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### 多環層級配置與 `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/zh-tw/docs/stdlib/base"
 :::info{title="core.prelude 自動匯入的內容"}
 `core.prelude`（內聯定義於 `core/mod.vr`）是依「語言納入法則（Language Inclusion Law）」**嚴格策展**的集合，它**並非**對 `core.base.*` 的目錄萬用匯入。它僅自動將文法、型別檢查器與 `@derive(...)` 所需的項目帶入作用域：`maybe`、`result`、`ordering`、`protocols`、`ops`、`error`、核心 `iterator` 協定／範圍／建構子（不包含所有轉接器結構名稱）、`panic`、`memory`、`cell`、`primitives`、`coercion`，外加來自環層級 0 定義模組的 `Text`、`List`、`Map` 與 `Set`。位於環層級 0 以外的子模組（`base.serde`、`base.env`、`base.semver`、`base.semver_constraint`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）則須於使用處明確掛載（`mount`）。
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List, and assert are in core.prelude;
-    // higher-ring submodules such as core.base.semver are mounted explicitly.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### `Result` 與 `Maybe` 組合子速查表 {#result-maybe-cheat-sheet}
 

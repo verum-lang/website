@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. bigint sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "54635617122e16d0"
+canonicalSha256: "bfc921436386c28b"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -38,16 +38,18 @@ penyangga. Bidang-bidang ini tidak mendefinisikan ABI eksternal yang portabel.
 - **Penempatan ring (`core/rings.toml`):** `text.text`, `text.char`, dan `text.binary64` (penguraian desimal-ke-binary64 IEEE 754) berada di **Ring 0 (`primitive`)**, dan `Text` diekspor ulang secara otomatis oleh `core.prelude`. Payung `core.text` bersama `format`, `regex`, `builder`, `case_fold`, `tagged_literals`, dan `numeric` berada di **Ring 2 (`data`)**.
 - **Jalur mount:** `Text` tersedia tanpa mount; mount pembantu tambahan dari `core.text.{...}`, `core.text.prelude.*`, atau submodul spesifik (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
 
-### Konversi sekilas {#text-conversions}
+### Memilih API teks {#choosing-a-text-api}
 
-| Dari → Ke | Ekspresi idiomatik | Catatan |
+| Kebutuhan | API / Submodul | Mengapa |
 |---|---|---|
-| `Text` → `&Text` | `&s` (atau `&"literal"`) | Peminjaman tanpa salinan; diperlukan oleh parameter `&Text` |
-| `Text` → `&[Byte]` | `s.as_bytes()` | Irisan byte UTF-8 tanpa alokasi |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Memvalidasi UTF-8 |
-| Konkatenasi berulang → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Menghindari realokasi kuadratik di dalam perulangan |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Penguraian terperiksa yang mengembalikan `Result` |
-| Bilangan bulat / desimal presisi sembarang | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) dan `Decimal` |
+| String UTF-8 umum | `Text` (`core.prelude`) | Mutasi di tempat melalui `&mut`, penyimpanan small-string, pengirisan UTF-8 penuh, dan iterator |
+| Perakitan inkremental di dalam perulangan | `TextBuilder` (`core.text.builder`) | Penyangga pra-alokasi yang menghindari realokasi kuadratik saat menambahkan teks |
+| Pencocokan pola dan ekstraksi | `Regex` (`core.text.regex`) | Mesin ekspresi reguler murni-Verum yang agnostik tingkat |
+| Interpolasi dan pemformatan khusus | `f"..."` / `core.text.format` | Literal format waktu kompilasi beserta `Formatter`, konversi radiks, dan pembantu `Display`/`Debug` |
+| Perbandingan ASCII tidak peka huruf besar-kecil | `core.text.case_fold` | Pelipatan dan perbandingan ASCII `NOCASE` yang kompatibel dengan SQLite |
+| String numerik presisi sembarang | `core.text.numeric.{bigint, decimal, rational}` | Bilangan bulat eksak (`BigInt`), desimal (`Decimal`, `BigDecimal`), dan bilangan rasional |
+
+## Mulai cepat {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -63,6 +65,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### Konversi sekilas {#text-conversions}
+
+| Dari → Ke | Ekspresi idiomatik | Catatan |
+|---|---|---|
+| `Text` → `&Text` | `&s` (atau `&"literal"`) | Peminjaman tanpa salinan; diperlukan oleh parameter `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Irisan byte UTF-8 tanpa alokasi |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Memvalidasi UTF-8 |
+| Konkatenasi berulang → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Menghindari realokasi kuadratik di dalam perulangan |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Penguraian terperiksa yang mengembalikan `Result` |
+| Bilangan bulat / desimal presisi sembarang | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) dan `Decimal` |
 
 | Berkas | Isinya | Status |
 |---|---|---|

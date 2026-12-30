@@ -2,11 +2,11 @@
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
 description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
-status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, serta vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, serta vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "83398c05e89dd9c0"
+canonicalSha256: "700d4f12c80f5b5c"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -156,6 +156,11 @@ tidak pernah byte.
 | `wal_page_arena.vr` | Arena `PageSlab` bertanda generasi dan `PageHandleMap` untuk buffer halaman WAL |
 | `wal_reader.vr` | Pencarian bingkai WAL yang dibatasi snapshot dan verifikasi checksum |
 | `wal_state.vr` | Transisi status jumlah bingkai, salt, dan backfill WAL |
+| `wal_writer.vr` | Penambahan bingkai WAL, publikasi commit ke dalam `WalIndex`, reset dengan rotasi salt, dan pemotongan (truncation) |
+| `wal_pager.vr` | Pager berbasis WAL yang menggabungkan penyanggaan baca-tulis-sendiri (read-your-writes), snapshot pembaca beku, dan pengurasan `CheckpointMode` ke pager dasar |
+| `wal_actor_bridge.vr` | Jembatan pesan `WalPagerActor` (`wal_pager_apply`, `wal_pager_apply_batch`) yang mengekspos `WalPager` di bawah protokol aktor pager |
+| `dst_wrapped_pager.vr` | Penyuntik kesalahan berbasis jadwal `DstWrappedPager` (`FaultDiskFull`, `FaultPowerLoss` terminal) dan hook pembukaan ulang pasca-crash |
+| `vfs_injection.vr` | Pabrik `VfsInjection` (`ViMemory`, `ViPosixFile`, `ViDstWrapped`) untuk memilih VFS pendukung saat pembukaan pager |
 | `journal/wal.vr` | Checksum WAL dan format wire. Header berkas 32-byte mendahului bingkai-bingkai, masing-masing dengan header 24-byte dan satu halaman data. |
 | `journal/rollback.vr` | Tata letak jurnal-rollback — dikodekan sesuai `journal_header_api` |
 | `mod.vr` | Ekspor ulang publik |
@@ -238,7 +243,9 @@ Modul terpilih di `core/database/sqlite/native/l3_btree/`
 |--------|--------|
 | `comparator.vr` | Membandingkan rowid 64-bit bertanda dan menemukan kunci atau posisi penyisipannya pada satu halaman |
 | `btree.vr` | Permukaan `Btree` non-generik publik — `btree_new`, `btree_root_page` |
+| `btree_ops.vr` | Operasi tingkat tinggi `btree_seek`, `btree_insert_at_cursor`, dan `btree_delete_at_cursor` terhadap halaman `PageStore` yang dimaterialisasi |
 | `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (jembatan baca/tulis baris `op_insert`/`op_delete`/`op_column`/`op_rowid` berada di `l4_vdbe/cursor_btree_bridge.vr`) |
+| `cursor_seek.vr` | Penurunan akar-ke-daun, pencarian sel biner, dan navigasi pohon halaman maju/mundur |
 | `page_layout.vr` | Format halaman 4-jenis-sel: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | Penyeimbang 3-strategi (Quick / Deeper / Nonroot) sesuai `btree_balance_strategy` |
 | `overflow.vr` | Rantai overflow payload-sel. Ambang batas lokal min/maks cocok dengan rumus spesifikasi |
@@ -335,6 +342,8 @@ mendefinisikan set instruksinya.
 | `opcode.vr` | Enum `Opcode`. Setiap varian membawa register operan/target-lompatannya yang dikodekan secara sebaris |
 | `register.vr` | Tipe nilai `Register` — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | Tabel kursor per-pernyataan — N slot yang diindeks oleh `cur_idx`; menjembatani ke kursor L3 melalui `cursor_table.vr` |
+| `cursor_btree_bridge.vr` | Operasi kursor VDBE berbasis halaman (`op_open_read`, `op_rewind`/`op_next`/`op_last`/`op_prev`, `op_rowid`, `op_column`, `op_seek`, `op_insert`, `op_delete`) di atas `PageStore` L3 |
+| `cursor_btree_dispatch.vr` | Penyalur kursor ganda-backend (`dispatch_rewind`, `dispatch_column`, `dispatch_next`, `dispatch_rowid`) yang merutekan `CskBtree` ke `PageStore` dan `CskEphemeral` ke penyimpan baris |
 | `interpreter.vr` | Loop ambil-dekode-eksekusi berbasis langkah. `step(&mut VdbeState) → StepResult` mengembalikan `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | Optimasi lubang intip (peephole) tingkat-bytecode; saat ini tidak aktif |
 | `mod.vr` | Ekspor ulang publik |
@@ -1061,6 +1070,51 @@ samping tumpukan inti L0–L7:
   pager dan siklus daya (power-cycling) berbasis berkas selesai
   diimplementasikan, `dst.bridge` beroperasi dalam mode pemutaran-ulang
   eksekusi alih-alih verifikasi pemulihan crash penuh pada disk.
+
+### View, statistik, integritas, vacuum, dan oracle diferensial {#maintenance-and-differential-subsystems}
+
+Lima subsistem murni-Verum tambahan mendukung view skema, statistik
+perencana kueri, pemeliharaan basis data, dan pengujian lintas-mesin:
+
+- **View (`core.database.sqlite.native.views`)** — `spec.ViewDef` mencatat
+  SQL view, cakupan sementara/skema, dan aritas alias kolom opsional;
+  `store.ViewStore` menyediakan pendaftaran per koneksi dengan penolakan
+  duplikat (`VseDuplicateName`) atau idempotensi `IF NOT EXISTS`, pencarian,
+  daftar nama, dan semantik penghapusan.
+- **Statistik perencana (`core.database.sqlite.native.statistics`)** —
+  `stat1` memodelkan tabel duplikat-awalan `sqlite_stat1`
+  (`Stat1Row.distinct_keys`, `is_unique_prefix`, pencarian `Stat1Table`);
+  `histogram` mengimplementasikan histogram sampel kumulatif `sqlite_stat4`
+  (`Stat4Histogram.estimate_eq`/`estimate_lt`/`estimate_range`);
+  `analyze.AnalyzeEngine` menggerakkan mesin status per tabel
+  `AeInit → AeScanningTable → AeFlushingStat1 → AeSamplingStat4 → AeFlushingStat4 → AeDone`;
+  dan `selectivity` mengonversi predikat `PredicateShape` menjadi rasio yang
+  dijepit pada `[0.0, 1.0]` dengan `combine_and`/`combine_or`.
+- **Pemeriksaan integritas (`core.database.sqlite.native.integrity`)** —
+  `error` mendefinisikan taksonomi `IntegrityError` beranggotakan 15 varian
+  yang dikelompokkan ke dalam lima wadah `ErrorClass` (`EcStructural`,
+  `EcBtree`, `EcRecord`, `EcForeignKey`, `EcIndex`); `mode` menyaring galat
+  per `CheckMode` (`integrity_check`, `quick_check`, `foreign_key_check`,
+  `cell_size_check`); `report.IntegrityReport` menghitung halaman yang
+  dikunjungi, baris, waktu berlalu, dan hitungan per kelas; serta
+  `engine.IntegrityEngine` menjalankan urutan enam fase penuh untuk
+  `CmIntegrity` atau lintasan halaman/B-tree yang dipersingkat untuk
+  `CmQuick` dan `CmCellSize`.
+- **Vacuum dan pemangkasan daftar-bebas (`core.database.sqlite.native.vacuum`)** —
+  `mode` mengodekan `AutoVacuumMode` (`NONE`, `FULL`, `INCREMENTAL`) dan
+  otorisasi `mode_permits` di seluruh tindakan `VacuumOp`;
+  `incremental.IncrementalSession` menguras halaman daftar-bebas dalam urutan
+  LIFO SQLite hingga kuota terbatas; `relocator.Relocator` memelihara pemetaan
+  halaman `(src → dst)` yang idempoten dan catatan halaman yang dibuang untuk
+  penulisan ulang penunjuk induk; serta `engine.Engine` menggerakkan VACUUM
+  penuh melalui `EpInit → EpCounting → EpCopying → EpRewriting → EpSwapping → EpDone`.
+- **Oracle diferensial (`core.database.sqlite.native.differential`)** —
+  `case` dan `result` mendefinisikan tindakan penyiapan `DifferentialCase`,
+  mode keketatan `CaseMode`, dan snapshot baris/efek samping `RunResult`;
+  `compare` memasangkan observasi Loom dan C-SQLite referensi di seluruh
+  `CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, dan `CmSideEffect`;
+  serta `oracle.DifferentialOracle` mencatat hasil `CaseReport`, melacak
+  `first_mismatch()`, dan memformat ringkasan CI satu baris.
 
 ## Bagaimana INSERT mengalir (dari bawah ke atas) {#how-an-insert-flows-bottom-up}
 

@@ -6,13 +6,46 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên các mô-đun con core.base (với base/env và base/coercion được đánh dấu complete và các kiểu lõi ở mức partial trong INVENTORY.md); sự tương đương native AOT và các trường hợp biên còn sót của iterator/data/display vẫn đang được theo dõi theo từng mô-đun con."
 locale: "vi"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/vi/docs/stdlib/base"
 ---
 
 # `core.base` — Các kiểu và giao thức nền tảng {#core-base-foundational-types-and-protocols}
 
 `core.base` cung cấp vốn từ vựng nền tảng, các giao thức toán tử và năng lực, mô hình lặp, các ô khả biến nội tại (interior mutability cell), con trỏ thông minh, hàm trợ giúp panic/khẳng định, truy cập môi trường, dữ liệu JSON động, hợp đồng tuần tự hóa, ghi nhật ký, quản lý phiên bản, khớp mẫu, các bộ tổ hợp thử lại và thuật toán tính khoảng cách chuỗi.
+
+### Chọn kiểu nguyên thủy cốt lõi {#choosing-a-core-primitive}
+
+| Nhu cầu | Kiểu / Mô-đun con | Lý do |
+|---|---|---|
+| Giá trị tùy chọn | `Maybe<T>` (`core.prelude`) | Biểu diễn tường minh sự hiện diện (`Some(v)`) hoặc vắng mặt (`None`) mà không cần con trỏ null |
+| Lỗi có thể khôi phục | `Result<T, E>` (`core.prelude`) | Lan truyền lỗi định kiểu bằng `?` và `try { ... } recover` |
+| Hộp heap đơn chủ sở hữu hoặc tay cầm dùng chung | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Quyền sở hữu heap tất định hoặc chia sẻ theo đếm tham chiếu |
+| Khả biến nội tại đơn luồng | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Thay đổi có kiểm soát hoặc khởi tạo lười một lần duy nhất |
+| Cây giá trị JSON động | `Data`, `parse_json`, `to_json` (`core.base.data`) | Phân tích cú pháp, xây dựng và duyệt đường dẫn JSON không cần lược đồ |
+| Thử lại, ghi nhật ký, semver, glob, khớp mờ | `core.base.{retry, log, semver, glob, string_distance}` | Các tiện ích Vành 2 được `mount` tường minh khi cần |
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List và assert nằm trong core.prelude;
+    // các mô-đun con ở vành cao hơn như core.base.semver được mount tường minh.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Bố cục đa vành và `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/vi/docs/stdlib/base"
 :::info{title="Những gì core.prelude tự động nhập"}
 `core.prelude` (được định nghĩa trực tiếp trong `core/mod.vr`) được **tuyển chọn nghiêm ngặt** theo Quy luật Bao hàm Ngôn ngữ (Language Inclusion Law) — nó **không** phải là phép khớp thư mục toàn bộ `core.base.*`. Nó chỉ tự động đưa vào phạm vi những gì văn phạm, trình kiểm tra kiểu và `@derive(...)` yêu cầu: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, các giao thức/dải/hàm tạo cốt lõi của `iterator` (không phải mọi tên struct bộ điều hợp), `panic`, `memory`, `cell`, `primitives`, `coercion`, cùng `Text`, `List`, `Map` và `Set` từ các mô-đun định nghĩa ở Vành 0 của chúng. Các mô-đun con ngoài Vành 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) được `mount` tường minh tại nơi sử dụng.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List và assert nằm trong core.prelude;
-    // các mô-đun con ở vành cao hơn như core.base.semver được mount tường minh.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### Bảng tra nhanh bộ tổ hợp `Result` và `Maybe` {#result-maybe-cheat-sheet}
 

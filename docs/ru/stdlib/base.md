@@ -6,13 +6,46 @@ status: partial
 status_detail: "Наборы тестов соответствия в интерпретаторе проходят по подмодулям core.base (при этом base/env и base/coercion отмечены как complete, а базовые типы как partial в INVENTORY.md); паритет нативного AOT и остаточные граничные случаи для iterator/data/display отслеживаются по каждому подмодулю."
 locale: "ru"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/ru/docs/stdlib/base"
 ---
 
 # `core.base` — Базовые типы и протоколы {#core-base-foundational-types-and-protocols}
 
 `core.base` предоставляет базовый словарь языка, протоколы операторов и возможностей, модель итерации, ячейки внутренней мутабельности, умные указатели, вспомогательные средства паники и утверждений, доступ к окружению, динамические данные JSON, контракты сериализации, логирование, версионирование, сопоставление с шаблоном, комбинаторы повторных попыток и алгоритмы вычисления расстояния между строками.
+
+### Выбор базового примитива {#choosing-a-core-primitive}
+
+| Задача | Тип / Подмодуль | Почему |
+|---|---|---|
+| Опциональное значение | `Maybe<T>` (`core.prelude`) | Явное наличие (`Some(v)`) или отсутствие (`None`) без нулевых указателей |
+| Восстановимая ошибка | `Result<T, E>` (`core.prelude`) | Типизированное распространение ошибок с помощью `?` и `try { ... } recover` |
+| Блок в куче с одним владельцем или разделяемый дескриптор | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Детерминированное владение в куче или совместное владение с подсчётом ссылок |
+| Однопоточная внутренняя мутабельность | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Контролируемая мутация или ленивая однократная инициализация |
+| Динамическое дерево значений JSON | `Data`, `parse_json`, `to_json` (`core.base.data`) | Разбор, построение и обход путей JSON без схемы |
+| Повторные попытки, логирование, semver, glob-шаблоны, нечёткий поиск | `core.base.{retry, log, semver, glob, string_distance}` | Утилиты Кольца 2, подключаемые явно через `mount` при необходимости |
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List и assert входят в core.prelude;
+    // подмодули более высоких колец, такие как core.base.semver, подключаются явно.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Многокольцевая структура и `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/ru/docs/stdlib/base"
 :::info{title="Что core.prelude импортирует автоматически"}
 `core.prelude` (определённая встроенно в `core/mod.vr`) **строго курируется** в соответствии с Законом о включении в язык (Language Inclusion Law) — это **не** маска каталога `core.base.*`. Она автоматически вводит в область видимости только то, что требуется грамматике, проверщику типов и `@derive(...)`: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, основные протоколы/диапазоны/конструкторы `iterator` (без имён всех структур адаптеров), `panic`, `memory`, `cell`, `primitives`, `coercion`, а также `Text`, `List`, `Map` и `Set` из их определяющих модулей Кольца 0. Подмодули вне Кольца 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) подключаются явно через `mount` в месте использования.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List и assert входят в core.prelude;
-    // подмодули более высоких колец, такие как core.base.semver, подключаются явно.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### Шпаргалка по комбинаторам `Result` и `Maybe` {#result-maybe-cheat-sheet}
 

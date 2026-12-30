@@ -6,13 +6,46 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri core.base alt modülleri genelinde geçer (INVENTORY.md içinde base/env ve base/coercion complete, çekirdek türler ise partial olarak işaretlenmiştir); yerel AOT denkliği ile kalan yineleyici/veri/görüntüleme uç durumları alt modül bazında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/tr/docs/stdlib/base"
 ---
 
 # `core.base` — Temel türler ve protokoller {#core-base-foundational-types-and-protocols}
 
 `core.base`, temel söz dağarcığını, işleç ve yetenek protokollerini, yineleme modelini, içsel değiştirilebilirlik hücrelerini, akıllı işaretçileri, panik/doğrulama yardımcılarını, ortam erişimini, dinamik JSON verisini, serileştirme sözleşmelerini, günlüklemeyi, sürümlemeyi, örüntü eşlemeyi, yeniden deneme birleştiricilerini ve dizge uzaklığı algoritmalarını sağlar.
+
+### Çekirdek ilkel seçimi {#choosing-a-core-primitive}
+
+| İhtiyaç | Tür / Alt modül | Neden |
+|---|---|---|
+| İsteğe bağlı değer | `Maybe<T>` (`core.prelude`) | Boş işaretçiler olmadan açık varlık (`Some(v)`) veya yokluk (`None`) |
+| Kurtarılabilir hata | `Result<T, E>` (`core.prelude`) | `?` ve `try { ... } recover` ile tipli hata yayılımı |
+| Tek sahipli heap kutusu veya paylaşılan tutamaç | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Belirlenimci heap sahipliği veya başvuru sayımlı paylaşım |
+| Tek iş parçacıklı içsel değiştirilebilirlik | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Denetimli değişiklik veya tembel tek seferlik ilklendirme |
+| Dinamik JSON değer ağacı | `Data`, `parse_json`, `to_json` (`core.base.data`) | Şemasız JSON ayrıştırma, oluşturma ve yol dolaşımı |
+| Yeniden denemeler, günlükleme, semver, glob'lar, bulanık eşleştirme | `core.base.{retry, log, semver, glob, string_distance}` | Gerektiğinde açıkça bağlanan Halka 2 yardımcıları |
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List ve assert core.prelude içindedir;
+    // core.base.semver gibi üst halka alt modülleri açıkça bağlanır.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Çok halkalı düzen ve `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/tr/docs/stdlib/base"
 :::info{title="core.prelude neleri otomatik olarak içe aktarır"}
 `core.prelude` (`core/mod.vr` içinde satır içi tanımlıdır) Dil Dahil Etme Yasası (Language Inclusion Law) uyarınca **titizlikle seçilmiştir** — `core.base.*` için bir dizin glob'u **değildir**. Kapsama yalnızca dilbilgisinin, tür denetleyicisinin ve `@derive(...)` yapısının gerektirdiği öğeleri otomatik olarak getirir: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, çekirdek `iterator` protokolleri/aralıkları/kurucuları (tüm bağdaştırıcı yapı adları değil), `panic`, `memory`, `cell`, `primitives`, `coercion` ve ayrıca Halka 0 tanımlayıcı modüllerinden `Text`, `List`, `Map` ile `Set`. Halka 0 dışındaki alt modüller (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) kullanım noktasında açıkça bağlanır (`mount`).
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List, and assert are in core.prelude;
-    // higher-ring submodules such as core.base.semver are mounted explicitly.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### `Result` ve `Maybe` birleştirici özet tablosu {#result-maybe-cheat-sheet}
 

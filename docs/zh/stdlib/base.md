@@ -6,13 +6,46 @@ status: partial
 status_detail: "解释器一致性测试套件已通过 core.base 各子模块（其中 INVENTORY.md 将 base/env 与 base/coercion 标记为 complete，核心类型标记为 partial）；原生 AOT 对等性以及剩余的 iterator/data/display 边界情况仍在各子模块中跟进。"
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/zh/docs/stdlib/base"
 ---
 
 # `core.base` — 基础类型与协议 {#core-base-foundational-types-and-protocols}
 
 `core.base` 提供基础核心词汇、运算符与能力协议、迭代模型、内部可变性单元、智能指针、panic/断言辅助工具、环境变量访问、动态 JSON 数据、序列化契约、日志记录、版本控制、模式匹配、重试组合子以及字符串距离算法。
+
+### 选择核心原语 {#choosing-a-core-primitive}
+
+| 需求 | 类型 / 子模块 | 原因 |
+|---|---|---|
+| 可选值 | `Maybe<T>`（`core.prelude`） | 无需空指针即可显式表达存在（`Some(v)`）或缺失（`None`） |
+| 可恢复错误 | `Result<T, E>`（`core.prelude`） | 使用 `?` 与 `try { ... } recover` 进行带类型的错误传播 |
+| 单所有权堆装箱或共享句柄 | `Heap<T>`、`Shared<T>`、`Weak<T>`（`core.prelude`） | 确定性堆所有权或引用计数共享 |
+| 单线程内部可变性 | `Cell<T>`、`RefCell<T>`、`OnceCell<T>`、`LazyCell<T>`（`core.prelude`） | 受控的可变操作或惰性单次初始化 |
+| 动态 JSON 值树 | `Data`、`parse_json`、`to_json`（`core.base.data`） | 无模式（schema-free）JSON 解析、构建与路径遍历 |
+| 重试、日志、语义化版本、通配符、模糊匹配 | `core.base.{retry, log, semver, glob, string_distance}` | 按需显式挂载的 Ring 2 实用工具 |
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe、Result、Ordering、List 与 assert 均在 core.prelude 中；
+    // 更高环的子模块（如 core.base.semver）需显式 mount。
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### 多环分层与 `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/zh/docs/stdlib/base"
 :::info{title="core.prelude 自动导入的内容"}
 `core.prelude`（内联定义于 `core/mod.vr`）遵循语言纳入定律（Language Inclusion Law）进行**严格精选**——它**不是**对 `core.base.*` 的目录通配导入。它仅自动将语法、类型检查器与 `@derive(...)` 所必需的项引入作用域：`maybe`、`result`、`ordering`、`protocols`、`ops`、`error`、核心 `iterator` 协议/区间/构造器（不包括全部适配器结构体名称）、`panic`、`memory`、`cell`、`primitives`、`coercion`，以及来自 Ring 0 定义模块的 `Text`、`List`、`Map` 和 `Set`。Ring 0 之外的子模块（`base.serde`、`base.env`、`base.semver`、`base.semver_constraint`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）均须在使用点显式使用 `mount` 导入。
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe、Result、Ordering、List 与 assert 均在 core.prelude 中；
-    // 更高环的子模块（如 core.base.semver）需显式 mount。
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### `Result` 与 `Maybe` 组合子速查表 {#result-maybe-cheat-sheet}
 

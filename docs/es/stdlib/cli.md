@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — marco declarativo de CLI"
 description: "Construya herramientas de línea de comandos al estilo Verum: protocolos de argumentos tipados (FromArg / ValueEnum), constructor fluido AppBuilder, analizador de combinadores, diagnósticos estructurados, códigos de salida alineados con sysexits, completados de shell, páginas man, esquema JSON, resolución de configuración, seguimiento de contaminación, anfitrión REPL y verificación SAT/estructural de gramáticas."
 status: partial
-status_detail: "Las pruebas de conformidad del intérprete pasan en las suites de submódulos de core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types y verify — con runtime ejercitando también core.cli.example). Las derivaciones @command sobre tipos de registro generan __cli_spec_for_<TypeName>, mientras que los subcomandos de tipos suma y la carga desde disco de ConfigSource.FileSource siguen sin implementarse; la paridad AOT nativa se rastrea por separado."
+status_detail: "Las pruebas de conformidad del intérprete pasan en las suites de submódulos de core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types y verify). Las derivaciones @command sobre tipos de registro generan __cli_spec_for_<TypeName>, mientras que los subcomandos de tipos suma y la carga desde disco de ConfigSource.FileSource siguen sin implementarse; la paridad AOT nativa se rastrea por separado."
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3ff6c4f112a0e723"
+canonicalSha256: "d491f5c5d2ddc3b5"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}

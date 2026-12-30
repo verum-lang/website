@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
-status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、backup、builtins、constraints、distribution、dst、encryption、ext、fts5、hooks_api、observability、planner_cost、pragmas、replication、session、stmt_cache、triggers、vtabs）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
+status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、backup、builtins、constraints、differential、distribution、dst、encryption、ext、fts5、hooks_api、integrity、observability、planner_cost、pragmas、replication、session、statistics、stmt_cache、triggers、vacuum、views、vtabs）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "6419424a6af42af4"
+canonicalSha256: "921da2c4f84011ac"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -623,17 +623,22 @@ public type StepResult is
 
 `vtabs.registry` 维护按连接的模块绑定（`registry_with_builtins` 会预先注册 `dbstat`、`generate_series`、`pragma_table_info`、`pragma_index_list`、`pragma_index_info`、`pragma_foreign_key_list`、`json_each` 与 `json_tree`，并支持不区分大小写的 `find` 以及用户调用 `register` 注册）。内置虚拟表实现位于 `core.database.sqlite.native.vtabs` 下：`generate_series`（带隐藏列 `start`/`stop`/`step` 的升序/降序整数序列）、`csv`（RFC-4180 `parse_row_at`/`parse_all`、`options_tsv`、表头感知的 `infer_schema` 与 `CsvCursor`）、`dbstat`（逐页统计模式与游标）、`json_each`（直接子节点游标 `json_each` 与递归游标 `json_tree`）、`pragma_table`（面向自省 PRAGMA 的模式/游标包装器）、`rtree`（内存 N 维空间索引）以及 `fts5`（多段倒排索引全文检索，配备 `simple`、`porter`、`unicode61` 与 `trigram` 分词器、通过 `merger` 实现的层级压缩、带 BM25 排序的 `MATCH` 查询求值、墓碑 DML 回收以及 `highlight`/`snippet`/`bm25_for_row` 辅助函数）。
 
-### 规划器代价、触发器、在线备份、钩子与确定性模拟 {#loom-subsystems}
+### Loom 运行时、维护与验证子系统 {#loom-subsystems}
 
-`core.database.sqlite.native` 下另有若干独立的纯 Verum 子系统，涵盖查询规划、触发器、在线备份、钩子分发与确定性模拟：
+`core.database.sqlite.native` 下另有若干独立的纯 Verum 子系统，涵盖查询规划、视图、统计信息、触发器、在线备份、完整性检查、空间回收（vacuum）、钩子分发、确定性模拟与差分测试：
 
 | 子系统 | 模块 | 接口范围 |
 | --- | --- | --- |
 | **`planner_cost`** | `cost`、`stats`、`selectivity`、`join_order`、`explain` | `AccessMethod` 代价模型（`estimate_full_scan`、`estimate_rowid_lookup`、`estimate_index_seek`、`estimate_index_range`、`estimate_covering_index`）、`TableStats`/`IndexStats`/`StatsRegistry`、`PredicateKind` 选择率组合子、`greedy`/`dp_choose` 连接排序以及 `ExplainBuilder` |
+| **`views`** | `spec`、`store` | `ViewDef` 元数据（临时/模式作用域与显式列别名元数）以及按连接的 `ViewStore` 注册（支持 `IF NOT EXISTS` 处理的 `add`、`lookup`、`names` 与 `drop_named`） |
+| **`statistics`** | `stat1`、`histogram`、`analyze`、`selectivity` | `sqlite_stat1` 前缀重复表（`Stat1Row`、`Stat1Table`）、`sqlite_stat4` 累计样本直方图（`Stat4Histogram`）、多表 `AnalyzeEngine` 状态机以及 `PredicateShape` 选择率估计（`estimate_with_stat1`、`estimate_with_stat4`、`combine_and`、`combine_or`） |
 | **`triggers`** | `spec`、`store`、`fire` | `TriggerTiming`/`TriggerEvent`（含 `UPDATE OF` 列过滤器）、`TriggerStore` 查找与删除、`RowBinding` `OLD`/`NEW` 校验、`RAISE(...)` 冲突动作以及递归深度守卫 |
 | **`backup`** | `state`、`policy`、`progress` | 带重读回滚的 `BackupEngineHandle` 阶段状态机（`Initialised` → `Streaming` → `Done`/`Failed`）、`ThrottlePolicy` 实现（`UnlimitedThrottle`、`BoundedPagesThrottle`、`AdaptiveThrottle`）以及 `ProgressTracker` ETA 快照与单行 `render` |
+| **`integrity`** | `error`、`mode`、`report`、`engine` | 归类于五个 `ErrorClass` 桶中的十五变体 `IntegrityError` 分类体系、`CheckMode` 过滤（`integrity_check`、`quick_check`、`foreign_key_check`、`cell_size_check`）、`IntegrityReport` 统计计数以及分阶段 `IntegrityEngine` 执行 |
+| **`vacuum`** | `mode`、`incremental`、`relocator`、`engine` | `AutoVacuumMode` / `VacuumOp` 权限矩阵（`NONE`、`FULL`、`INCREMENTAL`）、LIFO `IncrementalSession` 空闲列表裁剪、`Relocator` 页指针重映射以及完整 VACUUM `Engine` 阶段状态机 |
 | **`hooks_api`** | `op`、`registration`、`engine`、`callback_registry`、`dispatcher` | `UpdateOp`（`SQLITE_INSERT`/`UPDATE`/`DELETE`）、覆盖六种钩子类型的 `HooksEngine` 槽位交换句柄注册以及覆盖全部八个钩子槽位的 `HookCallbacks` 类型化分发 |
 | **`dst`** | `seed`、`op`、`fault`、`generator`、`oracle`、`harness`、`bridge` | 可复现的 xoshiro256** `DstSeed`、`DbOp`/`DstOpStream`、`Fault`/`FaultSchedule`（`FaultPowerLoss` 优先）、`DstGenerator`、持久性/原子性 `Oracle`、`DstHarness` 以及与存储无关的 `bridge.drive`（在分页器级 VFS 故障注入仍在开发期间以执行重放模式运行） |
+| **`differential`** | `case`、`result`、`compare`、`oracle` | `DifferentialCase` 前置设置与模式定义、`RunResult` 行与副作用快照、四模式 `compare`（`CmExactRows`、`CmRowsetEquivalent`、`CmErrorClass`、`CmSideEffect`）以及 `DifferentialOracle` 分歧摘要 |
 
 ## 可观测性 {#observability}
 

@@ -6,13 +6,46 @@ status: partial
 status_detail: "インタープリタ適合性スイートが core.base サブモジュール全体で通過しています（INVENTORY.md では base/env と base/coercion が complete、コア型が partial に分類されています）。ネイティブ AOT パリティおよび残りのイテレータ・data・display のエッジケースはサブモジュールごとに追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/ja/docs/stdlib/base"
 ---
 
 # `core.base` — 基本型とプロトコル {#core-base-foundational-types-and-protocols}
 
 `core.base` は、基礎となる語彙、演算子およびケイパビリティプロトコル、反復モデル、内部可変性セル、スマートポインタ、パニック／アサーションヘルパー、環境アクセス、動的 JSON データ、シリアライズ契約、ロギング、バージョニング、パターンマッチング、リトライコンビネータ、および文字列距離アルゴリズムを提供します。
+
+### コアプリミティブの選択 {#choosing-a-core-primitive}
+
+| 用途 | 型 / サブモジュール | 理由 |
+|---|---|---|
+| オプション値 | `Maybe<T>`（`core.prelude`） | ヌルポインタを使わずに存在（`Some(v)`）または不在（`None`）を明示 |
+| 回復可能なエラー | `Result<T, E>`（`core.prelude`） | `?` および `try { ... } recover` による型付きエラー伝播 |
+| 単一所有のヒープボックスまたは共有ハンドル | `Heap<T>`, `Shared<T>`, `Weak<T>`（`core.prelude`） | 決定論的なヒープ所有権または参照カウントによる共有 |
+| シングルスレッドの内部可変性 | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>`（`core.prelude`） | 制御された可変操作または遅延 1 回限り初期化 |
+| 動的 JSON 値ツリー | `Data`, `parse_json`, `to_json`（`core.base.data`） | スキーマレスな JSON パース、構築、およびパス走査 |
+| リトライ、ロギング、SemVer、glob、あいまい一致 | `core.base.{retry, log, semver, glob, string_distance}` | 必要に応じて明示的にマウントする Ring 2 ユーティリティ |
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe、Result、Ordering、List、assert は core.prelude に含まれます。
+    // core.base.semver などの上位リングのサブモジュールは明示的にマウントします。
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### マルチリング構成と `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/ja/docs/stdlib/base"
 :::info{title="core.prelude が自動的にインポートするもの"}
 `core.prelude`（`core/mod.vr` 内にインライン定義）は言語包含則（Language Inclusion Law）の下で**厳密に厳選**されており、`core.base.*` のディレクトリ一括インポートでは**ありません**。文法、型チェッカ、および `@derive(...)` が必要とするもののみを自動的にスコープへ導入します。具体的には、`maybe`、`result`、`ordering`、`protocols`、`ops`、`error`、コアの `iterator` プロトコル／範囲／コンストラクタ（すべてのアダプタ構造体名ではありません）、`panic`、`memory`、`cell`、`primitives`、`coercion`、および各 Ring 0 定義モジュールからの `Text`、`List`、`Map`、`Set` です。Ring 0 以外のサブモジュール（`base.serde`、`base.env`、`base.semver`、`base.semver_constraint`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）は使用箇所で明示的にマウントします。
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe、Result、Ordering、List、assert は core.prelude に含まれます。
-    // core.base.semver などの上位リングのサブモジュールは明示的にマウントします。
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### `Result` と `Maybe` のコンビネータ早見表 {#result-maybe-cheat-sheet}
 

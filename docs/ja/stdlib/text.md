@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。bigint は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "54635617122e16d0"
+canonicalSha256: "bfc921436386c28b"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -33,16 +33,18 @@ slug: "/ja/docs/stdlib/text"
 - **リング配置（`core/rings.toml`）:** `text.text`、`text.char`、および `text.binary64`（IEEE 754 10 進数から binary64 へのパース）は **Ring 0（`primitive`）** に位置し、`Text` は `core.prelude` によって自動的に再エクスポートされます。`core.text` アンブレラおよび `format`、`regex`、`builder`、`case_fold`、`tagged_literals`、`numeric` は **Ring 2（`data`）** に位置します。
 - **マウントパス:** `Text` はマウントなしで利用できます。追加のヘルパーは `core.text.{...}`、`core.text.prelude.*`、または特定のサブモジュール（`core.text.regex`、`core.text.builder`、`core.text.case_fold`、`core.text.numeric.*`）からマウントしてください。
 
-### 変換早見表 {#text-conversions}
+### テキスト API の選択 {#choosing-a-text-api}
 
-| 変換元 → 変換先 | イディオマティックな式 | 注記 |
+| 用途 | API / サブモジュール | 理由 |
 |---|---|---|
-| `Text` → `&Text` | `&s`（または `&"literal"`） | ゼロコピー借用；`&Text` パラメータで必須 |
-| `Text` → `&[Byte]` | `s.as_bytes()` | アロケーションなしの UTF-8 バイトスライス |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 の妥当性を検証 |
-| 繰り返し連結 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | ループ内での二乗オーダーの再割り当てを回避 |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result` を返すチェック付きパース |
-| 任意精度整数 / 十進小数 | `core.text.numeric.{bigint, decimal}` | `BigInt`（`complete`）および `Decimal` |
+| 一般的な UTF-8 文字列 | `Text`（`core.prelude`） | `&mut` によるインプレース可変操作、スモールストリングストレージ、完全な UTF-8 スライスおよびイテレータ |
+| ループ内での段階的な組み立て | `TextBuilder`（`core.text.builder`） | 追記時の二乗オーダーの再割り当てを回避する事前確保バッファ |
+| パターンマッチングおよび抽出 | `Regex`（`core.text.regex`） | 純粋 Verum で実装されたティア非依存の正規表現エンジン |
+| 文字列補間およびカスタムフォーマット | `f"..."` / `core.text.format` | コンパイル時フォーマットリテラルに加え、`Formatter`、基数変換、および `Display`/`Debug` ヘルパー |
+| 大文字・小文字を区別しない ASCII 比較 | `core.text.case_fold` | SQLite 互換の ASCII `NOCASE` フォールディングおよび比較 |
+| 任意精度の数値文字列 | `core.text.numeric.{bigint, decimal, rational}` | 正確な整数（`BigInt`）、十進小数（`Decimal`、`BigDecimal`）、および有理数 |
+
+## クイックスタート {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -58,6 +60,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### 変換早見表 {#text-conversions}
+
+| 変換元 → 変換先 | イディオマティックな式 | 注記 |
+|---|---|---|
+| `Text` → `&Text` | `&s`（または `&"literal"`） | ゼロコピー借用；`&Text` パラメータで必須 |
+| `Text` → `&[Byte]` | `s.as_bytes()` | アロケーションなしの UTF-8 バイトスライス |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 の妥当性を検証 |
+| 繰り返し連結 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | ループ内での二乗オーダーの再割り当てを回避 |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result` を返すチェック付きパース |
+| 任意精度整数 / 十進小数 | `core.text.numeric.{bigint, decimal}` | `BigInt`（`complete`）および `Decimal` |
 
 | ファイル | 内容 | ステータス |
 |---|---|---|

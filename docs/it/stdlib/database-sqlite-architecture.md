@@ -2,11 +2,11 @@
 title: Loom — Approfondimento sul motore SQLite
 description: Architettura strato per strato di core.database.sqlite.native — dal VFS all'API pubblica, con suddivisione per moduli, flusso dei dati e invarianti degli strati.
 status: partial
-status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 dispongono di copertura di conformità nell'interprete su l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} e nei sottosistemi alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store} e vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; la persistenza completa del pager multi-pagina, il ripristino su disco live e la validazione differenziale SQL cross-engine rimangono parziali."
+status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 dispongono di copertura di conformità nell'interprete su l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} e nei sottosistemi alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} e vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; la persistenza completa del pager multi-pagina, il ripristino su disco live e la validazione differenziale SQL cross-engine rimangono parziali."
 sidebar_position: 2
 locale: "it"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "83398c05e89dd9c0"
+canonicalSha256: "700d4f12c80f5b5c"
 slug: "/it/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -154,6 +154,11 @@ journal e il ciclo di checkpoint. Tutto ciò che sta sopra L1 vede pagine — ma
 | `wal_page_arena.vr` | Arena `PageSlab` con tag di generazione e `PageHandleMap` per i buffer di pagina del WAL |
 | `wal_reader.vr` | Ricerca dei frame WAL vincolata allo snapshot e verifica del checksum |
 | `wal_state.vr` | Transizioni di stato per conteggio dei frame, salt e backfill del WAL |
+| `wal_writer.vr` | Accodamento di frame WAL, pubblicazione dei commit in `WalIndex`, reset con rotazione del salt e troncamento |
+| `wal_pager.vr` | Pager supportato da WAL che combina buffering read-your-writes, snapshot congelati per i lettori e drenaggio tramite `CheckpointMode` verso il pager di base |
+| `wal_actor_bridge.vr` | Ponte di messaggi `WalPagerActor` (`wal_pager_apply`, `wal_pager_apply_batch`) che espone `WalPager` sotto il protocollo attore del pager |
+| `dst_wrapped_pager.vr` | Iniettore di guasti guidato da pianificazione `DstWrappedPager` (`FaultDiskFull`, `FaultPowerLoss` terminale) e hook di riapertura post-crash |
+| `vfs_injection.vr` | Factory `VfsInjection` (`ViMemory`, `ViPosixFile`, `ViDstWrapped`) per selezionare il VFS sottostante all'apertura del pager |
 | `journal/wal.vr` | Checksum e formato su filo del WAL. Un'intestazione di file da 32 byte precede i frame, ciascuno con un'intestazione da 24 byte e una pagina di dati. |
 | `journal/rollback.vr` | Layout del rollback-journal — codificato secondo `journal_header_api` |
 | `mod.vr` | Riesportazioni pubbliche |
@@ -231,7 +236,9 @@ Moduli selezionati in `core/database/sqlite/native/l3_btree/`
 |------|-------|
 | `comparator.vr` | Confronta rowid con segno a 64 bit e individua una chiave o la sua posizione di inserimento su una pagina |
 | `btree.vr` | Superficie pubblica non generica `Btree` — `btree_new`, `btree_root_page` |
+| `btree_ops.vr` | Operazioni ad alto livello `btree_seek`, `btree_insert_at_cursor` e `btree_delete_at_cursor` su pagine materializzate di `PageStore` |
 | `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (il ponte di lettura/scrittura delle righe `op_insert`/`op_delete`/`op_column`/`op_rowid` risiede in `l4_vdbe/cursor_btree_bridge.vr`) |
+| `cursor_seek.vr` | Discesa dalla radice alla foglia, ricerca binaria delle celle e navigazione in avanti/all'indietro nell'albero delle pagine |
 | `page_layout.vr` | Il formato di pagina a 4 tipi di cella: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | Il bilanciatore a 3 strategie (Quick / Deeper / Nonroot) secondo `btree_balance_strategy` |
 | `overflow.vr` | Catena di overflow del payload di cella. Le soglie min/max-local corrispondono alla formula della specifica |
@@ -328,6 +335,8 @@ definisce il suo set di istruzioni.
 | `opcode.vr` | L'enum `Opcode`. Ogni variante porta codificati inline il proprio registro operando o destinazione di salto |
 | `register.vr` | Il tipo di valore `Register` — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | La tabella dei cursori per istruzione — N slot indicizzati da `cur_idx`; fa da ponte verso i cursori L3 tramite `cursor_table.vr` |
+| `cursor_btree_bridge.vr` | Operazioni di cursore VDBE supportate da pagine (`op_open_read`, `op_rewind`/`op_next`/`op_last`/`op_prev`, `op_rowid`, `op_column`, `op_seek`, `op_insert`, `op_delete`) su `PageStore` di L3 |
+| `cursor_btree_dispatch.vr` | Dispatcher di cursore a doppio backend (`dispatch_rewind`, `dispatch_column`, `dispatch_next`, `dispatch_rowid`) che instrada `CskBtree` verso `PageStore` e `CskEphemeral` verso lo store delle righe |
 | `interpreter.vr` | Il ciclo fetch-decode-execute passo per passo. `step(&mut VdbeState) → StepResult` restituisce `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | Ottimizzazione peephole a livello di bytecode; oggi inerte |
 | `mod.vr` | Riesportazioni pubbliche |
@@ -1036,6 +1045,53 @@ accanto allo stack principale L0–L7:
   di pager e il ciclo di alimentazione su file, `dst.bridge` opera in modalità
   di replay dell'esecuzione anziché in verifica completa di ripristino da crash
   su disco.
+
+### Viste, statistiche, integrità, vacuum e oracolo differenziale {#maintenance-and-differential-subsystems}
+
+Cinque ulteriori sottosistemi in puro Verum supportano le viste dello schema,
+le statistiche del query planner, la manutenzione del database e i test
+cross-engine:
+
+- **Viste (`core.database.sqlite.native.views`)** — `spec.ViewDef` registra il
+  SQL della vista, l'ambito temporaneo/di schema e l'arità opzionale degli
+  alias di colonna; `store.ViewStore` fornisce la registrazione per connessione
+  con rifiuto dei duplicati (`VseDuplicateName`) o idempotenza `IF NOT EXISTS`,
+  ricerca, elenco dei nomi e semantica di eliminazione.
+- **Statistiche del planner (`core.database.sqlite.native.statistics`)** —
+  `stat1` modella le tabelle dei duplicati di prefisso `sqlite_stat1`
+  (`Stat1Row.distinct_keys`, `is_unique_prefix`, ricerca in `Stat1Table`);
+  `histogram` implementa gli istogrammi cumulativi di campioni `sqlite_stat4`
+  (`Stat4Histogram.estimate_eq`/`estimate_lt`/`estimate_range`);
+  `analyze.AnalyzeEngine` guida la macchina a stati per tabella
+  `AeInit → AeScanningTable → AeFlushingStat1 → AeSamplingStat4 → AeFlushingStat4 → AeDone`;
+  e `selectivity` converte i predicati `PredicateShape` in rapporti vincolati a
+  `[0.0, 1.0]` tramite `combine_and`/`combine_or`.
+- **Verifica di integrità (`core.database.sqlite.native.integrity`)** — `error`
+  definisce una tassonomia `IntegrityError` a 15 varianti raggruppate in cinque
+  classi `ErrorClass` (`EcStructural`, `EcBtree`, `EcRecord`, `EcForeignKey`,
+  `EcIndex`); `mode` filtra gli errori in base a `CheckMode` (`integrity_check`,
+  `quick_check`, `foreign_key_check`, `cell_size_check`); `report.IntegrityReport`
+  conteggia le pagine visitate, le righe, il tempo trascorso e i conteggi per
+  classe; ed `engine.IntegrityEngine` esegue la sequenza completa in sei fasi
+  per `CmIntegrity` oppure il passaggio ridotto su pagine/B-tree per `CmQuick`
+  e `CmCellSize`.
+- **Vacuum e riduzione della free-list (`core.database.sqlite.native.vacuum`)** —
+  `mode` codifica `AutoVacuumMode` (`NONE`, `FULL`, `INCREMENTAL`) e
+  l'autorizzazione `mode_permits` sulle azioni `VacuumOp`;
+  `incremental.IncrementalSession` svuota le pagine della free-list nell'ordine
+  LIFO di SQLite fino a una quota limitata; `relocator.Relocator` mantiene
+  mappature di pagina idempotenti `(src → dst)` e registri delle pagine
+  eliminate per la riscrittura dei puntatori padre; ed `engine.Engine` guida il
+  VACUUM completo attraverso
+  `EpInit → EpCounting → EpCopying → EpRewriting → EpSwapping → EpDone`.
+- **Oracolo differenziale (`core.database.sqlite.native.differential`)** —
+  `case` e `result` definiscono le azioni di preparazione `DifferentialCase`,
+  le modalità di rigore `CaseMode` e gli snapshot di righe/effetti collaterali
+  `RunResult`; `compare` abbina le osservazioni di Loom e del C-SQLite di
+  riferimento attraverso `CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass` e
+  `CmSideEffect`; e `oracle.DifferentialOracle` registra i risultati
+  `CaseReport`, traccia `first_mismatch()` e formatta riepiloghi CI su singola
+  riga.
 
 ## Flusso di una INSERT (dal basso verso l'alto) {#how-an-insert-flows-bottom-up}
 

@@ -6,13 +6,46 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter lulus di seluruh submodul core.base (dengan base/env dan base/coercion berstatus complete serta tipe inti berstatus partial dalam INVENTORY.md); paritas AOT natif dan kasus tepi iterator/data/display yang tersisa tetap dilacak per submodul."
 locale: "id"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/id/docs/stdlib/base"
 ---
 
 # `core.base` — Tipe dan protokol fondasional {#core-base-foundational-types-and-protocols}
 
 `core.base` menyediakan kosakata fondasional, protokol operator dan kapabilitas, model iterasi, sel mutabilitas internal, pointer pintar, pembantu panic/asersi, akses lingkungan, data JSON dinamis, kontrak serialisasi, pencatatan log, pengversian, pencocokan pola, kombinator coba ulang, dan algoritma jarak string.
+
+### Memilih primitif inti {#choosing-a-core-primitive}
+
+| Kebutuhan | Tipe / Submodul | Mengapa |
+|---|---|---|
+| Nilai opsional | `Maybe<T>` (`core.prelude`) | Kehadiran (`Some(v)`) atau ketiadaan (`None`) eksplisit tanpa pointer null |
+| Galat yang dapat dipulihkan | `Result<T, E>` (`core.prelude`) | Propagasi galat bertipe dengan `?` dan `try { ... } recover` |
+| Kotak heap pemilik tunggal atau handle bersama | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Kepemilikan heap deterministik atau berbagi berbasis penghitung referensi |
+| Mutabilitas internal utas tunggal | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Mutasi terkendali atau inisialisasi malas satu kali |
+| Pohon nilai JSON dinamis | `Data`, `parse_json`, `to_json` (`core.base.data`) | Penguraian, konstruksi, dan penelusuran jalur JSON bebas skema |
+| Coba ulang, pencatatan log, semver, glob, pencocokan samar | `core.base.{retry, log, semver, glob, string_distance}` | Utilitas Cincin 2 yang di-mount secara eksplisit saat diperlukan |
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List, dan assert ada di core.prelude;
+    // submodul cincin lebih tinggi seperti core.base.semver di-mount secara eksplisit.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Tata letak multi-cincin dan `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/id/docs/stdlib/base"
 :::info{title="Apa yang diimpor secara otomatis oleh core.prelude"}
 `core.prelude` (didefinisikan sebaris di `core/mod.vr`) **dikurasi secara ketat** di bawah Hukum Inklusi Bahasa — ia **bukan** glob direktori dari `core.base.*`. Modul ini hanya memasukkan ke cakupan apa yang disyaratkan oleh tata bahasa, pemeriksa tipe, dan `@derive(...)`: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, protokol/rentang/konstruktor inti `iterator` (bukan semua nama struct adaptor), `panic`, `memory`, `cell`, `primitives`, `coercion`, serta `Text`, `List`, `Map`, dan `Set` dari modul pendefinisinya di Cincin 0. Submodul di luar Cincin 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) di-mount secara eksplisit di tempat penggunaannya.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List, dan assert ada di core.prelude;
-    // submodul cincin lebih tinggi seperti core.base.semver di-mount secara eksplisit.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### Lembar contekan kombinator `Result` dan `Maybe` {#result-maybe-cheat-sheet}
 

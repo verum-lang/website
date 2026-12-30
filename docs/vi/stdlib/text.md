@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. bigint đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "54635617122e16d0"
+canonicalSha256: "bfc921436386c28b"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -38,16 +38,18 @@ bộ đệm. Các trường này không định nghĩa một ABI ngoại tuyến
 - **Vị trí Ring (`core/rings.toml`):** `text.text`, `text.char` và `text.binary64` (phân tích thập phân sang binary64 theo IEEE 754) nằm ở **Ring 0 (`primitive`)**, và `Text` được tái xuất tự động bởi `core.prelude`. Mô-đun gộp `core.text` cùng `format`, `regex`, `builder`, `case_fold`, `tagged_literals` và `numeric` nằm ở **Ring 2 (`data`)**.
 - **Đường dẫn gắn kết (`mount`):** `Text` khả dụng không cần `mount`; có thể gắn thêm các hàm trợ giúp từ `core.text.{...}`, `core.text.prelude.*`, hoặc các mô-đun con cụ thể (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
 
-### Chuyển đổi thường dùng {#text-conversions}
+### Chọn API văn bản {#choosing-a-text-api}
 
-| Từ → Sang | Biểu thức chuẩn mực | Ghi chú |
+| Nhu cầu | API / Mô-đun con | Lý do |
 |---|---|---|
-| `Text` → `&Text` | `&s` (hoặc `&"literal"`) | Mượn không sao chép; bắt buộc cho tham số `&Text` |
-| `Text` → `&[Byte]` | `s.as_bytes()` | Lát cắt byte UTF-8 không cấp phát bộ nhớ |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Xác thực tính hợp lệ UTF-8 |
-| Nối chuỗi lặp lại → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Tránh tái cấp phát bậc hai trong vòng lặp |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Phân tích cú pháp có kiểm tra trả về `Result` |
-| Số nguyên / số thập phân độ chính xác tùy ý | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) và `Decimal` |
+| Chuỗi UTF-8 thông dụng | `Text` (`core.prelude`) | Thay đổi tại chỗ qua `&mut`, lưu trữ chuỗi ngắn (small-string storage), cắt lát UTF-8 đầy đủ và trình lặp |
+| Ghép chuỗi gia tăng trong vòng lặp | `TextBuilder` (`core.text.builder`) | Bộ đệm cấp phát sẵn giúp tránh tái cấp phát bậc hai khi nối thêm |
+| Khớp mẫu và trích xuất | `Regex` (`core.text.regex`) | Bộ máy biểu thức chính quy thuần Verum, độc lập với tầng thực thi |
+| Nội suy và định dạng tùy chỉnh | `f"..."` / `core.text.format` | Chuỗi định dạng biên dịch sẵn cùng `Formatter`, chuyển đổi cơ số và các hàm trợ giúp `Display`/`Debug` |
+| So sánh ASCII không phân biệt hoa/thường | `core.text.case_fold` | Gập chữ và so sánh ASCII `NOCASE` tương thích SQLite |
+| Chuỗi số độ chính xác tùy ý | `core.text.numeric.{bigint, decimal, rational}` | Số nguyên chính xác (`BigInt`), số thập phân (`Decimal`, `BigDecimal`) và số hữu tỉ |
+
+## Bắt đầu nhanh {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -63,6 +65,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### Chuyển đổi thường dùng {#text-conversions}
+
+| Từ → Sang | Biểu thức chuẩn mực | Ghi chú |
+|---|---|---|
+| `Text` → `&Text` | `&s` (hoặc `&"literal"`) | Mượn không sao chép; bắt buộc cho tham số `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Lát cắt byte UTF-8 không cấp phát bộ nhớ |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Xác thực tính hợp lệ UTF-8 |
+| Nối chuỗi lặp lại → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Tránh tái cấp phát bậc hai trong vòng lặp |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Phân tích cú pháp có kiểm tra trả về `Result` |
+| Số nguyên / số thập phân độ chính xác tùy ý | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) và `Decimal` |
 
 | Tệp | Nội dung bên trong | Trạng thái |
 |---|---|---|

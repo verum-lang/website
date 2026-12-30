@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。bigint 則已完整。"
 locale: "zh-tw"
 canonicalId: "stdlib/text"
-canonicalSha256: "54635617122e16d0"
+canonicalSha256: "bfc921436386c28b"
 slug: "/zh-tw/docs/stdlib/text"
 ---
 
@@ -32,16 +32,18 @@ slug: "/zh-tw/docs/stdlib/text"
 - **環層級配置（`core/rings.toml`）：** `text.text`、`text.char` 與 `text.binary64`（IEEE 754 十進位至 binary64 解析）位於 **Ring 0（`primitive`）**，且 `Text` 會由 `core.prelude` 自動重新匯出。`core.text` 總覽模組連同 `format`、`regex`、`builder`、`case_fold`、`tagged_literals` 與 `numeric` 位於 **Ring 2（`data`）**。
 - **掛載路徑：** `Text` 無需掛載即可使用；其他輔助函式可從 `core.text.{...}`、`core.text.prelude.*` 或特定子模組（`core.text.regex`、`core.text.builder`、`core.text.case_fold`、`core.text.numeric.*`）掛載。
 
-### 轉換速覽 {#text-conversions}
+### 選擇文字 API {#choosing-a-text-api}
 
-| 來源 → 目標 | 慣用運算式 | 備註 |
+| 需求 | API／子模組 | 原因 |
 |---|---|---|
-| `Text` → `&Text` | `&s`（或 `&"literal"`） | 零複製借用；`&Text` 參數所必需 |
-| `Text` → `&[Byte]` | `s.as_bytes()` | 不經配置的 UTF-8 位元組切片 |
-| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | 驗證 UTF-8 編碼 |
-| 重複串接 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | 避免迴圈中的平方級重複配置 |
-| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | 回傳 `Result` 的受檢查解析 |
-| 任意精度整數 / 小數 | `core.text.numeric.{bigint, decimal}` | `BigInt`（`complete`）與 `Decimal` |
+| 一般 UTF-8 字串 | `Text`（`core.prelude`） | 支援 `&mut` 就地變更、小型字串儲存與完整的 UTF-8 切片及迭代器 |
+| 迴圈中的漸進式組裝 | `TextBuilder`（`core.text.builder`） | 預先配置的緩衝區，避免附加時的平方級重複配置 |
+| 模式比對與擷取 | `Regex`（`core.text.regex`） | 與執行層級無關的純 Verum 正規表示式引擎 |
+| 字串插值與自訂格式化 | `f"..."` / `core.text.format` | 編譯期格式化常值，加上 `Formatter`、進位轉換與 `Display`／`Debug` 輔助函式 |
+| 不區分大小寫的 ASCII 比較 | `core.text.case_fold` | 相容 SQLite 的 ASCII `NOCASE` 大小寫摺疊與比較 |
+| 任意精度數值字串 | `core.text.numeric.{bigint, decimal, rational}` | 精確整數（`BigInt`）、小數（`Decimal`、`BigDecimal`）與有理數 |
+
+## 快速開始 {#quick-start}
 
 ```verum
 mount core.text.builder.TextBuilder;
@@ -57,6 +59,17 @@ fn main() {
     assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
+
+### 轉換速覽 {#text-conversions}
+
+| 來源 → 目標 | 慣用運算式 | 備註 |
+|---|---|---|
+| `Text` → `&Text` | `&s`（或 `&"literal"`） | 零複製借用；`&Text` 參數所必需 |
+| `Text` → `&[Byte]` | `s.as_bytes()` | 不經配置的 UTF-8 位元組切片 |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | 驗證 UTF-8 編碼 |
+| 重複串接 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | 避免迴圈中的平方級重複配置 |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | 回傳 `Result` 的受檢查解析 |
+| 任意精度整數 / 小數 | `core.text.numeric.{bigint, decimal}` | `BigInt`（`complete`）與 `Decimal` |
 
 | 檔案 | 內容 | 狀態 |
 |---|---|---|

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 声明式 CLI 框架"
 description: "以 Verum 方式构建命令行工具：类型化参数协议（FromArg / ValueEnum）、流式 AppBuilder、组合子解析器、结构化诊断、符合 sysexits 的退出码、Shell 补全、man 手册页、JSON Schema、配置解析、污点追踪、REPL 宿主以及 SAT/结构语法验证。"
 status: partial
-status_detail: "core-tests/cli 中各子模块测试套件（builder、completion、config、context、derive、error、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types 与 verify——其中 runtime 同时验证 core.cli.example）的解释器一致性测试均已通过。记录类型的 @command 派生会生成 __cli_spec_for_<TypeName>，而和类型子命令与 ConfigSource.FileSource 的磁盘加载仍未实现；原生 AOT 对等性另行追踪。"
+status_detail: "core-tests/cli 中各子模块测试套件（builder、completion、config、context、derive、error、example、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types 与 verify）的解释器一致性测试均已通过。记录类型的 @command 派生会生成 __cli_spec_for_<TypeName>，而和类型子命令与 ConfigSource.FileSource 的磁盘加载仍未实现；原生 AOT 对等性另行追踪。"
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3ff6c4f112a0e723"
+canonicalSha256: "d491f5c5d2ddc3b5"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — декларативный фреймворк для CLI"
 description: "Создание инструментов командной строки в стиле Verum: типизированные протоколы аргументов (FromArg / ValueEnum), плавный построитель AppBuilder, парсер на комбинаторах, структурированная диагностика, коды выхода в стиле sysexits, автодополнение для оболочек, man-страницы, JSON Schema, разрешение конфигурации, отслеживание недоверенного ввода (taint tracking), REPL и SAT/структурная верификация грамматики."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят по наборам подмодулей в core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types и verify — при этом runtime также проверяет core.cli.example). Вывод @command для типов-записей генерирует __cli_spec_for_<TypeName>, тогда как подкоманды на основе типов-сумм и загрузка с диска в ConfigSource.FileSource остаются нереализованными; паритет нативного AOT отслеживается отдельно."
+status_detail: "Тесты соответствия в интерпретаторе проходят по наборам подмодулей в core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types и verify). Вывод @command для типов-записей генерирует __cli_spec_for_<TypeName>, тогда как подкоманды на основе типов-сумм и загрузка с диска в ConfigSource.FileSource остаются нереализованными; паритет нативного AOT отслеживается отдельно."
 slug: "/ru/docs/stdlib/cli"
 locale: "ru"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3ff6c4f112a0e723"
+canonicalSha256: "d491f5c5d2ddc3b5"
 ---
 
 # `core.cli` — декларативный фреймворк для CLI {#core-cli-declarative-cli-framework}

@@ -2,11 +2,11 @@
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分層架構——從 VFS 到公開 API，包含模組級拆解、資料流與分層不變量。"
 status: partial
-status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層在 l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系統 alter/{delta, engine, op, validator}、backup/{policy, progress, state}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、distribution/{features, manifest, version}、dst/{bridge, fault, generator, harness, op, oracle, seed}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、hooks_api/{callback_registry, dispatcher, engine, op, registration}、observability/{exporter, metric, registry, span}、planner_cost/{cost, explain, join_order, selectivity, stats}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、stmt_cache/{cache, entry, key, policy}、triggers/{fire, spec, store} 與 vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 上具備直譯器一致性涵蓋；完整的多頁分頁器持久化、即時磁碟復原與跨引擎 SQL 差異驗證仍屬部分支援。"
+status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層在 l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}、l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}、l2_record/{affinity, collation, record, strict, type_coercion, varint}、l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}、l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}、l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}、l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}、l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} 以及子系統 alter/{delta, engine, op, validator}、backup/{policy, progress, state}、builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}、constraints/{conflict, enforce, spec}、differential/{case, compare, oracle, result}、distribution/{features, manifest, version}、dst/{bridge, fault, generator, harness, op, oracle, seed}、encryption/{cipher, kdf, key_ring, policy}、ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}、fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}、hooks_api/{callback_registry, dispatcher, engine, op, registration}、integrity/{engine, error, mode, report}、observability/{exporter, metric, registry, span}、planner_cost/{cost, explain, join_order, selectivity, stats}、pragmas/{config, dispatch, extended, registry}、replication/{frame, lag, protocol, role, stream}、session/{apply, change, combinator, patch, recorder}、statistics/{analyze, histogram, selectivity, stat1}、stmt_cache/{cache, entry, key, policy}、triggers/{fire, spec, store}、vacuum/{engine, incremental, mode, relocator}、views/{spec, store} 與 vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 上具備直譯器一致性涵蓋；完整的多頁分頁器持久化、即時磁碟復原與跨引擎 SQL 差異驗證仍屬部分支援。"
 sidebar_position: 2
 locale: "zh-tw"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "83398c05e89dd9c0"
+canonicalSha256: "700d4f12c80f5b5c"
 slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -147,6 +147,11 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 | `wal_page_arena.vr` | 用於 WAL 分頁緩衝區的附世代標記 `PageSlab` 配置區（arena）與 `PageHandleMap` |
 | `wal_reader.vr` | 受快照界定的 WAL 訊框查找與校驗和驗證 |
 | `wal_state.vr` | WAL 訊框計數、鹽值（salt）與回填狀態轉換 |
+| `wal_writer.vr` | WAL 訊框附加、提交發佈至 `WalIndex`、鹽值輪換重設與截斷 |
+| `wal_pager.vr` | 基於 WAL 的分頁器，結合讀己所寫（read-your-writes）緩衝、凍結讀取者快照以及透過 `CheckpointMode` 排空至基礎分頁器 |
+| `wal_actor_bridge.vr` | `WalPagerActor` 訊息橋接（`wal_pager_apply`、`wal_pager_apply_batch`），在分頁器 actor 協定下公開 `WalPager` |
+| `dst_wrapped_pager.vr` | `DstWrappedPager` 排程驅動錯誤注入器（`FaultDiskFull`、終止性 `FaultPowerLoss`）與當機後重新開啟掛鉤 |
+| `vfs_injection.vr` | `VfsInjection` 工廠（`ViMemory`、`ViPosixFile`、`ViDstWrapped`），用於在開啟分頁器時選取底層 VFS |
 | `journal/wal.vr` | WAL 校驗和與傳輸格式（wire format）。32 位元組檔案標頭之後緊接多個訊框（frame），每個訊框包含一個 24 位元組標頭與一頁資料。 |
 | `journal/rollback.vr` | 回滾日誌配置——依據 `journal_header_api` 進行編碼 |
 | `mod.vr` | 公開重新匯出 |
@@ -220,7 +225,9 @@ L3 與 L4 在 B-tree 單元格內儲存並解碼記錄酬載。
 |------|---------|
 | `comparator.vr` | 比較有號 64 位元 rowid，並在單一分頁上定位鍵或其插入位置 |
 | `btree.vr` | 公開的非泛型 `Btree` 介面——`btree_new`、`btree_root_page` |
+| `btree_ops.vr` | 針對已具體化 `PageStore` 分頁的高階 `btree_seek`、`btree_insert_at_cursor` 與 `btree_delete_at_cursor` 操作 |
 | `cursor.vr` | `BtreeCursor` —— `cursor_new`、`cursor_root`、`cursor_is_valid`、`cursor_is_at_end`、`cursor_depth`、`cursor_current_page`、`cursor_current_cell`（資料列讀寫橋接 `op_insert`/`op_delete`/`op_column`/`op_rowid` 位於 `l4_vdbe/cursor_btree_bridge.vr`） |
+| `cursor_seek.vr` | 由根至葉的下探、二元單元格搜尋與分頁樹的向前／向後導覽 |
 | `page_layout.vr` | 四種單元格種類的分頁格式：leaf-table (0x0D)、interior-table (0x05)、leaf-index (0x0A)、interior-index (0x02) |
 | `balance.vr` | 依據 `btree_balance_strategy` 的三策略平衡器（Quick / Deeper / Nonroot） |
 | `overflow.vr` | 單元格酬載溢位鏈。最小／最大本地（min/max-local）門檻符合規格公式 |
@@ -300,6 +307,8 @@ B-tree 設計具備以下不變量：
 | `opcode.vr` | `Opcode` 列舉。每個變體皆內嵌編碼其運算元暫存器／跳躍目標 |
 | `register.vr` | `Register` 值型別——`RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | 每個陳述式的游標表——以 `cur_idx` 索引的 N 個槽位；透過 `cursor_table.vr` 橋接至 L3 游標 |
+| `cursor_btree_bridge.vr` | 建構於 L3 `PageStore` 之上的分頁支援 VDBE 游標操作（`op_open_read`、`op_rewind`/`op_next`/`op_last`/`op_prev`、`op_rowid`、`op_column`、`op_seek`、`op_insert`、`op_delete`） |
+| `cursor_btree_dispatch.vr` | 雙後端游標分派器（`dispatch_rewind`、`dispatch_column`、`dispatch_next`、`dispatch_rowid`），將 `CskBtree` 路由至 `PageStore`，將 `CskEphemeral` 路由至資料列儲存區 |
 | `interpreter.vr` | 基於步進（step-based）的擷取-解碼-執行迴圈。`step(&mut VdbeState) → StepResult` 傳回 `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | 位元組碼層級的窺孔最佳化（peephole optimisation）；目前處於停用狀態 |
 | `mod.vr` | 公開重新匯出 |
@@ -853,6 +862,16 @@ SQLite 的十進位 PRAGMA 指派行為。
 - **觸發器（`core.database.sqlite.native.triggers`）** —— `spec` 對 `TriggerTiming`（`BEFORE` / `AFTER` / `INSTEAD OF`）與 `TriggerEvent`（`INSERT`、`DELETE`、`UPDATE`、`UPDATE OF col…`）以及 `has_old_row` / `has_new_row` 述詞進行建模；`store.TriggerStore` 依資料表以不區分大小寫的方式索引與卸除觸發器；而 `fire` 則強制執行 `RowBinding` 的 OLD/NEW 查找規則、`RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` 衝突語意與遞迴深度上限（`check_fire`）。
 - **線上備份（`core.database.sqlite.native.backup`）** —— `state.BackupEngineHandle` 追蹤 `BpInitialised → BpStreaming → BpDone | BpFailed` 的分頁複製狀態轉換，並在並行寫入使已複製分頁變髒時透過 `record_reread()` 進行回滾；`policy` 隨附 `UnlimitedThrottle`、`BoundedPagesThrottle` 與 `AdaptiveThrottle` 節流步調策略；而 `progress.ProgressTracker` 則輸出吞吐量／ETA 快照與單行 `render` 摘要。
 - **確定性模擬（`core.database.sqlite.native.dst`）** —— 包含 `seed.DstSeed`（以 SplitMix64 播種的 xoshiro256**）、`op.DbOp` / `DstOpStream`、`fault.FaultSchedule`（具 `FaultPowerLoss` 優先順序的二分搜尋錯誤點）、`generator.DstGenerator`、持久性／原子性 `oracle.Oracle`（`oracle_replay`）、`harness.DstHarness`（持久性切點計算與當機截斷），以及 `bridge.drive`（`op_to_sql` 與儲存無關的重播驅動程式）。在分頁器層級的 VFS 錯誤注入與檔案支援的斷電重啟到位之前，`dst.bridge` 會以執行重播模式運作，而非完整的磁碟當機復原驗證。
+
+### 檢視表、統計資料、完整性、空間回收與差異預言機 {#maintenance-and-differential-subsystems}
+
+另有五個純 Verum 子系統支援結構描述檢視表、查詢規劃器統計資料、資料庫維護與跨引擎測試：
+
+- **檢視表（`core.database.sqlite.native.views`）** —— `spec.ViewDef` 記錄檢視表 SQL、暫存／結構描述作用域與可選的欄位別名數量；`store.ViewStore` 提供逐連線註冊機制，支援重複名稱拒絕（`VseDuplicateName`）或 `IF NOT EXISTS` 冪等性、查詢、名稱列舉與卸除語意。
+- **規劃器統計資料（`core.database.sqlite.native.statistics`）** —— `stat1` 對 `sqlite_stat1` 前綴重複資料表進行建模（`Stat1Row.distinct_keys`、`is_unique_prefix`、`Stat1Table` 查詢）；`histogram` 實作 `sqlite_stat4` 累計樣本直方圖（`Stat4Histogram.estimate_eq`/`estimate_lt`/`estimate_range`）；`analyze.AnalyzeEngine` 驅動逐資料表的 `AeInit → AeScanningTable → AeFlushingStat1 → AeSamplingStat4 → AeFlushingStat4 → AeDone` 狀態機；而 `selectivity` 則將 `PredicateShape` 述詞轉換為限制在 `[0.0, 1.0]` 區間的比率，並提供 `combine_and`/`combine_or` 組合子。
+- **完整性檢查（`core.database.sqlite.native.integrity`）** —— `error` 定義歸類於五個 `ErrorClass` 分組（`EcStructural`、`EcBtree`、`EcRecord`、`EcForeignKey`、`EcIndex`）的 15 變體 `IntegrityError` 分類體系；`mode` 依 `CheckMode`（`integrity_check`、`quick_check`、`foreign_key_check`、`cell_size_check`）篩選錯誤；`report.IntegrityReport` 統計走訪的分頁數、資料列數、耗時與各分類計數；而 `engine.IntegrityEngine` 則針對 `CmIntegrity` 執行完整的六階段序列，或針對 `CmQuick` 與 `CmCellSize` 執行精簡的分頁／B-tree 掃描。
+- **空間回收與可用空間串列修剪（`core.database.sqlite.native.vacuum`）** —— `mode` 編碼 `AutoVacuumMode`（`NONE`、`FULL`、`INCREMENTAL`）以及跨 `VacuumOp` 動作的 `mode_permits` 授權檢查；`incremental.IncrementalSession` 依 SQLite LIFO 順序在有界配額內排空可用空間串列分頁；`relocator.Relocator` 為父指標重寫維護冪等的 `(src → dst)` 分頁對應與已捨棄分頁記錄；而 `engine.Engine` 則經由 `EpInit → EpCounting → EpCopying → EpRewriting → EpSwapping → EpDone` 驅動完整 VACUUM。
+- **差異預言機（`core.database.sqlite.native.differential`）** —— `case` 與 `result` 定義 `DifferentialCase` 前置設定動作、`CaseMode` 嚴格度模式與 `RunResult` 資料列／副作用快照；`compare` 在 `CmExactRows`、`CmRowsetEquivalent`、`CmErrorClass` 與 `CmSideEffect` 模式下配對比對 Loom 與參考 C-SQLite 的觀察結果；而 `oracle.DifferentialOracle` 則記錄 `CaseReport` 結果、追蹤 `first_mismatch()` 並格式化單行 CI 摘要。
 
 ## INSERT 的由下而上執行流程 {#how-an-insert-flows-bottom-up}
 

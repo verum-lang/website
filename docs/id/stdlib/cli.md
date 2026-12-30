@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — kerangka kerja CLI deklaratif"
 description: "Bangun alat baris perintah ala Verum: protokol argumen bertipe (FromArg / ValueEnum), AppBuilder yang fasih, pengurai kombinator, diagnostik terstruktur, kode keluar selaras sysexits, pelengkapan shell, halaman manual, skema JSON, resolusi konfigurasi, pelacakan taint, host REPL, dan verifikasi tata bahasa SAT/struktural."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh rangkaian submodul dalam core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, dan verify — dengan runtime turut menguji core.cli.example). Derivasi @command pada tipe rekaman menghasilkan __cli_spec_for_<TypeName>, sementara subperintah tipe jumlah dan pemuatan disk ConfigSource.FileSource belum diimplementasikan; paritas AOT native dilacak secara terpisah."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh rangkaian submodul dalam core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, dan verify). Derivasi @command pada tipe rekaman menghasilkan __cli_spec_for_<TypeName>, sementara subperintah tipe jumlah dan pemuatan disk ConfigSource.FileSource belum diimplementasikan; paritas AOT native dilacak secara terpisah."
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3ff6c4f112a0e723"
+canonicalSha256: "d491f5c5d2ddc3b5"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}

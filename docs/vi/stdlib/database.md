@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "6419424a6af42af4"
+canonicalSha256: "921da2c4f84011ac"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -991,17 +991,22 @@ kiếm toàn văn theo chỉ mục đảo đa phân đoạn với các bộ tác
 truy vấn `MATCH` kèm xếp hạng BM25, thu hồi DML bằng tombstone, cùng các
 hàm trợ giúp `highlight`/`snippet`/`bm25_for_row`).
 
-### Chi phí lập kế hoạch, trigger, sao lưu trực tuyến, hook và mô phỏng {#loom-subsystems}
+### Các hệ thống con thời gian chạy, bảo trì và xác minh của Loom {#loom-subsystems}
 
-Các hệ thống con thuần Verum độc lập bổ sung dưới `core.database.sqlite.native` bao phủ việc lập kế hoạch truy vấn, trigger, sao lưu trực tuyến, điều phối hook và mô phỏng tất định:
+Các hệ thống con thuần Verum độc lập bổ sung dưới `core.database.sqlite.native` bao phủ việc lập kế hoạch truy vấn, khung nhìn (view), thống kê, trigger, sao lưu trực tuyến, kiểm tra tính toàn vẹn, dọn trống (vacuum), điều phối hook, mô phỏng tất định và kiểm thử vi phân:
 
 | Hệ thống con | Mô-đun | Bề mặt |
 | --- | --- | --- |
 | **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | Các mô hình chi phí `AccessMethod` (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, các tổ hợp tử độ chọn lọc `PredicateKind`, sắp xếp thứ tự nối `greedy`/`dp_choose`, và `ExplainBuilder` |
+| **`views`** | `spec`, `store` | Siêu dữ liệu `ViewDef` (phạm vi tạm/lược đồ và bậc bí danh cột tường minh) và đăng ký `ViewStore` theo từng kết nối (`add` có xử lý `IF NOT EXISTS`, `lookup`, `names` và `drop_named`) |
+| **`statistics`** | `stat1`, `histogram`, `analyze`, `selectivity` | Các bảng tiền tố trùng lặp `sqlite_stat1` (`Stat1Row`, `Stat1Table`), biểu đồ tần suất mẫu tích lũy `sqlite_stat4` (`Stat4Histogram`), máy trạng thái `AnalyzeEngine` đa bảng, và ước lượng độ chọn lọc `PredicateShape` (`estimate_with_stat1`, `estimate_with_stat4`, `combine_and`, `combine_or`) |
 | **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (bao gồm bộ lọc cột `UPDATE OF`), tra cứu và gỡ bỏ trên `TriggerStore`, xác thực `OLD`/`NEW` của `RowBinding`, các hành động xung đột `RAISE(...)`, và bộ bảo vệ độ sâu đệ quy |
 | **`backup`** | `state`, `policy`, `progress` | Máy trạng thái pha `BackupEngineHandle` (`Initialised` → `Streaming` → `Done`/`Failed`) kèm quay lui đọc lại (reread rollback), các hiện thực `ThrottlePolicy` (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`), và các ảnh chụp ETA cùng `render` một dòng của `ProgressTracker` |
+| **`integrity`** | `error`, `mode`, `report`, `engine` | Phân loại `IntegrityError` gồm mười lăm biến thể chia vào năm nhóm `ErrorClass`, lọc theo `CheckMode` (`integrity_check`, `quick_check`, `foreign_key_check`, `cell_size_check`), thống kê `IntegrityReport`, và thực thi theo pha của `IntegrityEngine` |
+| **`vacuum`** | `mode`, `incremental`, `relocator`, `engine` | Ma trận phân quyền `AutoVacuumMode` / `VacuumOp` (`NONE`, `FULL`, `INCREMENTAL`), cắt tỉa danh sách trống kiểu LIFO với `IncrementalSession`, ánh xạ lại con trỏ trang của `Relocator`, và máy pha `Engine` cho VACUUM toàn phần |
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), đăng ký tay cầm hoán đổi khe của `HooksEngine` trên sáu loại hook, và điều phối định kiểu `HookCallbacks` trên toàn bộ tám khe hook |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | `DstSeed` xoshiro256** có thể tái lập, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (ưu tiên `FaultPowerLoss`), `DstGenerator`, `Oracle` kiểm chứng tính bền vững/nguyên tử, `DstHarness`, và `bridge.drive` độc lập lưu trữ (hoạt động ở chế độ phát lại thực thi trong khi tiêm lỗi VFS cấp pager vẫn đang được hoàn thiện) |
+| **`differential`** | `case`, `result`, `compare`, `oracle` | Định nghĩa thiết lập/chế độ của `DifferentialCase`, ảnh chụp hàng và hiệu ứng phụ `RunResult`, `compare` bốn chế độ (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`), và bản tóm tắt sai lệch của `DifferentialOracle` |
 
 ## Khả năng quan sát {#observability}
 

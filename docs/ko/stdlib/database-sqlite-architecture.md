@@ -2,11 +2,11 @@
 title: "Loom — SQLite 엔진 심층 분석"
 description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름 및 계층 불변성을 제공합니다."
 status: partial
-status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store} 및 vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
+status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층은 l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, 그리고 서브시스템 alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} 및 vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} 전반에 걸쳐 인터프리터 적합성 커버리지를 갖추고 있습니다. 전체 다중 페이지 페이저 영속성, 라이브 디스크 복구 및 엔진 간 SQL 차분 검증은 부분적입니다."
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "83398c05e89dd9c0"
+canonicalSha256: "700d4f12c80f5b5c"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -155,6 +155,11 @@ INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에�
 | `wal_page_arena.vr` | WAL 페이지 버퍼를 위한 세대 태그 기반 `PageSlab` 아레나 및 `PageHandleMap` |
 | `wal_reader.vr` | 스냅샷 범위로 제한된 WAL 프레임 조회 및 체크섬 검증 |
 | `wal_state.vr` | WAL 프레임 수, 솔트(salt) 및 백필 상태 전이 |
+| `wal_writer.vr` | WAL 프레임 추가, `WalIndex`로의 커밋 게시, 솔트 순환 재설정 및 절단(truncation) |
+| `wal_pager.vr` | 쓰기 후 읽기(read-your-writes) 버퍼링, 동결된 리더 스냅샷, 그리고 기본 페이저로의 `CheckpointMode` 드레이닝을 결합한 WAL 기반 페이저 |
+| `wal_actor_bridge.vr` | 페이저 액터 프로토콜 아래에 `WalPager`를 노출하는 `WalPagerActor` 메시지 브리지(`wal_pager_apply`, `wal_pager_apply_batch`) |
+| `dst_wrapped_pager.vr` | `DstWrappedPager` 스케줄 기반 결함 주입기(`FaultDiskFull`, 종단 `FaultPowerLoss`) 및 충돌 후 재오픈 훅 |
+| `vfs_injection.vr` | 페이저 열기 시점에 백킹 VFS를 선택하기 위한 `VfsInjection` 팩토리(`ViMemory`, `ViPosixFile`, `ViDstWrapped`) |
 | `journal/wal.vr` | WAL 체크섬 및 와이어 포맷. 32바이트 파일 헤더 뒤에 프레임들이 이어지며, 각 프레임은 24바이트 헤더와 한 페이지의 데이터를 가집니다. |
 | `journal/rollback.vr` | 롤백 저널 레이아웃 — `journal_header_api`에 따라 인코딩됨 |
 | `mod.vr` | 공개 재내보내기 |
@@ -234,7 +239,9 @@ L3과 L4는 B-트리 셀 내부에 레코드 페이로드를 저장하고 디코
 |------|---------|
 | `comparator.vr` | 부호 있는 64비트 rowid를 비교하고 한 페이지에서 키 또는 삽입 위치를 찾습니다 |
 | `btree.vr` | 공개 비제네릭 `Btree` 표면 — `btree_new`, `btree_root_page` |
+| `btree_ops.vr` | 구체화된 `PageStore` 페이지를 대상으로 하는 고수준 `btree_seek`, `btree_insert_at_cursor` 및 `btree_delete_at_cursor` 연산 |
 | `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (행 읽기/쓰기 브리지 `op_insert`/`op_delete`/`op_column`/`op_rowid`는 `l4_vdbe/cursor_btree_bridge.vr`에 위치) |
+| `cursor_seek.vr` | 루트에서 리프로의 하강, 이진 셀 탐색 및 페이지 트리 전방/후방 이동 |
 | `page_layout.vr` | 4종류의 셀 페이지 포맷: leaf-table(0x0D), interior-table(0x05), leaf-index(0x0A), interior-index(0x02) |
 | `balance.vr` | `btree_balance_strategy`에 따른 3가지 전략 밸런서(Quick / Deeper / Nonroot) |
 | `overflow.vr` | 셀 페이로드 오버플로 체인. 최소/최대 로컬 임계값은 명세 수식과 일치합니다 |
@@ -329,6 +336,8 @@ B-트리 설계에는 다음과 같은 불변성이 있습니다.
 | `opcode.vr` | `Opcode` 열거형. 각 배리언트는 피연산자 레지스터/점프 대상을 인라인으로 인코딩하여 지님 |
 | `register.vr` | `Register` 값 타입 — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | 구문별 커서 테이블 — `cur_idx`로 인덱싱되는 N개의 슬롯; `cursor_table.vr`을 통해 L3 커서로 브리지됨 |
+| `cursor_btree_bridge.vr` | L3 `PageStore` 위의 페이지 기반 VDBE 커서 연산(`op_open_read`, `op_rewind`/`op_next`/`op_last`/`op_prev`, `op_rowid`, `op_column`, `op_seek`, `op_insert`, `op_delete`) |
+| `cursor_btree_dispatch.vr` | `CskBtree`를 `PageStore`로, `CskEphemeral`을 행 저장소로 라우팅하는 이중 백엔드 커서 디스패처(`dispatch_rewind`, `dispatch_column`, `dispatch_next`, `dispatch_rowid`) |
 | `interpreter.vr` | 단계 기반 가져오기-디코드-실행 루프. `step(&mut VdbeState) → StepResult`는 `Done` / `Row` / `Yield` / `ExecError`를 반환함 |
 | `optimizer.vr` | 바이트코드 수준 피프홀 최적화; 현재는 비활성 상태 |
 | `mod.vr` | 공개 재내보내기 |
@@ -998,6 +1007,16 @@ rtree}`)은 `Register` 위에서 동기 커서 프로토콜을 구현합니다.
 - **트리거(`core.database.sqlite.native.triggers`)** — `spec`은 `has_old_row` / `has_new_row` 술어와 함께 `TriggerTiming`(`BEFORE` / `AFTER` / `INSTEAD OF`) 및 `TriggerEvent`(`INSERT`, `DELETE`, `UPDATE`, `UPDATE OF col…`)을 모델링합니다. `store.TriggerStore`는 테이블별로 대소문자를 구분하지 않고 트리거를 인덱싱하고 삭제하며, `fire`는 `RowBinding` OLD/NEW 조회 규칙, `RAISE(IGNORE | ROLLBACK | ABORT | FAIL)` 충돌 시맨틱, 그리고 재귀 깊이 제한(`check_fire`)을 강제합니다.
 - **온라인 백업(`core.database.sqlite.native.backup`)** — `state.BackupEngineHandle`은 `BpInitialised → BpStreaming → BpDone | BpFailed` 페이지 복사 전이를 추적하며, 동시 쓰기가 이미 복사된 페이지를 더럽힐 때 `record_reread()` 롤백을 수행합니다. `policy`는 `UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle` 속도 조절 전략을 제공하며, `progress.ProgressTracker`는 처리량/ETA 스냅샷과 한 줄 `render` 요약을 방출합니다.
 - **결정론적 시뮬레이션(`core.database.sqlite.native.dst`)** — `seed.DstSeed`(SplitMix64 시드 기반 xoshiro256**), `op.DbOp` / `DstOpStream`, `fault.FaultSchedule`(`FaultPowerLoss` 우선순위를 갖춘 이진 탐색 결함 지점), `generator.DstGenerator`, 내구성/원자성 `oracle.Oracle`(`oracle_replay`), `harness.DstHarness`(내구성 절단 지점 계산 및 충돌 절단), 그리고 `bridge.drive`(`op_to_sql` 및 스토리지 비의존 재현 드라이버)로 구성됩니다. 페이저 수준 VFS 결함 주입과 파일 기반 전원 주기(power-cycling)가 구현될 때까지 `dst.bridge`는 완전한 디스크 상 충돌 복구 검증 대신 실행 재현(execution-replay) 모드로 동작합니다.
+
+### 뷰, 통계, 무결성, 배큠 및 차분 오라클 {#maintenance-and-differential-subsystems}
+
+다섯 개의 추가 순수 Verum 서브시스템이 스키마 뷰, 쿼리 플래너 통계, 데이터베이스 유지 관리 및 엔진 간 테스트를 지원합니다.
+
+- **뷰(`core.database.sqlite.native.views`)** — `spec.ViewDef`는 뷰 SQL, 임시/스키마 범위, 선택적 열 별칭 개수를 기록합니다. `store.ViewStore`는 중복 거부(`VseDuplicateName`) 또는 `IF NOT EXISTS` 멱등성을 갖춘 커넥션별 등록, 조회, 이름 목록 조회 및 삭제 시맨틱을 제공합니다.
+- **플래너 통계(`core.database.sqlite.native.statistics`)** — `stat1`은 `sqlite_stat1` 접두사 중복 테이블(`Stat1Row.distinct_keys`, `is_unique_prefix`, `Stat1Table` 조회)을 모델링합니다. `histogram`은 `sqlite_stat4` 누적 샘플 히스토그램(`Stat4Histogram.estimate_eq`/`estimate_lt`/`estimate_range`)을 구현하며, `analyze.AnalyzeEngine`은 테이블별 `AeInit → AeScanningTable → AeFlushingStat1 → AeSamplingStat4 → AeFlushingStat4 → AeDone` 상태 머신을 구동합니다. `selectivity`는 `PredicateShape` 술어를 `[0.0, 1.0]` 범위로 고정된 비율로 변환하고 `combine_and`/`combine_or`를 제공합니다.
+- **무결성 검사(`core.database.sqlite.native.integrity`)** — `error`는 다섯 개의 `ErrorClass` 버킷(`EcStructural`, `EcBtree`, `EcRecord`, `EcForeignKey`, `EcIndex`)으로 묶인 15개 배리언트 `IntegrityError` 분류 체계를 정의합니다. `mode`는 `CheckMode`(`integrity_check`, `quick_check`, `foreign_key_check`, `cell_size_check`)에 따라 오류를 필터링하고, `report.IntegrityReport`는 방문한 페이지, 행, 경과 시간 및 클래스별 개수를 집계하며, `engine.IntegrityEngine`은 `CmIntegrity`에 대해 전체 6단계 시퀀스를, `CmQuick`과 `CmCellSize`에 대해 단축된 페이지/B-트리 패스를 실행합니다.
+- **배큠 및 자유 목록 축소(`core.database.sqlite.native.vacuum`)** — `mode`는 `AutoVacuumMode`(`NONE`, `FULL`, `INCREMENTAL`)와 `VacuumOp` 동작 전반의 `mode_permits` 권한 검사를 인코딩합니다. `incremental.IncrementalSession`은 제한된 할당량 내에서 SQLite LIFO 순서로 자유 목록 페이지를 회수하며, `relocator.Relocator`는 부모 포인터 재작성을 위해 멱등적인 `(src → dst)` 페이지 매핑과 삭제된 페이지 기록을 유지합니다. `engine.Engine`은 `EpInit → EpCounting → EpCopying → EpRewriting → EpSwapping → EpDone`을 거쳐 전체 VACUUM을 구동합니다.
+- **차분 오라클(`core.database.sqlite.native.differential`)** — `case`와 `result`는 `DifferentialCase` 설정 동작, `CaseMode` 엄격도 모드, `RunResult` 행/부수 효과 스냅샷을 정의합니다. `compare`는 `CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect` 전반에서 Loom과 참조 C-SQLite의 관측 결과를 짝지어 비교하며, `oracle.DifferentialOracle`은 `CaseReport` 결과를 기록하고 `first_mismatch()`를 추적하며 한 줄 CI 요약을 포맷합니다.
 
 ## INSERT 흐름 (상향식) {#how-an-insert-flows-bottom-up}
 

@@ -2,11 +2,11 @@
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
 description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
-status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{checkpointer, db_header, journal/rollback, journal/wal, page_cache, recovery, savepoint, snapshot, wal_index, wal_page_arena, wal_reader, wal_state}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store} ile vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, backup/{policy, progress, state}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, triggers/{fire, spec, store}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} ile vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "83398c05e89dd9c0"
+canonicalSha256: "700d4f12c80f5b5c"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -158,6 +158,11 @@ her şey sayfaları görür — asla baytları görmez.
 | `wal_page_arena.vr` | WAL sayfa tamponları için nesil etiketli `PageSlab` arenası ve `PageHandleMap` |
 | `wal_reader.vr` | Anlık görüntüyle sınırlı WAL çerçeve araması ve sağlama toplamı doğrulaması |
 | `wal_state.vr` | WAL çerçeve sayısı, tuz (salt) ve geriye doldurma durum geçişleri |
+| `wal_writer.vr` | WAL çerçevesi ekleme, `WalIndex` içine işleme (commit) yayımı, tuz döndüren sıfırlama ve kesme (truncation) |
+| `wal_pager.vr` | Kendi yazmalarını okuma arabelleklemesini, dondurulmuş okuyucu anlık görüntülerini ve temel sayfalayıcıya `CheckpointMode` boşaltmasını birleştiren WAL destekli sayfalayıcı |
+| `wal_actor_bridge.vr` | `WalPager` bileşenini sayfalayıcı aktör protokolü altında sunan `WalPagerActor` ileti köprüsü (`wal_pager_apply`, `wal_pager_apply_batch`) |
+| `dst_wrapped_pager.vr` | `DstWrappedPager` çizelge güdümlü hata enjektörü (`FaultDiskFull`, sonlandırıcı `FaultPowerLoss`) ve çökme sonrası yeniden açma kancası |
+| `vfs_injection.vr` | Sayfalayıcı açılışında destekleyici VFS seçimi için `VfsInjection` fabrikası (`ViMemory`, `ViPosixFile`, `ViDstWrapped`) |
 | `journal/wal.vr` | WAL sağlama toplamı ve kablo biçimi. Her biri 24 baytlık bir üstbilgi ve bir sayfa veri içeren çerçevelerden önce 32 baytlık bir dosya üstbilgisi gelir. |
 | `journal/rollback.vr` | Geri alma günlüğü yerleşimi — `journal_header_api` uyarınca kodlanır |
 | `mod.vr` | Genel dışa aktarımlar |
@@ -242,7 +247,9 @@ sırasında sayfaları bölen ve birleştiren dengeleme algoritmasının da sahi
 |-------|------|
 | `comparator.vr` | İşaretli 64 bitlik satır kimliklerini (rowid) karşılaştırır ve tek bir sayfada bir anahtarı veya ekleme konumunu bulur |
 | `btree.vr` | Genel soysuz (non-generic) `Btree` yüzeyi — `btree_new`, `btree_root_page` |
+| `btree_ops.vr` | Somutlaştırılmış `PageStore` sayfaları üzerinde üst düzey `btree_seek`, `btree_insert_at_cursor` ve `btree_delete_at_cursor` işlemleri |
 | `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (satır okuma/yazma köprüsü `op_insert`/`op_delete`/`op_column`/`op_rowid`, `l4_vdbe/cursor_btree_bridge.vr` içinde yaşar) |
+| `cursor_seek.vr` | Kökten yaprağa iniş, ikili hücre araması ve ileri/geri sayfa ağacı gezintisi |
 | `page_layout.vr` | 4 hücre türlü sayfa biçimi: yaprak-tablo (0x0D), iç-tablo (0x05), yaprak-dizin (0x0A), iç-dizin (0x02) |
 | `balance.vr` | `btree_balance_strategy` uyarınca 3 stratejili dengeleyici (Quick / Deeper / Nonroot) |
 | `overflow.vr` | Hücre-yükü taşma zinciri. En az/en çok yerel eşikler belirtim formülüyle eşleşir |
@@ -336,6 +343,8 @@ yazmaç-SSA (register-SSA) tabanlı bir sanal makinedir; komut kümesini
 | `opcode.vr` | `Opcode` numaralandırması. Her varyant kendi işlenen yazmacını/atlama hedefini satır içi kodlanmış olarak taşır |
 | `register.vr` | `Register` değer türü — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | Deyim başına imleç tablosu — `cur_idx` ile dizinlenen N yuva; `cursor_table.vr` aracılığıyla L3 imleçlerine köprü kurar |
+| `cursor_btree_bridge.vr` | L3 `PageStore` üzerinde sayfa destekli VDBE imleç işlemleri (`op_open_read`, `op_rewind`/`op_next`/`op_last`/`op_prev`, `op_rowid`, `op_column`, `op_seek`, `op_insert`, `op_delete`) |
+| `cursor_btree_dispatch.vr` | `CskBtree` isteklerini `PageStore` deposuna ve `CskEphemeral` isteklerini satır deposuna yönlendiren çift arka uçlu imleç dağıtıcısı (`dispatch_rewind`, `dispatch_column`, `dispatch_next`, `dispatch_rowid`) |
 | `interpreter.vr` | Adım tabanlı getir-çöz-yürüt döngüsü. `step(&mut VdbeState) → StepResult` çağrısı `Done` / `Row` / `Yield` / `ExecError` döndürür |
 | `optimizer.vr` | Bayt kodu düzeyinde gözetleme deliği (peephole) eniyilemesi; bugün etkisiz |
 | `mod.vr` | Genel dışa aktarımlar |
@@ -1080,6 +1089,51 @@ döngüsü ilkelerini modeller:
   hata enjeksiyonu ve dosya destekli güç döngüsü (power-cycling) tamamlanana
   kadar `dst.bridge`, tam disk üzeri çökme kurtarma doğrulaması yerine
   yürütme-yeniden oynatma kipinde çalışır.
+
+### Görünümler, istatistikler, bütünlük, vakum ve diferansiyel kahin {#maintenance-and-differential-subsystems}
+
+Beş ek saf Verum alt sistemi şema görünümlerini, sorgu planlayıcısı
+istatistiklerini, veritabanı bakımını ve motorlar arası testleri destekler:
+
+- **Görünümler (`core.database.sqlite.native.views`)** — `spec.ViewDef`,
+  görünüm SQL'ini, geçici/şema kapsamını ve isteğe bağlı sütun takma adı
+  aritesini kaydeder; `store.ViewStore`, yineleme reddi (`VseDuplicateName`)
+  veya `IF NOT EXISTS` eşgüçlülüğü (idempotency), arama, ad listeleme ve
+  kaldırma semantiğiyle bağlantı başına kayıt sağlar.
+- **Planlayıcı istatistikleri (`core.database.sqlite.native.statistics`)** —
+  `stat1`, `sqlite_stat1` önek-yinelenme tablolarını (`Stat1Row.distinct_keys`,
+  `is_unique_prefix`, `Stat1Table` araması) modeller; `histogram`,
+  `sqlite_stat4` kümülatif örnek histogramlarını (`Stat4Histogram.estimate_eq`/
+  `estimate_lt`/`estimate_range`) uygular; `analyze.AnalyzeEngine`, tablo
+  başına `AeInit → AeScanningTable → AeFlushingStat1 → AeSamplingStat4 → AeFlushingStat4 → AeDone`
+  durum makinesini yürütür; `selectivity` ise `PredicateShape` yüklemlerini
+  `combine_and`/`combine_or` ile `[0.0, 1.0]` aralığına sıkıştırılmış oranlara
+  dönüştürür.
+- **Bütünlük denetimi (`core.database.sqlite.native.integrity`)** — `error`,
+  beş `ErrorClass` kovasında (`EcStructural`, `EcBtree`, `EcRecord`,
+  `EcForeignKey`, `EcIndex`) gruplanmış 15 varyantlı bir `IntegrityError`
+  sınıflandırması tanımlar; `mode`, hataları `CheckMode` başına filtreler
+  (`integrity_check`, `quick_check`, `foreign_key_check`, `cell_size_check`);
+  `report.IntegrityReport`, ziyaret edilen sayfaları, satırları, geçen süreyi
+  ve sınıf başına sayımları tutar; `engine.IntegrityEngine` ise `CmIntegrity`
+  için tam altı aşamalı diziyi veya `CmQuick` ile `CmCellSize` için
+  kısaltılmış sayfa/B-ağacı geçişini çalıştırır.
+- **Vakum ve boş liste kırpması (`core.database.sqlite.native.vacuum`)** —
+  `mode`, `AutoVacuumMode` (`NONE`, `FULL`, `INCREMENTAL`) değerlerini ve
+  `VacuumOp` eylemleri boyunca `mode_permits` yetkilendirmesini kodlar;
+  `incremental.IncrementalSession`, boş liste sayfalarını SQLite LIFO
+  sırasıyla sınırlı bir kotaya kadar boşaltır; `relocator.Relocator`, üst
+  işaretçi yeniden yazımı için eşgüçlü `(src → dst)` sayfa eşlemelerini ve
+  bırakılan sayfa kayıtlarını tutar; `engine.Engine` ise tam VACUUM işlemini
+  `EpInit → EpCounting → EpCopying → EpRewriting → EpSwapping → EpDone`
+  üzerinden yürütür.
+- **Diferansiyel kahin (`core.database.sqlite.native.differential`)** — `case`
+  ve `result`, `DifferentialCase` kurulum eylemlerini, `CaseMode` katılık
+  kiplerini ve `RunResult` satır/yan etki anlık görüntülerini tanımlar;
+  `compare`, Loom ve referans C-SQLite gözlemlerini `CmExactRows`,
+  `CmRowsetEquivalent`, `CmErrorClass` ve `CmSideEffect` boyunca eşleştirir;
+  `oracle.DifferentialOracle` ise `CaseReport` sonuçlarını kaydeder,
+  `first_mismatch()` izini sürer ve tek satırlık CI özetleri biçimlendirir.
 
 ## Bir INSERT işleminin akışı (aşağıdan yukarıya) {#how-an-insert-flows-bottom-up}
 

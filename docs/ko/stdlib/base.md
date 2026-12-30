@@ -6,13 +6,46 @@ status: partial
 status_detail: "core.base 하위 모듈 전반에서 인터프리터 적합성 스위트가 통과하며(INVENTORY.md에서 base/env 및 base/coercion은 complete로, 핵심 타입은 partial로 표시됨), 네이티브 AOT 동등성과 남은 iterator/data/display 경계 사례는 하위 모듈별로 계속 추적되고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/ko/docs/stdlib/base"
 ---
 
 # `core.base` — 기초 타입과 프로토콜 {#core-base-foundational-types-and-protocols}
 
 `core.base`는 기초 어휘, 연산자 및 기능 프로토콜, 순회 모델, 내부 가변성 셀, 스마트 포인터, 패닉/단언문 헬퍼, 환경 접근, 동적 JSON 데이터, 직렬화 계약, 로깅, 버전 관리, 패턴 매칭, 재시도 콤비네이터, 그리고 문자열 거리 알고리즘을 제공합니다.
+
+### 핵심 프리미티브 선택하기 {#choosing-a-core-primitive}
+
+| 요구 사항 | 타입 / 하위 모듈 | 이유 |
+|---|---|---|
+| 선택적 값 | `Maybe<T>` (`core.prelude`) | 널 포인터 없이 값의 존재(`Some(v)`) 또는 부재(`None`)를 명시적으로 표현 |
+| 복구 가능한 오류 | `Result<T, E>` (`core.prelude`) | `?` 및 `try { ... } recover`를 통한 타입 지정 오류 전파 |
+| 단일 소유 힙 박스 또는 공유 핸들 | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | 결정론적 힙 소유권 또는 참조 카운팅 기반 공유 |
+| 단일 스레드 내부 가변성 | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | 제어된 변경 또는 지연 단회 초기화 |
+| 동적 JSON 값 트리 | `Data`, `parse_json`, `to_json` (`core.base.data`) | 스키마 없는 JSON 파싱, 생성 및 경로 순회 |
+| 재시도, 로깅, semver, 글로브, 퍼지 매칭 | `core.base.{retry, log, semver, glob, string_distance}` | 필요할 때 명시적으로 마운트하는 Ring 2 유틸리티 |
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List, assert는 core.prelude에 포함됩니다.
+    // core.base.semver 같은 상위 링 하위 모듈은 명시적으로 마운트합니다.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### 다중 링(multi-ring) 레이아웃과 `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/ko/docs/stdlib/base"
 :::info{title="core.prelude가 자동으로 임포트하는 항목"}
 `core.prelude`(`core/mod.vr`에 인라인으로 정의됨)는 언어 포함 법칙(Language Inclusion Law)에 따라 **엄격히 선별**되며, `core.base.*` 디렉터리 전체를 글로브 임포트하는 것이 **아닙니다**. 문법, 타입 검사기, `@derive(...)`가 요구하는 항목만 자동으로 스코프에 가져옵니다: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, 핵심 `iterator` 프로토콜/범위/생성자(모든 어댑터 구조체 이름은 제외), `panic`, `memory`, `cell`, `primitives`, `coercion`, 그리고 각각의 Ring 0 정의 모듈에서 가져오는 `Text`, `List`, `Map`, `Set`입니다. Ring 0 외부의 하위 모듈(`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`)은 사용 지점에서 명시적으로 마운트해야 합니다.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List, assert는 core.prelude에 포함됩니다.
-    // core.base.semver 같은 상위 링 하위 모듈은 명시적으로 마운트합니다.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### `Result` 및 `Maybe` 콤비네이터 치트 시트 {#result-maybe-cheat-sheet}
 

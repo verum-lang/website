@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Datenbank-Framework Spindle & natives SQLite („loom“)"
 description: "Spindle — Verums einheitliches Multi-Backend-Datenbank-Framework (SQLite, PostgreSQL, MySQL) mit herstellerneutralen Protokollen, affinen Transaktionen, Pooling und der rein in Verum implementierten eingebetteten SQLite-Engine („loom“)."
 status: partial
-status_detail: "Ring 5 (domain). Die allgemeinen Suiten arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff und types sowie sqlite/{error, pool, typed_database}, die nativen SQLite-Schicht-Suiten L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) und Subsysteme (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs) sowie die MySQL-/PostgreSQL-Suiten für Wire, Authentifizierung, Codecs, Pool, typed_database, row, notify, Sitzungen, asynchrone Verbindung/COPY/typed-database und logische Replikation verfügen über Interpreter-Abdeckung in core-tests/database; Live-Multi-Backend-Netzwerkpfade und native AOT-Parität bleiben partiell."
+status_detail: "Ring 5 (domain). Die allgemeinen Suiten arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff und types sowie sqlite/{error, pool, typed_database}, die nativen SQLite-Schicht-Suiten L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) und Subsysteme (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs) sowie die MySQL-/PostgreSQL-Suiten für Wire, Authentifizierung, Codecs, Pool, typed_database, row, notify, Sitzungen, asynchrone Verbindung/COPY/typed-database und logische Replikation verfügen über Interpreter-Abdeckung in core-tests/database; Live-Multi-Backend-Netzwerkpfade und native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/database"
-canonicalSha256: "6419424a6af42af4"
+canonicalSha256: "921da2c4f84011ac"
 slug: "/de/docs/stdlib/database"
 ---
 
@@ -926,17 +926,22 @@ für Introspektions-PRAGMAs), `rtree` (N-dimensionaler In-Memory-Raumindex) sowi
 Tombstone-DML-Rückgewinnung sowie den Hilfsfunktionen
 `highlight`/`snippet`/`bm25_for_row`).
 
-### Planerkosten, Trigger, Online-Backup, Hooks und Simulation {#loom-subsystems}
+### Laufzeit-, Wartungs- und Verifikations-Subsysteme von Loom {#loom-subsystems}
 
-Zusätzliche eigenständige, rein in Verum implementierte Subsysteme unter `core.database.sqlite.native` decken Abfrageplanung, Trigger, Online-Backup, Hook-Dispatch und deterministische Simulation ab:
+Zusätzliche eigenständige, rein in Verum implementierte Subsysteme unter `core.database.sqlite.native` decken Abfrageplanung, Views, Statistiken, Trigger, Online-Backup, Integritätsprüfungen, Vacuuming, Hook-Dispatch, deterministische Simulation und differenzielles Testen ab:
 
 | Subsystem | Module | Oberfläche |
 | --- | --- | --- |
 | **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | `AccessMethod`-Kostenmodelle (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, `PredicateKind`-Selektivitätskombinatoren, `greedy`/`dp_choose`-Join-Reihenfolge und `ExplainBuilder` |
+| **`views`** | `spec`, `store` | `ViewDef`-Metadaten (temporärer/Schema-Geltungsbereich und explizite Stelligkeit der Spaltenaliase) sowie verbindungsbezogene `ViewStore`-Registrierung (`add` mit `IF NOT EXISTS`-Behandlung, `lookup`, `names` und `drop_named`) |
+| **`statistics`** | `stat1`, `histogram`, `analyze`, `selectivity` | `sqlite_stat1`-Präfix-Duplikattabellen (`Stat1Row`, `Stat1Table`), kumulative Stichprobenhistogramme für `sqlite_stat4` (`Stat4Histogram`), mehrtabellenfähiger `AnalyzeEngine`-Zustandsautomat sowie `PredicateShape`-Selektivitätsschätzung (`estimate_with_stat1`, `estimate_with_stat4`, `combine_and`, `combine_or`) |
 | **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (einschließlich `UPDATE OF`-Spaltenfiltern), `TriggerStore`-Lookup und -Löschung, `RowBinding`-`OLD`/`NEW`-Validierung, `RAISE(...)`-Konfliktaktionen sowie Rekursionstiefen-Guards |
 | **`backup`** | `state`, `policy`, `progress` | `BackupEngineHandle`-Phasen-Zustandsautomat (`Initialised` → `Streaming` → `Done`/`Failed`) mit Reread-Rollback, `ThrottlePolicy`-Implementierungen (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`) sowie `ProgressTracker`-ETA-Snapshots und einzeiliges `render` |
+| **`integrity`** | `error`, `mode`, `report`, `engine` | `IntegrityError`-Taxonomie mit fünfzehn Varianten in fünf `ErrorClass`-Kategorien, `CheckMode`-Filterung (`integrity_check`, `quick_check`, `foreign_key_check`, `cell_size_check`), `IntegrityReport`-Auswertung sowie phasenbasierte `IntegrityEngine`-Ausführung |
+| **`vacuum`** | `mode`, `incremental`, `relocator`, `engine` | Berechtigungsmatrix für `AutoVacuumMode` / `VacuumOp` (`NONE`, `FULL`, `INCREMENTAL`), LIFO-Freelist-Kürzung über `IncrementalSession`, Seitenzeiger-Neuzuordnung mit `Relocator` sowie Voll-VACUUM-Phasenautomat `Engine` |
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), `HooksEngine`-Slot-Swap-Handle-Registrierung über sechs Hook-Arten sowie typisierter `HookCallbacks`-Dispatch über alle acht Hook-Slots |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | Reproduzierbares `DstSeed` auf Basis von xoshiro256**, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (`FaultPowerLoss`-Vorrang), `DstGenerator`, Dauerhaftigkeits-/Atomizitäts-`Oracle`, `DstHarness` sowie speicheragnostisches `bridge.drive` (Ausführungs-Replay-Modus, solange VFS-Fehlerinjektion auf Pager-Ebene noch in Arbeit ist) |
+| **`differential`** | `case`, `result`, `compare`, `oracle` | `DifferentialCase`-Setup-/Modusdefinitionen, `RunResult`-Zeilen- und Nebeneffekt-Snapshots, vierstufiges `compare` (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`) sowie `DifferentialOracle`-Abweichungszusammenfassungen |
 
 ## Observability {#observability}
 

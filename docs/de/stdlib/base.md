@@ -6,13 +6,46 @@ status: partial
 status_detail: "Interpreter-Konformitätssuiten bestehen über alle Submodule von core.base hinweg (wobei base/env und base/coercion in INVENTORY.md als complete und Kerntypen als partial markiert sind); native AOT-Parität sowie verbleibende Randfälle bei Iterator, Data und Display werden weiterhin pro Submodul verfolgt."
 locale: "de"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/de/docs/stdlib/base"
 ---
 
 # `core.base` — Fundamentale Typen und Protokolle {#core-base-foundational-types-and-protocols}
 
 `core.base` stellt das grundlegende Vokabular, Operator- und Fähigkeitsprotokolle, das Iterationsmodell, Zellen für innere Veränderbarkeit, Smart Pointer, Panic-/Assertion-Hilfsfunktionen, Umgebungszugriff, dynamische JSON-Daten, Serialisierungsverträge, Logging, Versionierung, Musterabgleich, Retry-Kombinatoren sowie String-Distanz-Algorithmen bereit.
+
+### Ein Kernprimitiv wählen {#choosing-a-core-primitive}
+
+| Bedarf | Typ / Submodul | Warum |
+|---|---|---|
+| Optionaler Wert | `Maybe<T>` (`core.prelude`) | Explizites Vorhandensein (`Some(v)`) oder Fehlen (`None`) ohne Nullzeiger |
+| Behebbarer Fehler | `Result<T, E>` (`core.prelude`) | Typisierte Fehlerpropagierung mit `?` und `try { ... } recover` |
+| Heap-Box mit Alleineigentum oder geteiltes Handle | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Deterministische Heap-Eigentümerschaft oder referenzgezählte gemeinsame Nutzung |
+| Innere Veränderbarkeit in einem Thread | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Kontrollierte Mutation oder verzögerte einmalige Initialisierung |
+| Dynamischer JSON-Wertbaum | `Data`, `parse_json`, `to_json` (`core.base.data`) | Schemafreies JSON-Parsing, Konstruktion und Pfadtraversierung |
+| Retries, Logging, SemVer, Globs, Fuzzy-Suche | `core.base.{retry, log, semver, glob, string_distance}` | Ring-2-Hilfsmittel, die bei Bedarf explizit eingebunden werden |
+
+## Schnellstart {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List und assert sind in core.prelude;
+    // Submodule höherer Ringe wie core.base.semver werden explizit eingebunden.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Multi-Ring-Aufbau und `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -28,18 +61,6 @@ slug: "/de/docs/stdlib/base"
 :::info{title="Was core.prelude automatisch importiert"}
 `core.prelude` (inline definiert in `core/mod.vr`) wird gemäß dem Language Inclusion Law **streng kuratiert** — es ist **kein** Verzeichnis-Glob über `core.base.*`. Es bringt automatisch nur das in den Gültigkeitsbereich, was Grammatik, Typprüfer und `@derive(...)` erfordern: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, die zentralen `iterator`-Protokolle/-Bereiche/-Konstruktoren (nicht alle Adapter-Struct-Namen), `panic`, `memory`, `cell`, `primitives`, `coercion` sowie `Text`, `List`, `Map` und `Set` aus ihren jeweiligen Ring-0-Modulen. Submodule außerhalb von Ring 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) werden explizit an der Verwendungsstelle per `mount` eingebunden.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List und assert sind in core.prelude;
-    // Submodule höherer Ringe wie core.base.semver werden explizit eingebunden.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### Kombinator-Spickzettel für `Result` und `Maybe` {#result-maybe-cheat-sheet}
 

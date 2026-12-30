@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy testów zgodności w interpreterze przechodzą w podmodułach core.base (z base/env i base/coercion oznaczonymi jako complete oraz typami podstawowymi jako partial w INVENTORY.md); parytet natywnego AOT oraz pozostałe przypadki brzegowe iteratorów, danych i wyświetlania pozostają śledzone dla poszczególnych podmodułów."
 locale: "pl"
 canonicalId: "stdlib/base"
-canonicalSha256: "05aaa995482072d8"
+canonicalSha256: "20eebb6f19d05e6e"
 slug: "/pl/docs/stdlib/base"
 ---
 
@@ -17,6 +17,39 @@ model iteracji, komórki mutowalności wewnętrznej, inteligentne wskaźniki, fu
 pomocnicze paniki i asercji, dostęp do środowiska, dynamiczne dane JSON, kontrakty
 serializacji, logowanie, wersjonowanie, dopasowywanie wzorców, kombinatory ponowień
 oraz algorytmy odległości napisów.
+
+### Wybór prymitywu podstawowego {#choosing-a-core-primitive}
+
+| Potrzeba | Typ / Podmoduł | Dlaczego |
+|---|---|---|
+| Wartość opcjonalna | `Maybe<T>` (`core.prelude`) | Jawna obecność (`Some(v)`) lub brak (`None`) bez wskaźników null |
+| Odwracalny błąd | `Result<T, E>` (`core.prelude`) | Typowana propagacja błędów za pomocą `?` oraz `try { ... } recover` |
+| Alokacja na stercie z jednym właścicielem lub uchwyt współdzielony | `Heap<T>`, `Shared<T>`, `Weak<T>` (`core.prelude`) | Deterministyczna własność na stercie lub współdzielenie z zliczaniem referencji |
+| Jednowątkowa mutowalność wewnętrzna | `Cell<T>`, `RefCell<T>`, `OnceCell<T>`, `LazyCell<T>` (`core.prelude`) | Kontrolowana mutacja lub leniwa jednorazowa inicjalizacja |
+| Dynamiczne drzewo wartości JSON | `Data`, `parse_json`, `to_json` (`core.base.data`) | Parsowanie, konstruowanie i przechodzenie ścieżek JSON bez schematu |
+| Ponowienia, logowanie, semver, wzorce glob, dopasowanie rozmyte | `core.base.{retry, log, semver, glob, string_distance}` | Narzędzia Pierścienia 2 montowane jawnie w razie potrzeby |
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.base.semver.SemVer;
+
+fn parse_port(raw: &Text) -> Result<Int, Text> {
+    let n = raw.parse_int().map_err(|_| "invalid port".clone())?;
+    if n > 0 && n <= 65535 { Result.Ok(n) } else { Result.Err("port out of range".clone()) }
+}
+
+fn main() {
+    // Maybe, Result, Ordering, List i assert znajdują się w core.prelude;
+    // podmoduły wyższych pierścieni, takie jak core.base.semver, montujemy jawnie.
+    let port: Maybe<Int> = parse_port(&"8080").ok();
+    assert_eq(port.unwrap_or(80), 8080);
+
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
 
 ### Układ wielopierścieniowy i `core.prelude` {#multi-ring-layout-and-core-prelude}
 
@@ -32,18 +65,6 @@ oraz algorytmy odległości napisów.
 :::info{title="Co core.prelude importuje automatycznie"}
 `core.prelude` (zdefiniowane w linii w `core/mod.vr`) jest **ściśle wyselekcjonowane** na mocy prawa włączania języka (Language Inclusion Law) — **nie** jest to wzorzec katalogowy `core.base.*`. Automatycznie wprowadza do zakresu wyłącznie to, czego wymagają gramatyka, kontroler typów oraz `@derive(...)`: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, podstawowe protokoły/zakresy/konstruktory `iterator` (bez wszystkich nazw struktur adapterów), `panic`, `memory`, `cell`, `primitives`, `coercion`, a także `Text`, `List`, `Map` i `Set` z ich modułów definiujących Pierścienia 0. Podmoduły spoza Pierścienia 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) muszą być montowane jawnie w miejscu użycia.
 :::
-
-```verum
-mount core.base.semver.SemVer;
-
-fn main() {
-    // Maybe, Result, Ordering, List i assert znajdują się w core.prelude;
-    // podmoduły wyższych pierścieni, takie jak core.base.semver, montujemy jawnie.
-    let current = SemVer.parse(&"1.2.0").unwrap();
-    let target  = SemVer.parse(&"1.3.0").unwrap();
-    assert(current.cmp(&target) is Ordering.Less);
-}
-```
 
 ### Ściągawka kombinatorów `Result` i `Maybe` {#result-maybe-cheat-sheet}
 

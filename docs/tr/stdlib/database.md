@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, backup, builtins, constraints, distribution, dst, encryption, ext, fts5, hooks_api, observability, planner_cost, pragmas, replication, session, stmt_cache, triggers, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, backup, builtins, constraints, differential, distribution, dst, encryption, ext, fts5, hooks_api, integrity, observability, planner_cost, pragmas, replication, session, statistics, stmt_cache, triggers, vacuum, views, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "6419424a6af42af4"
+canonicalSha256: "921da2c4f84011ac"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -1037,17 +1037,22 @@ araması, `merger` üzerinden düzey sıkıştırması, BM25 sıralamalı `MATCH
 sorgu değerlendirmesi, silme işareti (tombstone) DML geri kazanımı ile
 `highlight`/`snippet`/`bm25_for_row` yardımcıları).
 
-### Planlayıcı maliyeti, tetikleyiciler, çevrimiçi yedekleme, kancalar ve simülasyon {#loom-subsystems}
+### Loom çalışma zamanı, bakım ve doğrulama alt sistemleri {#loom-subsystems}
 
-`core.database.sqlite.native` altındaki ek bağımsız saf Verum alt sistemleri sorgu planlama, tetikleyiciler, çevrimiçi yedekleme, kanca dağıtımı ve deterministik simülasyonu kapsar:
+`core.database.sqlite.native` altındaki ek bağımsız saf Verum alt sistemleri sorgu planlama, görünümler, istatistikler, tetikleyiciler, çevrimiçi yedekleme, bütünlük denetimleri, vakumlama, kanca dağıtımı, deterministik simülasyon ve diferansiyel testleri kapsar:
 
 | Alt sistem | Modüller | Yüzey |
 | --- | --- | --- |
 | **`planner_cost`** | `cost`, `stats`, `selectivity`, `join_order`, `explain` | `AccessMethod` maliyet modelleri (`estimate_full_scan`, `estimate_rowid_lookup`, `estimate_index_seek`, `estimate_index_range`, `estimate_covering_index`), `TableStats`/`IndexStats`/`StatsRegistry`, `PredicateKind` seçicilik birleştiricileri, `greedy`/`dp_choose` birleştirme sıralaması ve `ExplainBuilder` |
+| **`views`** | `spec`, `store` | `ViewDef` üstverisi (geçici/şema kapsamı ve açık sütun takma adı aritesi) ve bağlantı başına `ViewStore` kaydı (`IF NOT EXISTS` işlemeli `add`, `lookup`, `names` ve `drop_named`) |
+| **`statistics`** | `stat1`, `histogram`, `analyze`, `selectivity` | `sqlite_stat1` önek-yinelenme tabloları (`Stat1Row`, `Stat1Table`), `sqlite_stat4` kümülatif örnek histogramları (`Stat4Histogram`), çok tablolu `AnalyzeEngine` durum makinesi ve `PredicateShape` seçicilik tahmini (`estimate_with_stat1`, `estimate_with_stat4`, `combine_and`, `combine_or`) |
 | **`triggers`** | `spec`, `store`, `fire` | `TriggerTiming`/`TriggerEvent` (`UPDATE OF` sütun filtreleri dahil), `TriggerStore` araması ve kaldırma, `RowBinding` `OLD`/`NEW` doğrulaması, `RAISE(...)` çakışma eylemleri ve özyineleme derinliği korumaları |
 | **`backup`** | `state`, `policy`, `progress` | Yeniden okuma geri alması destekli `BackupEngineHandle` aşama durum makinesi (`Initialised` → `Streaming` → `Done`/`Failed`), `ThrottlePolicy` uygulamaları (`UnlimitedThrottle`, `BoundedPagesThrottle`, `AdaptiveThrottle`) ve `ProgressTracker` tahmini kalan süre (ETA) anlık görüntüleri ile tek satırlık `render` |
+| **`integrity`** | `error`, `mode`, `report`, `engine` | Beş `ErrorClass` kovası boyunca on beş varyantlı `IntegrityError` sınıflandırması, `CheckMode` filtreleme (`integrity_check`, `quick_check`, `foreign_key_check`, `cell_size_check`), `IntegrityReport` sayımı ve aşamalı `IntegrityEngine` yürütmesi |
+| **`vacuum`** | `mode`, `incremental`, `relocator`, `engine` | `AutoVacuumMode` / `VacuumOp` izin matrisi (`NONE`, `FULL`, `INCREMENTAL`), LIFO `IncrementalSession` boş liste kırpması, `Relocator` sayfa işaretçisi yeniden eşlemesi ve tam VACUUM `Engine` aşama makinesi |
 | **`hooks_api`** | `op`, `registration`, `engine`, `callback_registry`, `dispatcher` | `UpdateOp` (`SQLITE_INSERT`/`UPDATE`/`DELETE`), altı kanca türü boyunca yuva takaslı `HooksEngine` tutamaç kaydı ve sekiz kanca yuvasının tamamında türlendirilmiş `HookCallbacks` dağıtımı |
 | **`dst`** | `seed`, `op`, `fault`, `generator`, `oracle`, `harness`, `bridge` | Yeniden üretilebilir xoshiro256** `DstSeed`, `DbOp`/`DstOpStream`, `Fault`/`FaultSchedule` (`FaultPowerLoss` önceliği), `DstGenerator`, kalıcılık/atomiklik `Oracle` bileşeni, `DstHarness` ve depolamadan bağımsız `bridge.drive` (sayfalayıcı düzeyinde VFS hata enjeksiyonu geliştirme aşamasındayken yürütme-yeniden oynatma kipinde çalışır) |
+| **`differential`** | `case`, `result`, `compare`, `oracle` | `DifferentialCase` kurulum/kip tanımları, `RunResult` satır ve yan etki anlık görüntüleri, dört kipli `compare` (`CmExactRows`, `CmRowsetEquivalent`, `CmErrorClass`, `CmSideEffect`) ve `DifferentialOracle` ayrışma özetleri |
 
 ## Gözlemlenebilirlik {#observability}
 
