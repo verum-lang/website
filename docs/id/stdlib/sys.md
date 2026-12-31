@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengikatan syscall platform, jembatan waktu/proses/memori OS, dan abstraksi V-LLSI memiliki cakupan interpreter dan natif berstatus partial di Linux, macOS, serta Windows; modul tertanam dan tanpa-runtime bergerbang-build dan diuji secara terpisah."
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/id/docs/stdlib/sys"
 ---
 
@@ -38,6 +38,27 @@ penulis runtime, penulis driver, dan insinyur kernel.
 | Deskriptor tingkat rendah portabel, galat, dan operasi OS terbungkus | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec`, dan abstraksi multiplexer lintas platform |
 | Syscall spesifik platform, API Mach/Win32, atau eBPF Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Dibatasi oleh `@cfg(target_os = "...")`; periksa cakupan platform di bawah |
 | Bare-metal, firmware, register MMIO, atau target tanpa-runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Dikecualikan dari bake host bawaan; diaktifkan di bawah profil bare-metal/tertanam |
+
+## Mulai cepat {#quick-start}
+
+Klasifikasikan kode galat OS target mentah menjadi nilai `OSErrorKind` yang portabel dan bungkus deskriptor berkas mentah ke dalam `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Pelapisan cincin {#ring-layering}
 

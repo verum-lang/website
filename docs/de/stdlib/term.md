@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen über core-tests/term hinweg: raw/capabilities und app/accessibility sind complete, app/command ist stable, und raw/{clipboard, cursor, escape, mod}, alle style/*-Submodule, alle event/*-Submodule (keys, mouse, parser, source, stream, types), alle layout/*-Submodule, alle render/*-Submodule (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} sowie alle Widget-Suiten (einschließlich canvas und widget/protocol) verfügen über partielle Interpreter-Abdeckung; TTY-/OS-Backend-E/A (termios, wincon, screen) und native AOT-Parität werden separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/de/docs/stdlib/term"
 ---
 
@@ -27,6 +27,43 @@ Schicht 3  Rendering-Engine      Cell, Buffer, Frame, flush_diff, Viewport, Term
 Schicht 2  Stil & Farbe          Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Schicht 1  Ereignissystem        Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Schicht 0  Rohe Terminal-E/A     RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Eine `core.term`-Schicht wählen {#choosing-a-term-layer}
+
+| Ziel | Einstieg bei | Zentrale Typen |
+| --- | --- | --- |
+| Vollständige interaktive TUI-App mit Zustandsschleife im Elm-Stil | Schicht 6 (`core.term.app`) + Schicht 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Off-Screen-Layoutberechnung, Zellpuffer und Diffing-Tests | Schicht 4 (`core.term.layout`) + Schicht 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Gestylte CLI-Ausgabe, Themes und perzeptuelle Farbanpassung | Schicht 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Low-Level-ANSI-Escape-Sequenzen, roher TTY-Modus oder eigenes Eingabe-Parsing | Schicht 0 (`core.term.raw`) + Schicht 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Schnellstart {#quick-start}
+
+Teilen Sie ein Layout-Rechteck auf, stylen Sie ein Zellattribut und schreiben Sie Text in einen Off-Screen-`Buffer`, ohne dass ein aktives TTY erforderlich ist:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Wiązania wywołań systemowych platformy, pomosty czasu/procesów/pamięci systemu operacyjnego oraz abstrakcje V-LLSI mają częściowe pokrycie w interpreterze i kodzie natywnym w systemach Linux, macOS oraz Windows; moduły wbudowane (embedded) i bez środowiska uruchomieniowego (no-runtime) są bramkowane przy kompilacji i testowane osobno."
 locale: "pl"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/pl/docs/stdlib/sys"
 ---
 
@@ -33,6 +33,27 @@ Większość kodu użytkownika nigdy nie importuje `sys` bezpośrednio. Ta stron
 | Przenośne niskopoziomowe deskryptory, błędy i opakowane operacje OS | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Wieloplatformowe `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` oraz abstrakcje multipleksera |
 | Wywołania systemowe specyficzne dla platformy, API Mach/Win32 lub eBPF w Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Bramkowane przez `@cfg(target_os = "...")`; sprawdź pokrycie platform poniżej |
 | Systemy wbudowane (bare-metal), firmware, rejestry MMIO lub cele bez środowiska wykonawczego | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Wykluczone z domyślnego wypieku hosta; włączane w profilach bare-metal/embedded |
+
+## Szybki start {#quick-start}
+
+Klasyfikuj surowe kody błędów docelowego systemu operacyjnego na przenośne wartości `OSErrorKind` oraz opakowuj surowe deskryptory plików w `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Warstwowanie pierścieniowe {#ring-layering}
 

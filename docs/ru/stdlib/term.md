@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят по core-tests/term: raw/capabilities и app/accessibility имеют полный охват, app/command стабилен, а raw/{clipboard, cursor, escape, mod}, все подмодули style/*, все подмодули event/* (keys, mouse, parser, source, stream, types), все подмодули layout/*, все подмодули render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} и все наборы виджетов (включая canvas и widget/protocol) имеют частичное покрытие в интерпретаторе; ввод-вывод бэкендов TTY/ОС (termios, wincon, screen) и нативный паритет AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/ru/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ slug: "/ru/docs/stdlib/term"
 Уровень 2  Стили и цвет          Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Уровень 1  Система событий       Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Уровень 0  Сырой ввод-вывод      RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Выбор уровня `core.term` {#choosing-a-term-layer}
+
+| Цель | С чего начать | Ключевые типы |
+| --- | --- | --- |
+| Полноценное интерактивное TUI-приложение с циклом состояния в стиле Elm | Уровень 6 (`core.term.app`) + Уровень 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Внеэкранный расчёт компоновки, буферы ячеек и тесты диффинга | Уровень 4 (`core.term.layout`) + Уровень 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Стилизованный вывод CLI, темы и перцептивная адаптация цвета | Уровень 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Низкоуровневые управляющие последовательности ANSI, сырой режим TTY или собственный разбор ввода | Уровень 0 (`core.term.raw`) + Уровень 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Быстрый старт {#quick-start}
+
+Разбейте прямоугольник компоновки, настройте стиль атрибута ячейки и запишите текст во внеэкранный `Buffer`, не требуя живого TTY:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

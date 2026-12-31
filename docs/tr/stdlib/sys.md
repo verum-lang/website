@@ -6,7 +6,7 @@ status: partial
 status_detail: "Platform sistem çağrısı bağlamaları, işletim sistemi zaman/süreç/bellek köprüleri ve V-LLSI soyutlamaları Linux, macOS ve Windows genelinde partial yorumlayıcı ve yerel kapsama sahiptir; gömülü ve no-runtime modülleri derleme kapılıdır ve ayrı test edilir."
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/tr/docs/stdlib/sys"
 ---
 
@@ -39,6 +39,27 @@ zamanı yazarları, sürücü geliştiricileri ve çekirdek mühendisleri içind
 | Taşınabilir düşük düzey tanımlayıcılar, hatalar ve sarmalanmış işletim sistemi işlemleri | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Çapraz platform `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` ve çoklayıcı soyutlamaları |
 | Platforma özgü sistem çağrıları, Mach/Win32 API'leri veya Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | `@cfg(target_os = "...")` ile kapılanmıştır; aşağıdaki platform kapsamını inceleyin |
 | Çıplak donanım (bare-metal), bellenim, MMIO yazmaçları veya çalışma zamansız hedefler | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Varsayılan konak paketinden hariç tutulur; çıplak donanım/gömülü profiller altında etkinleştirilir |
+
+## Hızlı başlangıç {#quick-start}
+
+Ham hedef işletim sistemi hata kodlarını taşınabilir `OSErrorKind` değerlerine sınıflandırın ve ham dosya tanımlayıcılarını `FileDesc` ile sarmalayın:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Halka katmanlaması {#ring-layering}
 

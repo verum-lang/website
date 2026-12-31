@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
-status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、auth、backup、bind、builtins、column、complete、concurrency、config、constraints、datetime、dbstat、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、observability、planner_cost、pragmas、profiler、rbu、recover、replication、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
+status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、auth、backup、bind、builtins、busy_timeout、changes、close_api、column、complete、concurrency、config、constraints、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、explain、export、ext、fts5、fuzz、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "0bb6e607c8d5764b"
+canonicalSha256: "2ca5dedd868ea4a4"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -667,6 +667,17 @@ public type StepResult is
 | **`rbu`** | `stage`、`progress`、`outcome`、`handle` | 可恢复批量更新（RBU）`RbuStage`（`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`）、单调 `BpProgress` 计数器、执行结果以及 `Rbu` 句柄 |
 | **`recover`** | `config`、`stats`、`outcome`、`handle` | `SQLITE_RECOVER_*` 选项（`LOST_AND_FOUND`、`FREELIST_CORRUPT`、`ROWIDS`、`SLOWINDEXES`）、`RecoveryStats` 计数器、恢复结果以及 URI/回调 `Recover` 句柄 |
 | **`wal_index`** | `header`、`hash`、`reader`、`state` | 48 字节双副本 `WalIndexHeader` 序列化、8192 槽 `HashGroup` 页到帧映射表、5 槽 `ReaderMarks` 低水位追踪，以及 `WalIndexState` |
+| **`fuzz`** | `mutation`、`corpus`、`crash`、`grammar`、`format`、`wal` | SQL 文法、文件格式字节与 WAL 帧变异器（`Mutator`）、带老化机制的 `Corpus` 语料库，以及按签名去重的 `CrashBucket` |
+| **`opcode_catalog`** | `metadata`、`operand_shape`、`effects`、`error_codes` | 冻结的 VDBE `OpcodeKind` 线编码/名称表、`OperandShape` 槽位布局、纯度/DML/提升 `Effects`，以及 `OpcodeErrorCode` → `OpcodeDbError` 映射 |
+| **`result_codes`** | `changeset`、`checkpoint`、`function`、`vtab` | SQLite C-API `SQLITE_CHANGESET_*`、`SQLITE_CHECKPOINT_*`、`FunctionFlagBits`（`SQLITE_DETERMINISTIC`/`INNOCUOUS`/`DIRECTONLY`）与 `SQLITE_INDEX_CONSTRAINT_*` 状态码 |
+| **`test_vectors`** | `varint`、`record_encoding`、`wal_checksum`、`btree_cell` | 面向 1–9 字节 varint、记录序列类型、WAL 累积校验和以及 B-tree 叶/内部单元的规范线格式参考测试向量 |
+| **`window_frame_api`** | `frame_unit`、`frame_bound`、`exclude_clause`、`frame_spec` | SQL 窗口帧单位（`ROWS`/`RANGE`/`GROUPS`）、边界、`EXCLUDE` 策略、`is_well_formed` 校验，以及全分区快路径谓词 |
+| **`errors`** | `code`、`message`、`engine` | 主错误码与 32 位 `ExtendedCode` 打包（`ExtIoErrRead`/`Write`）、`SqlErrorMessage` 解析偏移量/系统 errno，以及 `sqlite3_err*` 访问器 |
+| **`changes`** | `counter`、`engine`、`snapshot` | 按连接的 `ChangeCounter`（直接 + 辅助行、`last_insert_rowid`）、32/64 位 `sqlite3_changes*` 包装器，以及 `ChangeSnapshot` 差值 |
+| **`busy_timeout`** | `handler`、`timeout`、`engine` | `BusyHandlerKind`/`BusyDecision`、SQLite 渐进式退避调度（`sleep_ns_for_attempt`），以及单槽 `BusyEngine` 处理器替换 |
+| **`close_api`** | `mode`、`state`、`engine` | `CloseMode`（`CmStrict`/`CmDeferred`）、`ConnectionState`（`CsLive`/`CsZombie`/`CsClosed`），以及 `CloseEngine` 的 `SQLITE_BUSY` 与 `close_v2` 排空语义 |
+| **`deserialize`** | `flags`、`image`、`engine` | `SQLITE_DESERIALIZE_*` `FlagSet`、从 1 开始分页的 `DbImage`、零填充 `SerializeEngine`，以及 `DeserializeEngine` 校验/只读优先顺序 |
+| **`memory_stats`** | `counter`、`engine`、`release` | `MemoryCounter` 软/硬堆上限、`sqlite3_memory_used`/`highwater` 重置包装器，以及 `RelaxationAttempt` 释放配额追踪 |
 
 ## 可观测性 {#observability}
 

@@ -2,11 +2,11 @@
 title: "Loom — Exploration approfondie du moteur SQLite"
 description: "Architecture couche par couche de core.database.sqlite.native — du VFS jusqu'à l'API publique, avec détail par module, flux de données et invariants des couches."
 status: partial
-status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 bénéficient d'une couverture de conformité sous l'interpréteur sur l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} et les sous-systèmes alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, config/{db_op, engine, global_op, value}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, dbstat/{foreign_key_info, index_info, page_stat, series, table_info}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, incrblob/{engine, error, flags, handle}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, load_extension/{engine, entry_point, policy, request}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, rbu/{handle, outcome, progress, stage}, recover/{config, handle, outcome, stats}, replication/{frame, lag, protocol, role, stream}, rtree/{bbox, node, query, split, tree}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}, vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} et wal_index/{hash, header, reader, state} ; la persistance complète du pager multi-pages, la récupération sur disque en direct et la validation différentielle SQL inter-moteurs restent partielles."
+status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 bénéficient d'une couverture de conformité sous l'interpréteur sur l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} et les sous-systèmes alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, busy_timeout/{engine, handler, timeout}, changes/{counter, engine, snapshot}, close_api/{engine, mode, state}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, config/{db_op, engine, global_op, value}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, dbstat/{foreign_key_info, index_info, page_stat, series, table_info}, deserialize/{engine, flags, image}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, errors/{code, engine, message}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, fuzz/{corpus, crash, format, grammar, mutation, wal}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, incrblob/{engine, error, flags, handle}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, load_extension/{engine, entry_point, policy, request}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, memory_stats/{counter, engine, release}, observability/{exporter, metric, registry, span}, opcode_catalog/{effects, error_codes, metadata, operand_shape}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, rbu/{handle, outcome, progress, stage}, recover/{config, handle, outcome, stats}, replication/{frame, lag, protocol, role, stream}, result_codes/{changeset, checkpoint, function, vtab}, rtree/{bbox, node, query, split, tree}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, test_vectors/{btree_cell, record_encoding, varint, wal_checksum}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}, vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}, wal_index/{hash, header, reader, state} et window_frame_api/{exclude_clause, frame_bound, frame_spec, frame_unit} ; la persistance complète du pager multi-pages, la récupération sur disque en direct et la validation différentielle SQL inter-moteurs restent partielles."
 sidebar_position: 2
 locale: "fr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "a53fec10d8f6bf5e"
+canonicalSha256: "24770957b4a78163"
 slug: "/fr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1181,6 +1181,51 @@ tenue d'état de l'index WAL en mémoire partagée :
   page-vers-trame `HashGroup` de 8192 emplacements, les marques de niveau bas de
   point de contrôle à cinq emplacements `ReaderMarks` et la recherche inverse
   multi-groupes de `WalIndexState`.
+
+### Cycle de vie API C, catalogues d'erreurs/résultats, cadres de fenêtre et fuzzing {#capi-lifecycle-catalogues-and-fuzzing-subsystems}
+
+Onze sous-systèmes supplémentaires figent les règles de cycle de vie de l'API C
+SQLite, les catalogues de format filaire, la sémantique des cadres de fenêtre
+et les harnais de fuzzing :
+
+- **Erreurs, modifications de lignes et cycle de vie busy/close (`errors`,
+  `changes`, `busy_timeout`, `close_api`)** — `errors/{code, message, engine}`
+  modélise les codes d'erreur SQLite primaires et étendus sur 32 bits, les
+  décalages d'octets d'analyse, l'errno système et les assistants
+  `sqlite3_err*` ; `changes/{counter, engine, snapshot}` suit les mutations de
+  lignes directes/auxiliaires, les compteurs de modifications 32/64 bits et les
+  deltas `ChangeSnapshot` ; `busy_timeout/{handler, timeout, engine}` implémente
+  le calendrier progressif de nouvelles tentatives de SQLite et le remplacement
+  à emplacement unique du gestionnaire d'occupation ; et
+  `close_api/{mode, state, engine}` modélise `sqlite3_close` (`SQLITE_BUSY`)
+  par opposition au drainage zombie de `sqlite3_close_v2` vers `CsClosed`.
+- **Images en mémoire et statistiques de tas (`deserialize`, `memory_stats`)** —
+  `deserialize/{flags, image, engine}` gère les champs de bits
+  `SQLITE_DESERIALIZE_*`, la pagination `DbImage` indexée à 1,
+  `SerializeEngine` avec remplissage par zéros et la priorité lecture seule en
+  premier de `DeserializeEngine` ; `memory_stats/{counter, engine, release}`
+  expose les limites de tas souple/stricte, la sémantique de réinitialisation
+  de `sqlite3_memory_highwater` et les quotas de libération
+  `RelaxationAttempt`.
+- **Catalogues d'opcodes/résultats VDBE et cadres de fenêtre (`opcode_catalog`,
+  `result_codes`, `window_frame_api`)** —
+  `opcode_catalog/{metadata, operand_shape, effects, error_codes}` fige les
+  codes filaires, les dispositions d'emplacements, les effets de
+  pureté/DML/hissage et les correspondances `OpcodeDbError` ;
+  `result_codes/{changeset, checkpoint, function, vtab}` rassemble les
+  constantes d'API C pour les conflits, points de contrôle, drapeaux de
+  fonctions et contraintes de tables virtuelles ; et
+  `window_frame_api/{frame_unit, frame_bound, exclude_clause, frame_spec}`
+  valide les cadres `ROWS`/`RANGE`/`GROUPS`, les bornes et les clauses
+  `EXCLUDE`.
+- **Harnais de fuzzing et vecteurs de test canoniques (`fuzz`,
+  `test_vectors`)** — `fuzz/{mutation, corpus, crash, grammar, format, wal}`
+  fournit des mutateurs déterministes de grammaire SQL, d'octets de format de
+  fichier et de trames WAL sur `DstSeed`, accompagnés d'un `Corpus` à
+  vieillissement et d'un `CrashBucket` à déduplication par signature ;
+  `test_vectors/{varint, record_encoding, wal_checksum, btree_cell}` fournit
+  des vecteurs de test canoniques de format filaire pour les varints, les
+  enregistrements, les sommes de contrôle WAL et les cellules d'arbre B.
 
 ## Cheminement d'un INSERT (de bas en haut) {#how-an-insert-flows-bottom-up}
 

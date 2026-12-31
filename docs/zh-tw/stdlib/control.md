@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation 中的直譯器一致性測試涵蓋 CcTerm 建構、自由變數分析、避免捕捉的代換、小步歸約、受預算限制的正規化與 α-等價比較。跨越一般求值上下文的 shift 提升與原生 AOT 一致性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/zh-tw/docs/stdlib/control"
 ---
 
@@ -21,6 +21,15 @@ slug: "/zh-tw/docs/stdlib/control"
 - 從操作語意角度研究定界延續演算。
 - 在無需執行時期 `shift`/`reset` 的情況下，將效應處理器程式轉譯為 Verum 程式碼。
 - 驗證高階控制流程式的性質。
+
+## 選擇控制流機制 {#choosing-a-control-flow-mechanism}
+
+| 需求 | 使用 | 原因 |
+|---|---|---|
+| 可復原錯誤與提早回傳 | `Result<T, E>` + `?`（[`core.base`](./base.md)） | 直接編譯，零延續配置 |
+| 協作式並行與結構化取消 | `async fn` + `Nursery`（[`core.async`](./async.md)） | 與執行器整合的狀態機降階 |
+| 惰性拉取串流與協程 | 產生器函式（`fn*`）+ `Iterator` | 直接狀態機降階，零堆積捕捉 |
+| 對 `shift` / `reset` 演算進行建模、證明或轉譯 | `core.control.continuation` | 純 Verum `CcTerm` AST、避免捕捉的代換與受預算限制的小步歸約器 |
 
 ## 模組結構 {#module-shape}
 

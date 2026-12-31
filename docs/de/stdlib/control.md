@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests in core-tests/control/continuation decken CcTerm-Konstruktion, Freie-Variablen-Analyse, Capture-vermeidende Substitution, Kleinschritt-Reduktion, budgetierte Normalisierung und Alpha-Äquivalenz ab. Allgemeines Shift-Lifting über Auswertungskontexte und native AOT-Parität werden separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/de/docs/stdlib/control"
 ---
 
@@ -32,6 +32,15 @@ Verwenden Sie dieses Modul, wenn Sie:
 - ein Effekthandler-Programm ohne `shift`/`reset` zur Laufzeit in Verum-Code
   übersetzen möchten;
 - Eigenschaften von Programmen mit Kontrollfluss höherer Ordnung verifizieren möchten.
+
+## Einen Kontrollflussmechanismus wählen {#choosing-a-control-flow-mechanism}
+
+| Bedarf | Verwenden | Warum |
+|---|---|---|
+| Behebbare Fehler und vorzeitige Rückkehr | `Result<T, E>` + `?` ([`core.base`](./base.md)) | Direkt kompiliert ohne Fortsetzungsallokation |
+| Kooperative Nebenläufigkeit und strukturierter Abbruch | `async fn` + `Nursery` ([`core.async`](./async.md)) | In den Executor integrierte Zustandsautomaten-Absenkung |
+| Verzögerte Pull-Streams und Koroutinen | Generatorfunktionen (`fn*`) + `Iterator` | Direkte Zustandsautomaten-Absenkung ohne Heap-Erfassung |
+| Modellieren, Beweisen oder Übersetzen von `shift`- / `reset`-Kalkülen | `core.control.continuation` | `CcTerm`-AST in reinem Verum, Capture-vermeidende Substitution und budgetierter Kleinschritt-Reduzierer |
 
 ## Modulaufbau {#module-shape}
 

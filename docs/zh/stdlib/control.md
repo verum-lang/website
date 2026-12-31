@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation 中的解释器一致性测试覆盖了 CcTerm 构造、自由变量分析、避免变量捕获的替换、小步归约、带预算的范式化以及 α-等价判断。跨一般求值上下文的 shift 提升与原生 AOT 一致性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/zh/docs/stdlib/control"
 ---
 
@@ -21,6 +21,15 @@ slug: "/zh/docs/stdlib/control"
 - 从操作语义角度研究定界延续演算。
 - 在没有运行时 shift/reset 的情况下，将基于效应处理器的程序转换到 Verum 代码。
 - 验证高阶控制流程序的性质。
+
+## 选择控制流机制 {#choosing-a-control-flow-mechanism}
+
+| 需求 | 使用 | 原因 |
+|---|---|---|
+| 可恢复错误与提前返回 | `Result<T, E>` + `?`（[`core.base`](./base.md)） | 直接编译，零延续分配 |
+| 协作式并发与结构化取消 | `async fn` + `Nursery`（[`core.async`](./async.md)） | 与执行器集成的状态机降级 |
+| 惰性拉取流与协程 | 生成器函数（`fn*`）+ `Iterator` | 直接状态机降级，零堆捕获 |
+| 对 `shift` / `reset` 演算进行建模、证明或转换 | `core.control.continuation` | 纯 Verum `CcTerm` AST、避免变量捕获的替换以及带预算的小步归约器 |
 
 ## 模块结构 {#module-shape}
 

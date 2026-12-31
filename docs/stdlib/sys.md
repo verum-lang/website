@@ -36,6 +36,27 @@ authors, driver writers, and kernel engineers.
 | Platform-specific syscalls, Mach/Win32 APIs, or Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Gated by `@cfg(target_os = "...")`; inspect platform coverage below |
 | Bare-metal, firmware, MMIO registers, or no-runtime targets | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Excluded from the default host bake; enabled under bare-metal/embedded profiles |
 
+## Quick start {#quick-start}
+
+Classify raw target OS error codes into portable `OSErrorKind` values and wrap raw file descriptors in `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
+
 ### Ring layering
 
 | Submodule | Ring | Role |

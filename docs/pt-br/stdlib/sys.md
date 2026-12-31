@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ligações de syscalls de plataforma, pontes de tempo/processo/memória do SO e abstrações V-LLSI possuem cobertura parcial no interpretador e em código nativo no Linux, macOS e Windows; módulos embedded e no-runtime são restritos por build e testados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/pt-br/docs/stdlib/sys"
 ---
 
@@ -39,6 +39,27 @@ destina-se a autores de runtime, escritores de drivers e engenheiros de kernel.
 | Descritores de baixo nível portáteis, erros e operações encapsuladas do SO | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` multiplataforma e abstrações de multiplexador |
 | Syscalls específicas de plataforma, APIs Mach/Win32 ou eBPF do Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Protegidos por `@cfg(target_os = "...")`; inspecione a cobertura por plataforma abaixo |
 | Alvos bare-metal, firmware, registradores MMIO ou sem runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Excluídos do pacote padrão do hospedeiro; habilitados sob perfis bare-metal/embedded |
+
+## Início rápido {#quick-start}
+
+Classifique códigos brutos de erro do SO alvo em valores portáteis `OSErrorKind` e encapsule descritores de arquivo brutos em `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Camadas de anéis {#ring-layering}
 

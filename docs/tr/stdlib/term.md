@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/term genelinde geçer: raw/capabilities ve app/accessibility complete durumundadır, app/command stable durumundadır; raw/{clipboard, cursor, escape, mod}, tüm style/* alt modülleri, tüm event/* alt modülleri (keys, mouse, parser, source, stream, types), tüm layout/* alt modülleri, tüm render/* alt modülleri (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} ve tüm bileşen paketleri (canvas ve widget/protocol dahil) kısmi yorumlayıcı kapsamına sahiptir; TTY/işletim sistemi arka uç G/Ç'si (termios, wincon, screen) ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/tr/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Katman 3  İşleme motoru        Cell, Buffer, Frame, flush_diff, Viewport, Term
 Katman 2  Stil ve renk         Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Katman 1  Olay sistemi         Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Katman 0  Ham terminal G/Ç     RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Bir `core.term` katmanı seçme {#choosing-a-term-layer}
+
+| Amaç | Başlangıç katmanı | Temel türler |
+| --- | --- | --- |
+| Elm tarzı durum döngüsüne sahip eksiksiz etkileşimli TUI uygulaması | Katman 6 (`core.term.app`) + Katman 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Ekran dışı yerleşim hesaplaması, hücre tamponları ve fark (diff) testleri | Katman 4 (`core.term.layout`) + Katman 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Stilli CLI çıktısı, temalar ve algısal renk uyarlaması | Katman 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Düşük düzey ANSI kaçış dizileri, ham TTY kipi veya özel girdi ayrıştırma | Katman 0 (`core.term.raw`) + Katman 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Hızlı başlangıç {#quick-start}
+
+Canlı bir TTY gerektirmeden bir yerleşim dikdörtgenini bölün, bir hücre özniteliğini stillendirin ve ekran dışı bir `Buffer` içine metin yazın:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete en core-tests/control/continuation cubren la construcción de CcTerm, el análisis de variables libres, la sustitución que evita captura, la reducción de paso pequeño, la normalización con presupuesto y la equivalencia alfa. La elevación general de shift a través de contextos de evaluación y la paridad AOT nativa se siguen por separado."
 locale: "es"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/es/docs/stdlib/control"
 ---
 
@@ -32,6 +32,15 @@ Use este módulo cuando desee:
 - Traducir un programa con manejadores de efectos a código Verum sin un
   `shift`/`reset` en tiempo de ejecución.
 - Verificar propiedades de programas de flujo de control de orden superior.
+
+## Elegir un mecanismo de flujo de control {#choosing-a-control-flow-mechanism}
+
+| Necesidad | Usar | Por qué |
+|---|---|---|
+| Errores recuperables y retorno anticipado | `Result<T, E>` + `?` ([`core.base`](./base.md)) | Se compila directamente sin asignación de continuaciones |
+| Concurrencia cooperativa y cancelación estructurada | `async fn` + `Nursery` ([`core.async`](./async.md)) | Reducción a máquina de estados integrada con el ejecutor |
+| Flujos perezosos bajo demanda (*pull*) y corrutinas | Funciones generadoras (`fn*`) + `Iterator` | Reducción directa a máquina de estados sin captura en el montón |
+| Modelado, demostración o traducción de cálculos `shift` / `reset` | `core.control.continuation` | AST `CcTerm` en Verum puro, sustitución que evita captura y reductor de paso pequeño con presupuesto |
 
 ## Forma del módulo {#module-shape}
 

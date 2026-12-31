@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term 전반에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{clipboard, cursor, escape, mod}, 모든 style/* 하위 모듈, 모든 event/* 하위 모듈(keys, mouse, parser, source, stream, types), 모든 layout/* 하위 모듈, 모든 render/* 하위 모듈(backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} 및 모든 위젯 스위트(canvas 및 widget/protocol 포함)는 partial 인터프리터 커버리지를 보유합니다. TTY/OS 백엔드 I/O(termios, wincon, screen)와 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/ko/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Layer 3  렌더링 엔진        Cell, Buffer, Frame, flush_diff, Viewport, Term
 Layer 2  스타일 및 색상     Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Layer 1  이벤트 시스템      Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Layer 0  원시 터미널 I/O    RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## `core.term` 계층 선택하기 {#choosing-a-term-layer}
+
+| 목표 | 시작 계층 | 주요 타입 |
+| --- | --- | --- |
+| Elm 스타일 상태 루프를 갖춘 완전한 대화형 TUI 앱 | Layer 6 (`core.term.app`) + Layer 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| 오프스크린 레이아웃 계산, 셀 버퍼 및 차분(diffing) 테스트 | Layer 4 (`core.term.layout`) + Layer 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| 스타일이 적용된 CLI 출력, 테마 및 지각적(perceptual) 색상 적응 | Layer 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| 저수준 ANSI 이스케이프 시퀀스, 원시 TTY 모드 또는 사용자 정의 입력 파싱 | Layer 0 (`core.term.raw`) + Layer 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## 빠른 시작 {#quick-start}
+
+라이브 TTY 없이 레이아웃 사각형을 분할하고, 셀 속성에 스타일을 지정한 뒤 오프스크린 `Buffer`에 텍스트를 기록합니다:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

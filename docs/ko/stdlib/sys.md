@@ -6,7 +6,7 @@ status: partial
 status_detail: "플랫폼 시스템 콜 바인딩, OS 시간/프로세스/메모리 브리지 및 V-LLSI 추상화는 Linux, macOS 및 Windows 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, 임베디드 및 no-runtime 모듈은 빌드 게이트로 구분되어 별도로 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/ko/docs/stdlib/sys"
 ---
 
@@ -40,6 +40,27 @@ API 의미론을 준수하는 범위 내에서 libc/시스템 라이브러리를
 | 이식 가능한 저수준 디스크립터, 오류 및 래핑된 OS 연산 | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | 크로스 플랫폼 `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` 및 멀티플렉서 추상화 |
 | 플랫폼별 시스템 콜, Mach/Win32 API 또는 Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | `@cfg(target_os = "...")`로 게이팅됨; 아래 플랫폼 커버리지 확인 |
 | 베어메탈, 펌웨어, MMIO 레지스터 또는 비런타임(no-runtime) 타깃 | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | 기본 호스트 베이크에서 제외됨; 베어메탈/임베디드 프로파일에서 활성화 |
+
+## 빠른 시작 {#quick-start}
+
+원시 타깃 OS 오류 코드를 이식 가능한 `OSErrorKind` 값으로 분류하고 원시 파일 디스크립터를 `FileDesc`로 래핑합니다:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### 링 계층 구조 {#ring-layering}
 

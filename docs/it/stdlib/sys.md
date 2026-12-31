@@ -6,7 +6,7 @@ status: partial
 status_detail: "I binding alle syscall di piattaforma, i bridge OS per tempo/processi/memoria e le astrazioni V-LLSI dispongono di copertura partial su interprete e nativo su Linux, macOS e Windows; i moduli embedded e no-runtime sono filtrati a build-time e testati separatamente."
 locale: "it"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/it/docs/stdlib/sys"
 ---
 
@@ -39,6 +39,27 @@ di runtime, agli sviluppatori di driver e agli ingegneri di kernel.
 | Descrittori a basso livello portabili, errori e operazioni OS incapsulate | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` multipiattaforma e astrazioni per multiplexer |
 | Syscall specifiche per piattaforma, API Mach/Win32 o eBPF Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Protette da `@cfg(target_os = "...")`; verifica la copertura delle piattaforme sotto |
 | Bare-metal, firmware, registri MMIO o target no-runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Esclusi dal bake predefinito dell'host; abilitati sotto profili bare-metal/embedded |
+
+## Avvio rapido {#quick-start}
+
+Classifica i codici di errore grezzi del sistema operativo di destinazione in valori portabili `OSErrorKind` e incapsula i descrittori di file grezzi in `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Stratificazione ad anelli {#ring-layering}
 

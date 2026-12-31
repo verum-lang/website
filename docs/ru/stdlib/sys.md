@@ -6,7 +6,7 @@ status: partial
 status_detail: "Привязки платформенных системных вызовов, мосты времени/процессов/памяти ОС и абстракции V-LLSI имеют частичное покрытие в интерпретаторе и нативном бэкенде для Linux, macOS и Windows; модули для embedded и без рантайма защищены условиями сборки и тестируются отдельно."
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/ru/docs/stdlib/sys"
 ---
 
@@ -40,6 +40,27 @@ AOT-путь уже соответствует им. Хост-интерпрет
 | Переносимые низкоуровневые дескрипторы, ошибки и обёрнутые операции ОС | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Кроссплатформенные `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` и абстракции мультиплексора |
 | Платформенные системные вызовы, API Mach/Win32 или eBPF в Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Защищены `@cfg(target_os = "...")`; изучайте покрытие платформ ниже |
 | Bare-metal, прошивки, регистры MMIO или цели без среды выполнения | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Исключены из стандартной хостовой сборки архива; включаются под профилями bare-metal/embedded |
+
+## Быстрый старт {#quick-start}
+
+Классифицируйте сырые коды ошибок целевой ОС в переносимые значения `OSErrorKind` и оборачивайте сырые файловые дескрипторы в `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Уровни колец {#ring-layering}
 

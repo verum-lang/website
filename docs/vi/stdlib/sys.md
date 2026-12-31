@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các liên kết lời gọi hệ thống nền tảng, cầu nối thời gian/tiến trình/bộ nhớ của hệ điều hành và các lớp trừu tượng V-LLSI có độ bao phủ một phần trên trình thông dịch và native trên Linux, macOS và Windows; các mô-đun embedded và no-runtime được kiểm soát bằng cờ biên dịch và kiểm thử riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/vi/docs/stdlib/sys"
 ---
 
@@ -39,6 +39,27 @@ tác giả runtime, người viết trình điều khiển và kỹ sư hạt nh
 | Bộ mô tả tầng thấp khả chuyển, lỗi và các thao tác HĐH đã bọc | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` đa nền tảng và các lớp trừu tượng bộ đa kênh |
 | Lời gọi hệ thống đặc thù nền tảng, API Mach/Win32 hoặc eBPF trên Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Được bảo vệ bởi `@cfg(target_os = "...")`; kiểm tra phạm vi hỗ trợ nền tảng bên dưới |
 | Bare-metal, firmware, thanh ghi MMIO hoặc đích không có runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Bị loại khỏi bản đóng gói máy chủ mặc định; được bật dưới hồ sơ bare-metal/embedded |
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân loại các mã lỗi HĐH đích thô thành các giá trị `OSErrorKind` khả chuyển và bọc các bộ mô tả tệp thô trong `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Phân tầng vòng {#ring-layering}
 

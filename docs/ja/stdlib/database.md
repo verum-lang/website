@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、backup、bind、builtins、column、complete、concurrency、config、constraints、datetime、dbstat、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、observability、planner_cost、pragmas、profiler、rbu、recover、replication、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、backup、bind、builtins、busy_timeout、changes、close_api、column、complete、concurrency、config、constraints、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、explain、export、ext、fts5、fuzz、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "0bb6e607c8d5764b"
+canonicalSha256: "2ca5dedd868ea4a4"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -666,6 +666,17 @@ public type StepResult is
 | **`rbu`** | `stage`, `progress`, `outcome`, `handle` | Resumable Bulk Update の `RbuStage`（`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`）、単調増加の `BpProgress` カウンタ、結果、および `Rbu` ハンドル |
 | **`recover`** | `config`, `stats`, `outcome`, `handle` | `SQLITE_RECOVER_*` オプション（`LOST_AND_FOUND`、`FREELIST_CORRUPT`、`ROWIDS`、`SLOWINDEXES`）、`RecoveryStats` カウンタ、結果、および URI／コールバック `Recover` ハンドル |
 | **`wal_index`** | `header`, `hash`, `reader`, `state` | 48 バイト二重コピー `WalIndexHeader` シリアライズ、8192 スロットの `HashGroup` ページ対フレームテーブル、5 スロットの `ReaderMarks` ローウォーターマーク追跡、および `WalIndexState` |
+| **`fuzz`** | `mutation`, `corpus`, `crash`, `grammar`, `format`, `wal` | SQL 文法、ファイルフォーマットバイト、および WAL フレームの各ミューテータ（`Mutator`）、エージング対応の `Corpus`、およびシグネチャ重複排除を行う `CrashBucket` |
+| **`opcode_catalog`** | `metadata`, `operand_shape`, `effects`, `error_codes` | 固定化された VDBE `OpcodeKind` のワイヤ／名前テーブル、`OperandShape` スロット配置、純粋性／DML／ホイストの `Effects`、および `OpcodeErrorCode` → `OpcodeDbError` マッピング |
+| **`result_codes`** | `changeset`, `checkpoint`, `function`, `vtab` | SQLite C-API の `SQLITE_CHANGESET_*`、`SQLITE_CHECKPOINT_*`、`FunctionFlagBits`（`SQLITE_DETERMINISTIC`/`INNOCUOUS`/`DIRECTONLY`）、および `SQLITE_INDEX_CONSTRAINT_*` コード |
+| **`test_vectors`** | `varint`, `record_encoding`, `wal_checksum`, `btree_cell` | 1〜9 バイト varint、レコードシリアル型、WAL 累積チェックサム、および B-tree リーフ／内部セルの正規ワイヤフォーマット参照ベクタ |
+| **`window_frame_api`** | `frame_unit`, `frame_bound`, `exclude_clause`, `frame_spec` | SQL ウィンドウフレーム単位（`ROWS`/`RANGE`/`GROUPS`）、境界、`EXCLUDE` ポリシー、`is_well_formed` 検証、およびパーティション全体高速パス述語 |
+| **`errors`** | `code`, `message`, `engine` | プライマリおよび 32 ビット `ExtendedCode` パッキング（`ExtIoErrRead`/`Write`）、`SqlErrorMessage` のパースオフセット／システム errno、および `sqlite3_err*` アクセサ |
+| **`changes`** | `counter`, `engine`, `snapshot` | 接続ごとの `ChangeCounter`（直接行 + 補助行、`last_insert_rowid`）、32/64 ビット `sqlite3_changes*` ラッパー、および `ChangeSnapshot` 差分 |
+| **`busy_timeout`** | `handler`, `timeout`, `engine` | `BusyHandlerKind`/`BusyDecision`、SQLite の段階的バックオフスケジュール（`sleep_ns_for_attempt`）、および単一スロットの `BusyEngine` ハンドラ置換 |
+| **`close_api`** | `mode`, `state`, `engine` | `CloseMode`（`CmStrict`/`CmDeferred`）、`ConnectionState`（`CsLive`/`CsZombie`/`CsClosed`）、および `CloseEngine` の `SQLITE_BUSY` 対 `close_v2` ドレインセマンティクス |
+| **`deserialize`** | `flags`, `image`, `engine` | `SQLITE_DESERIALIZE_*` `FlagSet`、1 始まりページ `DbImage`、ゼロパディングを行う `SerializeEngine`、および `DeserializeEngine` の検証／読み取り専用優先規則 |
+| **`memory_stats`** | `counter`, `engine`, `release` | `MemoryCounter` のソフト／ハードヒープ上限、`sqlite3_memory_used`/`highwater` リセットラッパー、および `RelaxationAttempt` 解放クォータ追跡 |
 
 ## 可観測性 {#observability}
 

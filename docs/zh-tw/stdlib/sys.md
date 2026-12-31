@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系統呼叫繫結、作業系統時間／行程／記憶體橋接，以及 V-LLSI 抽象在 Linux、macOS 與 Windows 上具備直譯器與原生的 partial 涵蓋率；嵌入式與無執行期（no-runtime）模組則受建置閘控並單獨測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/zh-tw/docs/stdlib/sys"
 ---
 
@@ -33,6 +33,27 @@ slug: "/zh-tw/docs/stdlib/sys"
 | 可攜式低階描述子、錯誤與封裝的作業系統操作 | `core.sys.common`、`core.sys.error`、`core.sys.{file,time,net,process}_ops`、`core.sys.io_engine` | 跨平台 `FileDesc`、`OSError` / `OSErrorKind`、`IOVec` 與多工器抽象層 |
 | 平台專屬系統呼叫、Mach/Win32 API 或 Linux eBPF | `core.sys.linux.*`、`core.sys.darwin.*`、`core.sys.windows.*` | 受 `@cfg(target_os = "...")` 閘控；請檢視下方的平台覆蓋率 |
 | 裸機、韌體、MMIO 暫存器或無執行期目標 | `core.sys.embedded`、`core.sys.no_runtime`、`core.sys.mmio`、`core.sys.bitfield`、`core.sys.interrupt` | 預設主機烘焙（bake）會排除這些模組；於裸機／嵌入式組態下啟用 |
+
+## 快速入門 {#quick-start}
+
+將原始目標作業系統錯誤碼分類為可攜式的 `OSErrorKind` 值，並以 `FileDesc` 封裝原始檔案描述子：
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### 環層架構 {#ring-layering}
 

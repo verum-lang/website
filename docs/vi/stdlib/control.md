@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/control/continuation bao phủ việc khởi tạo CcTerm, phân tích biến tự do, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa có ngân sách và tương đương alpha. Phép nâng shift tổng quát qua ngữ cảnh đánh giá và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/vi/docs/stdlib/control"
 ---
 
@@ -32,6 +32,15 @@ Hãy sử dụng mô-đun này khi bạn muốn:
 - Chuyển dịch một chương trình dùng trình xử lý hiệu ứng sang mã Verum mà không cần
   shift/reset tại thời điểm chạy.
 - Kiểm chứng các thuộc tính của các chương trình luồng điều khiển bậc cao.
+
+## Chọn cơ chế luồng điều khiển {#choosing-a-control-flow-mechanism}
+
+| Nhu cầu | Sử dụng | Lý do |
+|---|---|---|
+| Lỗi có thể phục hồi và trả về sớm | `Result<T, E>` + `?` ([`core.base`](./base.md)) | Biên dịch trực tiếp mà không cấp phát phần tiếp tục |
+| Đồng thời hợp tác và hủy có cấu trúc | `async fn` + `Nursery` ([`core.async`](./async.md)) | Hạ bậc sang máy trạng thái tích hợp với bộ thực thi |
+| Luồng kéo lười biếng và coroutine | Hàm sinh (`fn*`) + `Iterator` | Hạ bậc trực tiếp sang máy trạng thái mà không bắt giữ trên heap |
+| Mô hình hóa, chứng minh hoặc chuyển dịch phép tính `shift` / `reset` | `core.control.continuation` | Cây cú pháp `CcTerm` thuần Verum, phép thế tránh bắt giữ biến và bộ rút gọn từng bước nhỏ có ngân sách |
 
 ## Cấu trúc mô-đun {#module-shape}
 

@@ -20,6 +20,43 @@ Layer 1  Event system       Event, KeyEvent, MouseEvent, ResizeEvent, InputParse
 Layer 0  Raw terminal I/O   RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
 ```
 
+## Choosing a `core.term` layer {#choosing-a-term-layer}
+
+| Goal | Start at | Key types |
+| --- | --- | --- |
+| Full interactive TUI app with Elm-style state loop | Layer 6 (`core.term.app`) + Layer 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Off-screen layout calculation, cell buffers, and diffing tests | Layer 4 (`core.term.layout`) + Layer 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Styled CLI output, themes, and perceptual color adaptation | Layer 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Low-level ANSI escape sequences, raw TTY mode, or custom input parsing | Layer 0 (`core.term.raw`) + Layer 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Quick start {#quick-start}
+
+Split a layout rectangle, style a cell attribute, and write text into an off-screen `Buffer` without requiring a live TTY:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
+```
+
 ---
 
 ## Layer 0 — Raw terminal (`core.term.raw`)

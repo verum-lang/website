@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan en core-tests/term: raw/capabilities y app/accessibility son complete, app/command es stable, y raw/{clipboard, cursor, escape, mod}, todos los submódulos de style/*, todos los submódulos de event/* (keys, mouse, parser, source, stream, types), todos los submódulos de layout/*, todos los submódulos de render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} y todas las suites de widgets (incluidos canvas y widget/protocol) cuentan con cobertura parcial en el intérprete; la E/S de backends TTY/SO (termios, wincon, screen) y la paridad AOT nativa se rastrean por separado."
 locale: "es"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/es/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Capa 3  Motor de renderizado     Cell, Buffer, Frame, flush_diff, Viewport, Term
 Capa 2  Estilo y color           Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Capa 1  Sistema de eventos       Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Capa 0  E/S de terminal en bruto RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Elegir una capa de `core.term` {#choosing-a-term-layer}
+
+| Objetivo | Comenzar en | Tipos principales |
+| --- | --- | --- |
+| Aplicación TUI interactiva completa con bucle de estado al estilo Elm | Capa 6 (`core.term.app`) + Capa 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Cálculo de disposición fuera de pantalla, búferes de celdas y pruebas de diferencias | Capa 4 (`core.term.layout`) + Capa 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Salida CLI con estilo, temas y adaptación perceptual de color | Capa 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Secuencias de escape ANSI de bajo nivel, modo TTY sin procesar o análisis de entrada personalizado | Capa 0 (`core.term.raw`) + Capa 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Inicio rápido {#quick-start}
+
+Divida un rectángulo de disposición, estilice un atributo de celda y escriba texto en un `Buffer` fuera de pantalla sin requerir un TTY activo:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

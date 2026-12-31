@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą w core-tests/term: raw/capabilities i app/accessibility mają status complete, app/command ma status stable, a raw/{clipboard, cursor, escape, mod}, wszystkie podmoduły style/*, wszystkie podmoduły event/* (keys, mouse, parser, source, stream, types), wszystkie podmoduły layout/*, wszystkie podmoduły render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} oraz wszystkie zestawy widżetów (w tym canvas i widget/protocol) mają częściowe pokrycie w interpreterze; we/wy backendów TTY/OS (termios, wincon, screen) oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/pl/docs/stdlib/term"
 ---
 
@@ -26,6 +26,43 @@ Warstwa 3  Silnik renderowania      Cell, Buffer, Frame, flush_diff, Viewport, T
 Warstwa 2  Styl i kolor             Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Warstwa 1  System zdarzeń           Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Warstwa 0  Surowe we/wy terminala   RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Wybór warstwy `core.term` {#choosing-a-term-layer}
+
+| Cel | Zacznij od | Kluczowe typy |
+| --- | --- | --- |
+| Pełna interaktywna aplikacja TUI z pętlą stanu w stylu Elm | Warstwa 6 (`core.term.app`) + Warstwa 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Obliczanie układu poza ekranem, bufory komórek i testy różnicowe (diffing) | Warstwa 4 (`core.term.layout`) + Warstwa 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Stylowane wyjście CLI, motywy i percepcyjna adaptacja kolorów | Warstwa 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Niskopoziomowe sekwencje ucieczki ANSI, surowy tryb TTY lub własne parsowanie wejścia | Warstwa 0 (`core.term.raw`) + Warstwa 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Szybki start {#quick-start}
+
+Podziel prostokąt układu, nadaj styl atrybutowi komórki i zapisz tekst w buforze `Buffer` poza ekranem bez wymagania aktywnego TTY:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

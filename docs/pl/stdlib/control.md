@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze w core-tests/control/continuation obejmują konstruowanie CcTerm, analizę zmiennych wolnych, podstawienie unikające przechwytywania, redukcję małokrokową, normalizację z budżetem kroków oraz alfa-równoważność. Ogólne podnoszenie shift przez kontekst ewaluacyjny oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/pl/docs/stdlib/control"
 ---
 
@@ -32,6 +32,15 @@ Użyj tego modułu, gdy chcesz:
 - Przetłumaczyć program oparty na procedurach obsługi efektów na kod Verum
   bez mechanizmu `shift`/`reset` w czasie wykonania.
 - Weryfikować własności programów ze sterowaniem przepływem wyższego rzędu.
+
+## Wybór mechanizmu sterowania przepływem {#choosing-a-control-flow-mechanism}
+
+| Potrzeba | Użyj | Dlaczego |
+|---|---|---|
+| Błędy możliwe do obsłużenia i wczesny powrót | `Result<T, E>` + `?` ([`core.base`](./base.md)) | Kompilowane bezpośrednio bez alokacji kontynuacji |
+| Współbieżność kooperatywna i strukturalne anulowanie | `async fn` + `Nursery` ([`core.async`](./async.md)) | Obniżenie do maszyny stanów zintegrowane z egzekutorem |
+| Leniwe strumienie pull i współprogramy (korutyny) | Funkcje generatorowe (`fn*`) + `Iterator` | Bezpośrednie obniżenie do maszyny stanów bez przechwytywania na stercie |
+| Modelowanie, dowodzenie lub tłumaczenie rachunków `shift` / `reset` | `core.control.continuation` | AST `CcTerm` w czystym Verum, podstawienie unikające przechwytywania i reduktor małokrokowy z budżetem kroków |
 
 ## Kształt modułu {#module-shape}
 

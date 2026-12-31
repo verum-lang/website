@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation의 인터프리터 적합성 테스트는 CcTerm 생성, 자유 변수 분석, 포획 회피 치환, 소단계 축약, 예산 제한 정규화 및 알파 동치를 다룹니다. 일반 평가 컨텍스트의 shift 끌어올리기와 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/ko/docs/stdlib/control"
 ---
 
@@ -22,6 +22,15 @@ Verum 자체의 동시성 프리미티브인 `async fn`, 제너레이터 함수(
 - 구획된 연속 계산을 연산적으로(operationally) 학습하려는 경우
 - 런타임 shift/reset 없이 이펙트 핸들러 프로그램을 Verum 코드로 변환하려는 경우
 - 고차 제어 흐름 프로그램의 속성을 검증하려는 경우
+
+## 제어 흐름 메커니즘 선택하기 {#choosing-a-control-flow-mechanism}
+
+| 요구 사항 | 사용 대상 | 이유 |
+|---|---|---|
+| 복구 가능한 오류 및 조기 반환 | `Result<T, E>` + `?` ([`core.base`](./base.md)) | 연속(continuation) 할당 없이 직접 컴파일 |
+| 협력적 동시성 및 구조화된 취소 | `async fn` + `Nursery` ([`core.async`](./async.md)) | 실행기(executor)와 통합된 상태 머신 로어링 |
+| 지연 풀(pull) 스트림 및 코루틴 | 제너레이터 함수(`fn*`) + `Iterator` | 힙 포획 없는 직접 상태 머신 로어링 |
+| `shift` / `reset` 계산의 모델링, 증명 또는 변환 | `core.control.continuation` | 순수 Verum `CcTerm` AST, 포획 회피 치환 및 예산 제한 소단계 축약기 |
 
 ## 모듈 형태 {#module-shape}
 

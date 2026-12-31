@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter dalam core-tests/control/continuation mencakup konstruksi CcTerm, analisis variabel bebas, substitusi penghindar penangkapan, reduksi langkah-kecil, normalisasi beranggaran, dan kesetaraan-alfa. Pengangkatan shift konteks evaluasi umum dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/id/docs/stdlib/control"
 ---
 
@@ -32,6 +32,15 @@ Gunakan modul ini ketika Anda ingin:
 - Menerjemahkan program penangan efek ke dalam kode Verum tanpa
   `shift`/`reset` runtime.
 - Memverifikasi properti dari program alur kendali tingkat tinggi.
+
+## Memilih mekanisme alur kendali {#choosing-a-control-flow-mechanism}
+
+| Kebutuhan | Gunakan | Alasan |
+|---|---|---|
+| Galat yang dapat dipulihkan dan pengembalian dini | `Result<T, E>` + `?` ([`core.base`](./base.md)) | Dikompilasi langsung tanpa alokasi kontinuasi |
+| Konkurensi kooperatif dan pembatalan terstruktur | `async fn` + `Nursery` ([`core.async`](./async.md)) | Penurunan mesin keadaan yang terintegrasi dengan eksekutor |
+| Aliran tarik malas dan korutin | Fungsi generator (`fn*`) + `Iterator` | Penurunan mesin keadaan langsung tanpa penangkapan heap |
+| Memodelkan, membuktikan, atau menerjemahkan kalkulus `shift` / `reset` | `core.control.continuation` | AST `CcTerm` Verum murni, substitusi penghindar penangkapan, dan pereduksi langkah-kecil beranggaran |
 
 ## Bentuk modul {#module-shape}
 

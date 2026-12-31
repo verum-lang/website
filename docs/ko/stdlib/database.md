@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, auth, backup, bind, builtins, column, complete, concurrency, config, constraints, datetime, dbstat, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, incrblob, integrity, journal_mode, limits, load_extension, lockfile, log, observability, planner_cost, pragmas, profiler, rbu, recover, replication, rtree, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtab_helpers, vtabs, wal_index), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
+status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, auth, backup, bind, builtins, busy_timeout, changes, close_api, column, complete, concurrency, config, constraints, datetime, dbstat, deserialize, differential, distribution, dst, encryption, errors, explain, export, ext, fts5, fuzz, hooks_api, incrblob, integrity, journal_mode, limits, load_extension, lockfile, log, memory_stats, observability, opcode_catalog, planner_cost, pragmas, profiler, rbu, recover, replication, result_codes, rtree, session, shadow_tables, sql_render, statistics, status, stmt_cache, test_vectors, text_encoding, triggers, txn, uri, vacuum, views, vtab_helpers, vtabs, wal_index, window_frame_api), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "0bb6e607c8d5764b"
+canonicalSha256: "2ca5dedd868ea4a4"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -667,6 +667,17 @@ public type StepResult is
 | **`rbu`** | `stage`, `progress`, `outcome`, `handle` | 재개 가능한 대량 갱신(RBU) `RbuStage`(`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`), 단조 `BpProgress` 카운터, 결과, `Rbu` 핸들 |
 | **`recover`** | `config`, `stats`, `outcome`, `handle` | `SQLITE_RECOVER_*` 옵션(`LOST_AND_FOUND`, `FREELIST_CORRUPT`, `ROWIDS`, `SLOWINDEXES`), `RecoveryStats` 카운터, 결과, URI/콜백 `Recover` 핸들 |
 | **`wal_index`** | `header`, `hash`, `reader`, `state` | 48바이트 이중 복사본 `WalIndexHeader` 직렬화, 8192슬롯 `HashGroup` 페이지-프레임 테이블, 5슬롯 `ReaderMarks` 저수위 추적, `WalIndexState` |
+| **`fuzz`** | `mutation`, `corpus`, `crash`, `grammar`, `format`, `wal` | SQL 문법, 파일 포맷 바이트 및 WAL 프레임 변이기(`Mutator`), 에이징 `Corpus`, 시그니처 중복 제거 `CrashBucket` |
+| **`opcode_catalog`** | `metadata`, `operand_shape`, `effects`, `error_codes` | 동결된 VDBE `OpcodeKind` 와이어/이름 테이블, `OperandShape` 슬롯 레이아웃, 순수성/DML/호이스트 `Effects`, `OpcodeErrorCode` → `OpcodeDbError` 매핑 |
+| **`result_codes`** | `changeset`, `checkpoint`, `function`, `vtab` | SQLite C-API `SQLITE_CHANGESET_*`, `SQLITE_CHECKPOINT_*`, `FunctionFlagBits`(`SQLITE_DETERMINISTIC`/`INNOCUOUS`/`DIRECTONLY`), `SQLITE_INDEX_CONSTRAINT_*` 코드 |
+| **`test_vectors`** | `varint`, `record_encoding`, `wal_checksum`, `btree_cell` | 1–9바이트 varint, 레코드 직렬 타입, WAL 누적 체크섬, B-트리 리프/내부 셀을 위한 표준 와이어 포맷 참조 테스트 벡터 |
+| **`window_frame_api`** | `frame_unit`, `frame_bound`, `exclude_clause`, `frame_spec` | SQL 윈도우 프레임 단위(`ROWS`/`RANGE`/`GROUPS`), 경계, `EXCLUDE` 정책, `is_well_formed` 검증, 전체 파티션 빠른 경로 술어 |
+| **`errors`** | `code`, `message`, `engine` | 기본 및 32비트 `ExtendedCode` 패킹(`ExtIoErrRead`/`Write`), `SqlErrorMessage` 파싱 오프셋/시스템 errno, `sqlite3_err*` 접근자 |
+| **`changes`** | `counter`, `engine`, `snapshot` | 커넥션별 `ChangeCounter`(직접 + 보조 행, `last_insert_rowid`), 32/64비트 `sqlite3_changes*` 래퍼, `ChangeSnapshot` 델타 |
+| **`busy_timeout`** | `handler`, `timeout`, `engine` | `BusyHandlerKind`/`BusyDecision`, SQLite 점진적 백오프 스케줄(`sleep_ns_for_attempt`), 단일 슬롯 `BusyEngine` 핸들러 교체 |
+| **`close_api`** | `mode`, `state`, `engine` | `CloseMode`(`CmStrict`/`CmDeferred`), `ConnectionState`(`CsLive`/`CsZombie`/`CsClosed`), `CloseEngine` `SQLITE_BUSY` 대 `close_v2` 드레인(drain) 시맨틱 |
+| **`deserialize`** | `flags`, `image`, `engine` | `SQLITE_DESERIALIZE_*` `FlagSet`, 1 기반 페이지 `DbImage`, 제로 패딩 `SerializeEngine`, `DeserializeEngine` 검증/읽기 전용 우선순위 |
+| **`memory_stats`** | `counter`, `engine`, `release` | `MemoryCounter` 소프트/하드 힙 제한, `sqlite3_memory_used`/`highwater` 재설정 래퍼, `RelaxationAttempt` 해제 할당량 추적 |
 
 ## 관측 가능성 {#observability}
 

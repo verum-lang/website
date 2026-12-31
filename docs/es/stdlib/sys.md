@@ -6,7 +6,7 @@ status: partial
 status_detail: "Los enlaces de llamadas al sistema de plataforma, los puentes de tiempo/proceso/memoria del SO y las abstracciones V-LLSI cuentan con cobertura partial en intérprete y nativo en Linux, macOS y Windows; los módulos embedded y no-runtime están restringidos por compilación y se prueban por separado."
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -38,6 +38,27 @@ dirigida a autores de entornos de ejecución, escritores de controladores e inge
 | Descriptores de bajo nivel portables, errores y operaciones del SO envueltas | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` y abstracciones de multiplexación multiplataforma |
 | Llamadas al sistema específicas de plataforma, APIs Mach/Win32 o eBPF en Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Restringidos mediante `@cfg(target_os = "...")`; inspeccione la cobertura por plataforma más abajo |
 | Objetivos bare-metal, firmware, registros MMIO o sin entorno de ejecución | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Excluidos del paquete anfitrión predeterminado; habilitados bajo perfiles bare-metal/embedded |
+
+## Inicio rápido {#quick-start}
+
+Clasifique códigos de error crudos del SO de destino en valores portables de `OSErrorKind` y envuelva descriptores de archivo crudos en `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Estratificación de anillos {#ring-layering}
 

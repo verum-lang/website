@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus di seluruh core-tests/term: raw/capabilities dan app/accessibility berstatus complete, app/command berstatus stable, serta raw/{clipboard, cursor, escape, mod}, seluruh submodul style/*, seluruh submodul event/* (keys, mouse, parser, source, stream, types), seluruh submodul layout/*, seluruh submodul render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription}, dan seluruh rangkaian widget (termasuk canvas dan widget/protocol) memiliki cakupan interpreter parsial; I/O backend TTY/OS (termios, wincon, screen) dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/id/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Lapisan 3  Mesin perenderan     Cell, Buffer, Frame, flush_diff, Viewport, Termi
 Lapisan 2  Gaya & warna         Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Lapisan 1  Sistem kejadian      Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Lapisan 0  I/O terminal mentah  RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Memilih lapisan `core.term` {#choosing-a-term-layer}
+
+| Tujuan | Mulai di | Tipe utama |
+| --- | --- | --- |
+| Aplikasi TUI interaktif lengkap dengan loop status bergaya Elm | Lapisan 6 (`core.term.app`) + Lapisan 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Perhitungan tata letak luar-layar, penyangga sel, dan pengujian diff | Lapisan 4 (`core.term.layout`) + Lapisan 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Keluaran CLI bergaya, tema, dan adaptasi warna perseptual | Lapisan 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Urutan escape ANSI tingkat rendah, mode TTY mentah, atau penguraian masukan kustom | Lapisan 0 (`core.term.raw`) + Lapisan 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Mulai cepat {#quick-start}
+
+Bagi persegi panjang tata letak, atur gaya atribut sel, dan tulis teks ke dalam `Buffer` luar-layar tanpa memerlukan TTY langsung:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

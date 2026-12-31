@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên core-tests/term: raw/capabilities và app/accessibility ở trạng thái complete, app/command ở trạng thái stable, còn raw/{clipboard, cursor, escape, mod}, toàn bộ các mô-đun con style/*, toàn bộ các mô-đun con event/* (keys, mouse, parser, source, stream, types), toàn bộ các mô-đun con layout/*, toàn bộ các mô-đun con render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} và toàn bộ các bộ kiểm thử widget (bao gồm canvas và widget/protocol) có độ bao phủ trình thông dịch một phần; I/O backend TTY/hệ điều hành (termios, wincon, screen) và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/vi/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Tầng 3  Bộ máy kết xuất     Cell, Buffer, Frame, flush_diff, Viewport, 
 Tầng 2  Kiểu dáng & màu sắc Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Tầng 1  Hệ thống sự kiện    Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Tầng 0  I/O đầu cuối thô    RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Chọn một tầng `core.term` {#choosing-a-term-layer}
+
+| Mục tiêu | Bắt đầu tại | Các kiểu chính |
+| --- | --- | --- |
+| Ứng dụng TUI tương tác hoàn chỉnh với vòng lặp trạng thái kiểu Elm | Tầng 6 (`core.term.app`) + Tầng 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Tính toán bố cục ngoài màn hình, bộ đệm ô và kiểm thử sai khác (diff) | Tầng 4 (`core.term.layout`) + Tầng 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Đầu ra CLI có kiểu dáng, chủ đề và thích ứng màu sắc theo tri giác | Tầng 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Chuỗi thoát ANSI tầng thấp, chế độ TTY thô hoặc phân tích đầu vào tùy chỉnh | Tầng 0 (`core.term.raw`) + Tầng 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Bắt đầu nhanh {#quick-start}
+
+Chia một hình chữ nhật bố cục, tạo kiểu cho một thuộc tính ô và ghi văn bản vào một `Buffer` ngoài màn hình mà không cần TTY trực tiếp:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

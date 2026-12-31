@@ -6,7 +6,7 @@ status: partial
 status_detail: "Plattform-Syscall-Bindungen, OS-Zeit-/Prozess-/Speicherbrücken und V-LLSI-Abstraktionen verfügen über partielle Interpreter- und native Abdeckung unter Linux, macOS und Windows; Embedded- und No-Runtime-Module sind Build-gesteuert und werden separat getestet."
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -33,6 +33,27 @@ Der Großteil des Benutzercodes importiert `sys` niemals direkt. Diese Seite ric
 | Portable Low-Level-Deskriptoren, Fehler und gekapselte OS-Operationen | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Plattformübergreifende Abstraktionen für `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` und Multiplexer |
 | Plattformspezifische Syscalls, Mach-/Win32-APIs oder Linux-eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Geschützt durch `@cfg(target_os = "...")`; Plattformabdeckung unten prüfen |
 | Bare-Metal, Firmware, MMIO-Register oder Targets ohne Laufzeit | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Vom Standard-Host-Bake ausgeschlossen; unter Bare-Metal-/Embedded-Profilen aktiviert |
+
+## Schnellstart {#quick-start}
+
+Klassifizieren Sie rohe Fehlercodes des Ziel-Betriebssystems in portable `OSErrorKind`-Werte und kapseln Sie rohe Dateideskriptoren in `FileDesc`:
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Ring-Schichtung {#ring-layering}
 

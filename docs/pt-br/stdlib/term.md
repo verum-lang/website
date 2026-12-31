@@ -6,7 +6,7 @@ status: partial
 status_detail: "Os testes de conformidade no interpretador passam em core-tests/term: raw/capabilities e app/accessibility são complete, app/command é stable, e raw/{clipboard, cursor, escape, mod}, todos os submódulos style/*, todos os submódulos event/* (keys, mouse, parser, source, stream, types), todos os submódulos layout/*, todos os submódulos render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} e todas as suítes de widgets (incluindo canvas e widget/protocol) possuem cobertura parcial no interpretador; E/S de backend TTY/SO (termios, wincon, screen) e a paridade AOT nativa são acompanhadas separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/pt-br/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Camada 3  Motor de renderização    Cell, Buffer, Frame, flush_diff, Viewport, 
 Camada 2  Estilo e cor             Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Camada 1  Sistema de eventos       Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Camada 0  E/S bruta de terminal    RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Escolhendo uma camada de `core.term` {#choosing-a-term-layer}
+
+| Objetivo | Comece em | Tipos principais |
+| --- | --- | --- |
+| Aplicação TUI interativa completa com loop de estado no estilo Elm | Camada 6 (`core.term.app`) + Camada 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Cálculo de layout fora da tela, buffers de células e testes de diff | Camada 4 (`core.term.layout`) + Camada 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Saída CLI estilizada, temas e adaptação perceptual de cores | Camada 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Sequências de escape ANSI de baixo nível, modo TTY bruto ou análise personalizada de entrada | Camada 0 (`core.term.raw`) + Camada 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Início rápido {#quick-start}
+
+Divida um retângulo de layout, estilize um atributo de célula e escreva texto em um `Buffer` fora da tela sem exigir um TTY ativo:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試已通過 core-tests/term：raw/capabilities 與 app/accessibility 為 complete，app/command 為 stable，raw/{clipboard, cursor, escape, mod}、全部 style/* 子模組、全部 event/* 子模組（keys、mouse、parser、source、stream、types）、全部 layout/* 子模組、全部 render/* 子模組（backend、buffer、cell、diff、frame、graphics、viewport）、app/{app, prompt, subscription} 以及全部小工具測試套件（包含 canvas 與 widget/protocol）具備 partial 直譯器涵蓋範圍；TTY／OS 後端 I/O（termios、wincon、screen）與原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/zh-tw/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Layer 3  渲染引擎           Cell、Buffer、Frame、flush_diff、Viewport、
 Layer 2  樣式與色彩         Color、Rgb、Hsl、Lab、Style、Theme、Modifier、ColorProfile
 Layer 1  事件系統           Event、KeyEvent、MouseEvent、ResizeEvent、InputParser、EventStream
 Layer 0  原始終端機 I/O     RawTerminal、TerminalMode、TerminalSize、EscapeWriter、TermCapabilities
+```
+
+## 選擇 `core.term` 層級 {#choosing-a-term-layer}
+
+| 目標 | 起始層級 | 關鍵型別 |
+| --- | --- | --- |
+| 具備 Elm 風格狀態迴圈的完整互動式 TUI 應用程式 | Layer 6（`core.term.app`）+ Layer 5（`core.term.widget`） | `Model`、`run`、`Command`、`Subscription`、`Block`、`Table`、`TextArea` |
+| 離屏版面配置計算、儲存格緩衝區與差異比對測試 | Layer 4（`core.term.layout`）+ Layer 3（`core.term.render`） | `Rect`、`TermLayout`、`FlexLayout`、`GridLayout`、`Buffer`、`flush_diff` |
+| 具樣式的 CLI 輸出、主題與感知色彩調適 | Layer 2（`core.term.style`） | `Color`、`Rgb`、`Style`、`Modifier`、`Theme`、`ColorProfile` |
+| 低階 ANSI 逸出序列、原始 TTY 模式或自訂輸入剖析 | Layer 0（`core.term.raw`）+ Layer 1（`core.term.event`） | `RawTerminal`、`EscapeWriter`、`InputParser`、`Event` |
+
+## 快速入門 {#quick-start}
+
+在不需即時 TTY 的情況下，分割版面配置矩形、為儲存格屬性套用樣式，並將文字寫入離屏 `Buffer`：
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

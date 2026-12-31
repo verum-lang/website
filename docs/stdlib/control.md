@@ -29,6 +29,15 @@ Use this module when you want to:
   shift/reset.
 - Verify properties of higher-order control-flow programs.
 
+## Choosing a control-flow mechanism {#choosing-a-control-flow-mechanism}
+
+| Need | Use | Why |
+|---|---|---|
+| Recoverable errors and early return | `Result<T, E>` + `?` ([`core.base`](./base.md)) | Compiled directly with zero continuation allocation |
+| Cooperative concurrency and structured cancellation | `async fn` + `Nursery` ([`core.async`](./async.md)) | State-machine lowering integrated with the executor |
+| Lazy pull streams and coroutines | Generator functions (`fn*`) + `Iterator` | Direct state-machine lowering with zero heap capture |
+| Modeling, proving, or translating `shift` / `reset` calculi | `core.control.continuation` | Pure-Verum `CcTerm` AST, capture-avoiding substitution, and budgeted small-step reducer |
+
 ## Module shape
 
 | File | What's in it |

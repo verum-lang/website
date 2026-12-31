@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation içindeki yorumlayıcı uyumluluk testleri CcTerm oluşturma, serbest değişken çözümlemesi, yakalamadan kaçınan yerine koyma, küçük adımlı indirgeme, bütçeli normalleştirme ve alfa-denklik konularını kapsar. Genel değerlendirme bağlamında shift yükseltme ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/tr/docs/stdlib/control"
 ---
 
@@ -31,6 +31,15 @@ Bu modülü şu durumlarda kullanın:
 - Bir efekt işleyici programını çalışma zamanı shift/reset'i olmadan Verum
   koduna çevirmek.
 - Yüksek dereceli denetim akışı programlarının özelliklerini doğrulamak.
+
+## Bir denetim akışı mekanizması seçme {#choosing-a-control-flow-mechanism}
+
+| İhtiyaç | Kullanın | Neden |
+|---|---|---|
+| Kurtarılabilir hatalar ve erken dönüş | `Result<T, E>` + `?` ([`core.base`](./base.md)) | Sıfır devamlılık ayırmasıyla doğrudan derlenir |
+| İşbirlikli eşzamanlılık ve yapılandırılmış iptal | `async fn` + `Nursery` ([`core.async`](./async.md)) | Yürütücüyle bütünleşik durum makinesi indirmesi |
+| Tembel çekme akışları ve eşyordamlar | Üreteç işlevleri (`fn*`) + `Iterator` | Sıfır heap yakalamasıyla doğrudan durum makinesi indirmesi |
+| `shift` / `reset` kalkülüslerini modelleme, kanıtlama veya çevirme | `core.control.continuation` | Saf Verum `CcTerm` AST'si, yakalamadan kaçınan yerine koyma ve bütçeli küçük adımlı indirgeyici |
 
 ## Modül biçimi {#module-shape}
 

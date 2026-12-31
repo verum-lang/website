@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete passano su core-tests/term: raw/capabilities e app/accessibility sono complete, app/command è stable, mentre raw/{clipboard, cursor, escape, mod}, tutti i sottomoduli style/*, tutti i sottomoduli event/* (keys, mouse, parser, source, stream, types), tutti i sottomoduli layout/*, tutti i sottomoduli render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} e tutte le suite di widget (inclusi canvas e widget/protocol) dispongono di copertura parziale nell'interprete; l'I/O dei backend TTY/OS (termios, wincon, screen) e la parità AOT nativa sono tracciati separatamente."
 locale: "it"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/it/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Livello 3  Motore di rendering     Cell, Buffer, Frame, flush_diff, Viewport, Te
 Livello 2  Stile e colore          Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Livello 1  Sistema di eventi       Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Livello 0  I/O grezzo terminale    RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Scegliere un livello di `core.term` {#choosing-a-term-layer}
+
+| Obiettivo | Inizia da | Tipi principali |
+| --- | --- | --- |
+| Applicazione TUI interattiva completa con ciclo di stato in stile Elm | Livello 6 (`core.term.app`) + Livello 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Calcolo del layout fuori schermo, buffer di celle e test di diffing | Livello 4 (`core.term.layout`) + Livello 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Output CLI con stile, temi e adattamento percettivo dei colori | Livello 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Sequenze di escape ANSI a basso livello, modalità TTY grezza o parsing personalizzato dell'input | Livello 0 (`core.term.raw`) + Livello 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Avvio rapido {#quick-start}
+
+Suddividi un rettangolo di layout, applica uno stile a un attributo di cella e scrivi del testo in un `Buffer` fuori schermo senza richiedere un TTY attivo:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

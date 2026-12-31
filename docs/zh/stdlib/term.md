@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已通过 core-tests/term：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{clipboard, cursor, escape, mod}、全部 style/* 子模块、全部 event/* 子模块（keys、mouse、parser、source、stream、types）、全部 layout/* 子模块、全部 render/* 子模块（backend、buffer、cell、diff、frame、graphics、viewport）、app/{app, prompt, subscription} 以及全部组件套件（包括 canvas 与 widget/protocol）具备 partial 解释器覆盖；TTY/OS 后端 I/O（termios、wincon、screen）与原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/zh/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ slug: "/zh/docs/stdlib/term"
 第 2 层  样式与色彩   Color、Rgb、Hsl、Lab、Style、Theme、Modifier、ColorProfile
 第 1 层  事件系统     Event、KeyEvent、MouseEvent、ResizeEvent、InputParser、EventStream
 第 0 层  原始终端 I/O RawTerminal、TerminalMode、TerminalSize、EscapeWriter、TermCapabilities
+```
+
+## 选择 `core.term` 层级 {#choosing-a-term-layer}
+
+| 目标 | 起始层级 | 核心类型 |
+| --- | --- | --- |
+| 带 Elm 风格状态循环的完整交互式 TUI 应用 | 第 6 层（`core.term.app`）+ 第 5 层（`core.term.widget`） | `Model`、`run`、`Command`、`Subscription`、`Block`、`Table`、`TextArea` |
+| 离屏布局计算、单元格缓冲区与差异比对测试 | 第 4 层（`core.term.layout`）+ 第 3 层（`core.term.render`） | `Rect`、`TermLayout`、`FlexLayout`、`GridLayout`、`Buffer`、`flush_diff` |
+| 带样式的 CLI 输出、主题与感知色彩适配 | 第 2 层（`core.term.style`） | `Color`、`Rgb`、`Style`、`Modifier`、`Theme`、`ColorProfile` |
+| 底层 ANSI 转义序列、原始 TTY 模式或自定义输入解析 | 第 0 层（`core.term.raw`）+ 第 1 层（`core.term.event`） | `RawTerminal`、`EscapeWriter`、`InputParser`、`Event` |
+
+## 快速开始 {#quick-start}
+
+在不依赖实时 TTY 的情况下，拆分一个布局矩形、设置单元格样式属性并将文本写入离屏 `Buffer`：
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

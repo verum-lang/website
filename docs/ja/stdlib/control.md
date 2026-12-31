@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation のインタプリタ適合性テストは CcTerm の構築、自由変数解析、変数捕獲を回避する代入、小ステップ簡約、ステップ上限付きの正規化、および α 同値性をカバーしています。一般的な評価文脈を越える shift の持ち上げおよびネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/control"
-canonicalSha256: "d56e96dcf6f69118"
+canonicalSha256: "1e25f00df1e3df6b"
 slug: "/ja/docs/stdlib/control"
 ---
 
@@ -21,6 +21,15 @@ slug: "/ja/docs/stdlib/control"
 - 限定継続計算を操作的意味論の観点から研究したいとき。
 - エフェクトハンドラを用いたプログラムを、ランタイムの shift/reset を使わずに Verum コードへ変換したいとき。
 - 高階制御フロープログラムの性質を検証したいとき。
+
+## 制御フロー機構の選択 {#choosing-a-control-flow-mechanism}
+
+| 用途 | 使用するもの | 理由 |
+|---|---|---|
+| 回復可能なエラーと早期リターン | `Result<T, E>` + `?` ([`core.base`](./base.md)) | 継続の割り当てなしで直接コンパイルされる |
+| 協調的並行処理と構造化キャンセル | `async fn` + `Nursery` ([`core.async`](./async.md)) | エグゼキュータと統合されたステートマシンへのローワリング |
+| 遅延プルストリームとコルーチン | ジェネレータ関数（`fn*`） + `Iterator` | ヒープキャプチャなしの直接的なステートマシンへのローワリング |
+| `shift` / `reset` 計算のモデル化、証明、または変換 | `core.control.continuation` | 純粋 Verum の `CcTerm` AST、変数捕獲を回避する代入、およびステップ上限付き小ステップ簡約器 |
 
 ## モジュールの構成 {#module-shape}
 

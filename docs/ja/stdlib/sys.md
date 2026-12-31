@@ -6,7 +6,7 @@ status: partial
 status_detail: "プラットフォームのシステムコールバインディング、OS 時刻／プロセス／メモリブリッジ、および V-LLSI 抽象化は Linux、macOS、および Windows 全体でインタプリタおよびネイティブの partial カバレッジを持ちます。embedded および no-runtime モジュールはビルドゲートで保護され、個別にテストされています。"
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -33,6 +33,27 @@ slug: "/ja/docs/stdlib/sys"
 | 移植性の高い低レベル記述子、エラー、およびラップされた OS 操作 | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | クロスプラットフォームの `FileDesc`、`OSError` / `OSErrorKind`、`IOVec`、および多重化抽象 |
 | プラットフォーム固有のシステムコール、Mach/Win32 API、または Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | `@cfg(target_os = "...")` でゲートされている。下記のプラットフォームカバレッジを確認すること |
 | ベアメタル、ファームウェア、MMIO レジスタ、またはランタイム非搭載ターゲット | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | デフォルトのホストベイクからは除外され、ベアメタル／組み込みプロファイルで有効化される |
+
+## クイックスタート {#quick-start}
+
+ターゲット OS の生エラーコードを移植可能な `OSErrorKind` 値へ分類し、生のファイルディスクリプタを `FileDesc` でラップします：
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### リング階層 {#ring-layering}
 

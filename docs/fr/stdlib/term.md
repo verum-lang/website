@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité sous l’interpréteur réussissent sur core-tests/term : raw/capabilities et app/accessibility sont complete, app/command est stable, et raw/{clipboard, cursor, escape, mod}, tous les sous-modules style/*, tous les sous-modules event/* (keys, mouse, parser, source, stream, types), tous les sous-modules layout/*, tous les sous-modules render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} ainsi que toutes les suites de widgets (y compris canvas et widget/protocol) disposent d’une couverture partielle sous l’interpréteur ; les E/S de backend TTY/OS (termios, wincon, screen) et la parité AOT native sont suivies séparément."
 locale: "fr"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/fr/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ Couche 3  Moteur de rendu         Cell, Buffer, Frame, flush_diff, Viewport, Ter
 Couche 2  Style et couleur        Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Couche 1  Système d’événements    Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Couche 0  E/S brutes du terminal  RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Choisir une couche de `core.term` {#choosing-a-term-layer}
+
+| Objectif | Commencer à | Types clés |
+| --- | --- | --- |
+| Application TUI interactive complète avec boucle d’état de style Elm | Couche 6 (`core.term.app`) + Couche 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Calcul de mise en page hors écran, tampons de cellules et tests de diff | Couche 4 (`core.term.layout`) + Couche 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Sortie CLI stylée, thèmes et adaptation perceptuelle des couleurs | Couche 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Séquences d’échappement ANSI bas niveau, mode TTY brut ou analyse d’entrée personnalisée | Couche 0 (`core.term.raw`) + Couche 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Démarrage rapide {#quick-start}
+
+Découpez un rectangle de mise en page, appliquez un style à un attribut de cellule et écrivez du texte dans un `Buffer` hors écran sans nécessiter de TTY actif :
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

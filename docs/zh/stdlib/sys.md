@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系统调用绑定、操作系统时间/进程/内存桥接以及 V-LLSI 抽象在 Linux、macOS 与 Windows 上具有部分（partial）解释器与原生覆盖率；嵌入式与无运行时（no-runtime）模块受构建条件限制并单独测试。"
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -33,6 +33,27 @@ slug: "/zh/docs/stdlib/sys"
 | 可移植底层描述符、错误与封装后的系统操作 | `core.sys.common`、`core.sys.error`、`core.sys.{file,time,net,process}_ops`、`core.sys.io_engine` | 跨平台 `FileDesc`、`OSError` / `OSErrorKind`、`IOVec` 与多路复用器抽象 |
 | 平台特定系统调用、Mach/Win32 API 或 Linux eBPF | `core.sys.linux.*`、`core.sys.darwin.*`、`core.sys.windows.*` | 受 `@cfg(target_os = "...")` 门控；下方可查看各平台覆盖范围 |
 | 裸机、固件、MMIO 寄存器或无运行时目标 | `core.sys.embedded`、`core.sys.no_runtime`、`core.sys.mmio`、`core.sys.bitfield`、`core.sys.interrupt` | 不包含在默认宿主烘焙中；在裸机/嵌入式配置文件下启用 |
+
+## 快速开始 {#quick-start}
+
+将原始目标操作系统错误码归类为可移植的 `OSErrorKind` 值，并使用 `FileDesc` 包装原始文件描述符：
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### 环分层 {#ring-layering}
 

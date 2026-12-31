@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять у core-tests/term: raw/capabilities та app/accessibility мають статус complete, app/command має статус stable, а raw/{clipboard, cursor, escape, mod}, усі підмодулі style/*, усі підмодулі event/* (keys, mouse, parser, source, stream, types), усі підмодулі layout/*, усі підмодулі render/* (backend, buffer, cell, diff, frame, graphics, viewport), app/{app, prompt, subscription} і всі набори віджетів (включно з canvas та widget/protocol) мають часткове покриття в інтерпретаторі; ввід-вивід бекендів TTY/ОС (termios, wincon, screen) і нативний паритет AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/term"
-canonicalSha256: "55550a15309d68d3"
+canonicalSha256: "a5b1e0b0ad2939b2"
 slug: "/uk/docs/stdlib/term"
 ---
 
@@ -22,6 +22,43 @@ slug: "/uk/docs/stdlib/term"
 Рівень 2  Стиль і колір           Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Рівень 1  Система подій           Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Рівень 0  Сирий термінальний ввід-вивід  RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
+```
+
+## Вибір рівня `core.term` {#choosing-a-term-layer}
+
+| Мета | Із чого почати | Ключові типи |
+| --- | --- | --- |
+| Повноцінний інтерактивний TUI-застосунок із циклом стану в стилі Elm | Рівень 6 (`core.term.app`) + Рівень 5 (`core.term.widget`) | `Model`, `run`, `Command`, `Subscription`, `Block`, `Table`, `TextArea` |
+| Позаекранний розрахунок компонування, буфери комірок і тести дифінгу | Рівень 4 (`core.term.layout`) + Рівень 3 (`core.term.render`) | `Rect`, `TermLayout`, `FlexLayout`, `GridLayout`, `Buffer`, `flush_diff` |
+| Стилізований вивід CLI, теми та перцептивна адаптація кольору | Рівень 2 (`core.term.style`) | `Color`, `Rgb`, `Style`, `Modifier`, `Theme`, `ColorProfile` |
+| Низькорівневі керівні послідовності ANSI, сирий режим TTY або власний розбір вводу | Рівень 0 (`core.term.raw`) + Рівень 1 (`core.term.event`) | `RawTerminal`, `EscapeWriter`, `InputParser`, `Event` |
+
+## Швидкий старт {#quick-start}
+
+Розділіть прямокутник компонування, налаштуйте стиль атрибута комірки та запишіть текст у позаекранний `Buffer`, не потребуючи живого TTY:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.color.{Color, Rgb};
+mount core.term.style.style.Style;
+
+fn main() {
+    let area = Rect.new(0, 0, 16, 4);
+    let (top, bottom) = area.split_vertical(2);
+    assert_eq(top.height(), 2);
+    assert_eq(bottom.height(), 2);
+
+    let accent = Style.new()
+        .fg(Color.TrueColor(Rgb.new(80, 180, 255)))
+        .bold();
+
+    let mut buf = Buffer.new(top.width(), top.height());
+    let next_col = buf.set_string(0, 0, &"verum", accent);
+    assert_eq(next_col, 5);
+    assert(buf.in_bounds(0, 0));
+    assert(buf.to_lines()[0].starts_with(&"verum"));
+}
 ```
 
 ---

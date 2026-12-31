@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les liaisons d'appels système de plateforme, les passerelles temps/processus/mémoire de l'OS et les abstractions V-LLSI disposent d'une couverture partielle en interpréteur et en natif sur Linux, macOS et Windows ; les modules embarqués et no-runtime sont conditionnés à la compilation et testés séparément."
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b3c6bb1dbdbb5110"
+canonicalSha256: "3bb706e504881bd1"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -39,6 +39,27 @@ s'adresse aux auteurs de runtime, aux développeurs de pilotes et aux ingénieur
 | Descripteurs bas niveau portables, erreurs et opérations OS encapsulées | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Abstractions multiplateformes `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` et multiplexeurs |
 | Appels système propres à la plateforme, API Mach/Win32 ou eBPF Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Conditionnés par `@cfg(target_os = "...")` ; consultez la couverture par plateforme ci-dessous |
 | Cibles bare-metal, micrologiciels, registres MMIO ou sans runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Exclus de la compilation hôte par défaut ; activés sous les profils bare-metal/embedded |
+
+## Démarrage rapide {#quick-start}
+
+Classez les codes d'erreur bruts de l'OS cible en valeurs portables `OSErrorKind` et encapsulez les descripteurs de fichiers bruts dans `FileDesc` :
+
+```verum
+mount core.sys.common.{OSError, OSErrorKind, FileDesc};
+
+fn main() {
+    // Portable classification of a raw target error code
+    let custom = OSError.new(99999, "unmapped platform code");
+    assert_eq(custom.code, 99999);
+    assert(custom.kind() is OSErrorKind.Unknown);
+    assert(!custom.would_block());
+    assert(!custom.interrupted());
+
+    // Distinct FileDesc wrapper over raw OS descriptors
+    let stdout = FileDesc.from_raw(1);
+    assert_eq(stdout.as_raw(), 1);
+}
+```
 
 ### Stratification en anneaux {#ring-layering}
 
