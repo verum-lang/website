@@ -17,7 +17,7 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -39,6 +39,17 @@ mount core.io.prelude.*;
 - **函数：** `print`、`println`、`eprint`、`eprintln`、`read_to_string`、`read_line`、`exists`、`is_file`、`is_dir`，以及（在 Linux、macOS 和 Windows 上）`read_dir`
 
 在 `core.io` 伞状模块层面，`core.io.copy` 是来自 `core.io.buffer` 的流复制辅助函数（文件到文件的复制请使用 `core.io.fs.copy`），而 `Cursor<T>` 挂载自 `core.io.buffer`。
+
+## 选择 I/O 抽象 {#choosing-an-io-abstraction}
+
+| 需求 | 使用 | 主要接口 |
+| --- | --- | --- |
+| 通用字节或行流及结构化 I/O 错误分类 | `core.io.protocols` | `Read`、`Write`、`Seek`、`BufRead`、`StreamError`、`IoErrorKind`、`SeekFrom`、`IoResult<T>` |
+| 使用显式标志打开、创建、读取或写入操作系统文件 | `core.io.file` | `File`、`OpenOptions`、`read_to_string`、`write`、`write_bytes`、`O_*` |
+| 降低系统调用开销或在内存字节缓冲区内定位（seek） | `core.io.buffer` | `BufReader<R>`、`BufWriter<W>`、`LineWriter<W>`、`BufferCursor<T>`（`Cursor<T>`）、`copy` |
+| 操作路径、遍历目录以及检查权限与元数据 | `core.io.path`、`core.io.fs` | `Path`、`PathBuf`、`read_dir`、`walk_dir`、`metadata`、`Permissions`、`FileType` |
+| 标准控制台流或派生外部操作系统子进程 | `core.io.stdio`、`core.io.process` | `stdin`/`stdout`/`stderr`、`print`/`println`、`Command`、`Child`、`Stdio`、`ExitStatus`、`Output` |
+| 非阻塞异步流或平台事件多路复用（kqueue / epoll / IOCP） | [`core.async.io_protocols`](/zh/docs/stdlib/async)、`core.io.engine` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、`IoEngine`、`IoEvent` |
 
 ## 快速开始 {#quick-start}
 

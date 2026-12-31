@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cincin 5 (domain). Cakupan interpreter di core-tests/database/postgres mencakup auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/*, dan async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; I/O jaringan langsung dan paritas AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/id/docs/stdlib/database-postgres"
 ---
 
@@ -25,6 +25,17 @@ Adapter ini mengimplementasikan protokol lintas-vendor yang didefinisikan dalam
 `Pool`, `Row`, `Params`) sehingga kode handler bersifat portabel
 di seluruh backend SQLite / Postgres / MySQL — lihat
 [tabel kapabilitas lintas-vendor](./database#postgres-mysql-parity-surface).
+
+## Memilih permukaan driver PostgreSQL {#choosing-a-postgres-driver-surface}
+
+| Kebutuhan | Gunakan | Permukaan utama |
+| --- | --- | --- |
+| Kueri koneksi-tunggal sinkron, autentikasi SCRAM, dan pooling eksplisit | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| Kueri asinkron non-pemblokiran, pool koneksi, dan handle basis data bertipe | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| Transaksi ACID eksplisit atau bercakupan callback serta savepoint | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| Prepared statement berthroughput tinggi, pipelining sisi klien, dan `COPY` massal | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| Notifikasi pub/sub waktu nyata (`LISTEN`/`NOTIFY`), cadangan dasar, dan CDC logis | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| Kode netral-vendor yang portabel di seluruh SQLite, PostgreSQL, dan MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Mulai cepat {#quick-start}
 

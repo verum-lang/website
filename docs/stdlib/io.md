@@ -42,6 +42,17 @@ At the `core.io` umbrella level, `core.io.copy` is the stream-copy helper
 from `core.io.buffer` (use `core.io.fs.copy` for file-to-file copy), and
 `Cursor<T>` is mounted from `core.io.buffer`.
 
+## Choosing an I/O abstraction {#choosing-an-io-abstraction}
+
+| Need | Reach for | Primary surface |
+| --- | --- | --- |
+| Generic byte or line streams and structured I/O error classification | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Open, create, read, or write OS files with explicit flags | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Reduce syscall overhead or seek inside in-memory byte buffers | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Manipulate paths, walk directories, and inspect permissions/metadata | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Standard console streams or spawning external OS child processes | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Non-blocking async streams or platform event multiplexing (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
+
 ## Quick start {#quick-start}
 
 ```verum

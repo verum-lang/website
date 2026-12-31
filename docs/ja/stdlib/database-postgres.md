@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。core-tests/database/postgres におけるインタプリタカバレッジには、auth/scram、adapter、base_backup、composite_registry、config、connection、copy、extended、migrations、notify、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、pool、async_pool、replication、replication_tracker、row、stmt_cache、transaction、typed_database、typed_row、wire/*、および async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database} が含まれます。ライブネットワーク I/O およびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 
@@ -17,6 +17,17 @@ slug: "/ja/docs/stdlib/database-postgres"
 `core.database.postgres`（コードネーム **spindle (postgres backend)**）は、PostgreSQL の v3 ワイヤプロトコルを純粋な Verum で実装したものです。プロトコルのエンコーダおよびデコーダは `libpq` の FFI シムを使用せずに Verum で記述されています。ただし、基盤となる[ネットワークランタイム](./net.md)自体の依存関係を取り除くものではありません。
 
 このアダプタは `core.database.common.protocol` で定義されたベンダー共通プロトコル（`Adapter`、`Connection`、アフィンな `Transaction`、`Pool`、`Row`、`Params`）を実装しているため、ハンドラコードを SQLite / Postgres / MySQL バックエンド間で移植できます。[ベンダー共通機能表](./database#postgres-mysql-parity-surface)を参照してください。
+
+## PostgreSQL ドライバサーフェスの選択 {#choosing-a-postgres-driver-surface}
+
+| 用途 | 使用するもの | 主なサーフェス |
+| --- | --- | --- |
+| 同期的な単一接続クエリ、SCRAM 認証、および明示的なプーリング | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| ノンブロッキング非同期クエリ、コネクションプール、および型付きデータベースハンドル | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| 明示的またはコールバックスコープの ACID トランザクションおよびセーブポイント | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| 高スループットなプリペアドステートメント、クライアント側パイプライン、および一括 `COPY` | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| リアルタイム pub/sub 通知（`LISTEN`/`NOTIFY`）、ベースバックアップ、および論理 CDC | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| SQLite、PostgreSQL、および MySQL 間で移植可能なベンダー非依存コード | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## クイックスタート {#quick-start}
 

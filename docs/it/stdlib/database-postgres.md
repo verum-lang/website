@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anello 5 (domain). La copertura nell'interprete in core-tests/database/postgres include auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* e async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; l'I/O di rete live e la parità AOT nativa richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/it/docs/stdlib/database-postgres"
 ---
 
@@ -25,6 +25,17 @@ L'adattatore implementa i protocolli multi-vendor definiti in
 affine, `Pool`, `Row`, `Params`), in modo che il codice degli handler sia
 portabile tra i backend SQLite / Postgres / MySQL — vedere
 [la tabella delle funzionalità multi-vendor](./database#postgres-mysql-parity-surface).
+
+## Scegliere una superficie del driver PostgreSQL {#choosing-a-postgres-driver-surface}
+
+| Esigenza | Usa | Superficie principale |
+| --- | --- | --- |
+| Query sincrone su singola connessione, autenticazione SCRAM e pooling esplicito | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| Query asincrone non bloccanti, pool di connessioni e handle di database tipizzati | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| Transazioni ACID esplicite o con ambito di callback e savepoint | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| Prepared statement ad alto throughput, pipelining lato client e `COPY` in blocco | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| Notifiche pub/sub in tempo reale (`LISTEN`/`NOTIFY`), backup di base e CDC logico | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| Codice indipendente dal fornitore portabile tra SQLite, PostgreSQL e MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Avvio rapido {#quick-start}
 

@@ -22,6 +22,17 @@ The adapter implements the cross-vendor protocols defined in
 across the SQLite / Postgres / MySQL backends — see
 [the cross-vendor capability table](./database#postgres-mysql-parity-surface).
 
+## Choosing a PostgreSQL driver surface {#choosing-a-postgres-driver-surface}
+
+| Need | Reach for | Primary surface |
+| --- | --- | --- |
+| Synchronous single-connection queries, SCRAM auth, and explicit pooling | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| Non-blocking async queries, connection pools, and typed database handles | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| Explicit or callback-scoped ACID transactions and savepoints | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| High-throughput prepared statements, client-side pipelining, and bulk `COPY` | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| Real-time pub/sub notifications (`LISTEN`/`NOTIFY`), base backups, and logical CDC | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| Vendor-neutral code portable across SQLite, PostgreSQL, and MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
+
 ## Quick start {#quick-start}
 
 ### Pure configuration builder (runnable without a database server) {#pure-pg-config}

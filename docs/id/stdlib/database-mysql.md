@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). Cakupan interpreter di core-tests/database/mysql mencakup auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder, dan wire/{backend, frame, frontend, types}; konsumen binlog asinkron dan jalur jaringan langsung memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/id/docs/stdlib/database-mysql"
 ---
 
@@ -24,6 +24,18 @@ Adapter ini mengimplementasikan protokol lintas-vendor yang didefinisikan dalam
 `Pool`, `Row`, `Params`) sehingga kode handler bersifat portabel
 di seluruh backend SQLite / Postgres / MySQL — lihat
 [tabel kapabilitas lintas-vendor](./database#postgres-mysql-parity-surface).
+
+## Memilih permukaan driver MySQL {#choosing-a-mysql-driver-surface}
+
+| Kebutuhan | Gunakan | Permukaan utama |
+| --- | --- | --- |
+| Kueri sinkron, autentikasi `caching_sha2_password`, dan pooling eksplisit | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| Koneksi asinkron non-pemblokiran, pool, sesi prepared tersinggah, dan handle bertipe | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| Transaksi eksplisit atau bercakupan callback, tingkat isolasi, dan savepoint | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| Prepared statement protokol biner berparameter (`COM_STMT_PREPARE` / `EXECUTE`) | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| `LOAD DATA LOCAL INFILE` massal, streaming CDC binlog, dan checkpoint GTID | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| Pendekodean `DECIMAL` biner MySQL dan geometri spasial WKB/EWKB → GeoJSON | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| Kode netral-vendor yang portabel di seluruh SQLite, PostgreSQL, dan MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Mulai cepat {#quick-start}
 

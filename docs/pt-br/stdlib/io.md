@@ -17,7 +17,7 @@ status_defects:
     summary: "Polling de E/S assíncrona via IoEngine.poll permanece parcial entre plataformas"
 locale: "pt-br"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/pt-br/docs/stdlib/io"
 ---
 
@@ -45,6 +45,17 @@ mount core.io.prelude.*;
 No nível guarda-chuva de `core.io`, `core.io.copy` é o auxiliar de cópia de fluxo
 de `core.io.buffer` (use `core.io.fs.copy` para cópia arquivo a arquivo), e
 `Cursor<T>` é montado a partir de `core.io.buffer`.
+
+## Escolhendo uma abstração de E/S {#choosing-an-io-abstraction}
+
+| Necessidade | Use | Superfície principal |
+| --- | --- | --- |
+| Fluxos genéricos de bytes ou linhas e classificação estruturada de erros de E/S | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Abrir, criar, ler ou escrever arquivos do sistema operacional com flags explícitas | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Reduzir sobrecarga de chamadas de sistema ou posicionar dentro de buffers de bytes em memória | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Manipular caminhos, percorrer diretórios e inspecionar permissões/metadados | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Fluxos padrão de console ou criação de processos filhos externos do sistema operacional | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Fluxos assíncronos não bloqueantes ou multiplexação de eventos da plataforma (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/pt-br/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## Início rápido {#quick-start}
 

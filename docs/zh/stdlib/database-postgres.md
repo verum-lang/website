@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。core-tests/database/postgres 中的解释器覆盖范围包括 auth/scram、adapter、base_backup、composite_registry、config、connection、copy、extended、migrations、notify、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、pool、async_pool、replication、replication_tracker、row、stmt_cache、transaction、typed_database、typed_row、wire/* 以及 async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}；实时网络 I/O 与原生 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 
@@ -17,6 +17,17 @@ slug: "/zh/docs/stdlib/database-postgres"
 `core.database.postgres` —— 代号 **spindle（postgres 后端）** —— 是 PostgreSQL v3 线协议的纯 Verum 实现。协议编码器与解码器均以 Verum 编写，不包含 `libpq` FFI 垫片。这并不会移除底层[网络运行时](./net.md)的依赖。
 
 该适配器实现了定义在 `core.database.common.protocol` 中的跨厂商协议（`Adapter`、`Connection`、仿射 `Transaction`、`Pool`、`Row`、`Params`），因此处理器代码可在 SQLite / Postgres / MySQL 后端之间移植 —— 参见[跨厂商能力表](./database#postgres-mysql-parity-surface)。
+
+## 选择 PostgreSQL 驱动接口 {#choosing-a-postgres-driver-surface}
+
+| 需求 | 使用 | 主要接口 |
+| --- | --- | --- |
+| 同步单连接查询、SCRAM 认证与显式连接池 | `core.database.postgres.{connection, pool}` | `PgConfig`、`connect`、`PgConnection`、`PgPool`、`PgRow`（`Row`）、`cancel_running_query` |
+| 非阻塞异步查询、连接池与类型化数据库句柄 | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`、`AsyncPgPool`、`AsyncPgPoolGuard`、`async_database_from_pool`、`AsyncPgPreparedSession` |
+| 显式或回调作用域的 ACID 事务与保存点 | `core.database.postgres.transaction` | `with_transaction`、`PgTransaction`、`PgTxOpts`、`AsyncPgTxScope`、`savepoint` |
+| 高吞吐预处理语句、客户端流水线与批量 `COPY` | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`、`PgPipeline`、`PipelineHandle`、`copy_in`、`copy_out` |
+| 实时发布/订阅通知（`LISTEN`/`NOTIFY`）、基础备份与逻辑 CDC | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`、`AsyncPgListener`、`AsyncBaseBackupSession`、`AsyncPgReplicationConnection`、`decode_pgoutput`、`LsnTracker` |
+| 可在 SQLite、PostgreSQL 与 MySQL 之间移植的厂商无关代码 | [`core.database.common`](./database) | `Adapter`、`Connection`、`Transaction`、`Pool`、`DbError` |
 
 ## 快速开始 {#quick-start}
 

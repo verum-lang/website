@@ -17,7 +17,7 @@ status_defects:
     summary: "Polling I/O asinkron melalui IoEngine.poll masih bersifat parsial di berbagai platform"
 locale: "id"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/id/docs/stdlib/io"
 ---
 
@@ -44,6 +44,17 @@ mount core.io.prelude.*;
 Pada tingkat payung `core.io`, `core.io.copy` adalah pembantu salin-aliran dari
 `core.io.buffer` (gunakan `core.io.fs.copy` untuk penyalinan berkas-ke-berkas),
 dan `Cursor<T>` di-mount dari `core.io.buffer`.
+
+## Memilih abstraksi I/O {#choosing-an-io-abstraction}
+
+| Kebutuhan | Gunakan | Permukaan utama |
+| --- | --- | --- |
+| Aliran byte atau baris generik dan klasifikasi galat I/O terstruktur | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Membuka, membuat, membaca, atau menulis berkas OS dengan bendera eksplisit | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Mengurangi overhead syscall atau bergeser (seek) di dalam buffer byte dalam-memori | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Memanipulasi path, menelusuri direktori, dan memeriksa izin/metadata | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Aliran konsol standar atau menjalankan proses anak OS eksternal | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Aliran asinkron non-pemblokiran atau multipleksing event platform (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/id/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## Mulai cepat {#quick-start}
 

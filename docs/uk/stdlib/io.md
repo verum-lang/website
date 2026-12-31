@@ -17,7 +17,7 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -39,6 +39,17 @@ mount core.io.prelude.*;
 - **Функції:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir` та (на Linux, macOS і Windows) `read_dir`
 
 На парасольковому рівні `core.io` функція `core.io.copy` є допоміжною функцією копіювання потоків із `core.io.buffer` (використовуйте `core.io.fs.copy` для копіювання файлів), а `Cursor<T>` підключається з `core.io.buffer`.
+
+## Вибір абстракції введення-виведення {#choosing-an-io-abstraction}
+
+| Потреба | Використовуйте | Основна поверхня |
+| --- | --- | --- |
+| Узагальнені потоки байтів або рядків і структурована класифікація помилок введення-виведення | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Відкриття, створення, читання або запис файлів ОС із явними прапорцями | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Зменшення кількості системних викликів або позиціювання в байтових буферах у пам'яті | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Робота зі шляхами, обхід каталогів і перевірка прав доступу та метаданих | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Стандартні консольні потоки або запуск зовнішніх дочірніх процесів ОС | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Неблокувальні асинхронні потоки або платформне мультиплексування подій (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/uk/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## Швидкий старт {#quick-start}
 

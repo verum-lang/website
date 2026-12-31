@@ -17,7 +17,7 @@ status_defects:
     summary: "透過 IoEngine.poll 進行的非同步 I/O 輪詢在各平台上仍屬部分支援"
 locale: "zh-tw"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/zh-tw/docs/stdlib/io"
 ---
 
@@ -39,6 +39,17 @@ mount core.io.prelude.*;
 - **函式：** `print`、`println`、`eprint`、`eprintln`、`read_to_string`、`read_line`、`exists`、`is_file`、`is_dir`，以及（於 Linux、macOS 與 Windows 上）`read_dir`
 
 在 `core.io` 總覽層級中，`core.io.copy` 是來自 `core.io.buffer` 的串流複製輔助函式（檔案對檔案複製請改用 `core.io.fs.copy`），而 `Cursor<T>` 則掛載自 `core.io.buffer`。
+
+## 選擇 I/O 抽象 {#choosing-an-io-abstraction}
+
+| 需求 | 使用項目 | 主要介面 |
+| --- | --- | --- |
+| 通用位元組或行串流與結構化 I/O 錯誤分類 | `core.io.protocols` | `Read`、`Write`、`Seek`、`BufRead`、`StreamError`、`IoErrorKind`、`SeekFrom`、`IoResult<T>` |
+| 以明確旗標開啟、建立、讀取或寫入作業系統檔案 | `core.io.file` | `File`、`OpenOptions`、`read_to_string`、`write`、`write_bytes`、`O_*` |
+| 降低系統呼叫負擔或在記憶體位元組緩衝區內進行定位 | `core.io.buffer` | `BufReader<R>`、`BufWriter<W>`、`LineWriter<W>`、`BufferCursor<T>`（`Cursor<T>`）、`copy` |
+| 操作路徑、走訪目錄以及檢視權限與中繼資料 | `core.io.path`、`core.io.fs` | `Path`、`PathBuf`、`read_dir`、`walk_dir`、`metadata`、`Permissions`、`FileType` |
+| 標準主控台串流或啟動外部作業系統子程序 | `core.io.stdio`、`core.io.process` | `stdin`/`stdout`/`stderr`、`print`/`println`、`Command`、`Child`、`Stdio`、`ExitStatus`、`Output` |
+| 非阻塞非同步串流或平台事件多工（kqueue / epoll / IOCP） | [`core.async.io_protocols`](/zh-tw/docs/stdlib/async)、`core.io.engine` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、`IoEngine`、`IoEvent` |
 
 ## 快速入門 {#quick-start}
 

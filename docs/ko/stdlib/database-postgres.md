@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). core-tests/database/postgres의 인터프리터 커버리지에는 auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* 및 async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}가 포함되며, 라이브 네트워크 I/O 및 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/ko/docs/stdlib/database-postgres"
 ---
 
@@ -23,6 +23,17 @@ PostgreSQL v3 와이어 프로토콜의 순수 Verum 구현입니다.
 (`Adapter`, `Connection`, 아핀 `Transaction`, `Pool`, `Row`, `Params`)을
 구현하므로, 핸들러 코드는 SQLite / Postgres / MySQL 백엔드 전반에서 이식 가능합니다.
 자세한 내용은 [크로스 벤더 기능 표](./database#postgres-mysql-parity-surface)를 참고하십시오.
+
+## PostgreSQL 드라이버 표면 선택하기 {#choosing-a-postgres-driver-surface}
+
+| 필요한 기능 | 사용할 항목 | 주요 표면 |
+| --- | --- | --- |
+| 동기 단일 연결 쿼리, SCRAM 인증 및 명시적 커넥션 풀링 | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| 논블로킹 비동기 쿼리, 커넥션 풀 및 타입 지정 데이터베이스 핸들 | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| 명시적 또는 콜백 범위 ACID 트랜잭션 및 세이브포인트 | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| 고처리량 프리페어드 스테이트먼트, 클라이언트 측 파이프라이닝 및 대량 `COPY` | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| 실시간 pub/sub 알림(`LISTEN`/`NOTIFY`), 베이스 백업 및 논리 CDC | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| SQLite, PostgreSQL, MySQL 전반에 이식 가능한 벤더 중립 코드 | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## 빠른 시작 {#quick-start}
 

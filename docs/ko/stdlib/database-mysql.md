@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5(도메인). core-tests/database/mysql의 인터프리터 커버리지에는 auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder 및 wire/{backend, frame, frontend, types}가 포함되며, 비동기 binlog 컨슈머 및 실제 네트워크 경로는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/ko/docs/stdlib/database-mysql"
 ---
 
@@ -23,6 +23,18 @@ MySQL 8.0 바이너리 프로토콜의 순수 Verum 구현입니다. 인코더�
 (`Adapter`, `Connection`, 아핀 `Transaction`, `Pool`, `Row`, `Params`)을
 구현하므로, 핸들러 코드는 SQLite / Postgres / MySQL 백엔드 전반에서 이식 가능합니다.
 자세한 내용은 [크로스 벤더 기능 표](./database#postgres-mysql-parity-surface)를 참고하십시오.
+
+## MySQL 드라이버 표면 선택하기 {#choosing-a-mysql-driver-surface}
+
+| 필요한 기능 | 사용할 항목 | 주요 표면 |
+| --- | --- | --- |
+| 동기 쿼리, `caching_sha2_password` 인증 및 명시적 커넥션 풀링 | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| 논블로킹 비동기 연결, 커넥션 풀, 캐시된 프리페어드 세션 및 타입 지정 핸들 | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| 명시적 또는 콜백 범위 트랜잭션, 격리 수준 및 세이브포인트 | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| 매개변수화된 바이너리 프로토콜 프리페어드 스테이트먼트(`COM_STMT_PREPARE` / `EXECUTE`) | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| 대량 `LOAD DATA LOCAL INFILE`, binlog CDC 스트리밍 및 GTID 체크포인팅 | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| MySQL 바이너리 `DECIMAL` 및 공간 WKB/EWKB → GeoJSON 디코딩 | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| SQLite, PostgreSQL, MySQL 전반에 이식 가능한 벤더 중립 코드 | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## 빠른 시작 {#quick-start}
 

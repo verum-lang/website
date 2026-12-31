@@ -21,6 +21,18 @@ The adapter implements the cross-vendor protocols defined in
 across the SQLite / Postgres / MySQL backends — see
 [the cross-vendor capability table](./database#postgres-mysql-parity-surface).
 
+## Choosing a MySQL driver surface {#choosing-a-mysql-driver-surface}
+
+| Need | Reach for | Primary surface |
+| --- | --- | --- |
+| Synchronous queries, `caching_sha2_password` auth, and explicit pooling | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| Non-blocking async connections, pools, cached prepared sessions, and typed handles | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| Explicit or callback-scoped transactions, isolation levels, and savepoints | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| Parameterised binary protocol prepared statements (`COM_STMT_PREPARE` / `EXECUTE`) | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| Bulk `LOAD DATA LOCAL INFILE`, binlog CDC streaming, and GTID checkpointing | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| MySQL binary `DECIMAL` and spatial WKB/EWKB → GeoJSON decoding | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| Vendor-neutral code portable across SQLite, PostgreSQL, and MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
+
 ## Quick start {#quick-start}
 
 ### Pure configuration builder (runnable without a database server) {#pure-mysql-config}

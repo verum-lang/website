@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). La couverture sous l’interpréteur dans core-tests/database/mysql inclut auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder et wire/{backend, frame, frontend, types} ; le consommateur binlog asynchrone et les chemins réseau en direct nécessitent une validation séparée."
 locale: "fr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/fr/docs/stdlib/database-mysql"
 ---
 
@@ -24,6 +24,18 @@ L'adaptateur implémente les protocoles multi-fournisseurs définis dans
 `Pool`, `Row`, `Params`) afin que le code des gestionnaires soit portable entre
 les backends SQLite / Postgres / MySQL — voir
 [le tableau de capacités multi-fournisseurs](./database#postgres-mysql-parity-surface).
+
+## Choisir une surface du pilote MySQL {#choosing-a-mysql-driver-surface}
+
+| Besoin | Utiliser | Surface principale |
+| --- | --- | --- |
+| Requêtes synchrones, authentification `caching_sha2_password` et mise en pool explicite | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| Connexions asynchrones non bloquantes, pools, sessions préparées mises en cache et descripteurs typés | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| Transactions explicites ou délimitées par rappel, niveaux d’isolation et points de sauvegarde | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| Requêtes préparées paramétrées du protocole binaire (`COM_STMT_PREPARE` / `EXECUTE`) | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| `LOAD DATA LOCAL INFILE` en masse, diffusion CDC du binlog et points de contrôle GTID | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| `DECIMAL` binaire MySQL et décodage spatial WKB/EWKB → GeoJSON | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| Code indépendant du fournisseur portable entre SQLite, PostgreSQL et MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Démarrage rapide {#quick-start}
 

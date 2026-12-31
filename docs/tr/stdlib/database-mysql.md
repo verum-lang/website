@@ -6,7 +6,7 @@ status: partial
 status_detail: "Katman 5 (alan). core-tests/database/mysql içindeki yorumlayıcı kapsamı auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder ve wire/{backend, frame, frontend, types} paketlerini içerir; asenkron binlog tüketicisi ve canlı ağ yolları ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/tr/docs/stdlib/database-mysql"
 ---
 
@@ -24,6 +24,18 @@ taşınabilir olması için `core.database.common.protocol` içinde tanımlanan
 satıcılar arası protokolleri (`Adapter`, `Connection`, afin `Transaction`,
 `Pool`, `Row`, `Params`) gerçekleştirir — bkz.
 [satıcılar arası yetenek tablosu](./database#postgres-mysql-parity-surface).
+
+## Bir MySQL sürücü yüzeyi seçme {#choosing-a-mysql-driver-surface}
+
+| Gereksinim | Kullanılacak | Birincil yüzey |
+| --- | --- | --- |
+| Eşzamanlı sorgular, `caching_sha2_password` kimlik doğrulaması ve açık havuzlama | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| Engelleyici olmayan eşzamansız bağlantılar, havuzlar, önbellekli hazırlıklı oturumlar ve türlü tutamaçlar | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| Açık veya geri çağırım kapsamlı işlemler, yalıtım düzeyleri ve kaydetme noktaları (savepoint) | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| Parametreli ikili protokol hazırlıklı deyimleri (`COM_STMT_PREPARE` / `EXECUTE`) | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| Toplu `LOAD DATA LOCAL INFILE`, binlog CDC akışı ve GTID denetim noktası takibi | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| MySQL ikili `DECIMAL` ve uzamsal WKB/EWKB → GeoJSON kod çözme | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| SQLite, PostgreSQL ve MySQL arasında taşınabilir, satıcıdan bağımsız kod | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Hızlı başlangıç {#quick-start}
 

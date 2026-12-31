@@ -17,7 +17,7 @@ status_defects:
     summary: "Thăm dò I/O bất đồng bộ qua IoEngine.poll vẫn mới hoàn thiện một phần trên các nền tảng"
 locale: "vi"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/vi/docs/stdlib/io"
 ---
 
@@ -44,6 +44,17 @@ mount core.io.prelude.*;
 Ở tầng mô-đun gộp `core.io`, `core.io.copy` là hàm trợ giúp sao chép luồng từ
 `core.io.buffer` (dùng `core.io.fs.copy` để sao chép tệp sang tệp), và
 `Cursor<T>` được gắn kết từ `core.io.buffer`.
+
+## Chọn lớp trừu tượng I/O {#choosing-an-io-abstraction}
+
+| Nhu cầu | Sử dụng | Bề mặt chính |
+| --- | --- | --- |
+| Luồng byte hoặc luồng dòng tổng quát và phân loại lỗi I/O có cấu trúc | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Mở, tạo, đọc hoặc ghi tệp hệ điều hành với các cờ tường minh | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Giảm chi phí lời gọi hệ thống hoặc tìm vị trí (seek) trong bộ đệm byte trên bộ nhớ | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Thao tác đường dẫn, duyệt thư mục và kiểm tra quyền/siêu dữ liệu | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Luồng bảng điều khiển chuẩn hoặc khởi chạy tiến trình con hệ điều hành bên ngoài | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Luồng bất đồng bộ không chặn hoặc ghép kênh sự kiện nền tảng (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/vi/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## Bắt đầu nhanh {#quick-start}
 

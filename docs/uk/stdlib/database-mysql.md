@@ -6,7 +6,7 @@ status: partial
 status_detail: "Рівень 5 (доменний). Покриття в інтерпретаторі в core-tests/database/mysql охоплює auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder та wire/{backend, frame, frontend, types}; асинхронний споживач binlog і живі мережеві шляхи потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/uk/docs/stdlib/database-mysql"
 ---
 
@@ -17,6 +17,18 @@ slug: "/uk/docs/stdlib/database-mysql"
 `core.database.mysql` — кодова назва **spindle (бекенд mysql)** — це реалізація бінарного протоколу MySQL 8.0 на чистому Verum. Його кодер і декодер не використовують прошарок FFI `libmysqlclient`. Це не усуває залежностей базового [мережевого середовища виконання](./net.md).
 
 Адаптер реалізує крос-вендорні протоколи, визначені в `core.database.common.protocol` (`Adapter`, `Connection`, афінна `Transaction`, `Pool`, `Row`, `Params`), тож код обробників є переносимим між бекендами SQLite / Postgres / MySQL — див. [таблицю крос-вендорних можливостей](./database#postgres-mysql-parity-surface).
+
+## Вибір поверхні драйвера MySQL {#choosing-a-mysql-driver-surface}
+
+| Потреба | Використовуйте | Основна поверхня |
+| --- | --- | --- |
+| Синхронні запити, автентифікація `caching_sha2_password` і явний пулінг | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| Неблокувальні асинхронні з'єднання, пули, кешовані підготовлені сесії та типізовані дескриптори | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| Явні або обмежені зворотним викликом транзакції, рівні ізоляції та точки збереження | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| Параметризовані підготовлені запити бінарного протоколу (`COM_STMT_PREPARE` / `EXECUTE`) | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| Масове завантаження `LOAD DATA LOCAL INFILE`, потоковий CDC із binlog і контрольні точки GTID | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| Бінарний `DECIMAL` MySQL і декодування просторових даних WKB/EWKB → GeoJSON | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| Вендорно-незалежний код, переносимий між SQLite, PostgreSQL і MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Швидкий старт {#quick-start}
 

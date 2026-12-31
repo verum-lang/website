@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кольцо 5 (domain). Покрытие в интерпретаторе в core-tests/database/postgres включает auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* и async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; живой сетевой ввод-вывод и паритет нативного AOT требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/ru/docs/stdlib/database-postgres"
 ---
 
@@ -25,6 +25,17 @@ Verum. Кодировщик и декодер протокола написан�
 `Transaction`, `Pool`, `Row`, `Params`), поэтому код обработчиков
 переносим между бэкендами SQLite / Postgres / MySQL — см.
 [таблицу совместимости возможностей между СУБД](./database#postgres-mysql-parity-surface).
+
+## Выбор поверхности драйвера PostgreSQL {#choosing-a-postgres-driver-surface}
+
+| Задача | Что использовать | Основная поверхность |
+| --- | --- | --- |
+| Синхронные запросы по одному соединению, аутентификация SCRAM и явный пулинг | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| Неблокирующие асинхронные запросы, пулы соединений и типизированные дескрипторы БД | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| Явные или ограниченные обратным вызовом ACID-транзакции и точки сохранения | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| Высокопроизводительные подготовленные запросы, клиентский конвейеринг и массовый `COPY` | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| Pub/sub-уведомления в реальном времени (`LISTEN`/`NOTIFY`), базовые резервные копии и логический CDC | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| Вендоронезависимый код, переносимый между SQLite, PostgreSQL и MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Быстрый старт {#quick-start}
 

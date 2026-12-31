@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -39,6 +39,17 @@ mount core.io.prelude.*;
 - **関数:** `print`、`println`、`eprint`、`eprintln`、`read_to_string`、`read_line`、`exists`、`is_file`、`is_dir`、および（Linux、macOS、Windows 上で）`read_dir`
 
 `core.io` アンブレラレベルでは、`core.io.copy` は `core.io.buffer` のストリームコピーヘルパーであり（ファイル間のコピーには `core.io.fs.copy` を使用してください）、`Cursor<T>` は `core.io.buffer` からマウントされます。
+
+## I/O 抽象化の選択 {#choosing-an-io-abstraction}
+
+| 用途 | 使用するもの | 主なサーフェス |
+| --- | --- | --- |
+| 汎用的なバイト／行ストリームおよび構造化された I/O エラー分類 | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| 明示的なフラグによる OS ファイルのオープン、作成、読み取り、または書き込み | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| システムコールのオーバーヘッド削減やインメモリバイトバッファ内のシーク | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| パスの操作、ディレクトリの走査、およびパーミッション／メタデータの検査 | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| 標準コンソールストリームまたは外部 OS 子プロセスの起動 | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| ノンブロッキング非同期ストリームまたはプラットフォームのイベント多重化（kqueue / epoll / IOCP） | [`core.async.io_protocols`](/ja/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## クイックスタート {#quick-start}
 

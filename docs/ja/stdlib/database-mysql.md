@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。core-tests/database/mysql におけるインタープリタカバレッジには、auth/caching_sha2、adapter、async_connection、async_pool、async_prepared_session、async_typed_database、binlog、binlog_rows、config、connection、decimal_codec、gtid、json_binary、load_data_csv、pool、prepared、stmt_cache、transaction、typed_database、typed_prepared、typed_row、wkb_decoder、および wire/{backend, frame, frontend, types} が含まれます。非同期 binlog コンシューマおよびライブネットワーク経路には個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 
@@ -17,6 +17,18 @@ slug: "/ja/docs/stdlib/database-mysql"
 `core.database.mysql`（コードネーム **spindle (mysql backend)**）は、MySQL 8.0 バイナリプロトコルの純粋 Verum 実装です。エンコーダおよびデコーダは `libmysqlclient` の FFI シムを使用しません。なお、これによって基盤となる[ネットワークランタイム](./net.md)の依存関係が取り除かれるわけではありません。
 
 このアダプタは `core.database.common.protocol` に定義されたクロスベンダープトコル（`Adapter`、`Connection`、アフィン `Transaction`、`Pool`、`Row`、`Params`）を実装しているため、ハンドラコードは SQLite / Postgres / MySQL バックエンド間で移植可能です。[クロスベンダー機能比較表](./database#postgres-mysql-parity-surface)を参照してください。
+
+## MySQL ドライバサーフェスの選択 {#choosing-a-mysql-driver-surface}
+
+| 用途 | 使用するもの | 主なサーフェス |
+| --- | --- | --- |
+| 同期クエリ、`caching_sha2_password` 認証、および明示的なプーリング | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| ノンブロッキング非同期接続、プール、キャッシュ済みプリペアドセッション、および型付きハンドル | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| 明示的またはコールバックスコープのトランザクション、分離レベル、およびセーブポイント | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| パラメータ化されたバイナリプロトコルのプリペアドステートメント（`COM_STMT_PREPARE` / `EXECUTE`） | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| 一括 `LOAD DATA LOCAL INFILE`、binlog CDC ストリーミング、および GTID チェックポイント管理 | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| MySQL バイナリ `DECIMAL` および空間 WKB/EWKB → GeoJSON デコード | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| SQLite、PostgreSQL、および MySQL 間で移植可能なベンダー非依存コード | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## クイックスタート {#quick-start}
 

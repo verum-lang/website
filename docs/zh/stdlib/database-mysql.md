@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（领域层）。core-tests/database/mysql 中的解释器覆盖范围包括 auth/caching_sha2、adapter、async_connection、async_pool、async_prepared_session、async_typed_database、binlog、binlog_rows、config、connection、decimal_codec、gtid、json_binary、load_data_csv、pool、prepared、stmt_cache、transaction、typed_database、typed_prepared、typed_row、wkb_decoder 以及 wire/{backend, frame, frontend, types}；异步 binlog 消费者与实时网络路径需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/zh/docs/stdlib/database-mysql"
 ---
 
@@ -17,6 +17,18 @@ slug: "/zh/docs/stdlib/database-mysql"
 `core.database.mysql`——代号 **spindle (mysql backend)**——是 MySQL 8.0 二进制协议的纯 Verum 实现。其编码器和解码器不使用 `libmysqlclient` FFI 垫片。这不会移除底层[网络运行时](./net.md)的依赖。
 
 该适配器实现了定义在 `core.database.common.protocol` 中的跨厂商协议（`Adapter`、`Connection`、仿射 `Transaction`、`Pool`、`Row`、`Params`），因此处理器代码可以在 SQLite / Postgres / MySQL 后端之间便携迁移——参见[跨厂商能力对照表](./database#postgres-mysql-parity-surface)。
+
+## 选择 MySQL 驱动接口 {#choosing-a-mysql-driver-surface}
+
+| 需求 | 使用 | 主要接口 |
+| --- | --- | --- |
+| 同步查询、`caching_sha2_password` 认证与显式连接池 | `core.database.mysql.{connection, pool}` | `MysqlConfig`、`connect`、`MysqlConnection`、`MysqlPool`、`MySimpleQueryResult` |
+| 非阻塞异步连接、连接池、缓存预处理会话与类型化句柄 | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`、`AsyncMysqlPool`、`AsyncMysqlPreparedSession`、`async_mysql_database_from_pool` |
+| 显式或回调作用域事务、隔离级别与保存点 | `core.database.mysql.transaction` | `with_transaction`、`MysqlTransaction`、`MyTxOpts`、`AsyncMysqlTxScope`、`savepoint` |
+| 参数化二进制协议预处理语句（`COM_STMT_PREPARE` / `EXECUTE`） | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`、`prepare`、`execute_prepared`、`typed_prepared_rows`、`MysqlStmtCache` |
+| 批量 `LOAD DATA LOCAL INFILE`、binlog CDC 流式传输与 GTID 检查点 | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`、`AsyncMysqlBinlogStream`、`attach_table_map_cache`、`GtidSet`、`parse_gtid_set`、`BinlogConfig` |
+| MySQL 二进制 `DECIMAL` 与空间 WKB/EWKB → GeoJSON 解码 | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`、`decode_mysql_decimal_to_bigdecimal`、`decode_wkb`、`decode_geometry_with_srid`、`MysqlTypedRow` |
+| 可在 SQLite、PostgreSQL 与 MySQL 之间移植的厂商无关代码 | [`core.database.common`](./database) | `Adapter`、`Connection`、`Transaction`、`Pool`、`DbError` |
 
 ## 快速开始 {#quick-start}
 

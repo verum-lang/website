@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (miền ứng dụng). Độ bao phủ trình thông dịch trong core-tests/database/mysql bao gồm auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder và wire/{backend, frame, frontend, types}; bộ tiêu thụ binlog bất đồng bộ và các đường dẫn mạng trực tiếp cần xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 
@@ -24,6 +24,18 @@ Bộ tiếp hợp (adapter) này triển khai các giao thức liên nhà cung c
 affine, `Pool`, `Row`, `Params`) để mã xử lý có thể di chuyển linh hoạt
 giữa các backend SQLite / Postgres / MySQL — xem
 [bảng năng lực liên nhà cung cấp](./database#postgres-mysql-parity-surface).
+
+## Chọn bề mặt trình điều khiển MySQL {#choosing-a-mysql-driver-surface}
+
+| Nhu cầu | Sử dụng | Bề mặt chính |
+| --- | --- | --- |
+| Truy vấn đồng bộ, xác thực `caching_sha2_password` và pooling tường minh | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| Kết nối bất đồng bộ không chặn, pool, phiên chuẩn bị trước có bộ nhớ đệm và tay cầm định kiểu | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| Giao dịch tường minh hoặc theo phạm vi callback, mức độ cô lập và điểm lưu (savepoint) | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| Câu lệnh chuẩn bị trước có tham số trên giao thức nhị phân (`COM_STMT_PREPARE` / `EXECUTE`) | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| Nạp hàng loạt `LOAD DATA LOCAL INFILE`, truyền luồng binlog CDC và đánh dấu điểm kiểm tra GTID | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| Giải mã kiểu `DECIMAL` nhị phân MySQL và hình học không gian WKB/EWKB → GeoJSON | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| Mã độc lập nhà cung cấp, khả chuyển giữa SQLite, PostgreSQL và MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Bắt đầu nhanh {#quick-start}
 

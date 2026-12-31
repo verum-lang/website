@@ -6,7 +6,7 @@ status: partial
 status_detail: "Halka 5 (domain). core-tests/database/postgres içindeki yorumlayıcı kapsamı auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* ve async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database} paketlerini içerir; canlı ağ G/Ç'si ve yerel AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/tr/docs/stdlib/database-postgres"
 ---
 
@@ -25,6 +25,17 @@ taşınabilir olması için `core.database.common.protocol` içinde tanımlanan
 satıcılar arası protokolleri (`Adapter`, `Connection`, afin `Transaction`,
 `Pool`, `Row`, `Params`) gerçekleştirir — bkz.
 [satıcılar arası yetenek tablosu](./database#postgres-mysql-parity-surface).
+
+## Bir PostgreSQL sürücü yüzeyi seçme {#choosing-a-postgres-driver-surface}
+
+| Gereksinim | Kullanılacak | Birincil yüzey |
+| --- | --- | --- |
+| Eşzamanlı tek bağlantılı sorgular, SCRAM kimlik doğrulaması ve açık havuzlama | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| Engelleyici olmayan eşzamansız sorgular, bağlantı havuzları ve türlü veritabanı tutamaçları | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| Açık veya geri çağırım kapsamlı ACID işlemleri ve kaydetme noktaları (savepoint) | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| Yüksek aktarım hızlı hazırlıklı deyimler, istemci tarafı ardışık düzen (pipelining) ve toplu `COPY` | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| Gerçek zamanlı yayınla/abone ol bildirimleri (`LISTEN`/`NOTIFY`), temel yedeklemeler ve mantıksal CDC | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| SQLite, PostgreSQL ve MySQL arasında taşınabilir, satıcıdan bağımsız kod | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Hızlı başlangıç {#quick-start}
 

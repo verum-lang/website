@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll을 통한 비동기 I/O 폴링은 여러 플랫폼에서 여전히 부분적으로만 지원됩니다"
 locale: "ko"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/ko/docs/stdlib/io"
 ---
 
@@ -45,6 +45,17 @@ mount core.io.prelude.*;
 `core.io` 엄브렐러 수준에서 `core.io.copy`는 `core.io.buffer`의 스트림 복사
 도우미이며(파일 간 복사는 `core.io.fs.copy` 사용), `Cursor<T>`는
 `core.io.buffer`에서 마운트됩니다.
+
+## I/O 추상화 선택하기 {#choosing-an-io-abstraction}
+
+| 필요한 기능 | 사용할 항목 | 주요 표면 |
+| --- | --- | --- |
+| 범용 바이트 또는 행 스트림과 구조화된 I/O 오류 분류 | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| 명시적 플래그로 OS 파일 열기, 생성, 읽기 또는 쓰기 | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| 시스템 콜 오버헤드 절감 또는 인메모리 바이트 버퍼 내 탐색(seek) | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| 경로 조작, 디렉터리 순회 및 권한/메타데이터 조회 | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| 표준 콘솔 스트림 또는 외부 OS 자식 프로세스 생성 | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| 논블로킹 비동기 스트림 또는 플랫폼 이벤트 다중화(kqueue / epoll / IOCP) | [`core.async.io_protocols`](/ko/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## 빠른 시작 {#quick-start}
 

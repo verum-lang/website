@@ -17,7 +17,7 @@ status_defects:
     summary: "Il polling di I/O asincrono tramite IoEngine.poll rimane parziale tra le piattaforme"
 locale: "it"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/it/docs/stdlib/io"
 ---
 
@@ -45,6 +45,17 @@ mount core.io.prelude.*;
 A livello di modulo ombrello `core.io`, `core.io.copy` è l'helper per la copia di
 stream da `core.io.buffer` (usa `core.io.fs.copy` per la copia da file a file) e
 `Cursor<T>` è montato da `core.io.buffer`.
+
+## Scegliere un'astrazione di I/O {#choosing-an-io-abstraction}
+
+| Esigenza | Usa | Superficie principale |
+| --- | --- | --- |
+| Stream generici di byte o righe e classificazione strutturata degli errori di I/O | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Aprire, creare, leggere o scrivere file del sistema operativo con flag espliciti | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Ridurre l'overhead delle syscall o effettuare seek all'interno di buffer di byte in memoria | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Manipolare percorsi, attraversare directory e ispezionare permessi/metadati | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Stream standard della console o avvio di processi figli esterni del sistema operativo | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Stream asincroni non bloccanti o multiplexing degli eventi di piattaforma (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/it/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## Avvio rapido {#quick-start}
 

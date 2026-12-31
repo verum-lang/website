@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (доменный уровень). Покрытие в интерпретаторе в core-tests/database/mysql включает auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder и wire/{backend, frame, frontend, types}; асинхронный потребитель binlog и живые сетевые пути требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "3e91bb96c3de8e2d"
+canonicalSha256: "bd7a33dfb01efee6"
 slug: "/ru/docs/stdlib/database-mysql"
 ---
 
@@ -24,6 +24,18 @@ slug: "/ru/docs/stdlib/database-mysql"
 `Transaction`, `Pool`, `Row`, `Params`), благодаря чему код обработчиков
 переносим между бэкендами SQLite / Postgres / MySQL — см.
 [таблицу паритета возможностей между вендорами](./database#postgres-mysql-parity-surface).
+
+## Выбор поверхности драйвера MySQL {#choosing-a-mysql-driver-surface}
+
+| Задача | Что использовать | Основная поверхность |
+| --- | --- | --- |
+| Синхронные запросы, аутентификация `caching_sha2_password` и явный пулинг | `core.database.mysql.{connection, pool}` | `MysqlConfig`, `connect`, `MysqlConnection`, `MysqlPool`, `MySimpleQueryResult` |
+| Неблокирующие асинхронные соединения, пулы, кэшированные подготовленные сеансы и типизированные дескрипторы | `core.database.mysql.{async_connection, async_pool, async_prepared_session, async_typed_database}` | `AsyncMysqlConnection`, `AsyncMysqlPool`, `AsyncMysqlPreparedSession`, `async_mysql_database_from_pool` |
+| Явные или ограниченные обратным вызовом транзакции, уровни изоляции и точки сохранения | `core.database.mysql.transaction` | `with_transaction`, `MysqlTransaction`, `MyTxOpts`, `AsyncMysqlTxScope`, `savepoint` |
+| Параметризованные подготовленные запросы бинарного протокола (`COM_STMT_PREPARE` / `EXECUTE`) | `core.database.mysql.{prepared, stmt_cache, typed_prepared}` | `StmtParam`, `prepare`, `execute_prepared`, `typed_prepared_rows`, `MysqlStmtCache` |
+| Массовая загрузка `LOAD DATA LOCAL INFILE`, потоковый CDC из binlog и контрольные точки GTID | `core.database.mysql.{load_data_csv, binlog, binlog_rows, gtid}` | `load_data_local_async`, `AsyncMysqlBinlogStream`, `attach_table_map_cache`, `GtidSet`, `parse_gtid_set`, `BinlogConfig` |
+| Бинарный `DECIMAL` MySQL и декодирование пространственных данных WKB/EWKB → GeoJSON | `core.database.mysql.{decimal_codec, wkb_decoder, typed_row}` | `encode_mysql_decimal`, `decode_mysql_decimal_to_bigdecimal`, `decode_wkb`, `decode_geometry_with_srid`, `MysqlTypedRow` |
+| Вендоронезависимый код, переносимый между SQLite, PostgreSQL и MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Быстрый старт {#quick-start}
 

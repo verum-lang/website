@@ -6,7 +6,7 @@ status: partial
 status_detail: "Vành 5 (domain). Độ phủ trình thông dịch trong core-tests/database/postgres bao gồm auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* và async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; I/O mạng trực tiếp và tính tương đương AOT gốc cần được kiểm định riêng."
 locale: "vi"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/vi/docs/stdlib/database-postgres"
 ---
 
@@ -17,6 +17,17 @@ slug: "/vi/docs/stdlib/database-postgres"
 `core.database.postgres` — tên mã **spindle (postgres backend)** — là một triển khai thuần Verum cho giao thức truyền dẫn v3 của PostgreSQL. Bộ mã hóa và bộ giải mã giao thức được viết bằng Verum, không có lớp đệm FFI `libpq`. Điều này không loại bỏ các phần phụ thuộc của [hệ thống thực thi mạng](./net.md) bên dưới.
 
 Bộ tiếp hợp (adapter) này triển khai các giao thức liên nhà cung cấp được định nghĩa trong `core.database.common.protocol` (`Adapter`, `Connection`, `Transaction` affine, `Pool`, `Row`, `Params`) để mã xử lý có thể di chuyển linh hoạt giữa các backend SQLite / Postgres / MySQL — xem [bảng năng lực liên nhà cung cấp](./database#postgres-mysql-parity-surface).
+
+## Chọn bề mặt trình điều khiển PostgreSQL {#choosing-a-postgres-driver-surface}
+
+| Nhu cầu | Sử dụng | Bề mặt chính |
+| --- | --- | --- |
+| Truy vấn đồng bộ trên một kết nối, xác thực SCRAM và pooling tường minh | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| Truy vấn bất đồng bộ không chặn, pool kết nối và tay cầm cơ sở dữ liệu định kiểu | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| Giao dịch ACID tường minh hoặc theo phạm vi callback và điểm lưu (savepoint) | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| Câu lệnh chuẩn bị trước thông lượng cao, pipelining phía máy khách và `COPY` hàng loạt | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| Thông báo pub/sub thời gian thực (`LISTEN`/`NOTIFY`), sao lưu cơ sở và CDC logic | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| Mã độc lập nhà cung cấp, khả chuyển giữa SQLite, PostgreSQL và MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Bắt đầu nhanh {#quick-start}
 

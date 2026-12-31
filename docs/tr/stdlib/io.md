@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll aracılığıyla eşzamansız G/Ç yoklaması platformlar genelinde kısmi kalmaktadır"
 locale: "tr"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/tr/docs/stdlib/io"
 ---
 
@@ -45,6 +45,17 @@ mount core.io.prelude.*;
 `core.io` şemsiye düzeyinde `core.io.copy`, `core.io.buffer` içindeki akış
 kopyalama yardımcısıdır (dosyadan dosyaya kopyalama için `core.io.fs.copy`
 kullanın) ve `Cursor<T>`, `core.io.buffer` modülünden bağlanır.
+
+## Bir G/Ç soyutlaması seçme {#choosing-an-io-abstraction}
+
+| Gereksinim | Kullanılacak | Birincil yüzey |
+| --- | --- | --- |
+| Genel bayt veya satır akışları ve yapılandırılmış G/Ç hata sınıflandırması | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Açık bayraklarla işletim sistemi dosyalarını açma, oluşturma, okuma veya yazma | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Sistem çağrısı ek yükünü azaltma veya bellek içi bayt arabelleklerinde konumlandırma (seek) | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Yolları işleme, dizinleri gezme ve izin/üstveri inceleme | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Standart konsol akışları veya harici işletim sistemi alt süreçleri başlatma | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Engelleyici olmayan eşzamansız akışlar veya platform olay çoklama (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/tr/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## Hızlı başlangıç {#quick-start}
 

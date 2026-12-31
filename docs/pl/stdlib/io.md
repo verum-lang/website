@@ -17,7 +17,7 @@ status_defects:
     summary: "Asynchroniczne odpytywanie wejścia/wyjścia przez IoEngine.poll pozostaje częściowe na poszczególnych platformach"
 locale: "pl"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/pl/docs/stdlib/io"
 ---
 
@@ -46,6 +46,17 @@ mount core.io.prelude.*;
 Na poziomie modułu zbiorczego `core.io` funkcja `core.io.copy` jest pomocnikiem
 kopiowania strumieni z `core.io.buffer` (do kopiowania między plikami użyj
 `core.io.fs.copy`), a `Cursor<T>` jest reeksportowany z `core.io.buffer`.
+
+## Wybór abstrakcji wejścia/wyjścia {#choosing-an-io-abstraction}
+
+| Potrzeba | Użyj | Główna powierzchnia |
+| --- | --- | --- |
+| Generyczne strumienie bajtów lub wierszy oraz ustrukturyzowana klasyfikacja błędów wejścia/wyjścia | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Otwieranie, tworzenie, odczyt lub zapis plików systemu operacyjnego z jawnymi flagami | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Redukcja narzutu wywołań systemowych lub pozycjonowanie w buforach bajtów w pamięci | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Manipulacja ścieżkami, przechodzenie katalogów oraz inspekcja uprawnień i metadanych | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Standardowe strumienie konsoli lub uruchamianie zewnętrznych procesów potomnych systemu operacyjnego | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Nieblokujące strumienie asynchroniczne lub multipleksowanie zdarzeń platformowych (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/pl/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## Szybki start {#quick-start}
 

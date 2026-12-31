@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кільце 5 (domain). Покриття в інтерпретаторі в core-tests/database/postgres охоплює auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* та async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; живий мережевий ввід-вивід і паритет нативного AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "2125f3badedbf747"
+canonicalSha256: "3a6709a4f4f6a9e3"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 
@@ -25,6 +25,17 @@ slug: "/uk/docs/stdlib/database-postgres"
 `Transaction`, `Pool`, `Row`, `Params`), тож код обробників переноситься
 між бекендами SQLite / Postgres / MySQL — див.
 [таблицю міжвендорних можливостей](./database#postgres-mysql-parity-surface).
+
+## Вибір поверхні драйвера PostgreSQL {#choosing-a-postgres-driver-surface}
+
+| Потреба | Використовуйте | Основна поверхня |
+| --- | --- | --- |
+| Синхронні запити в одному з'єднанні, автентифікація SCRAM і явний пулінг | `core.database.postgres.{connection, pool}` | `PgConfig`, `connect`, `PgConnection`, `PgPool`, `PgRow` (`Row`), `cancel_running_query` |
+| Неблокувальні асинхронні запити, пули з'єднань і типізовані дескриптори БД | `core.database.postgres.{async_connection, async_pool, async_typed_database}` | `AsyncPgConnection`, `AsyncPgPool`, `AsyncPgPoolGuard`, `async_database_from_pool`, `AsyncPgPreparedSession` |
+| Явні або обмежені зворотним викликом ACID-транзакції та точки збереження | `core.database.postgres.transaction` | `with_transaction`, `PgTransaction`, `PgTxOpts`, `AsyncPgTxScope`, `savepoint` |
+| Високопродуктивні підготовлені запити, клієнтська конвеєризація та масовий `COPY` | `core.database.postgres.{extended, pipeline, copy}` | `PgStmtCache`, `PgPipeline`, `PipelineHandle`, `copy_in`, `copy_out` |
+| Pub/sub-сповіщення в реальному часі (`LISTEN`/`NOTIFY`), базові резервні копії та логічний CDC | `core.database.postgres.{notify, async_listener, async_base_backup, replication, pgoutput}` | `NotifyDispatcher`, `AsyncPgListener`, `AsyncBaseBackupSession`, `AsyncPgReplicationConnection`, `decode_pgoutput`, `LsnTracker` |
+| Вендорно-незалежний код, переносимий між SQLite, PostgreSQL і MySQL | [`core.database.common`](./database) | `Adapter`, `Connection`, `Transaction`, `Pool`, `DbError` |
 
 ## Швидкий старт {#quick-start}
 

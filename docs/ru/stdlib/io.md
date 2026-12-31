@@ -17,7 +17,7 @@ status_defects:
     summary: "Асинхронный опрос ввода-вывода через IoEngine.poll остаётся частичным на разных платформах"
 locale: "ru"
 canonicalId: "stdlib/io"
-canonicalSha256: "340af108d815fd81"
+canonicalSha256: "010932121a8f5561"
 slug: "/ru/docs/stdlib/io"
 ---
 
@@ -46,6 +46,17 @@ mount core.io.prelude.*;
 вспомогательная функция потокового копирования из `core.io.buffer` (для
 копирования файла в файл используйте `core.io.fs.copy`), а `Cursor<T>`
 подключается из `core.io.buffer`.
+
+## Выбор абстракции ввода-вывода {#choosing-an-io-abstraction}
+
+| Задача | Что использовать | Основная поверхность |
+| --- | --- | --- |
+| Обобщённые потоки байтов или строк и структурированная классификация ошибок ввода-вывода | `core.io.protocols` | `Read`, `Write`, `Seek`, `BufRead`, `StreamError`, `IoErrorKind`, `SeekFrom`, `IoResult<T>` |
+| Открытие, создание, чтение или запись файлов ОС с явными флагами | `core.io.file` | `File`, `OpenOptions`, `read_to_string`, `write`, `write_bytes`, `O_*` |
+| Снижение числа системных вызовов или позиционирование в байтовых буферах в памяти | `core.io.buffer` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (`Cursor<T>`), `copy` |
+| Работа с путями, обход каталогов и проверка прав доступа и метаданных | `core.io.path`, `core.io.fs` | `Path`, `PathBuf`, `read_dir`, `walk_dir`, `metadata`, `Permissions`, `FileType` |
+| Стандартные консольные потоки или запуск внешних дочерних процессов ОС | `core.io.stdio`, `core.io.process` | `stdin`/`stdout`/`stderr`, `print`/`println`, `Command`, `Child`, `Stdio`, `ExitStatus`, `Output` |
+| Неблокирующие асинхронные потоки или платформенное мультиплексирование событий (kqueue / epoll / IOCP) | [`core.async.io_protocols`](/ru/docs/stdlib/async), `core.io.engine` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, `IoEngine`, `IoEvent` |
 
 ## Быстрый старт {#quick-start}
 
