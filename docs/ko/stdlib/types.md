@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds는 인터프리터에서 complete 상태이며, core-tests/types/qtt 및 core-tests/types/two_level은 QTT 및 2LTT 데이터 표면에 대한 partial 인터프리터 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/ko/docs/stdlib/types"
 ---
 
@@ -31,6 +31,16 @@ slug: "/ko/docs/stdlib/types"
 작성자가 사용하는 어휘입니다. 그 외의 경우에는 한 단계 위인 `core.base.*`에
 머무르면 `Maybe`, `Result`, `List`, `Iterator`, `Heap`, `Shared`가 이미
 인체공학적인 인터페이스를 제공합니다.
+
+## 타입 이론 하위 모듈 선택하기 {#choosing-a-type-theory-submodule}
+
+| 필요한 기능 | 사용할 항목 | 주요 표면 |
+| --- | --- | --- |
+| 고차 카인드 프로토콜 추론 및 카인드 단일화(`*`, `* → *`, `Constraint`) | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| 컴파일 타임 자원 다중성, 선형 누수 및 에일리어싱 검사 | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| 입방(cubical)/HoTT Fibrant 타입과 엄격한 UIP / `@meta` 단계 간의 단계 분리 | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| 일반적인 애플리케이션 자료구조 및 소유권 | [`core.base`](/ko/docs/stdlib/base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| 커널 검증 증명 인증서 및 입방 HoTT 구성 | [`core.proof`](/ko/docs/stdlib/proof), [`core.math`](/ko/docs/stdlib/math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
 
 ## 빠른 시작 {#quick-start}
 

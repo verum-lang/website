@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/theory_interop içindeki 5 alt modülün tamamında geçer: bridges complete durumundadır (oc_dc_bridge kendi partial paketini taşır), core, protocol, congruence_closure, coord ve coord_ordinal ise partial kapsama sahiptir; yerel AOT denkliği ve MsfsCoord/MsfsTheoremCoord paketleri ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/tr/docs/stdlib/theory-interop"
 ---
 
@@ -69,6 +69,17 @@ Matematiksel temel (core.math)
  ├── day_convolution.vr — Day ⊗, bilişsel uzantı
  └── hott.vr            — kübik HoTT, yol türleri, denklikler
 ```
+
+## Bir teori birlikte çalışabilirliği alt modülü seçme {#choosing-a-theory-interop-submodule}
+
+| Gereksinim | Kullanılacak | Birincil yüzey |
+| --- | --- | --- |
+| İddia graflarını yüklemek, elle veya kâhin destekli çeviriler çalıştırmak, iniş tutarlılığını denetlemek ve döngü/askıda başvuruları incelemek | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| Teori kayıt defteri, çeviri, denetim ve tutarlılık denetimlerini katı bir JSON-RPC 2.0 sınırı üzerinden sunmak | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Halka 3 düzeyinde MSFS `(framework, ν, τ)` koordinatlarını çözümlemek, sayılabilir sıra sayılarını karşılaştırmak veya engel hükümlerini sınıflandırmak | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| Garantili sonlanma ile sonlu DAG'lar üzerinde temel-terim eşitliğine karar vermek | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| Çift yönlü Morita köprü kayıt defterlerini (`OC ↔ DC`, `OWL 2 ↔ HTT`) incelemek veya yapıcı gauge kararları çalıştırmak | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| JSON-RPC veya köprüler olmadan alttaki matematiksel ilkelleri ya da tek başına çekirdek kanıt giderimini kullanmak | [`core.math`](/tr/docs/stdlib/math), [`core.proof`](/tr/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## Hızlı başlangıç {#quick-start}
 

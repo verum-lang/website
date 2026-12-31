@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop의 5개 하위 모듈 전체에서 인터프리터 적합성 테스트가 통과합니다. bridges는 complete 상태(oc_dc_bridge는 자체 partial 스위트를 보유)이며, core, protocol, congruence_closure, coord 및 coord_ordinal은 partial 커버리지를 보유합니다. 네이티브 AOT 동등성 및 MsfsCoord/MsfsTheoremCoord 스위트는 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/ko/docs/stdlib/theory-interop"
 ---
 
@@ -54,6 +54,17 @@ slug: "/ko/docs/stdlib/theory-interop"
  ├── day_convolution.vr — Day ⊗, 인지 확장
  └── hott.vr            — 입방(cubical) HoTT, 경로 타입, 동치(equivalence)
 ```
+
+## 이론 상호운용 하위 모듈 선택하기 {#choosing-a-theory-interop-submodule}
+
+| 필요한 기능 | 사용할 항목 | 주요 표면 |
+| --- | --- | --- |
+| 명제 그래프 로드, 수동 또는 오라클 보조 번역 실행, 하강 일관성 검사 및 순환/매달린 참조 감사 | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| 엄격한 JSON-RPC 2.0 경계 위로 이론 레지스트리, 번역, 감사 및 일관성 검사 노출 | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Ring 3에서 MSFS `(framework, ν, τ)` 좌표 해석, 가산 서수 비교 또는 장애(obstruction) 판정 분류 | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| 종료를 보장하며 유한 DAG 위의 기저 항 동등성 결정 | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| 양방향 Morita 브리지 레지스트리(`OC ↔ DC`, `OWL 2 ↔ HTT`) 조회 또는 구성적 게이지 판정 실행 | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| JSON-RPC나 브리지 없이 기반 수학 프리미티브 또는 독립 실행형 커널 증명 방출 사용 | [`core.math`](/ko/docs/stdlib/math), [`core.proof`](/ko/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## 빠른 시작 {#quick-start}
 

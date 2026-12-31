@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter di core-tests/script/engine mencakup Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval, dan klasifikasi ErrorKind, di samping pengujian regresi untuk callback host yang ditangkap dan generik, identitas host, serta masa hidup handle Engine; isolasi sandbox penuh dan paritas AOT native tetap dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/id/docs/stdlib/script"
 ---
 
@@ -24,6 +24,16 @@ Pilih `core.script` saat menyematkan plugin yang dipasok pengguna, mesin aturan,
 atau skrip gim/alur kerja di dalam proses host Verum. Untuk skrip `.vr` baris
 perintah mandiri yang dijalankan langsung dari shell, lihat
 [Mode skrip](/id/docs/getting-started/script-mode) dan [`core.shell.script`](/id/docs/stdlib/shell#script).
+
+## Memilih API penulisan skrip {#choosing-a-scripting-api}
+
+| Kebutuhan | Gunakan | Permukaan utama |
+| --- | --- | --- |
+| Evaluasi dinamis sekali jalan dengan global host dan callback | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Evaluasi terbatas sumber daya dengan batas memori, bahan bakar, dan jam dinding | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Kompilasi sekali (modul tunggal atau multi-modul) dan panggil berulang kali pada satu heap bersama | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| REPL atau buku catatan berstatus yang mempertahankan global bersama dan heap di seluruh eksekusi keseluruhan skrip | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Skrip CLI `.vr` mandiri yang dijalankan langsung dari shell (tanpa penyematan host) | [Mode skrip](/id/docs/getting-started/script-mode), [`core.shell.script`](/id/docs/stdlib/shell#script) | Penjalan shebang/frontmatter, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Mulai cepat {#quick-start}
 

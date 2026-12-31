@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop の全 5 サブモジュールでインタープリタ適合性テストが通過しています：bridges は complete（oc_dc_bridge は独自の partial スイートを保持）、core、protocol、congruence_closure、coord、および coord_ordinal は partial カバレッジを持ち、ネイティブ AOT パリティおよび MsfsCoord/MsfsTheoremCoord スイートは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
@@ -54,6 +54,17 @@ slug: "/ja/docs/stdlib/theory-interop"
  ├── day_convolution.vr — Day ⊗, 認知的拡張
  └── hott.vr            — キュービカル HoTT, パス型, 同値
 ```
+
+## 理論相互運用サブモジュールの選択 {#choosing-a-theory-interop-submodule}
+
+| 用途 | 使用するもの | 主なサーフェス |
+| --- | --- | --- |
+| 主張グラフのロード、手動またはオラクル支援による翻訳の実行、降下整合性の検査、および循環／ダングリング参照の監査 | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| 厳格な JSON-RPC 2.0 境界を介した理論レジストリ、翻訳、監査、および整合性検査の公開 | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Ring 3 での MSFS `(framework, ν, τ)` 座標の解決、可算順序数の比較、または障害判定の分類 | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| 停止性が保証された有限 DAG 上での基底項等価性の決定 | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| 双方向 Morita ブリッジレジストリ（`OC ↔ DC`、`OWL 2 ↔ HTT`）の検査、または構成的なゲージ判定の実行 | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| JSON-RPC やブリッジを使わずに基盤の数学プリミティブや単独のカーネル証明検証を利用 | [`core.math`](/ja/docs/stdlib/math), [`core.proof`](/ja/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## クイックスタート {#quick-start}
 

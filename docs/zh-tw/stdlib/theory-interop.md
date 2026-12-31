@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試已於 core-tests/theory_interop 中的全部 5 個子模組通過：bridges 為 complete（其中 oc_dc_bridge 具備自身的 partial 測試套件），而 core、protocol、congruence_closure、coord 與 coord_ordinal 具備 partial 涵蓋範圍；原生 AOT 對等性與 MsfsCoord/MsfsTheoremCoord 測試套件則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/zh-tw/docs/stdlib/theory-interop"
 ---
 
@@ -54,6 +54,17 @@ slug: "/zh-tw/docs/stdlib/theory-interop"
  ├── day_convolution.vr — Day ⊗, 認知擴展
  └── hott.vr            — 立方同倫型別論（HoTT）、路徑型別、等價
 ```
+
+## 選擇理論互通子模組 {#choosing-a-theory-interop-submodule}
+
+| 需求 | 使用項目 | 主要介面 |
+| --- | --- | --- |
+| 載入主張圖、執行手動或預言機輔助轉譯、檢查下降同調性，並稽核循環與懸置參考 | `core.theory_interop.core` | `TheoryRegistry`、`load_theory`、`translate`、`translate_with_oracle`、`check_coherence`、`audit_theory` |
+| 透過嚴格的 JSON-RPC 2.0 邊界公開理論登錄表、轉譯、稽核與同調性檢查 | `core.theory_interop.protocol` | `TheoryInteropServer`、`JsonRpcRequest`、`handle_request`、`serve_request` |
+| 在 Ring 3 解析 MSFS `(framework, ν, τ)` 座標、比較可數序數，或分類阻礙判定 | `core.theory_interop.coord` | `Ordinal`、`MsfsCoord`、`MsfsTheoremCoord`、`TranslationVerdict`、`verdict_of` |
+| 在保證終止的前提下判定有限 DAG 上的基項相等性 | `core.theory_interop.congruence_closure` | `Term`、`EquationSet`、`congruence_close`、`closure_merged`、`closure_representative` |
+| 檢視雙向 Morita 橋接登錄表（`OC ↔ DC`、`OWL 2 ↔ HTT`）或執行建構性規範（gauge）判定 | `core.theory_interop.bridges` | `MoritaBridgePair`、`registered_morita_pairs`、`owl2_to_htt`、`htt_to_owl2`、`oc_dc_bridge` |
+| 直接使用底層數學原語或獨立的核心證明解除，無須引入 JSON-RPC 或橋接層 | [`core.math`](/zh-tw/docs/stdlib/math)、[`core.proof`](/zh-tw/docs/stdlib/proof) | `epistemic`、`infinity_topos`、`kan_extension`、`ProofCertificate` |
 
 ## 快速入門 {#quick-start}
 

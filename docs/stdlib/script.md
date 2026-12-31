@@ -14,7 +14,17 @@ status_detail: "Interpreter conformance tests in core-tests/script/engine cover 
 
 Choose `core.script` when embedding user-supplied plugins, rule engines, or game/workflow scripts inside a Verum host process. For standalone command-line `.vr` scripts run directly from the shell, see [Script mode](../getting-started/script-mode.md) and [`core.shell.script`](./shell.md#script).
 
-## Quick start
+## Choosing a scripting API {#choosing-a-scripting-api}
+
+| Need | Reach for | Primary surface |
+| --- | --- | --- |
+| One-shot dynamic evaluation with host globals and callbacks | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Resource-bounded evaluation with memory, fuel, and wall-clock caps | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Compile once (single or multi-module) and invoke repeatedly on one shared heap | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| Stateful REPL or notebook carrying shared globals and heap across whole-script runs | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Standalone CLI `.vr` scripts run directly from the shell (no host embedding) | [Script mode](../getting-started/script-mode.md), [`core.shell.script`](./shell.md#script) | Shebang/frontmatter runner, `args`, `arg`, `bootstrap`, `script_main` |
+
+## Quick start {#quick-start}
 
 ```verum
 mount core.script.{Engine, ScriptValue, ScriptResult};

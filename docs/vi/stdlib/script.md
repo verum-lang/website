@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/script/engine bao phủ Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval và phân loại ErrorKind, bên cạnh các kiểm thử hồi quy cho hàm gọi lại của bên chủ có bắt ngữ cảnh và tổng quát, định danh bên chủ và vòng đời handle Engine; sự cô lập sandbox hoàn chỉnh và tính tương đương AOT gốc vẫn được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/vi/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/vi/docs/stdlib/script"
 `core.script` cho phép một chương trình Verum chủ biên dịch và thực thi động các kịch bản Verum tại thời điểm chạy, trong cùng tiến trình, trên chính trình thông dịch VBC mà bên chủ đang chạy — không cần máy ảo phụ. Các kiểu vô hướng (`Nil`, `Bool`, `Int`, `Float`), `Text`, `List` và `Map` được chuyển đổi (marshal) đệ quy tới độ sâu lồng nhau bất kỳ xuyên qua ranh giới chủ/kịch bản.
 
 Chọn `core.script` khi nhúng plugin do người dùng cung cấp, engine quy tắc hoặc kịch bản trò chơi/luồng công việc bên trong một tiến trình Verum chủ. Đối với các tệp kịch bản `.vr` độc lập chạy trực tiếp từ shell dòng lệnh, xem [Chế độ kịch bản](/vi/docs/getting-started/script-mode) và [`core.shell.script`](/vi/docs/stdlib/shell#script).
+
+## Chọn API kịch bản {#choosing-a-scripting-api}
+
+| Nhu cầu | Sử dụng | Bề mặt chính |
+| --- | --- | --- |
+| Đánh giá động một lần với biến toàn cục và hàm gọi lại phía chủ | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Đánh giá giới hạn tài nguyên với trần bộ nhớ, nhiên liệu và đồng hồ thực | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Biên dịch một lần (đơn hoặc đa mô-đun) và gọi lặp lại trên một heap dùng chung | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| REPL hoặc sổ tay có trạng thái duy trì biến toàn cục dùng chung và heap xuyên suốt các lần chạy toàn bộ kịch bản | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Kịch bản CLI `.vr` độc lập chạy trực tiếp từ shell (không nhúng trong tiến trình chủ) | [Chế độ kịch bản](/vi/docs/getting-started/script-mode), [`core.shell.script`](/vi/docs/stdlib/shell#script) | Trình chạy shebang/phần đầu, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Khởi đầu nhanh {#quick-start}
 

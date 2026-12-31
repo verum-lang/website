@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete in core-tests/script/engine coprono Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval e la classificazione di ErrorKind, insieme alle regressioni per callback host catturate e generiche, identità dell'host e durata dell'handle Engine; il sandboxing completo e la parità AOT nativa restano tracciati separatamente."
 locale: "it"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/it/docs/stdlib/script"
 ---
 
@@ -26,6 +26,16 @@ regole o script di gioco/workflow all'interno di un processo host Verum. Per
 script `.vr` autonomi da riga di comando eseguiti direttamente dalla shell, si
 vedano [Modalità script](/it/docs/getting-started/script-mode) e
 [`core.shell.script`](/it/docs/stdlib/shell#script).
+
+## Scegliere un'API di scripting {#choosing-a-scripting-api}
+
+| Esigenza | Usa | Superficie principale |
+| --- | --- | --- |
+| Valutazione dinamica one-shot con variabili globali e callback host | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Valutazione vincolata alle risorse con limiti di memoria, carburante e tempo reale | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Compilare una sola volta (modulo singolo o multi-modulo) e invocare ripetutamente su un unico heap condiviso | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| REPL o notebook stateful che mantiene variabili globali condivise e heap tra esecuzioni di interi script | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Script CLI `.vr` autonomi eseguiti direttamente dalla shell (senza incorporamento nell'host) | [Modalità script](/it/docs/getting-started/script-mode), [`core.shell.script`](/it/docs/stdlib/shell#script) | Runner shebang/frontmatter, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Avvio rapido {#quick-start}
 

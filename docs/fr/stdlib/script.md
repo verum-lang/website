@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité de l’interpréteur dans core-tests/script/engine couvrent Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval et la classification ErrorKind, ainsi que les tests de régression pour les rappels hôtes capturés et génériques, l’identité de l’hôte et la durée de vie du handle Engine ; le bac à sable complet et la parité AOT native restent suivis séparément."
 locale: "fr"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/fr/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/fr/docs/stdlib/script"
 `core.script` permet à un programme hôte Verum de compiler et d’exécuter dynamiquement des scripts Verum à l’exécution, dans le même processus, sur le même interpréteur VBC que celui sur lequel s’exécute l’hôte — sans machine virtuelle secondaire. Les scalaires (`Nil`, `Bool`, `Int`, `Float`), `Text`, `List` et `Map` sont sérialisés récursivement à une profondeur d’imbrication arbitraire de part et d’autre de la frontière hôte/script.
 
 Choisissez `core.script` lorsque vous embarquez des greffons fournis par l’utilisateur, des moteurs de règles ou des scripts de jeu/workflow dans un processus hôte Verum. Pour des scripts `.vr` autonomes en ligne de commande exécutés directement depuis le shell, voir [Mode script](/fr/docs/getting-started/script-mode) et [`core.shell.script`](/fr/docs/stdlib/shell#script).
+
+## Choisir une API de script {#choosing-a-scripting-api}
+
+| Besoin | Utiliser | Surface principale |
+| --- | --- | --- |
+| Évaluation dynamique ponctuelle avec globales et rappels hôtes | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Évaluation bornée en ressources avec plafonds mémoire, carburant et horloge murale | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Compiler une fois (mono- ou multi-module) et invoquer de manière répétée sur un même tas partagé | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| REPL ou carnet à état conservant globales et tas partagés d’une exécution de script entier à l’autre | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Scripts `.vr` CLI autonomes exécutés directement depuis le shell (sans intégration hôte) | [Mode script](/fr/docs/getting-started/script-mode), [`core.shell.script`](/fr/docs/stdlib/shell#script) | Exécuteur shebang/en-tête, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Prise en main rapide {#quick-start}
 

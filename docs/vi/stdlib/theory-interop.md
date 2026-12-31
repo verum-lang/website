@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 5 mô-đun con trong core-tests/theory_interop: bridges ở trạng thái complete (với oc_dc_bridge mang bộ kiểm thử partial riêng), còn core, protocol, congruence_closure, coord và coord_ordinal mang độ bao phủ partial; tính tương đương AOT gốc và các bộ kiểm thử MsfsCoord/MsfsTheoremCoord được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/vi/docs/stdlib/theory-interop"
 ---
 
@@ -54,6 +54,17 @@ Nền tảng toán học (core.math)
  ├── day_convolution.vr — Day ⊗, mở rộng nhận thức
  └── hott.vr            — HoTT lập phương, kiểu đường đi, phép tương đương
 ```
+
+## Chọn mô-đun con liên thông lý thuyết {#choosing-a-theory-interop-submodule}
+
+| Nhu cầu | Sử dụng | Bề mặt chính |
+| --- | --- | --- |
+| Nạp đồ thị khẳng định, chạy các bản dịch thủ công hoặc có oracle hỗ trợ, kiểm tra tính nhất quán hạ tầng và kiểm toán chu trình/liên kết treo | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| Phơi bày sổ đăng ký lý thuyết, chuyển dịch, kiểm toán và kiểm tra tính nhất quán qua ranh giới JSON-RPC 2.0 nghiêm ngặt | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Phân giải tọa độ MSFS `(framework, ν, τ)`, so sánh số thứ tự đếm được hoặc phân loại phán quyết cản trở ở Vòng 3 | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| Quyết định tính bằng nhau hạng nền trên các DAG hữu hạn với bảo đảm dừng | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| Kiểm tra sổ đăng ký cầu nối Morita hai chiều (`OC ↔ DC`, `OWL 2 ↔ HTT`) hoặc chạy các quyết định chuẩn (gauge) kiến thiết | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| Sử dụng các phần tử gốc toán học bên dưới hoặc chứng giải chứng minh nhân độc lập mà không cần JSON-RPC hay cầu nối | [`core.math`](/vi/docs/stdlib/math), [`core.proof`](/vi/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## Bắt đầu nhanh {#quick-start}
 

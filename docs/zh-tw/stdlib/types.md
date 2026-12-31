@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds 在直譯器下為完整狀態；core-tests/types/qtt 與 core-tests/types/two_level 在 QTT 與 2LTT 資料介面上具備 partial 直譯器涵蓋率；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/zh-tw/docs/stdlib/types"
 ---
 
@@ -23,6 +23,16 @@ slug: "/zh-tw/docs/stdlib/types"
 `core.types` 亦在頂層重新匯出這三個子模組中精選的核心型別與函式（因此 `mount core.types.{Kind, Quantity, Layer};` 可直接使用），同時提供編譯器注入的精簡原語別名（`U8`、`I32`、`F64` 等）。
 
 大多數應用程式程式碼不會直接接觸這些模組 —— 它們是形式驗證擴充套件、資源感知程式庫與分階段求值巨集作者所使用的詞彙。一般開發者只需停留在上一層的 `core.base.*`，該處的 `Maybe`、`Result`、`List`、`Iterator`、`Heap` 與 `Shared` 已提供完整且符合人體工學的介面。
+
+## 選擇型別理論子模組 {#choosing-a-type-theory-submodule}
+
+| 需求 | 使用項目 | 主要介面 |
+| --- | --- | --- |
+| 高階種類協定推論與種類合一化（`*`、`* → *`、`Constraint`） | `core.types.poly_kinds` | `Kind`、`KindSubst`、`kind_unify`、`apply_args`、`free_vars` |
+| 編譯時期資源多重性、線性洩漏與別名檢查 | `core.types.qtt` | `Quantity`、`UsageMap`、`merge_sequential`、`check_binding`、`check_usage` |
+| 立方／HoTT 纖維型別與嚴格 UIP／`@meta` 階段之間的階段分離 | `core.types.two_level` | `Layer`、`StratifiedUniverse`、`layer_mix`、`universe_coerces_to`、`check_layer_flow` |
+| 日常應用程式資料結構與所有權 | [`core.base`](/zh-tw/docs/stdlib/base) | `Maybe`、`Result`、`Heap`、`Shared`、`Iterator` |
+| 經核心驗證的證明憑證與立方 HoTT 建構 | [`core.proof`](/zh-tw/docs/stdlib/proof)、[`core.math`](/zh-tw/docs/stdlib/math) | `ProofCertificate`、`core.math.hott`、`core.math.cubical` |
 
 ## 快速入門 {#quick-start}
 

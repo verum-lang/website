@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds berstatus complete di bawah interpreter; core-tests/types/qtt dan core-tests/types/two_level memiliki cakupan interpreter parsial atas permukaan data QTT dan 2LTT; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/id/docs/stdlib/types"
 ---
 
@@ -33,6 +33,16 @@ formal, pustaka sadar sumber daya, dan penulis makro evaluasi bertahap.
 Semua pengguna lain cukup berada satu tingkat di atasnya pada
 `core.base.*` di mana `Maybe`, `Result`, `List`, `Iterator`, `Heap`,
 dan `Shared` sudah menyediakan antarmuka yang ergonomis.
+
+## Memilih submodul teori tipe {#choosing-a-type-theory-submodule}
+
+| Kebutuhan | Gunakan | Permukaan utama |
+| --- | --- | --- |
+| Inferensi protokol ber-kind lebih tinggi dan unifikasi kind (`*`, `* → *`, `Constraint`) | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| Multiplisitas sumber daya waktu kompilasi, kebocoran linear, dan pemeriksaan aliasing | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| Pemisahan fase antara tipe fibrant kubikal/HoTT dan tahap UIP ketat / `@meta` | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| Struktur data aplikasi sehari-hari dan kepemilikan | [`core.base`](/id/docs/stdlib/base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| Sertifikat bukti terverifikasi kernel dan konstruksi HoTT kubikal | [`core.proof`](/id/docs/stdlib/proof), [`core.math`](/id/docs/stdlib/math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
 
 ## Mulai cepat {#quick-start}
 

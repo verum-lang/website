@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 5 podmodułach w core-tests/theory_interop: bridges ma status complete (przy czym oc_dc_bridge ma własny częściowy zestaw), a core, protocol, congruence_closure, coord i coord_ordinal mają pokrycie częściowe (partial); parytet natywnego AOT oraz zestawy MsfsCoord/MsfsTheoremCoord są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/pl/docs/stdlib/theory-interop"
 ---
 
@@ -68,6 +68,17 @@ Fundament matematyczny (core.math)
  ├── day_convolution.vr — splot Daya ⊗, rozszerzenie poznawcze
  └── hott.vr            — kubiczna HoTT, typy ścieżek, równoważności
 ```
+
+## Wybór podmodułu interoperacyjności teorii {#choosing-a-theory-interop-submodule}
+
+| Potrzeba | Użyj | Główna powierzchnia |
+| --- | --- | --- |
+| Ładowanie grafów twierdzeń, wykonywanie tłumaczeń ręcznych lub wspomaganych wyrocznią, sprawdzanie spójności zstępowania oraz audyt cykli i wiszących powiązań | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| Udostępnianie rejestru teorii, tłumaczenia, audytu i kontroli spójności za pośrednictwem ścisłej granicy JSON-RPC 2.0 | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Rozwiązywanie współrzędnych MSFS `(framework, ν, τ)`, porównywanie przeliczalnych liczb porządkowych lub klasyfikacja werdyktów przeszkód w Pierścieniu 3 | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| Rozstrzyganie równości termów gruntowych nad skończonymi DAG-ami z gwarantowanym zakończeniem | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| Przeglądanie dwukierunkowych rejestrów mostów Mority (`OC ↔ DC`, `OWL 2 ↔ HTT`) lub uruchamianie konstruktywnych decyzji gauge | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| Bezpośrednie korzystanie z bazowych prymitywów matematycznych lub samodzielnego rozstrzygania dowodów w jądrze bez JSON-RPC i mostów | [`core.math`](/pl/docs/stdlib/math), [`core.proof`](/pl/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## Szybki start {#quick-start}
 

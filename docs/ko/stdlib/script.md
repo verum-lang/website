@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/script/engine의 인터프리터 적합성 테스트는 Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval 및 ErrorKind 분류를 다루며, 캡처된 호스트 콜백과 제네릭 호스트 콜백, 호스트 신원 및 Engine 핸들 수명에 대한 회귀 테스트도 함께 갖추고 있습니다. 완전한 샌드박싱과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/ko/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/ko/docs/stdlib/script"
 `core.script`를 사용하면 호스트 Verum 프로그램이 런타임에 인프로세스로, 별도의 보조 VM 런타임 없이 호스트 자체가 실행 중인 동일한 VBC(Verum 바이트코드) 인터프리터 위에서 Verum 스크립트를 동적으로 컴파일하고 실행할 수 있습니다. 스칼라(`Nil`, `Bool`, `Int`, `Float`), `Text`, `List`, 그리고 `Map`은 호스트/스크립트 경계를 넘어 임의의 중첩 깊이까지 재귀적으로 마샬링됩니다.
 
 Verum 호스트 프로세스 내부에 사용자 제공 플러그인, 규칙 엔진 또는 게임/워크플로 스크립트를 임베딩할 때는 `core.script`를 선택하십시오. 셸에서 직접 실행하는 독립 실행형 커맨드라인 `.vr` 스크립트에 대해서는 [스크립트 모드](/ko/docs/getting-started/script-mode) 및 [`core.shell.script`](/ko/docs/stdlib/shell#script)를 참고하십시오.
+
+## 스크립팅 API 선택하기 {#choosing-a-scripting-api}
+
+| 필요한 기능 | 사용할 항목 | 주요 표면 |
+| --- | --- | --- |
+| 호스트 전역 변수 및 콜백을 포함한 단발성 동적 평가 | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| 메모리, 연료(fuel) 및 벽시계(wall-clock) 시간 상한이 적용된 리소스 제한 평가 | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| 한 번 컴파일(단일 또는 다중 모듈)하고 하나의 공유 힙에서 반복 호출 | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| 전체 스크립트 실행 전반에 걸쳐 공유 전역 변수와 힙을 유지하는 상태 유지 REPL 또는 노트북 | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| 셸에서 직접 실행하는 독립 실행형 CLI `.vr` 스크립트(호스트 임베딩 없음) | [스크립트 모드](/ko/docs/getting-started/script-mode), [`core.shell.script`](/ko/docs/stdlib/shell#script) | 셔뱅(shebang)/프런트매터 실행기, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## 빠른 시작 {#quick-start}
 

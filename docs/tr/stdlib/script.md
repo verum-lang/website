@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/script/engine içindeki yorumlayıcı uyumluluk testleri Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval ve ErrorKind sınıflandırmasını kapsarken, yakalanan ve jenerik konak geri çağrıları, konak kimliği ve Engine tutamaç ömrüne yönelik regresyonlar da buna eşlik eder; tam korumalı alan (sandboxing) ve yerel AOT denkliği ayrı olarak izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/tr/docs/stdlib/script"
 ---
 
@@ -26,6 +26,16 @@ kural motorları veya oyun/iş akışı betikleri gömerken `core.script` seçin
 Kabuktan doğrudan çalıştırılan tek başına komut satırı `.vr` betikleri için
 [Betik kipi](/tr/docs/getting-started/script-mode) ve
 [`core.shell.script`](/tr/docs/stdlib/shell#script) belgelerine bakın.
+
+## Bir betik API'si seçme {#choosing-a-scripting-api}
+
+| Gereksinim | Kullanılacak | Birincil yüzey |
+| --- | --- | --- |
+| Konak küreselleri ve geri çağrılarıyla tek seferlik dinamik değerlendirme | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Bellek, yakıt ve duvar saati sınırlarıyla kaynak sınırlı değerlendirme | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Tek seferde derleyip (tek veya çok modüllü) tek bir paylaşılan yığın üzerinde yinelemeli olarak çağırmak | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| Tüm betik çalıştırmaları boyunca paylaşılan küreselleri ve yığını koruyan durumlu REPL veya not defteri | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Doğrudan kabuktan çalıştırılan tek başına CLI `.vr` betikleri (konak gömme olmadan) | [Betik kipi](/tr/docs/getting-started/script-mode), [`core.shell.script`](/tr/docs/stdlib/shell#script) | Shebang/ön metin çalıştırıcısı, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Hızlı başlangıç {#quick-start}
 

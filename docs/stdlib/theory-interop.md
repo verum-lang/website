@@ -67,7 +67,18 @@ Mathematical foundation (core.math)
  └── hott.vr            — cubical HoTT, path types, equivalences
 ```
 
-## Quick start
+## Choosing a theory-interop submodule {#choosing-a-theory-interop-submodule}
+
+| Need | Reach for | Primary surface |
+| --- | --- | --- |
+| Load claim graphs, run manual or oracle-assisted translations, check descent coherence, and audit cycles/dangling links | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| Expose theory registry, translation, audit, and coherence checks over a strict JSON-RPC 2.0 boundary | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Resolve MSFS `(framework, ν, τ)` coordinates, compare countable ordinals, or classify obstruction verdicts at Ring 3 | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| Decide ground-term equality over finite DAGs with guaranteed termination | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| Inspect bidirectional Morita bridge registries (`OC ↔ DC`, `OWL 2 ↔ HTT`) or run constructive gauge decisions | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| Use the underlying mathematical primitives or standalone kernel proof discharge without JSON-RPC or bridges | [`core.math`](./math), [`core.proof`](./proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
+
+## Quick start {#quick-start}
 
 ```verum
 mount core.math.epistemic.{Theory, Claim, ClaimType, EpistemicStatus};

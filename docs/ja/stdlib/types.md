@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds はインタプリタ下で完了（complete）しています。core-tests/types/qtt および core-tests/types/two_level は QTT および 2LTT データサーフェスに対する部分的なインタプリタカバレッジを持ちます。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/ja/docs/stdlib/types"
 ---
 
@@ -23,6 +23,16 @@ slug: "/ja/docs/stdlib/types"
 `core.types` はさらに、コンパイラが注入する短縮形のプリミティブ別名（`U8`、`I32`、`F64` など）とあわせて、これら 3 つのサブモジュールから精選した主要な型と関数をトップレベルで再エクスポートしています（したがって `mount core.types.{Kind, Quantity, Layer};` がそのまま動作します）。
 
 ほとんどのアプリケーションコードはこれらのモジュールに直接触れることはありません — これらは形式検証拡張、リソース認識ライブラリ、および多段階評価（staged-evaluation）マクロの作者が用いる語彙です。それ以外の利用者は、1 つ上のレイヤーである `core.base.*` に留まり、`Maybe`、`Result`、`List`、`Iterator`、`Heap`、および `Shared` が提供する使いやすいインターフェースを利用します。
+
+## 型理論サブモジュールの選択 {#choosing-a-type-theory-submodule}
+
+| 用途 | 使用するもの | 主なサーフェス |
+| --- | --- | --- |
+| 高カインドプロトコル推論およびカインド単一化（`*`、`* → *`、`Constraint`） | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| コンパイル時のリソース多重度、線形リーク、およびエイリアシング検査 | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| 立体／HoTT の fibrant 型と strict UIP / `@meta` ステージのフェーズ分離 | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| 日常的なアプリケーションデータ構造および所有権 | [`core.base`](/ja/docs/stdlib/base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| カーネル検証済みの証明証書および立体 HoTT 構成 | [`core.proof`](/ja/docs/stdlib/proof), [`core.math`](/ja/docs/stdlib/math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
 
 ## クイックスタート {#quick-start}
 

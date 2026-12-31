@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/script/engine 中的解释器一致性测试覆盖了 Engine.{eval, call, load, stdout, last_error_kind}、Session.call、World.eval 与 ErrorKind 分类，同时还有针对捕获型与泛型宿主回调、宿主身份与 Engine 句柄生命周期的回归测试；完整的沙箱隔离与原生 AOT 对等性仍另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/zh/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/zh/docs/stdlib/script"
 `core.script` 允许宿主 Verum 程序在运行时、同一进程内，并在宿主自身所运行的同一个 VBC（Verum 字节码）解释器上动态编译并执行 Verum 脚本——无需任何第二虚拟机运行时。标量（`Nil`、`Bool`、`Int`、`Float`）、`Text`、`List` 与 `Map` 均可跨宿主/脚本边界递归封送至任意嵌套深度。
 
 当需要在 Verum 宿主进程内部嵌入用户提供的插件、规则引擎或游戏/工作流脚本时，请选择 `core.script`。若要直接从 Shell 运行独立的命令行 `.vr` 脚本，请参阅[脚本模式](/zh/docs/getting-started/script-mode)与 [`core.shell.script`](/zh/docs/stdlib/shell#script)。
+
+## 选择脚本 API {#choosing-a-scripting-api}
+
+| 需求 | 使用 | 主要接口 |
+| --- | --- | --- |
+| 携带宿主全局变量与回调的一次性动态求值 | `Engine.new()` | `eval`、`call`、`call_args`、`set_*`、`register`、`stdout` |
+| 带有内存、燃料与挂钟超时上限的资源受限求值 | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`、`last_error_kind`、`ErrorKind` |
+| 一次编译（单模块或多模块）并在同一共享堆上重复调用 | `Session` | `Engine.load`、`Engine.link`、`Engine.link2`、`Session.call` |
+| 跨整段脚本运行保留共享全局变量与堆的有状态 REPL 或笔记本 | `World` | `World.new`、`World.eval`、`script_set_*`、`script_global_*` |
+| 直接从 Shell 运行的独立 CLI `.vr` 脚本（无需宿主嵌入） | [脚本模式](/zh/docs/getting-started/script-mode)、[`core.shell.script`](/zh/docs/stdlib/shell#script) | Shebang / 前置元数据运行器、`args`、`arg`、`bootstrap`、`script_main` |
 
 ## 快速开始 {#quick-start}
 

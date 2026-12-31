@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/script/engine 中的直譯器一致性測試涵蓋 Engine.{eval, call, load, stdout, last_error_kind}、Session.call、World.eval 與 ErrorKind 分類，同時亦有針對捕獲型與泛型宿主回呼、宿主識別及 Engine 控制代碼生命週期的迴歸測試；完整的沙盒隔離與原生 AOT 對等性仍另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/zh-tw/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/zh-tw/docs/stdlib/script"
 `core.script` 讓宿主 Verum 程式能夠在執行期於同一處理程序內、在宿主自身運行的同一部 VBC（Verum 位元組碼）直譯器上動態編譯並執行 Verum 指令碼——完全不需第二套 VM 執行期。純量（`Nil`、`Bool`、`Int`、`Float`）、`Text`、`List` 與 `Map` 可遞迴封送（marshal）至任意巢狀深度以跨越宿主／指令碼邊界。
 
 當需要在 Verum 宿主處理程序內嵌入使用者提供的外掛、規則引擎或遊戲／工作流程指令碼時，請選用 `core.script`。若要直接從 shell 執行獨立的命令列 `.vr` 指令碼，請參閱[指令碼模式](/zh-tw/docs/getting-started/script-mode)與 [`core.shell.script`](/zh-tw/docs/stdlib/shell#script)。
+
+## 選擇指令碼 API {#choosing-a-scripting-api}
+
+| 需求 | 使用項目 | 主要介面 |
+| --- | --- | --- |
+| 搭配宿主全域變數與回呼的單次動態求值 | `Engine.new()` | `eval`、`call`、`call_args`、`set_*`、`register`、`stdout` |
+| 具記憶體、指令燃料與掛鐘時間上限的受資源限制求值 | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`、`last_error_kind`、`ErrorKind` |
+| 單次編譯（單模組或多模組）並於單一共享堆積上重複調用 | `Session` | `Engine.load`、`Engine.link`、`Engine.link2`、`Session.call` |
+| 跨完整指令碼執行保存共享全域變數與堆積的具狀態 REPL 或筆記本 | `World` | `World.new`、`World.eval`、`script_set_*`、`script_global_*` |
+| 直接從 shell 執行的獨立 CLI `.vr` 指令碼（無需宿主嵌入） | [指令碼模式](/zh-tw/docs/getting-started/script-mode)、[`core.shell.script`](/zh-tw/docs/stdlib/shell#script) | Shebang／前置中繼資料執行器、`args`、`arg`、`bootstrap`、`script_main` |
 
 ## 快速開始 {#quick-start}
 

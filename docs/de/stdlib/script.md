@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests in core-tests/script/engine decken Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval und die ErrorKind-Klassifikation ab, ergänzt durch Regressionstests für erfasste und generische Host-Callbacks, Host-Identität sowie die Lebensdauer von Engine-Handles; vollständiges Sandboxing und native AOT-Parität werden weiterhin separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/de/docs/stdlib/script"
 ---
 
@@ -26,6 +26,16 @@ Regel-Engines oder Spiel-/Workflow-Skripte in einen Verum-Hostprozess
 einbetten möchten. Für eigenständige Kommandozeilen-`.vr`-Skripte direkt aus
 der Shell siehe [Skript-Modus](/de/docs/getting-started/script-mode) und
 [`core.shell.script`](/de/docs/stdlib/shell#script).
+
+## Eine Scripting-API wählen {#choosing-a-scripting-api}
+
+| Bedarf | Verwenden | Primäre Oberfläche |
+| --- | --- | --- |
+| Einmalige dynamische Auswertung mit Host-Globals und Callbacks | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Ressourcenbegrenzte Auswertung mit Speicher-, Fuel- und Echtzeit-Obergrenzen | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Einmal kompilieren (Einzel- oder Multi-Modul) und wiederholt auf einem gemeinsamen Heap aufrufen | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| Zustandsbehaftete REPL oder Notebook mit geteilten Globals und gemeinsamem Heap über ganze Skriptläufe hinweg | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Eigenständige CLI-`.vr`-Skripte direkt aus der Shell (ohne Host-Einbettung) | [Skript-Modus](/de/docs/getting-started/script-mode), [`core.shell.script`](/de/docs/stdlib/shell#script) | Shebang-/Frontmatter-Runner, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Schnellstart {#quick-start}
 

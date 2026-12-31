@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete en core-tests/script/engine cubren Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval y la clasificación de ErrorKind, junto con regresiones para retrollamadas de anfitrión capturadas y genéricas, identidad del anfitrión y tiempo de vida del manejador Engine; el aislamiento completo y la paridad AOT nativa siguen bajo seguimiento por separado."
 locale: "es"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/es/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/es/docs/stdlib/script"
 `core.script` permite que un programa anfitrión en Verum compile y ejecute scripts de Verum dinámicamente en tiempo de ejecución, en el mismo proceso y sobre el mismo intérprete VBC en el que se ejecuta el anfitrión, sin un tiempo de ejecución de máquina virtual secundario. Los escalares (`Nil`, `Bool`, `Int`, `Float`), `Text`, `List` y `Map` se serializan recursivamente hasta una profundidad de anidamiento arbitraria a través de la frontera anfitrión/script.
 
 Elige `core.script` cuando integres complementos suministrados por el usuario, motores de reglas o scripts de juego/flujo de trabajo dentro de un proceso anfitrión en Verum. Para scripts `.vr` independientes de línea de comandos ejecutados directamente desde el shell, consulta [Modo script](/es/docs/getting-started/script-mode) y [`core.shell.script`](/es/docs/stdlib/shell#script).
+
+## Cómo elegir una API de scripting {#choosing-a-scripting-api}
+
+| Necesidad | Usar | Superficie principal |
+| --- | --- | --- |
+| Evaluación dinámica de un solo uso con globales y retrollamadas del anfitrión | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Evaluación acotada en recursos con límites de memoria, combustible y tiempo real | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Compilar una vez (uno o varios módulos) e invocar repetidamente sobre un montículo compartido | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| REPL o cuaderno con estado que conserva globales y montículo compartidos entre ejecuciones completas de scripts | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Scripts `.vr` independientes de línea de comandos ejecutados directamente desde el shell (sin incrustación en anfitrión) | [Modo script](/es/docs/getting-started/script-mode), [`core.shell.script`](/es/docs/stdlib/shell#script) | Ejecutor con *shebang*/frontmatter, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Inicio rápido {#quick-start}
 

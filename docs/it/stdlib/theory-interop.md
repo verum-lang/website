@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete passano su tutti i 5 sottomoduli in core-tests/theory_interop: bridges è complete (con oc_dc_bridge che dispone di una propria suite parziale), mentre core, protocol, congruence_closure, coord e coord_ordinal dispongono di copertura partial; la parità AOT nativa e le suite MsfsCoord/MsfsTheoremCoord sono tracciate separatamente."
 locale: "it"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/it/docs/stdlib/theory-interop"
 ---
 
@@ -70,6 +70,17 @@ Fondamento matematico (core.math)
  ├── day_convolution.vr — Day ⊗, estensione cognitiva
  └── hott.vr            — HoTT cubica, tipi di cammino, equivalenze
 ```
+
+## Scegliere un sottomodulo di interoperabilità tra teorie {#choosing-a-theory-interop-submodule}
+
+| Esigenza | Usa | Superficie principale |
+| --- | --- | --- |
+| Caricare grafi delle asserzioni, eseguire traduzioni manuali o assistite da oracolo, verificare la coerenza della discesa e sottoporre ad audit cicli e collegamenti pendenti | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| Esporre registro delle teorie, traduzione, audit e controlli di coerenza attraverso un confine JSON-RPC 2.0 rigoroso | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Risolvere coordinate MSFS `(framework, ν, τ)`, confrontare ordinali numerabili o classificare verdetti di ostruzione nell'Anello 3 | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| Decidere l'uguaglianza di termini ground su DAG finiti con terminazione garantita | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| Ispezionare registri bidirezionali di bridge di Morita (`OC ↔ DC`, `OWL 2 ↔ HTT`) o eseguire decisioni costruttive di gauge | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| Usare le primitive matematiche sottostanti o la risoluzione autonoma delle prove nel kernel senza JSON-RPC o bridge | [`core.math`](/it/docs/stdlib/math), [`core.proof`](/it/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## Avvio rapido {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds є завершеним в інтерпретаторі; core-tests/types/qtt і core-tests/types/two_level мають часткове покриття в інтерпретаторі над поверхнями даних QTT і 2LTT; нативний паритет AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/uk/docs/stdlib/types"
 ---
 
@@ -31,6 +31,16 @@ slug: "/uk/docs/stdlib/types"
 ресурсоорієнтовані бібліотеки та автори макросів стадійного обчислення. Усі
 інші залишаються на один рівень вище в `core.base.*`, де `Maybe`, `Result`,
 `List`, `Iterator`, `Heap` і `Shared` уже надають ергономічний інтерфейс.
+
+## Вибір підмодуля теорії типів {#choosing-a-type-theory-submodule}
+
+| Потреба | Використовуйте | Основна поверхня |
+| --- | --- | --- |
+| Виведення протоколів вищих родів та уніфікація родів (`*`, `* → *`, `Constraint`) | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| Кратність ресурсів на етапі компіляції, перевірки на лінійні витоки та аліасинг | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| Розділення фаз між кубічними/HoTT фібрантними типами та строгими стадіями UIP / `@meta` | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| Повсякденні прикладні структури даних і володіння | [`core.base`](/uk/docs/stdlib/base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| Перевірені ядром сертифікати доведень і конструкції кубічної HoTT | [`core.proof`](/uk/docs/stdlib/proof), [`core.math`](/uk/docs/stdlib/math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
 
 ## Швидкий старт {#quick-start}
 

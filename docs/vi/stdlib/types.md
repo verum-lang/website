@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds đã hoàn thiện dưới trình thông dịch; core-tests/types/qtt và core-tests/types/two_level có độ bao phủ trình thông dịch một phần trên các bề mặt dữ liệu QTT và 2LTT; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/vi/docs/stdlib/types"
 ---
 
@@ -32,6 +32,16 @@ tài nguyên và tác giả macro đánh giá phân tầng sử dụng. Mọi ng
 khác làm việc ở tầng cao hơn một bậc trong `core.base.*`, nơi `Maybe`,
 `Result`, `List`, `Iterator`, `Heap` và `Shared` đã cung cấp bề mặt
 tiện dụng.
+
+## Chọn mô-đun con lý thuyết kiểu {#choosing-a-type-theory-submodule}
+
+| Nhu cầu | Sử dụng | Bề mặt chính |
+| --- | --- | --- |
+| Suy diễn giao thức higher-kinded và hợp nhất kind (`*`, `* → *`, `Constraint`) | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| Kiểm tra bội số tài nguyên tại thời điểm biên dịch, rò rỉ tuyến tính và vi phạm bí danh | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| Tách pha giữa các kiểu fibrant lập phương/HoTT và các pha UIP chặt / `@meta` | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| Cấu trúc dữ liệu ứng dụng hằng ngày và quyền sở hữu | [`core.base`](/vi/docs/stdlib/base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| Chứng chỉ chứng minh được nhân kiểm chứng và các cấu trúc HoTT lập phương | [`core.proof`](/vi/docs/stdlib/proof), [`core.math`](/vi/docs/stdlib/math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
 
 ## Bắt đầu nhanh {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия интерпретатора в core-tests/script/engine покрывают Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval и классификацию ErrorKind, наряду с регрессионными тестами для захватывающих и обобщённых обратных вызовов хоста, идентичности хоста и времени жизни дескриптора Engine; полная изоляция в песочнице и паритет нативного AOT по-прежнему отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/ru/docs/stdlib/script"
 ---
 
@@ -26,6 +26,16 @@ slug: "/ru/docs/stdlib/script"
 автономных `.vr`-скриптов командной строки, запускаемых напрямую из оболочки,
 см. [режим скриптов](/ru/docs/getting-started/script-mode) и
 [`core.shell.script`](/ru/docs/stdlib/shell#script).
+
+## Выбор скриптового API {#choosing-a-scripting-api}
+
+| Задача | Что использовать | Основная поверхность |
+| --- | --- | --- |
+| Однократное динамическое выполнение с глобальными переменными и обратными вызовами хоста | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Выполнение с ограничением ресурсов: лимитами памяти, топлива и настенного времени | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Однократная компиляция (одного или нескольких модулей) и многократный вызов на общей куче | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| REPL или блокнот с состоянием, сохраняющий общие глобальные переменные и кучу между запусками целых скриптов | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Автономные CLI-скрипты `.vr`, запускаемые напрямую из оболочки (без встраивания в хост) | [Режим скриптов](/ru/docs/getting-started/script-mode), [`core.shell.script`](/ru/docs/stdlib/shell#script) | Запуск по шебангу/шапке, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Быстрый старт {#quick-start}
 

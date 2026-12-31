@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набор core-tests/types/poly_kinds полностью покрыт в интерпретаторе; наборы core-tests/types/qtt и core-tests/types/two_level имеют частичное покрытие в интерпретаторе для поверхностей данных QTT и 2LTT; нативный паритет AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/ru/docs/stdlib/types"
 ---
 
@@ -23,6 +23,16 @@ slug: "/ru/docs/stdlib/types"
 `core.types` также реэкспортирует на верхнем уровне отобранные ключевые типы и функции из всех трёх подмодулей (поэтому `mount core.types.{Kind, Quantity, Layer};` работает напрямую), наряду с внедрёнными компилятором короткими псевдонимами примитивов (`U8`, `I32`, `F64`, …).
 
 Большинство прикладного кода никогда не касается этих модулей — это словарь, на котором говорят расширения формальной верификации, библиотеки с контролем ресурсов и авторы многоэтапных макросов. Все остальные остаются на один уровень выше — в `core.base.*`, где `Maybe`, `Result`, `List`, `Iterator`, `Heap` и `Shared` уже обеспечивают эргономичный интерфейс.
+
+## Выбор подмодуля теории типов {#choosing-a-type-theory-submodule}
+
+| Задача | Что использовать | Основная поверхность |
+| --- | --- | --- |
+| Вывод протоколов высших родов и унификация родов (`*`, `* → *`, `Constraint`) | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| Проверка множественности ресурсов, линейных утечек и алиасинга на этапе компиляции | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| Разделение фаз между фибрантными типами кубической/HoTT и строгими этапами UIP / `@meta` | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| Повседневные прикладные структуры данных и владение | [`core.base`](/ru/docs/stdlib/base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| Проверяемые ядром сертификаты доказательств и конструкции кубической HoTT | [`core.proof`](/ru/docs/stdlib/proof), [`core.math`](/ru/docs/stdlib/math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
 
 ## Быстрый старт {#quick-start}
 

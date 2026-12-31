@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/script/engine のインタプリタ適合性テストが Engine.{eval, call, load, stdout, last_error_kind}、Session.call、World.eval、および ErrorKind の分類をカバーしているほか、キャプチャ付きおよびジェネリックなホストコールバック、ホストの同一性、および Engine ハンドルのライフタイムに対するリグレッションテストも備えています。完全なサンドボックス化およびネイティブ AOT パリティは引き続き別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/ja/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/ja/docs/stdlib/script"
 `core.script` を使用すると、ホストの Verum プログラムは実行時に同一プロセス内で、ホスト自身が動作しているのと同じ VBC（Verum バイトコード）インタプリタ上で Verum スクリプトを動的にコンパイルして実行できます。第 2 の VM ランタイムは不要です。スカラー（`Nil`、`Bool`、`Int`、`Float`）、`Text`、`List`、および `Map` はホストとスクリプトの境界を跨いで任意のネスト深度まで再帰的にマーシャリングされます。
 
 Verum ホストプロセス内にユーザー提供のプラグイン、ルールエンジン、あるいはゲーム／ワークフロースクリプトを組み込む場合は `core.script` を選択してください。シェルから直接実行するスタンドアロンのコマンドライン `.vr` スクリプトについては、[スクリプトモード](/ja/docs/getting-started/script-mode)および [`core.shell.script`](/ja/docs/stdlib/shell#script) を参照してください。
+
+## スクリプティング API の選択 {#choosing-a-scripting-api}
+
+| 用途 | 使用するもの | 主なサーフェス |
+| --- | --- | --- |
+| ホストグローバルおよびコールバックを用いた単発の動的評価 | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| メモリ、命令燃料、およびウォールクロックの上限付きリソース制限評価 | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| 1 回コンパイル（単一またはマルチモジュール）して 1 つの共有ヒープ上で繰り返し呼び出し | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| スクリプト全体の実行を跨いで共有グローバルとヒープを引き継ぐステートフルな REPL またはノートブック | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| シェルから直接実行するスタンドアロン CLI `.vr` スクリプト（ホスト組み込みなし） | [スクリプトモード](/ja/docs/getting-started/script-mode), [`core.shell.script`](/ja/docs/stdlib/shell#script) | Shebang／フロントマターランナー、`args`, `arg`, `bootstrap`, `script_main` |
 
 ## クイックスタート {#quick-start}
 

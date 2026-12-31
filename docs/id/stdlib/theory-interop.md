@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 5 submodul dalam core-tests/theory_interop: bridges berstatus complete (dengan oc_dc_bridge memiliki rangkaian partial sendiri), serta core, protocol, congruence_closure, coord, dan coord_ordinal memiliki cakupan partial; paritas AOT native dan rangkaian MsfsCoord/MsfsTheoremCoord dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/id/docs/stdlib/theory-interop"
 ---
 
@@ -68,6 +68,17 @@ Fondasi matematis (core.math)
  ├── day_convolution.vr — Day ⊗, ekstensi kognitif
  └── hott.vr           — HoTT kubikal, tipe jalur, ekuivalensi
 ```
+
+## Memilih submodul interoperabilitas teori {#choosing-a-theory-interop-submodule}
+
+| Kebutuhan | Gunakan | Permukaan utama |
+| --- | --- | --- |
+| Memuat graf klaim, menjalankan translasi manual atau berbantuan orakel, memeriksa koherensi descent, dan mengaudit siklus/tautan menggantung | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| Memaparkan registri teori, translasi, audit, dan pemeriksaan koherensi melalui batas JSON-RPC 2.0 yang ketat | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Menyelesaikan koordinat MSFS `(framework, ν, τ)`, membandingkan ordinal terhitung, atau mengklasifikasikan putusan obstruksi di Cincin 3 | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| Memutuskan kesetaraan term dasar atas DAG berhingga dengan jaminan penghentian | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| Memeriksa registri jembatan Morita dua arah (`OC ↔ DC`, `OWL 2 ↔ HTT`) atau menjalankan keputusan gauge konstruktif | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| Menggunakan primitif matematis yang mendasarinya atau pelepasan bukti kernel mandiri tanpa JSON-RPC atau jembatan | [`core.math`](/id/docs/stdlib/math), [`core.proof`](/id/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## Mulai cepat {#quick-start}
 

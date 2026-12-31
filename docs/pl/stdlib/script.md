@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności interpretera w core-tests/script/engine obejmują Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval oraz klasyfikację ErrorKind, obok testów regresyjnych dla wywołań zwrotnych hosta z przechwyconym kontekstem i typami generycznymi, tożsamości hosta oraz czasu życia uchwytu Engine; pełna izolacja piaskownicy i parytet natywnego AOT pozostają śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/pl/docs/stdlib/script"
 ---
 
@@ -25,6 +25,16 @@ Wybierz `core.script`, gdy osadzasz dostarczane przez użytkowników wtyczki,
 silniki reguł albo skrypty gier i przepływów pracy wewnątrz procesu hosta Verum.
 Samodzielne skrypty `.vr` uruchamiane z wiersza poleceń opisano w sekcjach
 [Tryb skryptowy](/pl/docs/getting-started/script-mode) oraz [`core.shell.script`](/pl/docs/stdlib/shell#script).
+
+## Wybór API skryptowego {#choosing-a-scripting-api}
+
+| Potrzeba | Użyj | Główna powierzchnia |
+| --- | --- | --- |
+| Jednorazowa dynamiczna ewaluacja ze zmiennymi globalnymi i wywołaniami zwrotnymi hosta | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Ewaluacja z ograniczeniem zasobów (limity pamięci, paliwa i czasu zegarowego) | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Jednokrotna kompilacja (jedno- lub wielomodułowa) i wielokrotne wywoływanie na jednej współdzielonej stercie | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| Stanowy REPL lub notatnik zachowujący współdzielone zmienne globalne i stertę pomiędzy uruchomieniami całych skryptów | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Samodzielne skrypty CLI `.vr` uruchamiane bezpośrednio z powłoki (bez osadzania w hoście) | [Tryb skryptowy](/pl/docs/getting-started/script-mode), [`core.shell.script`](/pl/docs/stdlib/shell#script) | Środowisko uruchomieniowe shebang/frontmatter, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Szybki start {#quick-start}
 

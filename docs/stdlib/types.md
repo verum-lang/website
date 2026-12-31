@@ -28,6 +28,16 @@ libraries, and staged-evaluation macro authors speak. Everyone else
 stays one layer up in `core.base.*` where `Maybe`, `Result`, `List`,
 `Iterator`, `Heap`, and `Shared` already deliver the ergonomic surface.
 
+## Choosing a type-theory submodule {#choosing-a-type-theory-submodule}
+
+| Need | Reach for | Primary surface |
+| --- | --- | --- |
+| Higher-kinded protocol inference and kind unification (`*`, `* → *`, `Constraint`) | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| Compile-time resource multiplicity, linear leaks, and aliasing checks | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| Phase separation between cubical/HoTT fibrant types and strict UIP / `@meta` stages | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| Everyday application data structures and ownership | [`core.base`](./base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| Kernel-verified proof certificates and cubical HoTT constructions | [`core.proof`](./proof), [`core.math`](./math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
+
 ## Quick start {#quick-start}
 
 Check resource multiplicity rules directly using `core.types.qtt`:

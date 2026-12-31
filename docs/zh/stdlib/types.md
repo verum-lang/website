@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds 在解释器下已达到 complete；core-tests/types/qtt 与 core-tests/types/two_level 针对 QTT 与 2LTT 数据接口具备 partial 解释器覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/zh/docs/stdlib/types"
 ---
 
@@ -23,6 +23,16 @@ slug: "/zh/docs/stdlib/types"
 `core.types` 还在顶层重新导出了三个子模块中的精选核心类型与函数（因此 `mount core.types.{Kind, Quantity, Layer};` 可直接使用），同时包含编译器注入的简短基础类型别名（`U8`、`I32`、`F64` 等）。
 
 绝大多数应用代码从不直接接触这些模块——它们是形式化验证扩展、资源感知库以及分阶段求值宏作者使用的词汇表。其他开发者只需停留在上一层的 `core.base.*` 中，那里由 `Maybe`、`Result`、`List`、`Iterator`、`Heap` 与 `Shared` 提供了符合人体工程学的接口。
+
+## 选择类型理论子模块 {#choosing-a-type-theory-submodule}
+
+| 需求 | 使用 | 主要接口 |
+| --- | --- | --- |
+| 高阶种类协议推断与种类合一（`*`、`* → *`、`Constraint`） | `core.types.poly_kinds` | `Kind`、`KindSubst`、`kind_unify`、`apply_args`、`free_vars` |
+| 编译期资源多重性、线性泄漏与别名检查 | `core.types.qtt` | `Quantity`、`UsageMap`、`merge_sequential`、`check_binding`、`check_usage` |
+| 立方/HoTT Fibrant 类型与严格 UIP / `@meta` 阶段之间的阶段分离 | `core.types.two_level` | `Layer`、`StratifiedUniverse`、`layer_mix`、`universe_coerces_to`、`check_layer_flow` |
+| 日常应用数据结构与所有权 | [`core.base`](/zh/docs/stdlib/base) | `Maybe`、`Result`、`Heap`、`Shared`、`Iterator` |
+| 经内核验证的证明证书与立方 HoTT 构造 | [`core.proof`](/zh/docs/stdlib/proof)、[`core.math`](/zh/docs/stdlib/math) | `ProofCertificate`、`core.math.hott`、`core.math.cubical` |
 
 ## 快速开始 {#quick-start}
 

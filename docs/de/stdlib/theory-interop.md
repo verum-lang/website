@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen in allen 5 Submodulen unter core-tests/theory_interop: bridges ist complete (wobei oc_dc_bridge eine eigene partial-Suite besitzt), während core, protocol, congruence_closure, coord und coord_ordinal über partial-Abdeckung verfügen; native AOT-Parität sowie die Suiten für MsfsCoord/MsfsTheoremCoord werden gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/de/docs/stdlib/theory-interop"
 ---
 
@@ -70,6 +70,17 @@ Mathematisches Fundament (core.math)
  ├── day_convolution.vr — Day ⊗, kognitive Erweiterung
  └── hott.vr            — kubische HoTT, Pfadtypen, Äquivalenzen
 ```
+
+## Ein Theorie-Interop-Submodul wählen {#choosing-a-theory-interop-submodule}
+
+| Bedarf | Verwenden | Primäre Oberfläche |
+| --- | --- | --- |
+| Aussagengraphen laden, manuelle oder orakelgestützte Übersetzungen ausführen, Descent-Kohärenz prüfen und Zyklen/hängende Verweise auditieren | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| Theorie-Registry, Übersetzung, Audit und Kohärenzprüfungen über eine strikte JSON-RPC-2.0-Grenze bereitstellen | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| MSFS-`(framework, ν, τ)`-Koordinaten auflösen, abzählbare Ordinalzahlen vergleichen oder Obstruktionsurteile in Ring 3 klassifizieren | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| Grundterm-Gleichheit über endliche DAGs mit garantierter Terminierung entscheiden | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| Bidirektionale Morita-Brücken-Registries (`OC ↔ DC`, `OWL 2 ↔ HTT`) inspizieren oder konstruktive Gauge-Entscheidungen ausführen | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| Die zugrundeliegenden mathematischen Primitive oder eigenständige Kernel-Beweisentlastung ohne JSON-RPC oder Brücken nutzen | [`core.math`](/de/docs/stdlib/math), [`core.proof`](/de/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## Schnellstart {#quick-start}
 

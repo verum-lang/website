@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testes de conformidade no interpretador em core-tests/script/engine cobrem Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval e a classificação de ErrorKind, além de regressões para callbacks do hospedeiro capturados e genéricos, identidade do hospedeiro e tempo de vida do manipulador Engine; o isolamento completo em sandbox e a paridade AOT nativa permanecem acompanhados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/pt-br/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/pt-br/docs/stdlib/script"
 `core.script` permite que um programa Verum hospedeiro compile e execute scripts Verum dinamicamente em tempo de execução, no mesmo processo, no mesmo interpretador VBC em que o hospedeiro executa — sem nenhum runtime de VM secundário. Escalares (`Nil`, `Bool`, `Int`, `Float`), `Text`, `List` e `Map` são empacotados (marshaling) recursivamente até qualquer profundidade de aninhamento através da fronteira hospedeiro/script.
 
 Escolha `core.script` ao incorporar plugins fornecidos pelo usuário, motores de regras ou scripts de jogo/fluxo de trabalho dentro de um processo hospedeiro em Verum. Para scripts `.vr` autônomos de linha de comando executados diretamente pelo shell, veja [Modo de script](/pt-br/docs/getting-started/script-mode) e [`core.shell.script`](/pt-br/docs/stdlib/shell#script).
+
+## Escolhendo uma API de scripting {#choosing-a-scripting-api}
+
+| Necessidade | Use | Superfície principal |
+| --- | --- | --- |
+| Avaliação dinâmica única com globais e callbacks do hospedeiro | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Avaliação limitada por recursos com tetos de memória, combustível e relógio de parede | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Compilar uma única vez (módulo único ou multimódulo) e invocar repetidamente em um heap compartilhado | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| REPL ou notebook com estado preservando globais compartilhadas e heap entre execuções de scripts inteiros | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Scripts CLI `.vr` autônomos executados diretamente pelo shell (sem incorporação em hospedeiro) | [Modo de script](/pt-br/docs/getting-started/script-mode), [`core.shell.script`](/pt-br/docs/stdlib/shell#script) | Executor de shebang/frontmatter, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Início rápido {#quick-start}
 

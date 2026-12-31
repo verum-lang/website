@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для всіх 5 підмодулів у core-tests/theory_interop: bridges має статус complete (водночас oc_dc_bridge має власний частковий набір), а core, protocol, congruence_closure, coord і coord_ordinal мають часткове покриття (partial); паритет із нативним AOT та набори MsfsCoord/MsfsTheoremCoord відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "4f406e6c3b864dce"
+canonicalSha256: "106d56406d514ec7"
 slug: "/uk/docs/stdlib/theory-interop"
 ---
 
@@ -68,6 +68,17 @@ slug: "/uk/docs/stdlib/theory-interop"
  ├── day_convolution.vr — згортка Дея ⊗, когнітивне розширення
  └── hott.vr            — кубічна HoTT, типи шляхів, еквівалентності
 ```
+
+## Вибір підмодуля інтероперабельності теорій {#choosing-a-theory-interop-submodule}
+
+| Потреба | Використовуйте | Основна поверхня |
+| --- | --- | --- |
+| Завантажувати графи тверджень, виконувати ручні або підтримувані оракулом переклади, перевіряти когерентність спуску та аудитувати цикли й висячі посилання | `core.theory_interop.core` | `TheoryRegistry`, `load_theory`, `translate`, `translate_with_oracle`, `check_coherence`, `audit_theory` |
+| Надавати реєстр теорій, переклад, аудит і перевірки когерентності через сувору межу JSON-RPC 2.0 | `core.theory_interop.protocol` | `TheoryInteropServer`, `JsonRpcRequest`, `handle_request`, `serve_request` |
+| Розв’язувати координати MSFS `(framework, ν, τ)`, порівнювати зліченні ординали або класифікувати вердикти перешкод у Кільці 3 | `core.theory_interop.coord` | `Ordinal`, `MsfsCoord`, `MsfsTheoremCoord`, `TranslationVerdict`, `verdict_of` |
+| Розв’язувати рівність основних термів над скінченними DAG із гарантованим завершенням | `core.theory_interop.congruence_closure` | `Term`, `EquationSet`, `congruence_close`, `closure_merged`, `closure_representative` |
+| Інспектувати реєстри двонапрямлених мостів Моріти (`OC ↔ DC`, `OWL 2 ↔ HTT`) або виконувати конструктивні калібрувальні рішення | `core.theory_interop.bridges` | `MoritaBridgePair`, `registered_morita_pairs`, `owl2_to_htt`, `htt_to_owl2`, `oc_dc_bridge` |
+| Використовувати базові математичні примітиви або автономну перевірку доведень ядром без JSON-RPC і мостів | [`core.math`](/uk/docs/stdlib/math), [`core.proof`](/uk/docs/stdlib/proof) | `epistemic`, `infinity_topos`, `kan_extension`, `ProofCertificate` |
 
 ## Швидкий старт {#quick-start}
 

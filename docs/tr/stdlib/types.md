@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds yorumlayıcı altında tamamlanmıştır; core-tests/types/qtt ve core-tests/types/two_level ise QTT ve 2LTT veri yüzeyleri üzerinde kısmi yorumlayıcı kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/tr/docs/stdlib/types"
 ---
 
@@ -33,6 +33,16 @@ değerlendirme makro yazarlarının konuştuğu sözcük dağarcığıdır. Diğ
 herkes `Maybe`, `Result`, `List`, `Iterator`, `Heap` ve `Shared`
 türlerinin ergonomik yüzeyi zaten sağladığı bir üst katmanda,
 `core.base.*` içinde kalır.
+
+## Bir tür kuramı alt modülü seçme {#choosing-a-type-theory-submodule}
+
+| Gereksinim | Kullanılacak | Birincil yüzey |
+| --- | --- | --- |
+| Yüksek mertebeli protokol çıkarımı ve kind birleştirme (`*`, `* → *`, `Constraint`) | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| Derleme zamanı kaynak çokluğu, doğrusal sızıntı ve takma ad denetimleri | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| Kübik/HoTT fibrant türleri ile katı UIP / `@meta` aşamaları arasında aşama ayrımı | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| Günlük uygulama veri yapıları ve sahiplik | [`core.base`](/tr/docs/stdlib/base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| Çekirdek tarafından doğrulanmış kanıt sertifikaları ve kübik HoTT yapıları | [`core.proof`](/tr/docs/stdlib/proof), [`core.math`](/tr/docs/stdlib/math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
 
 ## Hızlı başlangıç {#quick-start}
 

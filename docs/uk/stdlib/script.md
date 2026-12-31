@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора в core-tests/script/engine охоплюють Engine.{eval, call, load, stdout, last_error_kind}, Session.call, World.eval і класифікацію ErrorKind, поряд із регресійними тестами для хост-колбеків із захопленим оточенням та узагальнених хост-колбеків, ідентичності хоста й часу життя дескриптора Engine; повна ізоляція в пісочниці й паритет нативного AOT і надалі відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/script"
-canonicalSha256: "2a16359b568f00c5"
+canonicalSha256: "26d5c33f1d8fabd0"
 slug: "/uk/docs/stdlib/script"
 ---
 
@@ -17,6 +17,16 @@ slug: "/uk/docs/stdlib/script"
 `core.script` дає змогу хост-програмі на Verum динамічно компілювати й виконувати скрипти Verum під час виконання, у тому самому процесі, на тому самому інтерпретаторі VBC, на якому виконується сам хост — без жодної вторинної ВМ. Скаляри (`Nil`, `Bool`, `Int`, `Float`), `Text`, `List` та `Map` рекурсивно маршалюються на довільну глибину вкладення через межу хост/скрипт.
 
 Обирайте `core.script`, коли вбудовуєте надані користувачем плагіни, рушії правил чи ігрові/робочі скрипти всередині хост-процесу Verum. Щодо автономних скриптів `.vr` командного рядка, що запускаються безпосередньо з оболонки, див. [Режим скриптів](/uk/docs/getting-started/script-mode) та [`core.shell.script`](/uk/docs/stdlib/shell#script).
+
+## Вибір скриптового API {#choosing-a-scripting-api}
+
+| Потреба | Використовуйте | Основна поверхня |
+| --- | --- | --- |
+| Одноразове динамічне обчислення з хостовими глобальними змінними та колбеками | `Engine.new()` | `eval`, `call`, `call_args`, `set_*`, `register`, `stdout` |
+| Обчислення з обмеженням ресурсів: лімітами пам’яті, палива та системного часу | `Engine.sandboxed(...)` | `Engine.sandboxed(mem, fuel, ms)`, `last_error_kind`, `ErrorKind` |
+| Одноразова компіляція (одного або кількох модулів) і багаторазові виклики на спільній купі | `Session` | `Engine.load`, `Engine.link`, `Engine.link2`, `Session.call` |
+| REPL або блокнот зі станом, що зберігає спільні глобальні змінні й купу між запусками цілих скриптів | `World` | `World.new`, `World.eval`, `script_set_*`, `script_global_*` |
+| Автономні CLI-скрипти `.vr`, що запускаються безпосередньо з оболонки (без вбудовування в хост) | [Режим скриптів](/uk/docs/getting-started/script-mode), [`core.shell.script`](/uk/docs/stdlib/shell#script) | Виконавець із шебангом/frontmatter, `args`, `arg`, `bootstrap`, `script_main` |
 
 ## Швидкий старт {#quick-start}
 

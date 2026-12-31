@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds ma status complete w interpreterze; core-tests/types/qtt oraz core-tests/types/two_level mają częściowe pokrycie w interpreterze dla warstw danych QTT i 2LTT; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/types"
-canonicalSha256: "726c2964d1f277e1"
+canonicalSha256: "b463d3c505de41b8"
 slug: "/pl/docs/stdlib/types"
 ---
 
@@ -34,6 +34,16 @@ biblioteki świadome zasobów oraz autorzy makr etapowanej ewaluacji.
 Cała reszta kodu pozostaje warstwę wyżej w `core.base.*`, gdzie `Maybe`,
 `Result`, `List`, `Iterator`, `Heap` oraz `Shared` zapewniają już
 ergonomiczny interfejs.
+
+## Wybór podmodułu teorii typów {#choosing-a-type-theory-submodule}
+
+| Potrzeba | Użyj | Główna powierzchnia |
+| --- | --- | --- |
+| Wnioskowanie protokołów wyższych rodzajów i unifikacja rodzajów (`*`, `* → *`, `Constraint`) | `core.types.poly_kinds` | `Kind`, `KindSubst`, `kind_unify`, `apply_args`, `free_vars` |
+| Krotność zasobów w czasie kompilacji, wycieki liniowe i kontrole aliasowania | `core.types.qtt` | `Quantity`, `UsageMap`, `merge_sequential`, `check_binding`, `check_usage` |
+| Separacja faz między fibrantnymi typami kubicznymi/HoTT a ścisłymi etapami UIP / `@meta` | `core.types.two_level` | `Layer`, `StratifiedUniverse`, `layer_mix`, `universe_coerces_to`, `check_layer_flow` |
+| Codzienne struktury danych i zarządzanie własnością w aplikacjach | [`core.base`](/pl/docs/stdlib/base) | `Maybe`, `Result`, `Heap`, `Shared`, `Iterator` |
+| Certyfikaty dowodów weryfikowane przez jądro i konstrukcje kubicznej HoTT | [`core.proof`](/pl/docs/stdlib/proof), [`core.math`](/pl/docs/stdlib/math) | `ProofCertificate`, `core.math.hott`, `core.math.cubical` |
 
 ## Szybki start {#quick-start}
 
