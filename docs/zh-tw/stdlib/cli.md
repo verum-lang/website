@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 宣告式 CLI 框架"
 description: "以 Verum 的方式建構命令列工具：具型別引數協定（FromArg / ValueEnum）、流暢的 AppBuilder、組合子剖析器、結構化診斷訊息、對齊 sysexits 的結束代碼、Shell 自動補全、man 手冊頁、JSON Schema、組態解析、汙點追蹤、REPL 主機，以及 SAT／結構化文法驗證。"
 status: partial
-status_detail: "core-tests/cli 中各子模組測試套件（builder、completion、config、context、derive、error、example、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types 與 verify）的直譯器一致性測試皆已通過。記錄型別的 @command 衍生會產生 __cli_spec_for_<TypeName>，而和型別子命令與 ConfigSource.FileSource 的磁碟載入仍尚未實作；原生 AOT 對等性另行追蹤。"
+status_detail: "core-tests/cli 中各子模組測試套件（builder、completion、config、context、derive、error、example、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types 與 verify）的直譯器一致性測試皆已通過。記錄型別的 @command 衍生會產生 __cli_spec_for_<TypeName>，而和型別子命令與 ConfigSource.FileSource 的磁碟載入仍尚未實作；向 App.register 傳遞使用者定義函式指標目前會觸發跨模組同步可呼叫約束檢查（封存檔內定義的處理常式，如 core.cli.example.build_demo_app，可正常分派），且原生 AOT 對等性另行追蹤。"
 slug: "/zh-tw/docs/stdlib/cli"
 locale: "zh-tw"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — 宣告式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -31,25 +31,8 @@ canonicalSha256: "d491f5c5d2ddc3b5"
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -62,14 +45,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // 選用：匯出機器可讀的規格 JSON 描述。
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // 剖析 argv 並透過 ParseOutcome 存取器檢視擷取到的值。
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // 或透過 App 進行分派（在獨立執行檔中使用 app.run_or_exit()）。
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

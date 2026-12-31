@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — marco declarativo de CLI"
 description: "Construya herramientas de línea de comandos al estilo Verum: protocolos de argumentos tipados (FromArg / ValueEnum), constructor fluido AppBuilder, analizador de combinadores, diagnósticos estructurados, códigos de salida alineados con sysexits, completados de shell, páginas man, esquema JSON, resolución de configuración, seguimiento de contaminación, anfitrión REPL y verificación SAT/estructural de gramáticas."
 status: partial
-status_detail: "Las pruebas de conformidad del intérprete pasan en las suites de submódulos de core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types y verify). Las derivaciones @command sobre tipos de registro generan __cli_spec_for_<TypeName>, mientras que los subcomandos de tipos suma y la carga desde disco de ConfigSource.FileSource siguen sin implementarse; la paridad AOT nativa se rastrea por separado."
+status_detail: "Las pruebas de conformidad del intérprete pasan en las suites de submódulos de core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types y verify). Las derivaciones @command sobre tipos de registro generan __cli_spec_for_<TypeName>, mientras que los subcomandos de tipos suma y la carga desde disco de ConfigSource.FileSource siguen sin implementarse; pasar punteros a función definidos por el usuario a App.register tropieza actualmente con la comprobación entre módulos de la restricción sync-callable (los manejadores definidos en el archivo, como core.cli.example.build_demo_app, se despachan con normalidad), y la paridad AOT nativa se rastrea por separado."
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -31,25 +31,8 @@ Elija `core.cli` cuando construya herramientas con múltiples banderas o basadas
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -62,14 +45,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // Opcional: exportar una descripción JSON legible por máquina de la especificación.
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // Analizar argv e inspeccionar los valores capturados mediante los accesores de ParseOutcome.
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // O despachar a través de App (use app.run_or_exit() en un binario independiente).
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

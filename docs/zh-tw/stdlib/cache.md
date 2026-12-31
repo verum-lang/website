@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types 涵蓋 CacheValue、CacheTtl 與 CacheError，而 core-tests/cache/memory 在直譯器上測試 MemoryCache（全部八個 CacheBackend 原語、LRU 逐出、單調 TTL 過期與具型別非同步輔助函式）；RedisCacheAdapter 的即時網路來回測試需要外部 Redis 伺服器。"
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 

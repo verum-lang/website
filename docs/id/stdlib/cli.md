@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — kerangka kerja CLI deklaratif"
 description: "Bangun alat baris perintah ala Verum: protokol argumen bertipe (FromArg / ValueEnum), AppBuilder yang fasih, pengurai kombinator, diagnostik terstruktur, kode keluar selaras sysexits, pelengkapan shell, halaman manual, skema JSON, resolusi konfigurasi, pelacakan taint, host REPL, dan verifikasi tata bahasa SAT/struktural."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh rangkaian submodul dalam core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, dan verify). Derivasi @command pada tipe rekaman menghasilkan __cli_spec_for_<TypeName>, sementara subperintah tipe jumlah dan pemuatan disk ConfigSource.FileSource belum diimplementasikan; paritas AOT native dilacak secara terpisah."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh rangkaian submodul dalam core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, dan verify). Derivasi @command pada tipe rekaman menghasilkan __cli_spec_for_<TypeName>, sementara subperintah tipe jumlah dan pemuatan disk ConfigSource.FileSource belum diimplementasikan; meneruskan penunjuk fungsi yang didefinisikan pengguna ke App.register saat ini terbentur pemeriksaan batas callable-sinkron lintas-modul (penangan yang didefinisikan arsip seperti core.cli.example.build_demo_app dikirim secara normal), dan paritas AOT native dilacak secara terpisah."
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}
@@ -41,25 +41,8 @@ posisional atau menjalankan proses eksternal, utamakan
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -72,14 +55,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // Opsional: ekspor deskripsi JSON yang dapat dibaca mesin dari spesifikasi.
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // Urai argv dan periksa nilai yang tertangkap melalui pengakses ParseOutcome.
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // Atau kirim melalui App (gunakan app.run_or_exit() dalam biner mandiri).
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

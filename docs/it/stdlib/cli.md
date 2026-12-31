@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — framework CLI dichiarativo"
 description: "Costruisci strumenti a riga di comando alla maniera di Verum: protocolli per argomenti tipizzati (FromArg / ValueEnum), AppBuilder fluido, parser a combinatori, diagnostica strutturata, codici di uscita allineati a sysexits, completamenti shell, pagine man, schema JSON, risoluzione della configurazione, tracciamento taint, host REPL e verifica statica/SAT della grammatica."
 status: partial
-status_detail: "I test di conformità dell'interprete passano sulle suite di sottomoduli in core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types e verify). I derive @command su tipi record generano __cli_spec_for_<TypeName>, mentre i sottocomandi su tipi somma e il caricamento da disco di ConfigSource.FileSource restano non implementati; la parità AOT nativa è tracciata separatamente."
+status_detail: "I test di conformità dell'interprete passano sulle suite di sottomoduli in core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types e verify). I derive @command su tipi record generano __cli_spec_for_<TypeName>, mentre i sottocomandi su tipi somma e il caricamento da disco di ConfigSource.FileSource restano non implementati; il passaggio di puntatori a funzione definiti dall'utente ad App.register attualmente incontra il controllo del vincolo sync-callable tra moduli (gli handler definiti nell'archivio, come core.cli.example.build_demo_app, effettuano il dispatch normalmente), e la parità AOT nativa è tracciata separatamente."
 slug: "/it/docs/stdlib/cli"
 locale: "it"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — framework CLI dichiarativo {#core-cli-declarative-cli-framework}
@@ -42,25 +42,8 @@ posizionali o eseguono processi esterni, preferisci
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -73,14 +56,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // Opzionale: esporta una descrizione JSON leggibile dalla macchina della specifica.
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // Esegui il parsing di argv e ispeziona i valori catturati tramite gli accessor di ParseOutcome.
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // Oppure esegui il dispatch tramite App (usa app.run_or_exit() in un binario autonomo).
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

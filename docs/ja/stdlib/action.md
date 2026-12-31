@@ -7,7 +7,7 @@ status_detail: "core.action の全サブモジュール（primitives、articulat
 slug: "/ja/docs/stdlib/action"
 locale: "ja"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — DC 側の Diakrisis エンアクトメント {#core-action-the-dc-side-diakrisis-enactments}

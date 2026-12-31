@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types bao phủ CacheValue, CacheTtl và CacheError, và core-tests/cache/memory kiểm thử MemoryCache (tất cả tám nguyên thủy CacheBackend, loại bỏ theo LRU, hết hạn TTL đơn điệu và các hàm trợ giúp bất đồng bộ định kiểu) trên trình thông dịch; các lượt khứ hồi mạng trực tiếp của RedisCacheAdapter đòi hỏi một máy chủ Redis bên ngoài."
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/vi/docs/stdlib/cache"
 ---
 

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 声明式 CLI 框架"
 description: "以 Verum 方式构建命令行工具：类型化参数协议（FromArg / ValueEnum）、流式 AppBuilder、组合子解析器、结构化诊断、符合 sysexits 的退出码、Shell 补全、man 手册页、JSON Schema、配置解析、污点追踪、REPL 宿主以及 SAT/结构语法验证。"
 status: partial
-status_detail: "core-tests/cli 中各子模块测试套件（builder、completion、config、context、derive、error、example、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types 与 verify）的解释器一致性测试均已通过。记录类型的 @command 派生会生成 __cli_spec_for_<TypeName>，而和类型子命令与 ConfigSource.FileSource 的磁盘加载仍未实现；原生 AOT 对等性另行追踪。"
+status_detail: "core-tests/cli 中各子模块测试套件（builder、completion、config、context、derive、error、example、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types 与 verify）的解释器一致性测试均已通过。记录类型的 @command 派生会生成 __cli_spec_for_<TypeName>，而和类型子命令与 ConfigSource.FileSource 的磁盘加载仍未实现；向 App.register 传入用户定义函数指针目前会触发跨模块同步可调用约束检查（归档内定义的处理函数，如 core.cli.example.build_demo_app，可正常分派），且原生 AOT 对等性另行追踪。"
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -31,25 +31,8 @@ canonicalSha256: "d491f5c5d2ddc3b5"
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -62,14 +45,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // 可选：导出该规范的机器可读 JSON 描述。
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // 解析 argv 并通过 ParseOutcome 访问器检查捕获到的值。
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // 或通过 App 进行分派（在独立可执行文件中使用 app.run_or_exit()）。
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

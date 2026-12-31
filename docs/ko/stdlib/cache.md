@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types는 CacheValue, CacheTtl 및 CacheError를 다루며, core-tests/cache/memory는 인터프리터에서 MemoryCache(여덟 가지 CacheBackend 프리미티브 전체, LRU 축출, 단조 TTL 만료 및 타입 지정 비동기 헬퍼)를 검증합니다. RedisCacheAdapter의 라이브 네트워크 왕복 테스트에는 외부 Redis 서버가 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/ko/docs/stdlib/cache"
 ---
 

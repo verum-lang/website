@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — bildirimsel CLI çerçevesi"
 description: "Verum tarzında komut satırı araçları oluşturun: tipli argüman protokolleri (FromArg / ValueEnum), akıcı AppBuilder, birleştirici ayrıştırıcı, yapılandırılmış tanılar, sysexits uyumlu çıkış kodları, kabuk tamamlamaları, man sayfaları, JSON şeması, yapılandırma çözümleme, leke izleme, REPL sunucusu ve SAT/yapısal dilbilgisi doğrulaması."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core-tests/cli içindeki alt modül paketlerinde (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types ve verify) geçer. Kayıt türü @command türetmeleri __cli_spec_for_<TypeName> üretirken toplam tür alt komutları ve ConfigSource.FileSource diskten yükleme henüz uygulanmamıştır; yerel AOT denkliği ayrı olarak izlenir."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/cli içindeki alt modül paketlerinde (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types ve verify) geçer. Kayıt türü @command türetmeleri __cli_spec_for_<TypeName> üretirken toplam tür alt komutları ve ConfigSource.FileSource diskten yükleme henüz uygulanmamıştır; App.register yöntemine kullanıcı tanımlı işlev işaretçileri geçirmek şu anda modüller arası eşzamanlı-çağrılabilir sınır denetimine takılır (core.cli.example.build_demo_app gibi arşivde tanımlı işleyiciler normal biçimde dağıtılır) ve yerel AOT denkliği ayrı olarak izlenir."
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
@@ -40,25 +40,8 @@ süreçler çalıştıran hafif tek dosyalı otomasyon betikleri için
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -71,14 +54,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // İsteğe bağlı: belirtimin makine tarafından okunabilir bir JSON açıklamasını dışa aktarın.
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // argv dizisini ayrıştırın ve yakalanan değerleri ParseOutcome erişimcileri aracılığıyla inceleyin.
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // Veya App üzerinden dağıtın (bağımsız bir ikili dosyada app.run_or_exit() kullanın).
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

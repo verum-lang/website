@@ -7,7 +7,7 @@ status_detail: "Тесты соответствия в интерпретато�
 slug: "/ru/docs/stdlib/action"
 locale: "ru"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — акты исполнения стороны DC в Diakrisis {#core-action-the-dc-side-diakrisis-enactments}

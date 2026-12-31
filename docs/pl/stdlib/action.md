@@ -7,7 +7,7 @@ status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich podmo
 slug: "/pl/docs/stdlib/action"
 locale: "pl"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — realizacje Diakrisis po stronie DC {#core-action-the-dc-side-diakrisis-enactments}

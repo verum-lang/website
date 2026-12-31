@@ -15,7 +15,7 @@ status_detail: "core-tests/cache/types covers CacheValue, CacheTtl, and CacheErr
 
 Application code programs against `C: CacheBackend`, choosing a concrete adapter at startup. Adapters never re-implement wire framing or connection pooling; they delegate directly to the underlying subsystem.
 
-## Quick start
+## Quick start {#quick-start}
 
 ### Pure value and TTL helpers (runnable without a server) {#pure-value-and-ttl-helpers}
 

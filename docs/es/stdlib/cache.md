@@ -6,7 +6,7 @@ description: "Subsistema de caché independiente del backend — protocolo Cache
 status: partial
 status_detail: "core-tests/cache/types cubre CacheValue, CacheTtl y CacheError, y core-tests/cache/memory ejercita MemoryCache (las ocho primitivas de CacheBackend, expulsión LRU, expiración TTL monótona y funciones auxiliares asíncronas tipadas) en el intérprete; los viajes de ida y vuelta en red en vivo de RedisCacheAdapter requieren un servidor Redis externo."
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/es/docs/stdlib/cache"
 ---
 

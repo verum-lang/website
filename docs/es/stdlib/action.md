@@ -7,7 +7,7 @@ status_detail: "Las pruebas de conformidad del intérprete pasan en todos los su
 slug: "/es/docs/stdlib/action"
 locale: "es"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — las actuaciones Diakrisis del lado DC {#core-action-the-dc-side-diakrisis-enactments}

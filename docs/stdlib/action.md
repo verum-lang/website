@@ -61,7 +61,7 @@ For the conceptual background see
 | `core.action.ludics_lazy` | Coinductive `LazyDesign`, `CUT_ELIM_DEFAULT_DEPTH`, `bounded_cut_elim`, and three-valued `OrthogonalityVerdict` |
 | `core.action.monads` | Concrete strong monads (`Pure`, `Reader`, `Writer`, `State`, `Probability`, `Quantum`, `Exception`, `Nondeterm`, `Io`) with first-order law models |
 
-## Quick start
+## Quick start {#quick-start}
 
 ```verum
 mount core.action.primitives.{Primitive};

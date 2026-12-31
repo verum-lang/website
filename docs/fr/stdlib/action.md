@@ -7,7 +7,7 @@ status_detail: "Les tests de conformité de l'interpréteur réussissent sur l'e
 slug: "/fr/docs/stdlib/action"
 locale: "fr"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — les exécutions Diakrisis côté DC {#core-action-the-dc-side-diakrisis-enactments}

@@ -3,7 +3,7 @@ sidebar_position: 30
 title: "core.cli — declarative CLI framework"
 description: "Build command-line tools the Verum way: typed argument protocols (FromArg / ValueEnum), fluent AppBuilder, combinator parser, structured diagnostics, sysexits-aligned exit codes, shell completions, man pages, JSON schema, config resolution, taint tracking, REPL host, and SAT/structural grammar verification."
 status: partial
-status_detail: "Interpreter conformance tests pass across submodule suites in core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, and verify). Record-type @command derives generate __cli_spec_for_<TypeName>, while sum-type subcommands and ConfigSource.FileSource disk loading remain unimplemented; native AOT parity is tracked separately."
+status_detail: "Interpreter conformance tests pass across submodule suites in core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types, and verify). Record-type @command derives generate __cli_spec_for_<TypeName>, while sum-type subcommands and ConfigSource.FileSource disk loading remain unimplemented; passing user-defined function pointers to App.register currently hits the cross-module sync-callable bound check (archive-defined handlers such as core.cli.example.build_demo_app dispatch normally), and native AOT parity is tracked separately."
 slug: /docs/stdlib/cli
 ---
 
@@ -24,29 +24,12 @@ Choose `core.cli` when building multi-flag or subcommand-driven tools that benef
 | **Combinator parser** | `core.cli.parser` | Custom argument grammars or embedding flag parsing without `App` dispatch |
 | **Lightweight shell script** | [`core.shell.script`](./shell.md#script) | Single-file DevOps/automation scripts reading `args()` and invoking tools |
 
-## Quick start
+## Quick start {#quick-start}
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -59,14 +42,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // Optional: export a machine-readable JSON description of the spec.
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // Parse argv and inspect captured values via ParseOutcome accessors.
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // Or dispatch through App (use app.run_or_exit() in a standalone binary).
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

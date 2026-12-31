@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt
 slug: "/vi/docs/stdlib/action"
 locale: "vi"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — Các thực thi Diakrisis phía DC {#core-action-the-dc-side-diakrisis-enactments}

@@ -7,7 +7,7 @@ status_detail: "Pengujian kesesuaian interpreter lulus di seluruh submodul core.
 slug: "/id/docs/stdlib/action"
 locale: "id"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — enaktmen Diakrisis sisi-DC {#core-action-the-dc-side-diakrisis-enactments}

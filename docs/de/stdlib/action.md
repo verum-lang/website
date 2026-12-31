@@ -7,7 +7,7 @@ status_detail: "Interpreter-Konformitätstests bestehen über alle Submodule von
 slug: "/de/docs/stdlib/action"
 locale: "de"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — die DC-seitigen Diakrisis-Enactments {#core-action-the-dc-side-diakrisis-enactments}

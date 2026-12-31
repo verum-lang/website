@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types mencakup CacheValue, CacheTtl, dan CacheError, dan core-tests/cache/memory menguji MemoryCache (kedelapan primitif CacheBackend, penggusuran LRU, kedaluwarsa TTL monotonik, dan pembantu asinkron bertipe) di interpreter; round-trip jaringan langsung RedisCacheAdapter memerlukan server Redis eksternal."
 locale: "id"
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/id/docs/stdlib/cache"
 ---
 

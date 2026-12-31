@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — декларативный фреймворк для CLI"
 description: "Создание инструментов командной строки в стиле Verum: типизированные протоколы аргументов (FromArg / ValueEnum), плавный построитель AppBuilder, парсер на комбинаторах, структурированная диагностика, коды выхода в стиле sysexits, автодополнение для оболочек, man-страницы, JSON Schema, разрешение конфигурации, отслеживание недоверенного ввода (taint tracking), REPL и SAT/структурная верификация грамматики."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят по наборам подмодулей в core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types и verify). Вывод @command для типов-записей генерирует __cli_spec_for_<TypeName>, тогда как подкоманды на основе типов-сумм и загрузка с диска в ConfigSource.FileSource остаются нереализованными; паритет нативного AOT отслеживается отдельно."
+status_detail: "Тесты соответствия в интерпретаторе проходят по наборам подмодулей в core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types и verify). Вывод @command для типов-записей генерирует __cli_spec_for_<TypeName>, тогда как подкоманды на основе типов-сумм и загрузка с диска в ConfigSource.FileSource остаются нереализованными; передача пользовательских указателей на функции в App.register сейчас наталкивается на межмодульную проверку ограничения sync-callable (обработчики, определённые в архиве, такие как core.cli.example.build_demo_app, диспетчеризуются штатно), а паритет нативного AOT отслеживается отдельно."
 slug: "/ru/docs/stdlib/cli"
 locale: "ru"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — декларативный фреймворк для CLI {#core-cli-declarative-cli-framework}
@@ -41,25 +41,8 @@ canonicalSha256: "d491f5c5d2ddc3b5"
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -72,14 +55,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // Опционально: экспорт машиночитаемого JSON-описания спецификации.
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // Разобрать argv и проверить захваченные значения через функции доступа ParseOutcome.
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // Или выполнить диспетчеризацию через App (используйте app.run_or_exit() в автономном бинарном файле).
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

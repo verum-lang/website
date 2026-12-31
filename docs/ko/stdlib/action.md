@@ -7,7 +7,7 @@ status_detail: "core.action의 모든 하위 모듈(primitives, articulation, en
 slug: "/ko/docs/stdlib/action"
 locale: "ko"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — DC 측 Diakrisis 실행 {#core-action-the-dc-side-diakrisis-enactments}

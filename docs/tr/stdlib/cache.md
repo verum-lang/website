@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types paketi CacheValue, CacheTtl ve CacheError'u kapsar; core-tests/cache/memory paketi ise yorumlayıcı üzerinde MemoryCache'i (sekiz CacheBackend ilkelinin tamamı, LRU tahliyesi, monotonik TTL süresi dolumu ve türlenmiş asenkron yardımcılar) çalıştırır; RedisCacheAdapter canlı ağ gidiş-dönüşleri harici bir Redis sunucusu gerektirir."
 locale: "tr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/tr/docs/stdlib/cache"
 ---
 

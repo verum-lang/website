@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types obejmuje CacheValue, CacheTtl i CacheError, a core-tests/cache/memory testuje MemoryCache (wszystkie osiem prymitywów CacheBackend, eksmisję LRU, wygasanie TTL oparte na zegarze monotonicznym oraz typowane asynchroniczne funkcje pomocnicze) w interpreterze; pełne testy sieciowe RedisCacheAdapter wymagają zewnętrznego serwera Redis."
 locale: "pl"
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/pl/docs/stdlib/cache"
 ---
 

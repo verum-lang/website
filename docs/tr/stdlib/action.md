@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluk testleri core.action modülünün tüm a
 slug: "/tr/docs/stdlib/action"
 locale: "tr"
 canonicalId: "stdlib/action"
-canonicalSha256: "0ebb53968438168a"
+canonicalSha256: "ad9b515632908ff9"
 ---
 
 # `core.action` — DC tarafı Diakrisis icraları {#core-action-the-dc-side-diakrisis-enactments}

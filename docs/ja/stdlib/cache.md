@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/cache/types は CacheValue、CacheTtl、および CacheError をカバーし、core-tests/cache/memory はインタプリタ上で MemoryCache（8 つの CacheBackend プリミティブすべて、LRU 追い出し、単調増加クロックによる TTL 失効、および型付き非同期ヘルパー）を実行検証しています。RedisCacheAdapter のライブネットワーク往復処理には外部 Redis サーバーが必要です。"
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/ja/docs/stdlib/cache"
 ---
 

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — framework CLI déclaratif"
 description: "Construire des outils en ligne de commande à la manière de Verum : protocoles d’arguments typés (FromArg / ValueEnum), constructeur fluide AppBuilder, analyseur à base de combinateurs, diagnostics structurés, codes de sortie alignés sur sysexits, complétions shell, pages man, schéma JSON, résolution de configuration, suivi de souillure, hôte REPL et vérification de grammaire SAT/structurelle."
 status: partial
-status_detail: "Les tests de conformité de l'interpréteur réussissent sur les suites de sous-modules dans core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types et verify). Les dérivations @command sur les types enregistrement génèrent __cli_spec_for_<TypeName>, tandis que les sous-commandes sur les types somme et le chargement sur disque de ConfigSource.FileSource restent non implémentés ; la parité AOT native est suivie séparément."
+status_detail: "Les tests de conformité de l'interpréteur réussissent sur les suites de sous-modules dans core-tests/cli (builder, completion, config, context, derive, error, example, frontmatter, help, json_schema, manpage, parser, permissions, plugin, prelude, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types et verify). Les dérivations @command sur les types enregistrement génèrent __cli_spec_for_<TypeName>, tandis que les sous-commandes sur les types somme et le chargement sur disque de ConfigSource.FileSource restent non implémentés ; passer des pointeurs de fonction définis par l'utilisateur à App.register se heurte actuellement au contrôle de borne d'appelable synchrone inter-modules (les gestionnaires définis dans l'archive tels que core.cli.example.build_demo_app sont répartis normalement), et la parité AOT native est suivie séparément."
 slug: "/fr/docs/stdlib/cli"
 locale: "fr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — framework CLI déclaratif {#core-cli-declarative-cli-framework}
@@ -31,45 +31,37 @@ Choisissez `core.cli` lorsque vous construisez des outils à drapeaux multiples 
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
 
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
-
 fn main() {
-    let spec: CommandSpec = AppBuilder.new("wave", "Saluer une cible depuis la ligne de commande.")
+    let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
         .version("0.1.0")
-        .arg(ArgSpec.required("name", "Qui saluer."))
+        .arg(ArgSpec.required("name", "Who to greet."))
         .flag(
-            FlagBuilder.value("count", "Répéter la salutation N fois.")
+            FlagBuilder.value("count", "Repeat the greeting N times.")
                 .short('n')
                 .default("1")
                 .build()
         )
-        .flag(FlagSpec.switch("no-newline", "Supprimer le retour à la ligne final."))
-        .handler(HandlerRef.NamedHandler("greet"))
+        .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
         .build();
 
     // Facultatif : exporter une description JSON exploitable par machine de la spécification.
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // Analyser argv et inspecter les valeurs capturées via les accesseurs de ParseOutcome.
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // Ou répartir via App (utilisez app.run_or_exit() dans un binaire autonome).
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

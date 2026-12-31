@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 宣言的 CLI フレームワーク"
 description: "Verum 流のコマンドラインツール構築：型付き引数プロトコル（FromArg / ValueEnum）、流暢な AppBuilder、コンビネータパーサー、構造化診断、sysexits 準拠の終了コード、シェル補完、man ページ、JSON スキーマ、設定解決、テイント追跡、REPL ホスト、および SAT/構造的文法検証。"
 status: partial
-status_detail: "core-tests/cli のサブモジュールスイート（builder、completion、config、context、derive、error、example、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types、および verify）にわたってインタプリタ適合性テストが合格しています。レコード型の @command 導出は __cli_spec_for_<TypeName> を生成しますが、直和型サブコマンドおよび ConfigSource.FileSource のディスク読み込みは未実装のままであり、ネイティブ AOT パリティは別途追跡されています。"
+status_detail: "core-tests/cli のサブモジュールスイート（builder、completion、config、context、derive、error、example、frontmatter、help、json_schema、manpage、parser、permissions、plugin、prelude、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types、および verify）にわたってインタプリタ適合性テストが合格しています。レコード型の @command 導出は __cli_spec_for_<TypeName> を生成しますが、直和型サブコマンドおよび ConfigSource.FileSource のディスク読み込みは未実装のままです。また、ユーザー定義の関数ポインタを App.register に渡すと現在モジュール横断の同期呼び出し可能オブジェクト境界チェックに抵触します（core.cli.example.build_demo_app などアーカイブ定義のハンドラは通常どおりディスパッチされます）。ネイティブ AOT パリティは別途追跡されています。"
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d491f5c5d2ddc3b5"
+canonicalSha256: "5c8abfd3a2ca09d3"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -31,25 +31,8 @@ canonicalSha256: "d491f5c5d2ddc3b5"
 
 ```verum
 mount core.cli.prelude.*;
+mount core.cli.parser.parse_argv;
 mount core.cli.json_schema;
-
-fn greet_handler(ctx: &HandlerContext) -> ExitCode {
-    let name = ctx.arg_value(&"name").unwrap_or("world");
-    let count_text = ctx.flag_value(&"count").unwrap_or("1");
-    let count = count_text.parse_int().unwrap_or(1);
-    let no_newline = ctx.switch_set(&"no-newline");
-
-    let mut i = 0;
-    while i < count {
-        if no_newline {
-            print(f"hello, {name}");
-        } else {
-            print(f"hello, {name}\n");
-        }
-        i = i + 1;
-    }
-    ExitCode.Ok
-}
 
 fn main() {
     let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
@@ -62,14 +45,23 @@ fn main() {
                 .build()
         )
         .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
-        .handler(HandlerRef.NamedHandler("greet"))
         .build();
 
     // オプション：仕様の機械可読な JSON 記述をエクスポートします。
-    let _schema = json_schema.render(&spec);
+    let schema = json_schema.render(&spec);
+    assert(schema.len() > 0);
 
-    let app = App.from_spec(spec).register("greet", greet_handler);
-    app.run_or_exit();
+    // argv をパースし、ParseOutcome のアクセサ経由でキャプチャされた値を確認します。
+    let argv: List<Text> = ["wave", "Alice", "-n", "2"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let name = outcome.args()[0].values()[0].clone();
+    assert_eq(name, "Alice");
+
+    // または App 経由でディスパッチします（スタンドアロンバイナリでは app.run_or_exit() を使用）。
+    let app = App.from_spec(spec);
+    let code = app.try_run(argv).unwrap();
+    assert_eq(code.code(), 0);
+    print(f"wave -> {name} (exit={code.code()})\n");
 }
 ```
 

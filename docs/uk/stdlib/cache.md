@@ -6,7 +6,7 @@ description: "Незалежна від бекенда підсистема ке
 status: partial
 status_detail: "core-tests/cache/types охоплює CacheValue, CacheTtl і CacheError, а core-tests/cache/memory тестує MemoryCache (усі вісім примітивів CacheBackend, витіснення LRU, монотонне завершення терміну дії TTL і типізовані асинхронні допоміжні функції) в інтерпретаторі; живі мережеві цикли RedisCacheAdapter потребують зовнішнього сервера Redis."
 canonicalId: "stdlib/cache"
-canonicalSha256: "960fb0bffd25c9ae"
+canonicalSha256: "947802360454c6b6"
 slug: "/uk/docs/stdlib/cache"
 ---
 
