@@ -6,13 +6,23 @@ status: partial
 status_detail: "Les codecs filaires et machines à états TLS 1.3 (y compris les machines à états de poignée de main client/serveur et les sessions à état typé TlsClient/TlsServer), QUIC v1 et HTTP/3/QPACK en Verum pur, ainsi que les adaptateurs serveur Weft HTTP/3 et TLS, sont implémentés dans core.net.{tls13, quic, h3, http3, weft} ; la conformité s’étend des sous-modules de constantes/codecs stables à une couverture partielle à l’exécution."
 locale: "fr"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/fr/docs/stdlib/quic-http3"
 ---
 
 # Pile QUIC, HTTP/3 et TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
 Verum embarque une pile de transport moderne complète en Verum pur dans l’**Anneau 5 — domain** (`core/rings.toml`), construite au-dessus des primitives cryptographiques de l’Anneau 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) et des sockets UDP/TCP V-LLSI sans bibliothèques TLS ou QUIC C externes.
+
+## Choisir une couche de transport {#choosing-a-transport-layer}
+
+| Besoin | Utiliser | Module |
+| --- | --- | --- |
+| Client ou serveur applicatif HTTP/3 sur QUIC v1 avec compression d’en-têtes QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Flux QUIC v1 bruts multiplexés bidirectionnels/unidirectionnels sur UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Flux d’octets chiffrés TLS 1.3 sur TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Machines à états de protocole déterministes sans E/S (*sans-I/O*) pour boucles d’événements personnalisées, mandataires ou DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Moteurs filaires sans E/S (*sans-I/O*) |
+| HTTP/2 sur TCP+TLS ou routage serveur Weft HTTP/1.1–3 complet | [`core.net.http2`](/fr/docs/stdlib/http2) ou [`core.net.weft`](/fr/docs/stdlib/net/weft/overview) | Modules HTTP connexes |
 
 ## Empilement des protocoles {#protocol-layering}
 

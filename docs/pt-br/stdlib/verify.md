@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testes de conformidade do interpretador passam em core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} e core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, cobrindo todas as doze variantes de VerificationLevel, despacho de política de ProofAttempt, validação de CertificateSummary, certificados de coerência AC/OC, o esquema abstrato de solidez do núcleo e os termos, derivações, regras de tipagem e auxiliares de lemas de descarga do bootstrap kernel_v0. Módulos de axiomas de descarga do núcleo e a paridade com AOT nativo são acompanhados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/pt-br/docs/stdlib/verify"
 ---
 
@@ -35,6 +35,17 @@ do Verum. Ele se divide claramente em duas superfícies:
    - `core.verify.kernel_self_soundness`: axiomas de descarga da torre de reflexão predicativa.
    - `core.verify.codegen_soundness`: seis axiomas de descarga de simulação de passos do compilador.
    - `core.verify.separation_soundness`: axioma de descarga de alinhamento da superfície de lógica de separação.
+
+## Escolhendo um módulo de verificação {#choosing-a-verification-module}
+
+| Necessidade | Use | Módulo |
+| --- | --- | --- |
+| Analisar, comparar e renderizar os 12 níveis de verificação gradual (`Runtime`..`Synthesize`) | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (reexportado em `core.verify`) |
+| Avaliar a política de elisão de verificações para um `ProofAttempt` frente a um nível-alvo | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (reexportado em `core.verify`) |
+| Inspecionar e validar o esquema de envelopes de certificados de prova emitidos | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (reexportado em `core.verify`) |
+| Verificar testemunhas operacionais de coerência α-cert ⟺ ε-cert | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (reexportado em `core.verify`) |
+| Auditar listas de regras do núcleo, termos bootstrap CoC ou axiomas de descarga | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Submódulos qualificados `core.verify.*` |
+| Redigir teoremas formais, termos de prova ou combinadores lógicos diretamente | [`core.proof`](./proof) ou [`core.logic`](./logic) | Módulos irmãos de métodos formais |
 
 ## Mapeando níveis para atributos e modos de CLI {#level-attribute-mapping}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} ve core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} genelinde geçmektedir; on iki VerificationLevel varyantının tamamı, ProofAttempt ilke dağıtımı, CertificateSummary doğrulaması, AC/OC tutarlılık sertifikaları, soyut çekirdek sağlamlık şeması ve önyükleme kernel_v0 terimleri, türetimleri, türleme kuralları ile deşarj lemma yardımcıları kapsanmaktadır. Çekirdek deşarj aksiyom modülleri ve yerel AOT eşdeğerliği ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/tr/docs/stdlib/verify"
 ---
 
@@ -39,6 +39,17 @@ tamamlayıcısıdır. İki yüzeye net biçimde ayrılır:
      deşarj aksiyomu.
    - `core.verify.separation_soundness`: ayrım mantığı yüzey hizalama
      deşarj aksiyomu.
+
+## Bir doğrulama modülü seçme {#choosing-a-verification-module}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| 12 kademeli doğrulama düzeyini (`Runtime`..`Synthesize`) ayrıştırma, karşılaştırma ve metne dönüştürme | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (`core.verify` altında yeniden dışa aktarılır) |
+| Hedef bir düzeye karşı bir `ProofAttempt` için denetim eleme (check-elision) ilkesini değerlendirme | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (`core.verify` altında yeniden dışa aktarılır) |
+| Üretilen kanıt sertifikası zarflarını inceleme ve şema doğrulamasından geçirme | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (`core.verify` altında yeniden dışa aktarılır) |
+| İşlemsel α-sertifika ⟺ ε-sertifika tutarlılık tanıklarını doğrulama | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (`core.verify` altında yeniden dışa aktarılır) |
+| Çekirdek kural listelerini, CoC önyükleme terimlerini veya deşarj aksiyomlarını denetleme | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Nitelikli `core.verify.*` alt modülleri |
+| Doğrudan biçimsel teoremler, kanıt terimleri veya mantıksal birleştiriciler yazma | [`core.proof`](./proof) veya [`core.logic`](./logic) | Kardeş biçimsel yöntem modülleri |
 
 ## Düzeyleri özniteliklere ve CLI kiplerine eşleme {#level-attribute-mapping}
 

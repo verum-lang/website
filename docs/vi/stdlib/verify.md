@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} và core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, bao phủ cả mười hai biến thể VerificationLevel, điều phối chính sách ProofAttempt, thẩm định CertificateSummary, chứng chỉ nhất quán AC/OC, lược đồ tính đúng đắn nhân trừu tượng cùng các hạng từ, dẫn xuất, quy tắc định kiểu và hàm trợ giúp bổ đề giải trừ của kernel_v0 khởi thủy. Các mô-đun tiên đề giải trừ nhân và độ tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/vi/docs/stdlib/verify"
 ---
 
@@ -38,6 +38,17 @@ sở hữu. Mô-đun này tách rạch ròi thành hai bề mặt:
      của trình biên dịch.
    - `core.verify.separation_soundness`: tiên đề giải trừ căn chỉnh bề mặt
      logic tách (separation logic).
+
+## Chọn mô-đun kiểm chứng {#choosing-a-verification-module}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Phân tích cú pháp, so sánh và hiển thị 12 mức kiểm chứng tiệm tiến (`Runtime`..`Synthesize`) | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (tái xuất tại `core.verify`) |
+| Đánh giá chính sách lược bỏ kiểm tra cho một `ProofAttempt` đối chiếu với mức mục tiêu | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (tái xuất tại `core.verify`) |
+| Kiểm tra và thẩm định lược đồ cho các phong bì chứng chỉ chứng minh được phát ra | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (tái xuất tại `core.verify`) |
+| Xác minh các chứng nhân nhất quán vận hành α-cert ⟺ ε-cert | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (tái xuất tại `core.verify`) |
+| Kiểm toán danh mục quy tắc nhân, hạng từ CoC khởi thủy hoặc các tiên đề giải trừ | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Các mô-đun con `core.verify.*` theo đường dẫn đầy đủ |
+| Trực tiếp soạn định lý hình thức, hạng từ chứng minh hoặc các bộ tổ hợp logic | [`core.proof`](./proof) hoặc [`core.logic`](./logic) | Các mô-đun phương pháp hình thức cùng cấp |
 
 ## Ánh xạ mức độ với thuộc tính và chế độ CLI {#level-attribute-mapping}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트가 core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} 및 core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} 전반에서 통과하며, 12개 VerificationLevel 배리언트 전체, ProofAttempt 정책 디스패치, CertificateSummary 검증, AC/OC 정합성 인증서, 추상 커널 건전성 스키마, 그리고 부트스트랩 kernel_v0의 항, 도출, 타이핑 규칙 및 해소 보조정리 헬퍼를 다룹니다. 커널 해소 공리 모듈과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/ko/docs/stdlib/verify"
 ---
 
@@ -25,6 +25,17 @@ slug: "/ko/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`: 서술적 반사 탑(predicative reflection-tower) 해소(discharge) 공리.
    - `core.verify.codegen_soundness`: 6개 컴파일러 패스 시뮬레이션 해소 공리.
    - `core.verify.separation_soundness`: 분리 논리(separation-logic) 표면 정렬 해소 공리.
+
+## 검증 모듈 선택하기 {#choosing-a-verification-module}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| 12단계 점진적 검증 수준(`Runtime`..`Synthesize`) 파싱, 비교 및 렌더링 | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (`core.verify`에서 재내보냄) |
+| 목표 수준에 대해 `ProofAttempt`의 검사 생략 정책 평가 | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (`core.verify`에서 재내보냄) |
+| 발행된 증명 인증서 봉투 검사 및 스키마 검증 | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (`core.verify`에서 재내보냄) |
+| 연산적 α-cert ⟺ ε-cert 정합성 증인 검증 | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (`core.verify`에서 재내보냄) |
+| 커널 규칙 명부, CoC 부트스트랩 항 또는 해소 공리 감사 | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | 한정 경로 `core.verify.*` 하위 모듈 |
+| 형식 정리, 증명 항 또는 논리 콤비네이터 직접 작성 | [`core.proof`](./proof) 또는 [`core.logic`](./logic) | 형제 형식 기법 모듈 |
 
 ## 수준을 어트리뷰트 및 CLI 모드에 매핑하기 {#level-attribute-mapping}
 

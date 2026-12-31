@@ -10,6 +10,16 @@ status_detail: "Pure-Verum TLS 1.3 (including client/server handshake state mach
 
 Verum ships a complete, pure-Verum modern transport stack at **Ring 5 — domain** (`core/rings.toml`), built on Ring 1.5 cryptographic primitives (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) and V-LLSI UDP/TCP sockets without external C TLS or QUIC libraries.
 
+## Choosing a transport layer {#choosing-a-transport-layer}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Application HTTP/3 client or server over QUIC v1 with QPACK header compression | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Raw multiplexed bidirectional/unidirectional QUIC v1 streams over UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Encrypted TLS 1.3 byte streams over TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Deterministic sans-I/O protocol state machines for custom event loops, proxies, or DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Sans-I/O wire engines |
+| HTTP/2 over TCP+TLS or full Weft HTTP/1.1–3 server routing | [`core.net.http2`](./http2) or [`core.net.weft`](/docs/stdlib/net/weft/overview) | Sibling HTTP modules |
+
 ## Protocol layering
 
 ```mermaid

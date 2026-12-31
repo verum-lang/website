@@ -12,6 +12,18 @@ status_detail: "Interpreter conformance tests pass across 6 of 7 suites in core-
 
 Each primitive can be used on its own — for example, wrapping a backend client with `CircuitBreakerLayer` or enforcing per-caller quotas with `TokenBucket` — and the layer types compose directly inside a Weft middleware stack via `core.net.weft.service.{Layer, ServiceBuilder}`.
 
+## Choosing a proxy primitive {#choosing-a-proxy-primitive}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Per-origin idle TCP stream reuse with bounded leases and TTL eviction | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Periodic background probes and shared atomic health state | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| Distribute requests across healthy upstreams (round-robin, random, weighted least-conn) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Isolate failing backends with a three-state open/half-open/closed breaker | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Retry transient failures under a shared budget and idempotency policy | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| Enforce per-request or per-key admission quotas (token, leaky, sliding window) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Full HTTP server routing, extractors, and middleware pipelines | [`core.net.weft`](/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
+
 ## Quick start {#quick-start}
 
 Define an upstream backend and admit a request through a token-bucket rate limiter:

@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試已於 core-tests/net/proxy 的 7 個測試套件中通過 6 個（傘狀模組、upstream_pool、loadbalancer、circuit_breaker、health_check 與 retry）；rate_limit 已通過迴歸測試套件，而其單元測試套件仍受阻於 KeyedRateLimiter.from_fn 中的泛型 Hash 約束。即時時鐘／上游傳輸測試夾具與原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/zh-tw/docs/stdlib/proxy"
 ---
 
@@ -15,6 +15,18 @@ slug: "/zh-tw/docs/stdlib/proxy"
 `core.net.proxy` 是 Verum 反向代理堆疊中負責可組合韌性的半邊（位於 `core/rings.toml` 的 **Ring 5 — domain**）。相較於 [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) 提供 HTTP 伺服器架構（路由、中介軟體管線、請求／回應型別、連線管理），`core.net.proxy` 則提供 API 閘道與服務網格資料平面所需的韌性建構積木：上游連線池、主動式健康檢查、負載平衡器、斷路器、具預算的重試層，以及獨立限流器。
 
 每個原語皆可獨立使用——例如以 `CircuitBreakerLayer` 包裝後端用戶端，或以 `TokenBucket` 強制執行個別呼叫端配額——同時這些層型別亦能透過 `core.net.weft.service.{Layer, ServiceBuilder}` 直接組合進 Weft 中介軟體堆疊之中。
+
+## 選擇代理原語 {#choosing-a-proxy-primitive}
+
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 依來源端複用閒置 TCP 串流，並提供有界租約與 TTL 逐出 | `Upstream`、`UpstreamPool`、`ConnectionLease` | `core.net.proxy.upstream_pool` |
+| 定期背景探測與共用不可分割健康狀態 | `ActiveHealthChecker`、`HealthCheck`、`HealthProbe`、`ProxyHealthStatus` | `core.net.proxy.health_check` |
+| 將請求分配至健康上游（round-robin、隨機、加權最少連線） | `LoadBalancer`、`LbPool`、`UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| 以三態（開啟／半開／關閉）斷路器隔離故障後端 | `CircuitBreakerLayer`、`CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| 在共用預算與冪等性策略下重試暫時性故障 | `RetryLayer`、`RetryHandler`、`RetryBudget`、`NonIdempotentPolicy` | `core.net.proxy.retry` |
+| 強制執行個別請求或依鍵准入配額（權杖桶、漏桶、滑動視窗） | `RateLimiter`、`TokenBucket`、`LeakyBucket`、`SlidingWindow`、`KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| 完整的 HTTP 伺服器路由、提取器與中介軟體管線 | [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview)（`Layer`、`ServiceBuilder`） | `core.net.weft` |
 
 ## 快速入門 {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus pada 6 dari 7 rangkaian dalam core-tests/net/proxy (payung, upstream_pool, loadbalancer, circuit_breaker, health_check, dan retry); rate_limit meluluskan rangkaian regresinya sementara rangkaian unitnya masih terblokir pada batasan generik Hash di KeyedRateLimiter.from_fn. Fikstur jam langsung dan transpor upstream serta paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/id/docs/stdlib/proxy"
 ---
 
@@ -25,6 +25,18 @@ Setiap primitif dapat digunakan sendiri — misalnya, membungkus klien backend
 dengan `CircuitBreakerLayer` atau menegakkan kuota per pemanggil dengan
 `TokenBucket` — dan tipe lapisannya tersusun langsung di dalam tumpukan
 middleware Weft melalui `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Memilih primitif proxy {#choosing-a-proxy-primitive}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Penggunaan ulang aliran TCP menganggur per asal (origin) dengan lease terbatas dan penggusuran TTL | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Probe latar belakang berkala dan status kesehatan atomik bersama | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| Mendistribusikan permintaan ke seluruh upstream sehat (round-robin, random, weighted least-conn) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Mengisolasi backend bermasalah dengan pemutus sirkuit tiga-status terbuka/setengah-terbuka/tertutup | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Mencoba ulang kegagalan sementara di bawah anggaran bersama dan kebijakan idempotensi | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| Menegakkan kuota penerimaan per permintaan atau per kunci (token, leaky, sliding window) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Perutean server HTTP lengkap, ekstraktor, dan alur pipa middleware | [`core.net.weft`](/id/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## Mulai cepat {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên 6 trong số 7 bộ kiểm thử trong core-tests/net/proxy (bao ngoài, upstream_pool, loadbalancer, circuit_breaker, health_check và retry); rate_limit vượt qua bộ kiểm thử hồi quy trong khi bộ kiểm thử đơn vị vẫn bị chặn bởi ràng buộc tổng quát Hash trong KeyedRateLimiter.from_fn. Hạ tầng đồng hồ trực tiếp và vận chuyển thượng nguồn cùng tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/vi/docs/stdlib/proxy"
 ---
 
@@ -15,6 +15,18 @@ slug: "/vi/docs/stdlib/proxy"
 `core.net.proxy` là nửa phục hồi khả năng kết hợp trong ngăn xếp reverse-proxy của Verum (**Vành 5 — domain** trong `core/rings.toml`). Trong khi [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) cung cấp khung máy chủ HTTP (định tuyến, đường ống middleware, các kiểu yêu cầu/phản hồi, quản lý kết nối), `core.net.proxy` cung cấp các khối xây dựng khả năng phục hồi mà cổng API và mặt phẳng dữ liệu lưới dịch vụ cần: nhóm kết nối thượng nguồn, kiểm tra sức khỏe chủ động, bộ cân bằng tải, bộ ngắt mạch, lớp thử lại có ngân sách và các bộ giới hạn tốc độ độc lập.
 
 Mỗi nguyên thủy có thể được dùng riêng lẻ — ví dụ bọc một máy khách backend bằng `CircuitBreakerLayer` hoặc áp hạn mức theo bên gọi bằng `TokenBucket` — và các kiểu lớp (layer) kết hợp trực tiếp bên trong ngăn xếp middleware Weft qua `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Chọn nguyên thủy proxy {#choosing-a-proxy-primitive}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Tái sử dụng luồng TCP rảnh theo từng gốc với quyền thuê có giới hạn và loại bỏ theo TTL | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Thăm dò nền định kỳ và trạng thái sức khỏe nguyên tử dùng chung | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| Phân phối yêu cầu qua các thượng nguồn khỏe mạnh (round-robin, ngẫu nhiên, ít kết nối có trọng số) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Cô lập các backend bị lỗi bằng bộ ngắt mạch ba trạng thái mở/nửa-mở/đóng | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Thử lại các lỗi nhất thời dưới ngân sách dùng chung và chính sách lũy đẳng (idempotency) | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| Thực thi hạn mức tiếp nhận theo yêu cầu hoặc theo khóa (token, leaky, sliding window) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Định tuyến máy chủ HTTP đầy đủ, bộ trích xuất (extractor) và đường ống middleware | [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## Bắt đầu nhanh {#quick-start}
 

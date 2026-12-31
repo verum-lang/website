@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия интерпретатора проходят для core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} и core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, покрывая все двенадцать вариантов VerificationLevel, диспетчеризацию политик ProofAttempt, валидацию CertificateSummary, сертификаты согласованности AC/OC, абстрактную схему корректности ядра, а также термы, выводы, правила типизации и вспомогательные леммы разгрузки начальной модели kernel_v0. Модули аксиом разгрузки ядра и паритет нативного AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/ru/docs/stdlib/verify"
 ---
 
@@ -41,6 +41,17 @@ slug: "/ru/docs/stdlib/verify"
      проходов компилятора.
    - `core.verify.separation_soundness`: аксиома разгрузки согласования
      поверхности логики разделения.
+
+## Выбор модуля верификации {#choosing-a-verification-module}
+
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Разбор, сравнение и отображение 12 уровней постепенной верификации (`Runtime`..`Synthesize`) | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (реэкспортируется в `core.verify`) |
+| Оценка политики устранения проверок для `ProofAttempt` относительно целевого уровня | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (реэкспортируется в `core.verify`) |
+| Инспекция и валидация схемы конвертов выпущенных сертификатов доказательств | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (реэкспортируется в `core.verify`) |
+| Проверка операционных свидетелей согласованности α-cert ⟺ ε-cert | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (реэкспортируется в `core.verify`) |
+| Аудит реестров правил ядра, термов начальной модели CoC или аксиом разгрузки | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Квалифицированные подмодули `core.verify.*` |
+| Непосредственное написание формальных теорем, термов доказательств или логических комбинаторов | [`core.proof`](./proof) или [`core.logic`](./logic) | Смежные модули формальных методов |
 
 ## Сопоставление уровней с атрибутами и режимами CLI {#level-attribute-mapping}
 

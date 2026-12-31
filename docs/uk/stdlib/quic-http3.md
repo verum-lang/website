@@ -6,13 +6,23 @@ status: partial
 status_detail: "TLS 1.3 на чистому Verum (включно з клієнтським і серверним скінченними автоматами рукостискання та сесіями TlsClient/TlsServer із типізованим станом), QUIC v1, мережеві кодеки HTTP/3/QPACK, а також серверні адаптери HTTP/3 і TLS для Weft реалізовано в core.net.{tls13, quic, h3, http3, weft}; відповідність охоплює стабільні підмодулі мережевих констант і кодеків та часткове покриття часу виконання."
 locale: "uk"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/uk/docs/stdlib/quic-http3"
 ---
 
 # Стек QUIC, HTTP/3 і TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
 Verum постачає повний сучасний транспортний стек на чистому Verum на **Рівні 5 — domain** (`core/rings.toml`), побудований поверх криптографічних примітивів Рівня 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) та сокетів UDP/TCP V-LLSI без зовнішніх бібліотек C для TLS чи QUIC.
+
+## Вибір транспортного рівня {#choosing-a-transport-layer}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Прикладний клієнт або сервер HTTP/3 поверх QUIC v1 зі стисненням заголовків QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Сирі мультиплексовані двоспрямовані/односпрямовані потоки QUIC v1 поверх UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Шифровані байтові потоки TLS 1.3 поверх TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Детерміновані скінченні автомати протоколів sans-I/O для власних циклів подій, проксі або DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Мережеві рушії sans-I/O |
+| HTTP/2 поверх TCP+TLS або повна маршрутизація сервера Weft для HTTP/1.1–3 | [`core.net.http2`](/uk/docs/stdlib/http2) або [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) | Суміжні модулі HTTP |
 
 ## Шарування протоколів {#protocol-layering}
 

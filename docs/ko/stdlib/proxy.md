@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/proxy의 7개 스위트 중 6개(우산 모듈, upstream_pool, loadbalancer, circuit_breaker, health_check 및 retry)에서 인터프리터 적합성 테스트가 통과합니다. rate_limit은 회귀 스위트를 통과했으나, 단위 테스트 스위트는 KeyedRateLimiter.from_fn의 제네릭 Hash 제약으로 인해 계속 차단되어 있습니다. 실시간 시계/업스트림 전송 픽스처 및 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/ko/docs/stdlib/proxy"
 ---
 
@@ -15,6 +15,18 @@ slug: "/ko/docs/stdlib/proxy"
 `core.net.proxy`는 Verum 리버스 프록시 스택(`core/rings.toml`의 **Ring 5 — domain**)에서 합성 가능한 복원력(resilience)을 담당하는 절반입니다. [`core.net.weft`](/ko/docs/stdlib/net/weft/overview)가 HTTP 서버 프레임워크(라우팅, 미들웨어 파이프라인, 요청/응답 타입, 연결 관리)를 제공하는 반면, `core.net.proxy`는 API 게이트웨이와 서비스 메시 데이터 플레인이 요구하는 복원력 구성 요소인 업스트림 풀, 능동 헬스 체크, 로드 밸런서, 서킷 브레이커, 예산 기반 재시도 계층 및 독립형 속도 제한기를 제공합니다.
 
 각 프리미티브는 단독으로도 사용할 수 있어 예를 들어 백엔드 클라이언트를 `CircuitBreakerLayer`로 감싸거나 `TokenBucket`으로 호출자별 할당량을 강제할 수 있으며, 계층 타입들은 `core.net.weft.service.{Layer, ServiceBuilder}`를 통해 Weft 미들웨어 스택 내부에서도 직접 합성됩니다.
+
+## 프록시 프리미티브 선택하기 {#choosing-a-proxy-primitive}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| 유계 리스(lease) 및 TTL 축출을 통한 오리진별 유휴 TCP 스트림 재사용 | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| 주기적인 백그라운드 프로브 및 공유 원자적 헬스 상태 | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| 정상 업스트림 전반으로 요청 분산(라운드 로빈, 랜덤, 가중 최소 연결) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| 3상태(열림/반열림/닫힘) 서킷 브레이커로 장애 백엔드 격리 | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| 공유 예산 및 멱등성 정책 하에서 일시적 장애 재시도 | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| 요청별 또는 키별 허용 할당량 강제(토큰, 리키, 슬라이딩 윈도우) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| 전체 HTTP 서버 라우팅, 추출기 및 미들웨어 파이프라인 | [`core.net.weft`](/ko/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## 빠른 시작 {#quick-start}
 

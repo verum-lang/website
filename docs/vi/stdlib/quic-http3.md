@@ -6,13 +6,23 @@ status: partial
 status_detail: "TLS 1.3 thuần Verum (bao gồm máy trạng thái bắt tay máy khách/máy chủ và phiên có kiểu trạng thái TlsClient/TlsServer), QUIC v1, các bộ giải mã/mã hóa đường truyền HTTP/3/QPACK và các bộ tiếp hợp máy chủ HTTP/3 và TLS của Weft được hiện thực xuyên suốt core.net.{tls13, quic, h3, http3, weft}; mức độ tuân thủ bao gồm các mô-đun con hằng số/codec đường truyền ổn định và độ bao phủ runtime một phần."
 locale: "vi"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/vi/docs/stdlib/quic-http3"
 ---
 
 # Ngăn xếp QUIC, HTTP/3 & TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
 Verum cung cấp một ngăn xếp giao vận hiện đại hoàn chỉnh bằng Verum thuần túy tại **Ring 5 — domain** (`core/rings.toml`), được xây dựng trên các nguyên thủy mật mã Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) và các socket UDP/TCP V-LLSI mà không cần thư viện C TLS hay QUIC bên ngoài.
+
+## Chọn tầng giao vận {#choosing-a-transport-layer}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Máy khách hoặc máy chủ HTTP/3 ứng dụng trên QUIC v1 với nén tiêu đề QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Các luồng QUIC v1 hai chiều/một chiều ghép kênh thô trên UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Các luồng byte TLS 1.3 được mã hóa trên TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Các máy trạng thái giao thức sans-I/O tất định cho vòng lặp sự kiện tùy chỉnh, proxy hoặc DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Các bộ máy đường truyền sans-I/O |
+| HTTP/2 trên TCP+TLS hoặc định tuyến máy chủ Weft HTTP/1.1–3 đầy đủ | [`core.net.http2`](/vi/docs/stdlib/http2) hoặc [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) | Các mô-đun HTTP cùng cấp |
 
 ## Phân tầng giao thức {#protocol-layering}
 

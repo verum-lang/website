@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять у 6 із 7 наборів у core-tests/net/proxy (парасольковий набір, upstream_pool, loadbalancer, circuit_breaker, health_check і retry); для rate_limit проходить регресійний набір, тоді як модульний набір залишається заблокованим на узагальненому обмеженні Hash у KeyedRateLimiter.from_fn. Фікстури живого годинника й upstream-транспорту та паритет із нативним AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/uk/docs/stdlib/proxy"
 ---
 
@@ -15,6 +15,18 @@ slug: "/uk/docs/stdlib/proxy"
 `core.net.proxy` — це частина компонованої відмовостійкості стеку зворотного проксі Verum (**Кільце 5 — domain** у `core/rings.toml`). Там, де [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) надає фреймворк HTTP-сервера (маршрутизацію, конвеєр middleware, типи запитів і відповідей, керування з'єднаннями), `core.net.proxy` забезпечує будівельні блоки відмовостійкості, потрібні API-шлюзам і площинам даних service mesh: пули upstream, активні перевірки стану, балансувальники навантаження, запобіжники (circuit breakers), шари повторних спроб із бюджетами та автономні обмежувачі частоти запитів.
 
 Кожен примітив можна використовувати окремо — наприклад, обгорнути клієнт бекенда за допомогою `CircuitBreakerLayer` або застосовувати по-викликові квоти через `TokenBucket` — а типи шарів напряму компонуються всередині стеку middleware Weft через `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Вибір примітива проксі {#choosing-a-proxy-primitive}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Повторне використання неактивних TCP-потоків на одне джерело з обмеженими орендами та вилученням за TTL | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Періодичні фонові проби та спільний атомарний стан працездатності | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| Розподіл запитів між здоровими upstream-вузлами (round-robin, випадковий, зважений за найменшою кількістю з'єднань) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Ізоляція відмовних бекендів за допомогою запобіжника з трьома станами (open/half-open/closed) | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Повторні спроби при тимчасових збоях у межах спільного бюджету та політики ідемпотентності | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| Застосування квот допуску на запит або на ключ (token bucket, leaky bucket, ковзне вікно) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Повна маршрутизація HTTP-сервера, екстрактори та конвеєри middleware | [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## Швидкий старт {#quick-start}
 

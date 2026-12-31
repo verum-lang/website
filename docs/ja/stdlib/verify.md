@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/verify/{level, attempt, certificate, coherence}、core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems}、および core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} 全体でインタプリタ適合性テストがパスしており、12 個すべての VerificationLevel バリアント、ProofAttempt ポリシーディスパッチ、CertificateSummary の検証、AC/OC 一貫性証明書、抽象カーネル健全性スキーマ、およびブートストラップ kernel_v0 の項、導出、型付け規則、解消補題ヘルパーをカバーしています。カーネル解消公理モジュールおよびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/ja/docs/stdlib/verify"
 ---
 
@@ -25,6 +25,17 @@ slug: "/ja/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`: 述語的リフレクションタワーの解消公理。
    - `core.verify.codegen_soundness`: 6 つのコンパイラパスシミュレーション解消公理。
    - `core.verify.separation_soundness`: 分離論理サーフェス整合性の解消公理。
+
+## 検証モジュールの選択 {#choosing-a-verification-module}
+
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| 12 段階の段階的検証レベル（`Runtime`..`Synthesize`）のパース、比較、および整形出力 | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level`（`core.verify` で再エクスポート） |
+| 目標レベルに対する `ProofAttempt` のチェック省略ポリシーを評価する | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt`（`core.verify` で再エクスポート） |
+| 発行済み証明証明書エンベロープの検査およびスキーマ検証を行う | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate`（`core.verify` で再エクスポート） |
+| 操作的な α-cert ⟺ ε-cert 一貫性ウィットネスを検証する | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence`（`core.verify` で再エクスポート） |
+| カーネル規則名簿、CoC ブートストラップ項、または解消公理を監査する | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | 修飾付き `core.verify.*` サブモジュール |
+| 形式定理、証明項、または論理コンビネータを直接記述する | [`core.proof`](./proof) または [`core.logic`](./logic) | 兄弟形式手法モジュール |
 
 ## 検証レベルと属性・CLI モードの対応 {#level-attribute-mapping}
 

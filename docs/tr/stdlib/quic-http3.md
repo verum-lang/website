@@ -6,13 +6,23 @@ status: partial
 status_detail: "Saf Verum TLS 1.3 (istemci/sunucu el sıkışma durum makineleri ve tipli-durum TlsClient/TlsServer oturumları dahil), QUIC v1, HTTP/3/QPACK tel kodekleri ile Weft HTTP/3 ve TLS sunucu bağdaştırıcıları core.net.{tls13, quic, h3, http3, weft} genelinde uygulanmıştır; uyumluluk, kararlı tel-sabiti/kodek alt modüllerini ve kısmi çalışma zamanı kapsamını içermektedir."
 locale: "tr"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/tr/docs/stdlib/quic-http3"
 ---
 
 # QUIC, HTTP/3 ve TLS 1.3 Yığını {#quic-http-3-tls-1-3-stack}
 
 Verum, **Katman 5 — domain** (`core/rings.toml`) düzeyinde, Katman 1.5 kriptografik ilkelleri (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) ve harici C TLS veya QUIC kütüphaneleri olmaksızın V-LLSI UDP/TCP soketleri üzerine inşa edilmiş eksiksiz, saf Verum modern bir aktarım yığını sunar.
+
+## Bir aktarım katmanı seçme {#choosing-a-transport-layer}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| QPACK başlık sıkıştırmasıyla QUIC v1 üzerinde uygulama HTTP/3 istemcisi veya sunucusu | `Http3Client`, `Http3Server` | `core.net.http3` |
+| UDP üzerinde ham çoklanmış çift yönlü/tek yönlü QUIC v1 akışları | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| TCP üzerinde şifreli TLS 1.3 bayt akışları | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Özel olay döngüleri, vekil sunucular veya DST için deterministik sans-I/O protokol durum makineleri | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Sans-I/O tel motorları |
+| TCP+TLS üzerinde HTTP/2 veya tam Weft HTTP/1.1–3 sunucu yönlendirmesi | [`core.net.http2`](/tr/docs/stdlib/http2) veya [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) | Kardeş HTTP modülleri |
 
 ## Protokol katmanlaması {#protocol-layering}
 

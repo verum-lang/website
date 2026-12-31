@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/net/proxy içindeki 7 paketten 6'sında geçer (şemsiye, upstream_pool, loadbalancer, circuit_breaker, health_check ve retry); rate_limit regresyon paketinden geçerken birim paketi KeyedRateLimiter.from_fn içindeki genel Hash kısıtına takılı kalmaya devam eder. Canlı saat ve yukarı akış aktarım fikstürleri ile yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/tr/docs/stdlib/proxy"
 ---
 
@@ -26,6 +26,18 @@ Her ilkel tek başına kullanılabilir — örneğin bir arka uç istemcisini
 `CircuitBreakerLayer` ile sarmalamak veya `TokenBucket` ile çağırıcı
 başına kotaları uygulamak — ve katman türleri `core.net.weft.service.{Layer, ServiceBuilder}`
 aracılığıyla bir Weft ara yazılım yığını içinde doğrudan birleşir.
+
+## Bir vekil sunucu ilkeli seçme {#choosing-a-proxy-primitive}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| Sınırlı kiralamalar ve TTL ile çıkarma mekanizmasıyla kaynak başına boşta TCP akışı yeniden kullanımı | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Periyodik arka plan yoklamaları ve paylaşılan atomik sağlık durumu | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| İstekleri sağlıklı yukarı akışlara dağıtma (round-robin, rastgele, ağırlıklı en az bağlantı) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Başarısız arka uçları üç durumlu açık/yarı-açık/kapalı kesiciyle yalıtma | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Geçici hataları ortak bir bütçe ve eşgüçlülük (idempotency) ilkesi altında yeniden deneme | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| İstek başına veya anahtar başına kabul kotaları uygulama (jeton, sızdıran, kayan pencere) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Tam HTTP sunucu yönlendirmesi, çıkarıcılar ve ara yazılım ardışık düzenleri | [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## Hızlı başlangıç {#quick-start}
 

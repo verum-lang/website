@@ -6,13 +6,23 @@ status: partial
 status_detail: "純 Verum 的 TLS 1.3（包含用戶端／伺服器交握狀態機與型別狀態 TlsClient/TlsServer 工作階段）、QUIC v1、HTTP/3/QPACK 線路編解碼器以及 Weft HTTP/3 與 TLS 伺服器配接器已實作於 core.net.{tls13, quic, h3, http3, weft}；一致性涵蓋範圍橫跨 stable 的線路常數／編解碼器子模組與 partial 的執行期涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/zh-tw/docs/stdlib/quic-http3"
 ---
 
 # QUIC、HTTP/3 與 TLS 1.3 堆疊 {#quic-http-3-tls-1-3-stack}
 
 Verum 在 **Ring 5 — domain**（`core/rings.toml`）提供了完整的純 Verum 現代傳輸堆疊，建構於 Ring 1.5 密碼學原語（`core.security.{aead, cipher, ecc}`、`core.security.kdf.{hkdf, pbkdf2}`、`core.hash`、`core.mac`）與 V-LLSI UDP/TCP Socket 之上，完全不需要任何外部 C TLS 或 QUIC 程式庫。
+
+## 選擇傳輸層 {#choosing-a-transport-layer}
+
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 基於 QUIC v1 並支援 QPACK 標頭壓縮的應用層 HTTP/3 用戶端或伺服器 | `Http3Client`、`Http3Server` | `core.net.http3` |
+| 基於 UDP 的原始多工雙向／單向 QUIC v1 串流 | `QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig` | `core.net.quic` |
+| 基於 TCP 的加密 TLS 1.3 位元組串流 | `TlsStream`、`TlsConnector`、`TlsAcceptor`、`TlsConfig` | `core.net.tls` |
+| 適用於自訂事件迴圈、代理伺服器或決定性模擬測試（DST）的決定性 sans-I/O 協定狀態機 | `core.net.tls13.*`、`core.net.quic.{packet, frame, recovery}`、`core.net.h3.*` | Sans-I/O 線路引擎 |
+| 基於 TCP+TLS 的 HTTP/2 或完整的 Weft HTTP/1.1–3 伺服器路由 | [`core.net.http2`](/zh-tw/docs/stdlib/http2) 或 [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) | 同層級 HTTP 模組 |
 
 ## 協定分層 {#protocol-layering}
 

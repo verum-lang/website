@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора проходять для core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} та core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, охоплюючи всі дванадцять варіантів VerificationLevel, диспетчеризацію політик ProofAttempt, валідацію CertificateSummary, сертифікати узгодженості AC/OC, абстрактну схему коректності ядра, а також терми, виведення, правила типізації й допоміжні леми розрядки початкової моделі kernel_v0. Модулі аксіом розрядки ядра та паритет нативного AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/uk/docs/stdlib/verify"
 ---
 
@@ -35,6 +35,17 @@ slug: "/uk/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`: аксіоми розрядки предикативної вежі рефлексії.
    - `core.verify.codegen_soundness`: шість аксіом розрядки симуляції проходів компілятора.
    - `core.verify.separation_soundness`: аксіома розрядки узгодження поверхні логіки розділення.
+
+## Вибір модуля верифікації {#choosing-a-verification-module}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Розбір, порівняння та відображення 12 рівнів поступової верифікації (`Runtime`..`Synthesize`) | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (реекспортовано в `core.verify`) |
+| Оцінювання політики усунення перевірок для `ProofAttempt` щодо цільового рівня | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (реекспортовано в `core.verify`) |
+| Інспектування та валідація схеми конвертів випущених сертифікатів доведень | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (реекспортовано в `core.verify`) |
+| Перевірка свідчень операційної узгодженості α-cert ⟺ ε-cert | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (реекспортовано в `core.verify`) |
+| Аудит реєстрів правил ядра, термів початкової моделі CoC або аксіом розрядки | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Кваліфіковані підмодулі `core.verify.*` |
+| Безпосереднє написання формальних теорем, термів доведень або логічних комбінаторів | [`core.proof`](./proof) або [`core.logic`](./logic) | Суміжні модулі формальних методів |
 
 ## Зіставлення рівнів з атрибутами та режимами CLI {#level-attribute-mapping}
 

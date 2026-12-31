@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności interpretera przechodzą dla core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} oraz core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, obejmując wszystkie dwanaście wariantów VerificationLevel, dyspozycję polityki ProofAttempt, walidację CertificateSummary, certyfikaty spójności AC/OC, abstrakcyjny schemat poprawności jądra oraz rozruchowe termy, wywody, reguły typowania i pomocnicze lematy rozładowania kernel_v0. Moduły aksjomatów rozładowania w jądrze oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/pl/docs/stdlib/verify"
 ---
 
@@ -38,6 +38,17 @@ kompilatora Verum. Dzieli się wyraźnie na dwie powierzchnie:
      przebiegów kompilatora.
    - `core.verify.separation_soundness`: aksjomat rozładowania wyrównania
      powierzchni logiki separacji.
+
+## Wybór modułu weryfikacji {#choosing-a-verification-module}
+
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Parsowanie, porównywanie i renderowanie 12 poziomów stopniowej weryfikacji (`Runtime`..`Synthesize`) | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (reeksportowany w `core.verify`) |
+| Ewaluacja polityki eliminacji sprawdzeń dla `ProofAttempt` względem poziomu docelowego | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (reeksportowany w `core.verify`) |
+| Inspekcja i walidacja schematu wyemitowanych kopert certyfikatów dowodów | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (reeksportowany w `core.verify`) |
+| Weryfikacja operacyjnych świadków spójności α-cert ⟺ ε-cert | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (reeksportowany w `core.verify`) |
+| Audyt list reguł jądra, rozruchowych termów CoC lub aksjomatów rozładowania | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Kwalifikowane podmoduły `core.verify.*` |
+| Bezpośrednie tworzenie twierdzeń formalnych, termów dowodowych lub kombinatorów logicznych | [`core.proof`](./proof) lub [`core.logic`](./logic) | Pokrewne moduły metod formalnych |
 
 ## Mapowanie poziomów na atrybuty i tryby CLI {#level-attribute-mapping}
 

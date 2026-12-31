@@ -6,13 +6,23 @@ status: partial
 status_detail: "TLS 1.3 на чистом Verum (включая клиентский и серверный конечные автоматы рукопожатия и сессии TlsClient/TlsServer с типизированным состоянием), QUIC v1, сетевые кодеки HTTP/3/QPACK, а также серверные адаптеры HTTP/3 и TLS для Weft реализованы в core.net.{tls13, quic, h3, http3, weft}; покрытие соответствия охватывает подмодули констант и кодеков со статусом stable и частичное (partial) покрытие времени выполнения."
 locale: "ru"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/ru/docs/stdlib/quic-http3"
 ---
 
 # Стек QUIC, HTTP/3 и TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
 Verum поставляет полноценный современный транспортный стек на чистом Verum на уровне **Ring 5 — domain** (`core/rings.toml`), построенный поверх криптографических примитивов Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) и сокетов UDP/TCP V-LLSI без внешних библиотек TLS или QUIC на C.
+
+## Выбор транспортного уровня {#choosing-a-transport-layer}
+
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Прикладной клиент или сервер HTTP/3 поверх QUIC v1 со сжатием заголовков QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Сырые мультиплексированные двунаправленные и однонаправленные потоки QUIC v1 поверх UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Шифрованные потоки байтов TLS 1.3 поверх TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Детерминированные конечные автоматы протоколов sans-I/O для собственных циклов событий, прокси-серверов или DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Сетевые движки sans-I/O |
+| HTTP/2 поверх TCP+TLS или полноценная маршрутизация сервера Weft для HTTP/1.1–3 | [`core.net.http2`](/ru/docs/stdlib/http2) или [`core.net.weft`](/ru/docs/stdlib/net/weft/overview) | Смежные модули HTTP |
 
 ## Уровни протоколов {#protocol-layering}
 

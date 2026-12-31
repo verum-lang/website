@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete passano su 6 suite su 7 in core-tests/net/proxy (ombrello, upstream_pool, loadbalancer, circuit_breaker, health_check e retry); rate_limit supera la propria suite di regressione mentre la suite unitaria rimane bloccata da un vincolo generico Hash in KeyedRateLimiter.from_fn. Le fixture di orologio reale e trasporto upstream e la parità AOT nativa sono tracciate separatamente."
 locale: "it"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/it/docs/stdlib/proxy"
 ---
 
@@ -25,6 +25,18 @@ Ciascuna primitiva può essere utilizzata da sola — ad esempio avvolgendo un
 client di backend con `CircuitBreakerLayer` o applicando quote per chiamante
 con `TokenBucket` — e i tipi di layer si compongono direttamente all'interno
 di uno stack di middleware Weft tramite `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Scegliere una primitiva proxy {#choosing-a-proxy-primitive}
+
+| Esigenza | Usa | Modulo |
+| --- | --- | --- |
+| Riutilizzo di stream TCP inattivi per origine con lease limitati ed espulsione per TTL | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Sonde periodiche in background e stato di integrità atomico condiviso | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| Distribuire le richieste tra upstream sani (round-robin, random, weighted least-conn) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Isolare i backend in errore con un breaker a tre stati (aperto/semiaperto/chiuso) | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Ritentare i guasti transitori sotto un budget condiviso e una politica di idempotenza | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| Applicare quote di ammissione per richiesta o per chiave (token bucket, leaky bucket, finestra scorrevole) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Routing completo per server HTTP, estrattori e pipeline di middleware | [`core.net.weft`](/it/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## Avvio rapido {#quick-start}
 

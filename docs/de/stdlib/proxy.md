@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen in 6 von 7 Suiten unter core-tests/net/proxy (Dachmodul, upstream_pool, loadbalancer, circuit_breaker, health_check und retry); rate_limit besteht seine Regressionssuite, während die Unit-Suite an einer generischen Hash-Schranke in KeyedRateLimiter.from_fn blockiert bleibt. Live-Uhr- und Upstream-Transport-Fixtures sowie native AOT-Parität werden gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/de/docs/stdlib/proxy"
 ---
 
@@ -26,6 +26,18 @@ Backend-Client mit `CircuitBreakerLayer` zu ummanteln oder Pro-Aufrufer-Kontinge
 mit `TokenBucket` durchzusetzen —, und die Layer-Typen lassen sich über
 `core.net.weft.service.{Layer, ServiceBuilder}` direkt in einen
 Weft-Middleware-Stack komponieren.
+
+## Ein Proxy-Primitiv wählen {#choosing-a-proxy-primitive}
+
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| Wiederverwendung inaktiver TCP-Streams je Origin mit begrenzten Leases und TTL-Verdrängung | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Periodische Hintergrund-Probes und gemeinsam genutzter atomarer Gesundheitszustand | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| Anfragen auf gesunde Upstreams verteilen (Round-Robin, Random, Weighted Least-Conn) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Fehlerhafte Backends mit einem dreizuständigen Open-/Half-Open-/Closed-Breaker isolieren | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Transiente Fehler unter einem gemeinsamen Budget und einer Idempotenzrichtlinie wiederholen | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| Zulassungskontingente pro Anfrage oder pro Schlüssel durchsetzen (Token Bucket, Leaky Bucket, Sliding Window) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Vollständiges HTTP-Server-Routing, Extraktoren und Middleware-Pipelines | [`core.net.weft`](/de/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## Schnellstart {#quick-start}
 

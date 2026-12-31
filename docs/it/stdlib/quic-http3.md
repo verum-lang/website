@@ -6,13 +6,23 @@ status: partial
 status_detail: "TLS 1.3 in Verum puro (incluse macchine a stati dell'handshake client/server e sessioni a stato tipizzato TlsClient/TlsServer), QUIC v1, codec su filo HTTP/3/QPACK e adattatori server HTTP/3 e TLS di Weft sono implementati in core.net.{tls13, quic, h3, http3, weft}; la conformità copre sottomoduli stable per costanti/codec su filo e copertura di runtime partial."
 locale: "it"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/it/docs/stdlib/quic-http3"
 ---
 
 # Stack QUIC, HTTP/3 e TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
 Verum include uno stack di trasporto moderno completo in Verum puro al **Ring 5 — domain** (`core/rings.toml`), costruito sulle primitive crittografiche del Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) e sui socket UDP/TCP V-LLSI senza librerie C esterne per TLS o QUIC.
+
+## Scegliere un livello di trasporto {#choosing-a-transport-layer}
+
+| Esigenza | Usa | Modulo |
+| --- | --- | --- |
+| Client o server HTTP/3 applicativo su QUIC v1 con compressione delle intestazioni QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Stream QUIC v1 grezzi multiplexati bidirezionali/unidirezionali su UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Stream di byte TLS 1.3 cifrati su TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Macchine a stati di protocollo sans-I/O deterministiche per event loop personalizzati, proxy o DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Motori sans-I/O su filo |
+| HTTP/2 su TCP+TLS o routing completo per server HTTP/1.1–3 con Weft | [`core.net.http2`](/it/docs/stdlib/http2) o [`core.net.weft`](/it/docs/stdlib/net/weft/overview) | Moduli fratelli HTTP |
 
 ## Stratificazione dei protocolli {#protocol-layering}
 

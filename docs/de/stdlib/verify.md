@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} sowie core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} und decken alle zwölf VerificationLevel-Varianten, Policy-Dispatch für ProofAttempt, Validierung für CertificateSummary, AC/OC-Kohärenzzertifikate, das abstrakte Kernel-Korrektheitsschema sowie die Bootstrap-Terme, Ableitungen, Typisierungsregeln und Entladungslemma-Hilfsfunktionen von kernel_v0 ab. Kernel-Entladungsaxiom-Module und native AOT-Parität werden gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/de/docs/stdlib/verify"
 ---
 
@@ -40,6 +40,17 @@ Verifikationspipeline von Verum. Es gliedert sich sauber in zwei Oberflächen:
      Compiler-Pässe.
    - `core.verify.separation_soundness`: Entladungsaxiom für die Angleichung
      der Separationslogik-Oberfläche.
+
+## Ein Verifikationsmodul wählen {#choosing-a-verification-module}
+
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| Die 12 graduellen Verifikationsgrade (`Runtime`..`Synthesize`) parsen, vergleichen und darstellen | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (re-exportiert unter `core.verify`) |
+| Die Check-Elisions-Richtlinie für einen `ProofAttempt` gegen einen Zielgrad auswerten | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (re-exportiert unter `core.verify`) |
+| Ausgegebene Beweiszertifikats-Umschläge inspizieren und gegen das Schema validieren | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (re-exportiert unter `core.verify`) |
+| Operationale Kohärenzzeugen α-Cert ⟺ ε-Cert prüfen | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (re-exportiert unter `core.verify`) |
+| Kernel-Regelverzeichnisse, CoC-Bootstrap-Terme oder Entladungsaxiome auditieren | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Qualifizierte `core.verify.*`-Submodule |
+| Formale Theoreme, Beweisterme oder logische Kombinatoren direkt verfassen | [`core.proof`](./proof) oder [`core.logic`](./logic) | Verwandte Module für formale Methoden |
 
 ## Zuordnung von Graden zu Attributen und CLI-Modi {#level-attribute-mapping}
 

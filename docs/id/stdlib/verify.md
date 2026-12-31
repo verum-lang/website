@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uji kesesuaian interpreter lulus di seluruh core-tests/verify/{level, attempt, certificate, coherence}, core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems}, dan core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*}, mencakup seluruh dua belas varian VerificationLevel, pengiriman kebijakan ProofAttempt, validasi CertificateSummary, sertifikat koherensi AC/OC, skema keandalan kernel abstrak, serta suku, derivasi, aturan pengetikan, dan pembantu lema pelepasan bootstrap kernel_v0. Modul aksioma kernel-discharge dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/id/docs/stdlib/verify"
 ---
 
@@ -38,6 +38,17 @@ terbagi secara rapi menjadi dua permukaan:
    - `core.verify.codegen_soundness`: enam aksioma pelepasan simulasi lintasan kompiler.
    - `core.verify.separation_soundness`: aksioma pelepasan penyelarasan permukaan
      logika pemisahan.
+
+## Memilih modul verifikasi {#choosing-a-verification-module}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Mengurai, membandingkan, dan merender 12 tingkat verifikasi bertahap (`Runtime`..`Synthesize`) | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (diekspor ulang di `core.verify`) |
+| Mengevaluasi kebijakan penghapusan pemeriksaan (check-elision) bagi `ProofAttempt` terhadap tingkat target | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (diekspor ulang di `core.verify`) |
+| Menginspeksi dan memvalidasi skema amplop sertifikat bukti yang dipancarkan | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (diekspor ulang di `core.verify`) |
+| Memverifikasi saksi koherensi operasional α-cert ⟺ ε-cert | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (diekspor ulang di `core.verify`) |
+| Mengaudit daftar aturan kernel, suku bootstrap CoC, atau aksioma pelepasan | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Submodul terkualifikasi `core.verify.*` |
+| Menulis teorema formal, suku bukti, atau kombinator logika secara langsung | [`core.proof`](./proof) atau [`core.logic`](./logic) | Modul metode formal saudara |
 
 ## Memetakan tingkat ke atribut dan mode CLI {#level-attribute-mapping}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已在 core-tests/verify/{level, attempt, certificate, coherence}、core-tests/verify/kernel_soundness/{judgment, model, rules, theorem, theorems} 以及 core-tests/verify/kernel_v0/{context, core_term, judgment, soundness, rules/*, lemmas/*} 全面通过，涵盖全部十二个 VerificationLevel 变体、ProofAttempt 策略分派、CertificateSummary 校验、AC/OC 一致性证书、抽象内核健全性模式，以及自举 kernel_v0 的项、推导、定型规则和消除引理辅助函数。内核消除公理模块与原生 AOT 对等性将另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/verify"
-canonicalSha256: "61f952c244642b1d"
+canonicalSha256: "02c8947f3f10c25f"
 slug: "/zh/docs/stdlib/verify"
 ---
 
@@ -25,6 +25,17 @@ slug: "/zh/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`：直谓反射塔（predicative reflection-tower）消除公理。
    - `core.verify.codegen_soundness`：六趟编译器模拟消除公理。
    - `core.verify.separation_soundness`：分离逻辑接口对齐消除公理。
+
+## 选择验证模块 {#choosing-a-verification-module}
+
+| 需求 | 使用 | 模块 |
+| --- | --- | --- |
+| 解析、比较并渲染 12 个渐进式验证级别（`Runtime`..`Synthesize`） | `VerificationLevel`、`parse_level`、`nu_render`、`is_stricter_than` | `core.verify.level`（在 `core.verify` 重导出） |
+| 针对目标级别求值 `ProofAttempt` 的检查消除策略 | `ProofAttempt`、`VerificationOutcome`、`evaluate_attempt`、`requires_runtime_check` | `core.verify.attempt`（在 `core.verify` 重导出） |
+| 检查并对已发出的证明证书信封执行模式校验 | `CertificateSummary`、`validate_schema`、`CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate`（在 `core.verify` 重导出） |
+| 验证操作层面的 α-cert ⟺ ε-cert 一致性见证 | `CoherenceCert`、`CoherenceVerdict`、`RoundTripWitness`、`IdentityCoherenceCert` | `core.verify.coherence`（在 `core.verify` 重导出） |
+| 审计内核规则名册、CoC 自举项或消除公理 | `kernel_soundness`、`kernel_v0`、`kernel_self_soundness`、`codegen_soundness`、`separation_soundness` | 限定路径 `core.verify.*` 子模块 |
+| 直接编写形式化定理、证明项或逻辑组合子 | [`core.proof`](./proof) 或 [`core.logic`](./logic) | 同级形式化方法模块 |
 
 ## 将验证级别映射到属性与 CLI 模式 {#level-attribute-mapping}
 

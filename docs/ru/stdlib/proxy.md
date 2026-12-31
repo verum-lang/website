@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят в 6 из 7 наборов в core-tests/net/proxy (зонтичный набор, upstream_pool, loadbalancer, circuit_breaker, health_check и retry); для rate_limit проходит регрессионный набор, тогда как модульный набор остаётся заблокированным на обобщённом ограничении Hash в KeyedRateLimiter.from_fn. Фикстуры живых часов и апстрим-транспорта, а также паритет с нативным AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/ru/docs/stdlib/proxy"
 ---
 
@@ -26,6 +26,18 @@ slug: "/ru/docs/stdlib/proxy"
 слоем `CircuitBreakerLayer` или ограничить квоты на вызывающего с помощью
 `TokenBucket` — а типы слоёв компонуются напрямую внутри стека middleware Weft
 через `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Выбор примитива прокси {#choosing-a-proxy-primitive}
+
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Повторное использование простаивающих TCP-потоков по источнику с ограниченной арендой и вытеснением по TTL | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Периодические фоновые проверки и разделяемое атомарное состояние работоспособности | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| Распределение запросов между исправными апстримами (round-robin, случайный выбор, взвешенный метод наименьшего числа подключений) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Изоляция сбойных бэкендов с помощью предохранителя с тремя состояниями (open/half-open/closed) | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Повторные попытки при временных сбоях в рамках общего бюджета и политики идемпотентности | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| Контроль квот допуска на запрос или на ключ (token bucket, leaky bucket, скользящее окно) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Полноценная маршрутизация HTTP-сервера, экстракторы и конвейеры middleware | [`core.net.weft`](/ru/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## Быстрый старт {#quick-start}
 

@@ -35,6 +35,17 @@ cleanly into two surfaces:
    - `core.verify.separation_soundness`: separation-logic surface alignment
      discharge axiom.
 
+## Choosing a verification module {#choosing-a-verification-module}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Parse, compare, and render the 12 gradual verification levels (`Runtime`..`Synthesize`) | `VerificationLevel`, `parse_level`, `nu_render`, `is_stricter_than` | `core.verify.level` (re-exported at `core.verify`) |
+| Evaluate check-elision policy for a `ProofAttempt` against a target level | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt`, `requires_runtime_check` | `core.verify.attempt` (re-exported at `core.verify`) |
+| Inspect and schema-validate emitted proof certificate envelopes | `CertificateSummary`, `validate_schema`, `CERTIFICATE_SCHEMA_VERSION_MAX` | `core.verify.certificate` (re-exported at `core.verify`) |
+| Verify operational α-cert ⟺ ε-cert coherence witnesses | `CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` | `core.verify.coherence` (re-exported at `core.verify`) |
+| Audit kernel rule rosters, CoC bootstrap terms, or discharge axioms | `kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness` | Qualified `core.verify.*` submodules |
+| Author formal theorems, proof terms, or logical combinators directly | [`core.proof`](./proof) or [`core.logic`](./logic) | Sibling formal-methods modules |
+
 ## Mapping levels to attributes and CLI modes {#level-attribute-mapping}
 
 | `@verify(...)` annotation | `core.verify.level.VerificationLevel` | `verum verify --mode` | Guarantee |
@@ -55,7 +66,7 @@ handed to library code: calling `evaluate_attempt`, `validate_schema`, or
 kernel-checked proof trace.
 :::
 
-## Quick start
+## Quick start {#quick-start}
 
 ```verum
 mount core.verify.{

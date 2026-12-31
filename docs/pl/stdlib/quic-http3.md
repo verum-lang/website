@@ -6,7 +6,7 @@ status: partial
 status_detail: "TLS 1.3 w czystym Verum (w tym automaty stanów uzgadniania klient/serwer oraz sesje z typowanym stanem TlsClient/TlsServer), QUIC v1, kodeki sieciowe HTTP/3/QPACK oraz adaptery serwerowe HTTP/3 i TLS dla Weft są zaimplementowane w core.net.{tls13, quic, h3, http3, weft}; zgodność obejmuje stabilne podmoduły stałych sieciowych/kodeków oraz częściowe pokrycie w czasie wykonania."
 locale: "pl"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/pl/docs/stdlib/quic-http3"
 ---
 
@@ -17,6 +17,16 @@ Verum dostarcza kompletny, nowoczesny stos transportowy w czystym Verum w
 kryptograficznych Pierścienia 1.5 (`core.security.{aead, cipher, ecc}`,
 `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) oraz gniazdach
 UDP/TCP V-LLSI bez zewnętrznych bibliotek TLS ani QUIC w języku C.
+
+## Wybór warstwy transportowej {#choosing-a-transport-layer}
+
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Aplikacyjny klient lub serwer HTTP/3 nad QUIC v1 z kompresją nagłówków QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Surowe multipleksowane dwukierunkowe/jednokierunkowe strumienie QUIC v1 nad UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Szyfrowane strumienie bajtów TLS 1.3 nad TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Deterministyczne maszyny stanowe protokołów sans-I/O dla własnych pętli zdarzeń, proxy lub DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Silniki sieciowe sans-I/O |
+| HTTP/2 nad TCP+TLS lub pełne trasowanie serwera HTTP/1.1–3 w Weft | [`core.net.http2`](/pl/docs/stdlib/http2) lub [`core.net.weft`](/pl/docs/stdlib/net/weft/overview) | Pokrewne moduły HTTP |
 
 ## Warstwy protokołów {#protocol-layering}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan en 6 de 7 suites de core-tests/net/proxy (paraguas, upstream_pool, loadbalancer, circuit_breaker, health_check y retry); rate_limit supera su suite de regresión mientras su suite unitaria permanece bloqueada por una restricción genérica de Hash en KeyedRateLimiter.from_fn. Los accesorios de reloj en vivo y transporte upstream, así como la paridad AOT nativa, se siguen por separado."
 locale: "es"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/es/docs/stdlib/proxy"
 ---
 
@@ -15,6 +15,18 @@ slug: "/es/docs/stdlib/proxy"
 `core.net.proxy` es la mitad de resiliencia componible de la pila de proxy inverso de Verum (**Ring 5 — domain** en `core/rings.toml`). Donde [`core.net.weft`](/es/docs/stdlib/net/weft/overview) proporciona el marco de servidor HTTP (enrutamiento, tubería de middleware, tipos de solicitud/respuesta, gestión de conexiones), `core.net.proxy` proporciona los bloques de construcción de resiliencia requeridos por pasarelas de API y planos de datos de malla de servicios: grupos *upstream*, comprobaciones activas de salud, balanceadores de carga, disyuntores (*circuit breakers*), capas de reintento con presupuestos y limitadores de tasa independientes.
 
 Cada primitiva puede usarse por sí sola — por ejemplo, envolviendo un cliente backend con `CircuitBreakerLayer` o aplicando cuotas por invocador con `TokenBucket` — y los tipos de capa se componen directamente dentro de una pila de middleware Weft mediante `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Cómo elegir una primitiva de proxy {#choosing-a-proxy-primitive}
+
+| Necesidad | Usar | Módulo |
+| --- | --- | --- |
+| Reutilización de flujos TCP inactivos por origen con arrendamientos acotados y expulsión por TTL | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| Sondas periódicas en segundo plano y estado de salud atómico compartido | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| Distribución de solicitudes entre *upstreams* saludables (round-robin, aleatorio, menor número de conexiones ponderado) | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Aislamiento de backends con fallos mediante un disyuntor de tres estados (open/half-open/closed) | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| Reintento de fallos transitorios bajo un presupuesto compartido y política de idempotencia | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| Aplicación de cuotas de admisión por solicitud o por clave (cubo de tokens, cubo con fugas, ventana deslizante) | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| Enrutamiento completo de servidor HTTP, extractores y tuberías de middleware | [`core.net.weft`](/es/docs/stdlib/net/weft/overview) (`Layer`, `ServiceBuilder`) | `core.net.weft` |
 
 ## Inicio rápido {#quick-start}
 

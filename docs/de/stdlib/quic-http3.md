@@ -6,7 +6,7 @@ status: partial
 status_detail: "TLS 1.3 in reinem Verum (einschließlich Client-/Server-Handshake-Zustandsmaschinen und Typzustandssitzungen TlsClient/TlsServer), QUIC v1, HTTP/3/QPACK-Wire-Codecs sowie Weft-HTTP/3- und TLS-Server-Adapter sind über core.net.{tls13, quic, h3, http3, weft} hinweg implementiert; die Konformität umfasst stabile Wire-Konstanten-/Codec-Submodule und eine partielle Laufzeitabdeckung."
 locale: "de"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/de/docs/stdlib/quic-http3"
 ---
 
@@ -17,6 +17,16 @@ Verum liefert einen vollständigen, modernen Transportstack in reinem Verum auf
 Primitiven aus Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`,
 `core.mac`) und V-LLSI-UDP/TCP-Sockets ohne externe C-TLS- oder
 QUIC-Bibliotheken.
+
+## Eine Transportschicht wählen {#choosing-a-transport-layer}
+
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| Anwendungs-HTTP/3-Client oder -Server über QUIC v1 mit QPACK-Header-Kompression | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Rohe gemultiplexte bidirektionale/unidirektionale QUIC-v1-Streams über UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Verschlüsselte TLS-1.3-Bytestreams über TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Deterministische Sans-I/O-Protokoll-Zustandsmaschinen für eigene Event-Loops, Proxys oder DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Sans-I/O-Wire-Engines |
+| HTTP/2 über TCP+TLS oder vollständiges Weft-HTTP/1.1–3-Server-Routing | [`core.net.http2`](/de/docs/stdlib/http2) oder [`core.net.weft`](/de/docs/stdlib/net/weft/overview) | Verwandte HTTP-Module |
 
 ## Protokollschichtung {#protocol-layering}
 

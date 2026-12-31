@@ -6,13 +6,23 @@ status: partial
 status_detail: "순수 Verum TLS 1.3(클라이언트/서버 핸드셰이크 상태 머신 및 타입 상태 TlsClient/TlsServer 세션 포함), QUIC v1, HTTP/3/QPACK 와이어 코덱 및 Weft HTTP/3·TLS 서버 어댑터가 core.net.{tls13, quic, h3, http3, weft} 전반에 구현되어 있으며, 적합성은 stable 와이어 상수/코덱 하위 모듈과 partial 런타임 커버리지에 걸쳐 있습니다."
 locale: "ko"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/ko/docs/stdlib/quic-http3"
 ---
 
 # QUIC, HTTP/3 & TLS 1.3 스택 {#quic-http-3-tls-1-3-stack}
 
 Verum은 외부 C TLS 또는 QUIC 라이브러리 없이 Ring 1.5 암호화 프리미티브(`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`)와 V-LLSI UDP/TCP 소켓 위에 구축된 완전한 순수 Verum 현대 전송 스택을 **Ring 5 — domain**(`core/rings.toml`)에서 제공합니다.
+
+## 전송 계층 선택하기 {#choosing-a-transport-layer}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| QPACK 헤더 압축을 지원하는 QUIC v1 기반 애플리케이션 HTTP/3 클라이언트 또는 서버 | `Http3Client`, `Http3Server` | `core.net.http3` |
+| UDP 기반 원시 다중화 양방향/단방향 QUIC v1 스트림 | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| TCP 기반 암호화된 TLS 1.3 바이트 스트림 | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| 사용자 지정 이벤트 루프, 프록시 또는 DST를 위한 결정적 sans-I/O 프로토콜 상태 머신 | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Sans-I/O 와이어 엔진 |
+| TCP+TLS 기반 HTTP/2 또는 전체 Weft HTTP/1.1–3 서버 라우팅 | [`core.net.http2`](/ko/docs/stdlib/http2) 또는 [`core.net.weft`](/ko/docs/stdlib/net/weft/overview) | 형제 HTTP 모듈 |
 
 ## 프로토콜 계층화 {#protocol-layering}
 

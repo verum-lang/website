@@ -6,13 +6,23 @@ status: partial
 status_detail: "TLS 1.3 en Verum puro (incluidas las máquinas de estados de apretón de manos cliente/servidor y las sesiones TlsClient/TlsServer con estado tipado), QUIC v1, los códecs de red HTTP/3/QPACK y los adaptadores de servidor HTTP/3 y TLS de Weft están implementados en core.net.{tls13, quic, h3, http3, weft}; la conformidad abarca submódulos estables de constantes/códecs de red y cobertura parcial en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/es/docs/stdlib/quic-http3"
 ---
 
 # Pila de QUIC, HTTP/3 y TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
 Verum incluye una pila de transporte moderna y completa en Verum puro en el **Anillo 5 — domain** (`core/rings.toml`), construida sobre primitivas criptográficas del Anillo 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) y sockets UDP/TCP V-LLSI sin bibliotecas externas en C para TLS ni QUIC.
+
+## Cómo elegir una capa de transporte {#choosing-a-transport-layer}
+
+| Necesidad | Usar | Módulo |
+| --- | --- | --- |
+| Cliente o servidor HTTP/3 de aplicación sobre QUIC v1 con compresión de cabeceras QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Flujos QUIC v1 multiplexados bidireccionales/unidireccionales sin procesar sobre UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Flujos de bytes TLS 1.3 cifrados sobre TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Máquinas de estados de protocolo sans-I/O deterministas para bucles de eventos personalizados, proxies o DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Motores de red sans-I/O |
+| HTTP/2 sobre TCP+TLS o enrutamiento completo de servidor Weft para HTTP/1.1–3 | [`core.net.http2`](/es/docs/stdlib/http2) o [`core.net.weft`](/es/docs/stdlib/net/weft/overview) | Módulos HTTP hermanos |
 
 ## Capas de protocolo {#protocol-layering}
 

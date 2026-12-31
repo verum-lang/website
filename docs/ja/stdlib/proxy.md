@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/proxy の 7 スイートのうち 6 スイート（アンブレラ、upstream_pool、loadbalancer、circuit_breaker、health_check、および retry）でインタプリタ適合性テストが通過しています。rate_limit はリグレッションスイートを通過している一方、ユニットスイートは KeyedRateLimiter.from_fn のジェネリック Hash 境界により引き続きブロックされています。ライブクロックおよび上流トランスポートのフィクスチャとネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "8932ca30490b0321"
+canonicalSha256: "7b4bde549aa0d262"
 slug: "/ja/docs/stdlib/proxy"
 ---
 
@@ -15,6 +15,18 @@ slug: "/ja/docs/stdlib/proxy"
 `core.net.proxy` は、Verum のリバースプロキシスタックにおける合成可能なレジリエンス側の半分を担います（`core/rings.toml` の **Ring 5 — domain**）。[`core.net.weft`](/ja/docs/stdlib/net/weft/overview) が HTTP サーバーフレームワーク（ルーティング、ミドルウェアパイプライン、リクエスト／レスポンス型、コネクション管理）を提供するのに対し、`core.net.proxy` は API ゲートウェイやサービスメッシュデータプレーンで必要となるレジリエンス構成要素（上流プール、アクティブヘルスチェック、ロードバランサ、サーキットブレーカ、バジェット付きリトライ層、およびスタンドアロンレートリミッタ）を提供します。
 
 各プリミティブは単体でも利用でき（たとえば `CircuitBreakerLayer` でバックエンドクライアントをラップしたり、`TokenBucket` で呼び出し元ごとのクォータを強制したりできます）、さらにレイヤー型は `core.net.weft.service.{Layer, ServiceBuilder}` を介して Weft ミドルウェアスタック内部で直接合成できます。
+
+## プロキシプリミティブの選択 {#choosing-a-proxy-primitive}
+
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| 上限付きリースと TTL 退避を伴うオリジン単位のアイドル TCP ストリーム再利用 | `Upstream`, `UpstreamPool`, `ConnectionLease` | `core.net.proxy.upstream_pool` |
+| 定期的なバックグラウンドプローブと共有アトミックヘルス状態 | `ActiveHealthChecker`, `HealthCheck`, `HealthProbe`, `ProxyHealthStatus` | `core.net.proxy.health_check` |
+| 健全な上流へのリクエスト分散（ラウンドロビン、ランダム、重み付き最小接続） | `LoadBalancer`, `LbPool`, `UpstreamEntry` | `core.net.proxy.loadbalancer` |
+| Open／Half-Open／Closed の 3 状態ブレーカによる障害バックエンドの隔離 | `CircuitBreakerLayer`, `CircuitBreakerHandler` | `core.net.proxy.circuit_breaker` |
+| 共有バジェットおよびべき等性ポリシーに基づく一時障害のリトライ | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` | `core.net.proxy.retry` |
+| リクエスト単位またはキー単位の受入クォータ強制（トークンバケット、リーキーバケット、スライディングウィンドウ） | `RateLimiter`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` | `core.net.proxy.rate_limit` |
+| 完全な HTTP サーバールーティング、エクストラクタ、およびミドルウェアパイプライン | [`core.net.weft`](/ja/docs/stdlib/net/weft/overview)（`Layer`, `ServiceBuilder`） | `core.net.weft` |
 
 ## クイックスタート {#quick-start}
 

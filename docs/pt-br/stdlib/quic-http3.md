@@ -6,13 +6,23 @@ status: partial
 status_detail: "TLS 1.3 em Verum puro (incluindo máquinas de estados de handshake cliente/servidor e sessões de estado tipado TlsClient/TlsServer), QUIC v1, codecs de rede HTTP/3/QPACK e adaptadores de servidor HTTP/3 e TLS do Weft estão implementados em core.net.{tls13, quic, h3, http3, weft}; a conformidade abrange submódulos stable de constantes de rede/codecs e cobertura partial em tempo de execução."
 locale: "pt-br"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/pt-br/docs/stdlib/quic-http3"
 ---
 
 # Pilha QUIC, HTTP/3 e TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
 Verum inclui uma pilha completa de transporte moderno em Verum puro no **Ring 5 — domain** (`core/rings.toml`), construída sobre primitivas criptográficas do Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) e sockets UDP/TCP V-LLSI sem bibliotecas C externas de TLS ou QUIC.
+
+## Escolhendo uma camada de transporte {#choosing-a-transport-layer}
+
+| Necessidade | Use | Módulo |
+| --- | --- | --- |
+| Cliente ou servidor HTTP/3 de aplicação sobre QUIC v1 com compressão de cabeçalhos QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Fluxos QUIC v1 brutos multiplexados bidirecionais/unidirecionais sobre UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Fluxos de bytes TLS 1.3 criptografados sobre TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Máquinas de estados de protocolo sans-I/O determinísticas para laços de eventos personalizados, proxies ou DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Motores de rede sans-I/O |
+| HTTP/2 sobre TCP+TLS ou roteamento completo de servidor HTTP/1.1–3 do Weft | [`core.net.http2`](/pt-br/docs/stdlib/http2) ou [`core.net.weft`](/pt-br/docs/stdlib/net/weft/overview) | Módulos irmãos de HTTP |
 
 ## Camadas de protocolo {#protocol-layering}
 

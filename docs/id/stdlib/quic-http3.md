@@ -6,13 +6,23 @@ status: partial
 status_detail: "TLS 1.3 Verum murni (termasuk mesin status jabat tangan klien/server dan sesi berstatus bertipe TlsClient/TlsServer), QUIC v1, kodek wire HTTP/3/QPACK, serta adapter server HTTP/3 dan TLS Weft diimplementasikan di seluruh core.net.{tls13, quic, h3, http3, weft}; kesesuaiannya mencakup submodul konstanta/kodek wire berstatus stable dan cakupan runtime partial."
 locale: "id"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "a9f205086f29665f"
+canonicalSha256: "f456cd893a0f7a0b"
 slug: "/id/docs/stdlib/quic-http3"
 ---
 
 # Tumpukan QUIC, HTTP/3 & TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
 Verum menyertakan tumpukan transpor modern Verum murni yang lengkap pada **Ring 5 — domain** (`core/rings.toml`), dibangun di atas primitif kriptografi Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) dan soket UDP/TCP V-LLSI tanpa pustaka TLS atau QUIC C eksternal.
+
+## Memilih lapisan transpor {#choosing-a-transport-layer}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Klien atau server HTTP/3 aplikasi di atas QUIC v1 dengan kompresi header QPACK | `Http3Client`, `Http3Server` | `core.net.http3` |
+| Aliran QUIC v1 dua arah/searah termultipleks mentah di atas UDP | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig` | `core.net.quic` |
+| Aliran bita TLS 1.3 terenkripsi di atas TCP | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `TlsConfig` | `core.net.tls` |
+| Mesin status protokol sans-I/O deterministik untuk loop kejadian kustom, proxy, atau DST | `core.net.tls13.*`, `core.net.quic.{packet, frame, recovery}`, `core.net.h3.*` | Mesin wire sans-I/O |
+| HTTP/2 di atas TCP+TLS atau perutean server Weft HTTP/1.1–3 lengkap | [`core.net.http2`](/id/docs/stdlib/http2) atau [`core.net.weft`](/id/docs/stdlib/net/weft/overview) | Modul HTTP saudara |
 
 ## Pelapisan protokol {#protocol-layering}
 
