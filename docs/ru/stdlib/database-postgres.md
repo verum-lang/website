@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — драйвер PostgreSQL на чистом Verum"
 description: "Реализация сетевого протокола PostgreSQL v3 на чистом Verum — без libpq и без FFI-прослоек. Аффинные транзакции, отмена запросов, LISTEN/NOTIFY, потоковый COPY, аутентификация SCRAM-SHA-256, расширенный протокол с кэшем подготовленных запросов."
 status: partial
-status_detail: "Кольцо 5 (domain). Покрытие в интерпретаторе в core-tests/database/postgres включает auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* и async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; живой сетевой ввод-вывод и паритет нативного AOT требуют отдельной валидации."
+status_detail: "Кольцо 5 (domain). Покрытие в интерпретаторе в core-tests/database/postgres включает auth/scram, adapter, base_backup, composite_registry, config, connection, copy, error, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* и async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; живой сетевой ввод-вывод и паритет нативного AOT требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "3a6709a4f4f6a9e3"
+canonicalSha256: "faa7ffa88eddb21f"
 slug: "/ru/docs/stdlib/database-postgres"
 ---
 

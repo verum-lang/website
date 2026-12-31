@@ -6,7 +6,7 @@ status: partial
 status_detail: "통합 재내보내기, URL, CIDR, HTTP 캐시, HTTP 범위, URI 템플릿 및 일부 HTTP/2, HTTP/3, QUIC, TLS 1.3 리프 모듈은 인터프리터에서 stable 상태입니다. TCP, UDP, Unix, DNS, 이름 해석, HTTP, HTTP/1.1 클라이언트, HTTP/2, HTTP/3, QUIC, TLS 1.3(클라이언트/서버 핸드셰이크 상태 머신 및 타입 상태 세션 포함), WebSocket, 리버스 프록시, Weft(통합, H3/TLS 및 하위 모듈별 스위트), 종료 및 콘텐츠 협상은 전체 계층 간 및 실제 소켓 동등성이 확보될 때까지 partial 인터프리터 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/ko/docs/stdlib/net"
 ---
 

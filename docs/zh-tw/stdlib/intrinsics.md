@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器與原生一致性測試涵蓋 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 與 gpu 內建函式，各子模組已記錄的 Tier-1 AOT 落差則於 INVENTORY.md 中追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "2d015cff1b777670"
+canonicalSha256: "af8bf169e8a6ea88"
 slug: "/zh-tw/docs/stdlib/intrinsics"
 ---
 
@@ -26,6 +26,23 @@ slug: "/zh-tw/docs/stdlib/intrinsics"
 | `memory`（配置、複製、未初始化記憶體） | 位於 [`core.base`](./base) 與 [`core.mem`](./mem) 中的 `Heap<T>`、`Shared<T>`、`MaybeUninit<T>` |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd)、`core.math.tensor` 與 [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) 與 [`core.runtime`](./runtime) |
+
+## 選擇內建函式群組 {#choosing-an-intrinsic-group}
+
+當實作無法透過高階標準程式庫封裝表達的低階執行期、配置器或核心原語時，請使用此決策表：
+
+| 任務 | 內建函式子模組 | 環層級 | 備註 |
+| --- | --- | --- | --- |
+| 已檢查、迴繞、飽和或擴展寬度整數運算 | `core.intrinsics.arithmetic` | Ring 0 | 支撐 `Int`/`UInt*` 固有操作的精確位寬原語 |
+| 移位、旋轉、漏斗移位、`clz`/`ctz`/`popcnt`、位元組交換 | `core.intrinsics.bitwise` | Ring 0 | 於 Tier 0 與 Tier 1 皆具確定性 |
+| IEEE 754 捨入、FMA/FMS、分類、位元重新詮釋 | `core.intrinsics.float`、`core.intrinsics.conversion` | Ring 0 | 可移植純量數學請優先使用 `core.math` |
+| 無鎖載入、儲存、CAS、RMW 操作、記憶體／編譯器柵欄 | `core.intrinsics.atomic` | Ring 0 | 請優先使用 `core.sync`（`AtomicInt`、`AtomicBool`、`AtomicPtr`） |
+| 原始指標複製、`uninit`/`zeroed`、volatile 區塊、切片原始操作 | `core.intrinsics.memory` | Ring 0 | 保留配置見證；請優先使用 `core.mem` 安全封裝 |
+| 編譯期型別配置（`size`、`alignment`、`stride`、`needs_drop`） | `core.intrinsics.type_info` | Ring 0 | 由宣告擁有的配置屬性 |
+| 分支提示、陷阱、`catch_unwind`、目標中繼資料、`spin_hint` | `core.intrinsics.control`、`core.intrinsics.platform` | Ring 0 | OS 亂數產生器與堆疊展開邊界 |
+| 向量通道、不透明張量操作與 GPU 裝置／串流核心 | `core.intrinsics.simd`、`core.intrinsics.tensor`、`core.intrinsics.gpu` | Ring 0 | 請優先使用 `core.simd` 與 `core.math.tensor` |
+| 直接執行期 ABI 掛勾（非同步、CBGR、原始記憶體、同步、TLS、指令碼） | `core.intrinsics.runtime.*` | Ring 0 | 內部執行期邊界；請使用 `core.async`/`core.runtime`/`core.sys` |
+| 架構專屬暫存器、CPU 功能、核心與 MMIO 操作 | `core.intrinsics.lowlevel.*` | Ring 1 | `x86_64`、`aarch64` 與 `kernel` 為 `@llvm_only`；`mmio` 於雙層皆可執行 |
 
 ## 快速開始 {#quick-start}
 
@@ -98,13 +115,14 @@ fn main() {
 | `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — 直譯器套件驗證載入／儲存／RMW／CAS／柵欄；AOT 的 compare-and-swap `(observed, succeeded)` 元組處理以及由 `List` 支援的原始指標原子儲存仍為部分支援。 |
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — 型別屬性在雙層皆保留宣告見證；`needs_drop<T>()` 會讀取所宣告的銷毀計畫並拒絕不完整的見證。 |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — 請參閱[位元組轉換限制](#byte-conversion-limitations)；Float32 位元重新詮釋亦有 AOT 限制。 |
-| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — 分支提示、空操作、OS 亂數輔助函式與 panic 承載復原；算術運算下泛型 `expect<T>` 的拆箱仍有限制。 |
+| `control` | `partial` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — 分支提示、空操作與 OS 亂數輔助函式於直譯器下通過；`catch_unwind` panic 承載復原與算術運算下泛型 `expect<T>` 的拆箱仍有限制。 |
 | `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — 目標中繼資料、原子能力、CPU 功能查詢、`rdtsc`/`rdtscp`、`spin_hint`。 |
 | `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — 直譯器執行完整 CPU 核心；AOT 降階核心群組並於不支援的操作觸發明確陷阱。 |
 | `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` 目前降階為單通道純量後備實作；`gpu` 缺乏完整的後端一致性覆蓋。 |
-| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`、`aarch64` 與 `kernel` 屬於特權／`@llvm_only`；`lowlevel.mmio` 於雙層皆可運作。 |
+| `lowlevel/*` | `partial` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `lowlevel.mmio` 於雙層皆可運作；`x86_64`、`aarch64` 與 `kernel` 屬於特權／`@llvm_only` 且於直譯器中不可用。 |
 | `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 涵蓋層級查詢、時鐘、原始記憶體、CBGR、futex/spinlock/記憶體屏障/waitgroup 與 TLS 槽位的執行期橋接測試套件在直譯器下通過。 |
-| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 低階文字編碼、I/O 引擎與 OS 系統呼叫內建橋接仍未驗證。 |
+| `runtime/text` | `partial` | [`core-tests/intrinsics/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/text) — 低階 UTF-8 與文字編碼執行期橋接於直譯器下通過單元／屬性測試套件；特定整合路徑仍為部分支援。 |
+| `runtime/io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 低階 I/O 引擎與 OS 系統呼叫內建橋接仍未驗證。 |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — 直譯器涵蓋結果分類、`last_error_kind`、全域變數、沙盒燃料與 `List` 封送處理；無編譯器掛勾的 AOT 會回報錯誤種類 `4`。 |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — 原始 ABI 宣告；建議優先使用 `core.async` 與 `core.sys` 中的型別化包裝層。 |
 | `mod` 總覽模組 | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — 建議優先使用明確的重新匯出清單，而非萬用字元大括號掛載。 |

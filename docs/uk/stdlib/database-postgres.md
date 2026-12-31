@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — драйвер PostgreSQL на чистому Verum"
 description: "Реалізація протоколу обміну PostgreSQL v3 на чистому Verum — без libpq і FFI-прошарків. Афінні транзакції, скасування запитів, LISTEN/NOTIFY, потоковий COPY, автентифікація SCRAM-SHA-256, розширений протокол із кешем підготовлених запитів."
 status: partial
-status_detail: "Кільце 5 (domain). Покриття в інтерпретаторі в core-tests/database/postgres охоплює auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* та async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; живий мережевий ввід-вивід і паритет нативного AOT потребують окремої валідації."
+status_detail: "Кільце 5 (domain). Покриття в інтерпретаторі в core-tests/database/postgres охоплює auth/scram, adapter, base_backup, composite_registry, config, connection, copy, error, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* та async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}; живий мережевий ввід-вивід і паритет нативного AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "3a6709a4f4f6a9e3"
+canonicalSha256: "faa7ffa88eddb21f"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 

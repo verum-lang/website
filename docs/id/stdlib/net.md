@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, templat URI, serta modul daun HTTP/2, HTTP/3, QUIC, dan TLS 1.3 terpilih berstatus stable di bawah interpreter; TCP, UDP, Unix, DNS, resolusi, HTTP, klien HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (termasuk mesin keadaan jabat tangan klien/server dan sesi berkeadaan bertipe), WebSocket, proksi terbalik, Weft (payung beserta H3/TLS dan rangkaian per-submodul), pemadaman, dan negosiasi konten memiliki cakupan interpreter parsial sembari menunggu paritas lintas tingkat dan soket langsung yang lengkap."
 locale: "id"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/id/docs/stdlib/net"
 ---
 

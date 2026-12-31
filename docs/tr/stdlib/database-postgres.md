@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — saf Verum PostgreSQL sürücüsü"
 description: "PostgreSQL v3 iletim protokolünün saf Verum gerçekleştirimi — libpq yok, FFI ara katmanı yok. Afin işlemler, sorgu iptali, LISTEN/NOTIFY, COPY akışı, SCRAM-SHA-256 kimlik doğrulaması, hazırlıklı deyim önbellekli genişletilmiş protokol."
 status: partial
-status_detail: "Halka 5 (domain). core-tests/database/postgres içindeki yorumlayıcı kapsamı auth/scram, adapter, base_backup, composite_registry, config, connection, copy, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* ve async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database} paketlerini içerir; canlı ağ G/Ç'si ve yerel AOT denkliği ayrı doğrulama gerektirir."
+status_detail: "Halka 5 (domain). core-tests/database/postgres içindeki yorumlayıcı kapsamı auth/scram, adapter, base_backup, composite_registry, config, connection, copy, error, extended, migrations, notify, pg_prepared_session, pg_stmt_cache, pgoutput, pipeline, pool, async_pool, replication, replication_tracker, row, stmt_cache, transaction, typed_database, typed_row, wire/* ve async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database} paketlerini içerir; canlı ağ G/Ç'si ve yerel AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "3a6709a4f4f6a9e3"
+canonicalSha256: "faa7ffa88eddb21f"
 slug: "/tr/docs/stdlib/database-postgres"
 ---
 

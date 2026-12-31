@@ -7,7 +7,7 @@ status_detail: "Тести відповідності в інтерпретат�
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -30,6 +30,34 @@ canonicalSha256: "2d7c0e54d67b6a69"
 | **Чисті вбудовані утиліти** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Кросплатформні кроки з файлами й шляхами без запуску зовнішніх бінарників |
 
 ## Швидкий старт {#quick-start}
+
+### Чисте екранування команд і текстові утиліти (виконується без запуску процесів) {#pure-shell-helpers}
+
+Будуйте безпечно заекрановані команди та фільтруйте/дедуплікуйте рядки повністю всередині процесу без запуску зовнішніх процесів:
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### Запуск зовнішніх команд і масок glob (`async`) {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

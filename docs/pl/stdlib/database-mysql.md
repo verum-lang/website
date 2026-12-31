@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — sterownik MySQL 8 w czystym Verum"
 description: "Implementacja protokołu binarnego MySQL 8 w czystym Verum — bez libmysqlclient i bez warstwy FFI. Transakcje afiniczne, zapytania przygotowane COM_STMT_PREPARE/EXECUTE, uwierzytelnianie caching_sha2_password, algebra zbiorów GTID oraz strumieniowanie CDC z binloga."
 status: partial
-status_detail: "Pierścień 5 (domena). Pokrycie w interpreterze w core-tests/database/mysql obejmuje auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder oraz wire/{backend, frame, frontend, types}; asynchroniczny konsument binloga oraz ścieżki sieciowe na żywo wymagają osobnej walidacji."
+status_detail: "Pierścień 5 (domena). Pokrycie w interpreterze w core-tests/database/mysql obejmuje auth/caching_sha2, adapter, async_binlog, async_binlog_consumer, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, error, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder oraz wire/{backend, frame, frontend, types}; asynchroniczne strumieniowanie binloga na żywo oraz ścieżki sieciowe wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "bd7a33dfb01efee6"
+canonicalSha256: "9431cf65d8caeddf"
 slug: "/pl/docs/stdlib/database-mysql"
 ---
 

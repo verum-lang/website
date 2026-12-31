@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les réexportations du chapeau, URL, CIDR, cache HTTP, plages HTTP, modèles d’URI et certains modules feuilles HTTP/2, HTTP/3, QUIC et TLS 1.3 sont stables sous l’interpréteur ; TCP, UDP, Unix, DNS, résolution, HTTP, client HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (y compris les machines à états de poignée de main client/serveur et les sessions à état typé), WebSocket, mandataire inverse, Weft (chapeau plus H3/TLS et suites par sous-module), arrêt et négociation de contenu disposent d’une couverture partielle dans l’interpréteur en attente d’une parité complète inter-niveaux et sur sockets réels."
 locale: "fr"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/fr/docs/stdlib/net"
 ---
 

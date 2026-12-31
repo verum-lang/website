@@ -6,7 +6,7 @@ status: partial
 status_detail: "Le riesportazioni dell'ombrello, URL, CIDR, cache HTTP, intervalli HTTP, URI template e moduli foglia selezionati di HTTP/2, HTTP/3, QUIC e TLS 1.3 sono stabili sotto l'interprete; TCP, UDP, Unix, DNS, risoluzione, HTTP, client HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (incluse macchine a stati dell'handshake client/server e sessioni a stato tipizzato), WebSocket, reverse proxy, Weft (ombrello più H3/TLS e suite per singolo sottomodulo), arresto e negoziazione dei contenuti hanno copertura parziale nell'interprete in attesa della piena parità cross-tier e con socket dal vivo."
 locale: "it"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/it/docs/stdlib/net"
 ---
 

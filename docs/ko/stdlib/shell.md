@@ -7,7 +7,7 @@ status_detail: "core.shell.escape(complete) 및 core-tests/shell의 부분(parti
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -30,6 +30,34 @@ canonicalSha256: "2d7c0e54d67b6a69"
 | **순수 내장 유틸리티** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | 외부 바이너리를 실행하지 않는 크로스 플랫폼 파일/경로 작업 |
 
 ## 빠른 시작 {#quick-start}
+
+### 순수 명령 이스케이프 및 텍스트 유틸리티 (프로세스 스폰 없이 실행 가능) {#pure-shell-helpers}
+
+외부 프로세스를 전혀 스폰하지 않고 프로세스 내에서 안전하게 따옴표 처리된 명령을 구성하고 줄을 필터링/중복 제거합니다:
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### 외부 명령 및 글롭 실행 (`async`) {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

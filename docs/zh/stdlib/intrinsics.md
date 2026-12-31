@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器与原生一致性覆盖范围涵盖 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 与 gpu 内建函数，各子模块已记录的 Tier-1 AOT 差距在 INVENTORY.md 中跟进。"
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "2d015cff1b777670"
+canonicalSha256: "af8bf169e8a6ea88"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -26,6 +26,23 @@ slug: "/zh/docs/stdlib/intrinsics"
 | `memory`（分配、复制、未初始化内存） | [`core.base`](./base) 与 [`core.mem`](./mem) 中的 `Heap<T>`、`Shared<T>`、`MaybeUninit<T>` |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd)、`core.math.tensor` 与 [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) 与 [`core.runtime`](./runtime) |
+
+## 选择内建函数分组 {#choosing-an-intrinsic-group}
+
+当实现无法通过高层标准库封装表达的底层运行时、分配器或内核原语时，请参考以下决策表：
+
+| 任务 | 内建子模块 | 环层级 | 说明 |
+| --- | --- | --- | --- |
+| 检查溢出、回绕、饱和或宽整数算术 | `core.intrinsics.arithmetic` | Ring 0 | 支撑 `Int`/`UInt*` 固有操作的位宽精确原语 |
+| 移位、循环移位、漏斗移位、`clz`/`ctz`/`popcnt`、字节交换 | `core.intrinsics.bitwise` | Ring 0 | 在 Tier 0 与 Tier 1 上均具确定性 |
+| IEEE 754 舍入、FMA/FMS、分类、位重解释 | `core.intrinsics.float`、`core.intrinsics.conversion` | Ring 0 | 可移植标量数学请优先使用 `core.math` |
+| 无锁加载、存储、CAS、RMW 操作、内存/编译器屏障 | `core.intrinsics.atomic` | Ring 0 | 请优先使用 `core.sync`（`AtomicInt`、`AtomicBool`、`AtomicPtr`） |
+| 原始指针复制、`uninit`/`zeroed`、易失性块、切片原始操作 | `core.intrinsics.memory` | Ring 0 | 保留布局见证；请优先使用 `core.mem` 安全封装 |
+| 编译期类型布局（`size`、`alignment`、`stride`、`needs_drop`） | `core.intrinsics.type_info` | Ring 0 | 声明拥有的布局属性 |
+| 分支提示、陷阱、`catch_unwind`、目标元数据、`spin_hint` | `core.intrinsics.control`、`core.intrinsics.platform` | Ring 0 | 操作系统随机数生成器与栈展开边界 |
+| 向量通道、不透明张量操作与 GPU 设备/流核函数 | `core.intrinsics.simd`、`core.intrinsics.tensor`、`core.intrinsics.gpu` | Ring 0 | 请优先使用 `core.simd` 与 `core.math.tensor` |
+| 直接运行时 ABI 钩子（异步、CBGR、原始内存、同步、TLS、脚本） | `core.intrinsics.runtime.*` | Ring 0 | 内部运行时边界；请使用 `core.async`/`core.runtime`/`core.sys` |
+| 架构专用寄存器、CPU 特性、内核与 MMIO 操作 | `core.intrinsics.lowlevel.*` | Ring 1 | `x86_64`、`aarch64` 与 `kernel` 为 `@llvm_only`；`mmio` 在双层均可运行 |
 
 ## 快速开始 {#quick-start}
 
@@ -98,13 +115,14 @@ fn main() {
 | `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) —— 解释器套件演练了 load/store/RMW/CAS/fences；AOT 下 compare-and-swap 的 `(observed, succeeded)` 元组处理及基于 `List` 原始指针的原子存储仍为部分支持。 |
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) —— 类型属性在双层均保留声明见证；`needs_drop<T>()` 读取声明的析构计划并拒绝不完整的见证。 |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) —— 参见[字节转换限制](#byte-conversion-limitations)；Float32 位重解释同样存在 AOT 限制。 |
-| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) —— 分支提示、空操作、操作系统随机辅助函数以及 panic 载荷恢复；泛型 `expect<T>` 在算术运算中的拆箱仍受限。 |
+| `control` | `partial` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) —— 分支提示、空操作与操作系统随机辅助函数在解释器下通过；`catch_unwind` panic 载荷恢复以及泛型 `expect<T>` 在算术运算中的拆箱仍受限。 |
 | `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) —— 目标元数据、原子能力、CPU 特性查询、`rdtsc`/`rdtscp`、`spin_hint`。 |
 | `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) —— 解释器运行完整 CPU 内核；AOT 降级核心操作组并在不支持的操作上显式触发陷阱。 |
 | `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) —— `simd` 当前降级为单通道标量回退；`gpu` 缺少完整的后端一致性。 |
-| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) —— `x86_64`、`aarch64` 与 `kernel` 属于特权指令/`@llvm_only`；`lowlevel.mmio` 在双层均可工作。 |
+| `lowlevel/*` | `partial` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) —— `lowlevel.mmio` 在双层均可工作；`x86_64`、`aarch64` 与 `kernel` 属于特权指令/`@llvm_only`，在解释器中不可用。 |
 | `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) —— 覆盖执行层级查询、时钟、原始内存、CBGR、futex/自旋锁/内存屏障/等待组与 TLS 槽位的运行时桥接套件在解释器下通过。 |
-| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) —— 底层文本编码、I/O 引擎与操作系统系统调用内建桥接仍未验证。 |
+| `runtime/text` | `partial` | [`core-tests/intrinsics/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/text) —— 底层 UTF-8 与文本编码运行时桥接在解释器下通过单元/属性套件；部分集成路径仍为部分支持。 |
+| `runtime/io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) —— 底层 I/O 引擎与操作系统系统调用内建桥接仍未验证。 |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) —— 解释器覆盖结果分类、`last_error_kind`、全局变量、沙箱 fuel 与 `List` 编组；缺少编译器钩子的 AOT 会报告错误类型 `4`。 |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) —— 原始 ABI 声明；请优先使用 `core.async` 与 `core.sys` 中的带类型包装器。 |
 | `mod` umbrellas | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) —— 请优先使用显式重导出列表，而非花括号通配挂载。 |

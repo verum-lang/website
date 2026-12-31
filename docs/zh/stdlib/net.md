@@ -6,7 +6,7 @@ status: partial
 status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围、URI 模板以及部分 HTTP/2、HTTP/3、QUIC 与 TLS 1.3 叶子模块在解释器下为 stable；TCP、UDP、Unix、DNS、名称解析、HTTP、HTTP/1.1 客户端、HTTP/2、HTTP/3、QUIC、TLS 1.3（含客户端/服务端握手状态机与类型状态会话）、WebSocket、反向代理、Weft（伞形、H3/TLS 及各子模块套件）、优雅停机与内容协商具备 partial 解释器覆盖，有待完整的跨后端与实时套接字一致性。"
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/zh/docs/stdlib/net"
 ---
 

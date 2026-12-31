@@ -7,7 +7,7 @@ status_detail: "Testy zgodności w interpreterze przechodzą dla core.shell.esca
 slug: "/pl/docs/stdlib/shell"
 locale: "pl"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — typowane skrypty powłoki {#core-shell-typed-shell-scripting}
@@ -41,6 +41,34 @@ czasu wykonania wewnątrz aplikacji hosta w Verum.
 | **Czyste funkcje wbudowane** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Wieloplatformowe operacje na plikach/ścieżkach bez uruchamiania zewnętrznych plików binarnych |
 
 ## Szybki start {#quick-start}
+
+### Czyste eskejpowanie poleceń i narzędzia tekstowe (uruchamialne bez tworzenia procesów) {#pure-shell-helpers}
+
+Buduj bezpiecznie zacytowane polecenia oraz filtruj i deduplikuj wiersze w całości wewnątrz procesu, bez uruchamiania żadnych zewnętrznych procesów:
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### Uruchamianie zewnętrznych poleceń i wzorców glob (`async`) {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

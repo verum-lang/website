@@ -6,7 +6,7 @@ status: partial
 status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı, URI şablonu ile seçili HTTP/2, HTTP/3, QUIC ve TLS 1.3 yaprak modülleri yorumlayıcı altında kararlıdır; TCP, UDP, Unix, DNS, çözümleme, HTTP, HTTP/1.1 istemcisi, HTTP/2, HTTP/3, QUIC, TLS 1.3 (istemci/sunucu el sıkışma durum makineleri ve tipli-durum oturumları dahil), WebSocket, ters vekil, Weft (şemsiye, H3/TLS ve alt modül başına paketler), kapatma ve içerik uzlaşımı, tam katmanlar arası ve canlı soket denkliği beklenirken kısmi yorumlayıcı kapsamına sahiptir."
 locale: "tr"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/tr/docs/stdlib/net"
 ---
 

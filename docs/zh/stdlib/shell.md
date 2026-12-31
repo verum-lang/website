@@ -7,7 +7,7 @@ status_detail: "core.shell.escape（complete）及 core-tests/shell 中的 parti
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -30,6 +30,34 @@ canonicalSha256: "2d7c0e54d67b6a69"
 | **纯内置工具** | `core.shell.builtins`（`cp`、`mkdir_p`、`cat`、`which`） | 无需派生外部二进制文件的跨平台文件/路径步骤 |
 
 ## 快速开始 {#quick-start}
+
+### 纯命令转义与文本工具（无需派生进程即可运行） {#pure-shell-helpers}
+
+完全在进程内构造安全加引号的命令并过滤/去重文本行，零外部进程派生：
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### 运行外部命令与通配符匹配（`async`） {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

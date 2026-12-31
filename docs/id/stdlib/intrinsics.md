@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian interpreter dan natif meliputi intrinsik arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor, dan gpu, dengan kesenjangan AOT Tingkat-1 per submodul yang terdokumentasi serta dilacak dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "2d015cff1b777670"
+canonicalSha256: "af8bf169e8a6ea88"
 slug: "/id/docs/stdlib/intrinsics"
 ---
 
@@ -29,6 +29,23 @@ Sebagian besar kode aplikasi sebaiknya me-mount pembungkus tingkat tinggi yang a
 | `memory` (alokasi, penyalinan, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` di [`core.base`](./base) dan [`core.mem`](./mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor`, dan [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) dan [`core.runtime`](./runtime) |
+
+## Memilih grup intrinsik {#choosing-an-intrinsic-group}
+
+Gunakan tabel keputusan ini saat mengimplementasikan primitif runtime, alokator, atau kernel tingkat rendah yang tidak dapat dinyatakan melalui pembungkus pustaka standar tingkat lebih tinggi:
+
+| Tugas | Submodul intrinsik | Ring | Catatan |
+| --- | --- | --- | --- |
+| Aritmetika bilangan bulat checked, wrapping, saturating, atau widening | `core.intrinsics.arithmetic` | Ring 0 | Primitif akurat-lebar yang mendasari operasi melekat `Int`/`UInt*` |
+| Geser (*shift*), rotasi (*rotate*), *funnel shift*, `clz`/`ctz`/`popcnt`, tukar byte | `core.intrinsics.bitwise` | Ring 0 | Deterministik di seluruh Tingkat 0 dan Tingkat 1 |
+| Pembulatan IEEE 754, FMA/FMS, klasifikasi, reinterpretasi bit | `core.intrinsics.float`, `core.intrinsics.conversion` | Ring 0 | Utamakan `core.math` untuk matematika skalar portabel |
+| Pemuatan, penyimpanan, CAS, operasi RMW bebas-kunci, pagar memori/kompilator | `core.intrinsics.atomic` | Ring 0 | Utamakan `core.sync` (`AtomicInt`, `AtomicBool`, `AtomicPtr`) |
+| Penyalinan pointer mentah, `uninit`/`zeroed`, blok volatile, operasi mentah slice | `core.intrinsics.memory` | Ring 0 | Pertahankan saksi tata letak; utamakan pembungkus aman `core.mem` |
+| Tata letak tipe waktu-kompilasi (`size`, `alignment`, `stride`, `needs_drop`) | `core.intrinsics.type_info` | Ring 0 | Properti tata letak milik deklarasi |
+| Petunjuk cabang, trap, `catch_unwind`, metadata target, `spin_hint` | `core.intrinsics.control`, `core.intrinsics.platform` | Ring 0 | RNG OS dan batas unwind |
+| Jalur vektor, operasi tensor opak, dan kernel perangkat/stream GPU | `core.intrinsics.simd`, `core.intrinsics.tensor`, `core.intrinsics.gpu` | Ring 0 | Utamakan `core.simd` dan `core.math.tensor` |
+| Hook ABI runtime langsung (asinkron, CBGR, memori mentah, sinkronisasi, TLS, skrip) | `core.intrinsics.runtime.*` | Ring 0 | Batas runtime internal; gunakan `core.async`/`core.runtime`/`core.sys` |
+| Register khusus arsitektur, fitur CPU, operasi kernel dan MMIO | `core.intrinsics.lowlevel.*` | Ring 1 | `x86_64`, `aarch64`, dan `kernel` bersifat `@llvm_only`; `mmio` berjalan pada kedua tingkat |
 
 ## Mulai cepat {#quick-start}
 
@@ -121,13 +138,14 @@ kesesuaian berada di bawah `core-tests/intrinsics/<module>/`.
 | `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — suite interpreter menguji load/store/RMW/CAS/fence; penanganan tuple `(observed, succeeded)` pada compare-and-swap AOT serta penyimpanan atomik berbasis `List` ber-pointer mentah masih bersifat parsial. |
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — properti tipe mempertahankan saksi deklarasi pada kedua tingkat; `needs_drop<T>()` membaca rencana destruksi terdeklarasi dan menolak saksi yang tidak lengkap. |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — lihat [keterbatasan konversi byte](#byte-conversion-limitations); reinterpretasi bit Float32 juga memiliki keterbatasan di AOT. |
-| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — petunjuk cabang (*branch hint*), no-op, pembantu acak OS, dan pemulihan payload panik; unboxing `expect<T>` generik dalam aritmetika masih terbatas. |
+| `control` | `partial` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — petunjuk cabang (*branch hint*), no-op, dan pembantu acak OS lulus di bawah interpreter; pemulihan payload panik `catch_unwind` serta unboxing `expect<T>` generik dalam aritmetika masih terbatas. |
 | `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — metadata target, kapabilitas atomik, kueri fitur CPU, `rdtsc`/`rdtscp`, `spin_hint`. |
 | `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — interpreter menjalankan kernel CPU penuh; AOT menurunkan grup inti dan memicu trap eksplisit pada operasi yang tidak didukung. |
 | `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` saat ini diturunkan ke fallback skalar jalur-tunggal; `gpu` belum memiliki kesesuaian backend lengkap. |
-| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64`, dan `kernel` bersifat istimewa/`@llvm_only`; `lowlevel.mmio` bekerja pada kedua tingkat. |
+| `lowlevel/*` | `partial` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `lowlevel.mmio` bekerja pada kedua tingkat; `x86_64`, `aarch64`, dan `kernel` bersifat istimewa/`@llvm_only` serta tidak tersedia di interpreter. |
 | `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — suite jembatan runtime yang mencakup kueri tingkat, jam, memori mentah, CBGR, futex/spinlock/fence/waitgroup, dan slot TLS lulus di bawah interpreter. |
-| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — jembatan intrinsik tingkat rendah untuk pengodean teks, mesin I/O, dan syscall OS masih belum terverifikasi. |
+| `runtime/text` | `partial` | [`core-tests/intrinsics/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/text) — jembatan runtime UTF-8 dan pengodean teks tingkat rendah lulus suite unit/properti di bawah interpreter; jalur integrasi terpilih masih bersifat parsial. |
+| `runtime/io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — jembatan intrinsik tingkat rendah untuk mesin I/O dan syscall OS masih belum terverifikasi. |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — interpreter mencakup klasifikasi hasil, `last_error_kind`, variabel global, bahan bakar sandbox, dan marshaling `List`; AOT tanpa hook kompilator melaporkan jenis galat `4`. |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — deklarasi ABI mentah; utamakan pembungkus bertipe di `core.async` dan `core.sys`. |
 | payung `mod` | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — utamakan daftar ekspor ulang eksplisit dibandingkan brace-mount wildcard. |

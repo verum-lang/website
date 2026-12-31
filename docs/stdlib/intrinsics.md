@@ -26,6 +26,23 @@ Most application code should mount the safe higher-level wrappers rather than ca
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor`, and [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) and [`core.runtime`](./runtime) |
 
+## Choosing an intrinsic group {#choosing-an-intrinsic-group}
+
+Use this decision table when implementing low-level runtime, allocator, or kernel primitives that cannot be expressed through higher-level standard-library wrappers:
+
+| Task | Intrinsic submodule | Ring | Notes |
+| --- | --- | --- | --- |
+| Checked, wrapping, saturating, or widening integer math | `core.intrinsics.arithmetic` | Ring 0 | Width-exact primitives backing `Int`/`UInt*` inherent ops |
+| Shifts, rotates, funnel shifts, `clz`/`ctz`/`popcnt`, byte swaps | `core.intrinsics.bitwise` | Ring 0 | Deterministic across Tier 0 and Tier 1 |
+| IEEE 754 rounding, FMA/FMS, classification, bit reinterpretation | `core.intrinsics.float`, `core.intrinsics.conversion` | Ring 0 | Prefer `core.math` for portable scalar math |
+| Lock-free loads, stores, CAS, RMW ops, memory/compiler fences | `core.intrinsics.atomic` | Ring 0 | Prefer `core.sync` (`AtomicInt`, `AtomicBool`, `AtomicPtr`) |
+| Raw pointer copies, `uninit`/`zeroed`, volatile blocks, slice raw ops | `core.intrinsics.memory` | Ring 0 | Preserve layout witnesses; prefer `core.mem` safe wrappers |
+| Compile-time type layout (`size`, `alignment`, `stride`, `needs_drop`) | `core.intrinsics.type_info` | Ring 0 | Declaration-owned layout properties |
+| Branch hints, traps, `catch_unwind`, target metadata, `spin_hint` | `core.intrinsics.control`, `core.intrinsics.platform` | Ring 0 | OS RNG and unwind boundaries |
+| Vector lanes, opaque tensor ops, and GPU device/stream kernels | `core.intrinsics.simd`, `core.intrinsics.tensor`, `core.intrinsics.gpu` | Ring 0 | Prefer `core.simd` and `core.math.tensor` |
+| Direct runtime ABI hooks (async, CBGR, raw memory, sync, TLS, scripting) | `core.intrinsics.runtime.*` | Ring 0 | Internal runtime boundary; use `core.async`/`core.runtime`/`core.sys` |
+| Architecture-specific registers, CPU features, kernel and MMIO ops | `core.intrinsics.lowlevel.*` | Ring 1 | `x86_64`, `aarch64`, and `kernel` are `@llvm_only`; `mmio` runs on both tiers |
+
 ## Quick start {#quick-start}
 
 Call checked arithmetic, width-exact bit counting, and declaration-owned type layout properties directly:
@@ -114,13 +131,14 @@ conformance suites under `core-tests/intrinsics/<module>/`.
 | `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — interpreter suite exercises load/store/RMW/CAS/fences; AOT compare-and-swap `(observed, succeeded)` tuple handling and raw-pointer `List`-backed atomic storage remain partial. |
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — type properties preserve declaration witnesses in both tiers; `needs_drop<T>()` reads the declared destruction plan and refuses incomplete witnesses. |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — see [byte conversion limitations](#byte-conversion-limitations); Float32 bit reinterpretation also has an AOT limitation. |
-| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — branch hints, no-ops, OS random helpers, and panic-payload recovery; generic `expect<T>` unboxing under arithmetic remains limited. |
+| `control` | `partial` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — branch hints, no-ops, and OS random helpers pass under the interpreter; `catch_unwind` panic-payload recovery and generic `expect<T>` unboxing under arithmetic remain limited. |
 | `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — target metadata, atomic capability, CPU feature queries, `rdtsc`/`rdtscp`, `spin_hint`. |
 | `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — interpreter runs full CPU kernels; AOT lowers the core group and traps explicitly on unsupported ops. |
 | `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` currently lowers to single-lane scalar fallback; `gpu` lacks complete backend conformance. |
-| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64`, and `kernel` are privileged/`@llvm_only`; `lowlevel.mmio` works on both tiers. |
+| `lowlevel/*` | `partial` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `lowlevel.mmio` works on both tiers; `x86_64`, `aarch64`, and `kernel` are privileged/`@llvm_only` and unavailable in the interpreter. |
 | `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — runtime bridge suites covering tier queries, clocks, raw memory, CBGR, futex/spinlock/fences/waitgroup, and TLS slots pass under the interpreter. |
-| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — low-level text encoding, I/O engine, and OS syscall intrinsic bridges remain unverified. |
+| `runtime/text` | `partial` | [`core-tests/intrinsics/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/text) — low-level UTF-8 and text-encoding runtime bridge passes unit/property suites under the interpreter; selected integration paths remain partial. |
+| `runtime/io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — low-level I/O engine and OS syscall intrinsic bridges remain unverified. |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — interpreter covers outcome classification, `last_error_kind`, globals, sandbox fuel, and `List` marshaling; AOT without a compiler hook reports error kind `4`. |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — raw ABI declarations; prefer typed wrappers in `core.async` and `core.sys`. |
 | `mod` umbrellas | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — prefer explicit re-export lists over wildcard brace-mounts. |

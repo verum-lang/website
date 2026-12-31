@@ -6,7 +6,7 @@ status: partial
 status_detail: "Reexportações agregadas, URL, CIDR, cache HTTP, intervalos HTTP, modelos de URI e módulos folha selecionados de HTTP/2, HTTP/3, QUIC e TLS 1.3 são estáveis no interpretador; TCP, UDP, Unix, DNS, resolução, HTTP, cliente HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (incluindo máquinas de estados de handshake cliente/servidor e sessões de estado tipado), WebSocket, proxy reverso, Weft (agregado mais H3/TLS e suítes por submódulo), encerramento e negociação de conteúdo possuem cobertura parcial no interpretador enquanto aguardam paridade completa entre camadas e com sockets reais."
 locale: "pt-br"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/pt-br/docs/stdlib/net"
 ---
 

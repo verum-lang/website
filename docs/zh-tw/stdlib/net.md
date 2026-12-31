@@ -6,7 +6,7 @@ status: partial
 status_detail: "傘狀重新匯出、URL、CIDR、HTTP 快取、HTTP 範圍、URI 範本，以及精選的 HTTP/2、HTTP/3、QUIC 與 TLS 1.3 葉節點模組在直譯器下為 stable；TCP、UDP、Unix、DNS、名稱解析、HTTP、HTTP/1.1 用戶端、HTTP/2、HTTP/3、QUIC、TLS 1.3（包含用戶端／伺服器交握狀態機與型別狀態工作階段）、WebSocket、反向代理、Weft（傘狀、H3/TLS 與各子模組測試套件）、關閉與內容協商具備 partial 直譯器涵蓋，尚待完整的跨層級與實際通訊端對等性。"
 locale: "zh-tw"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/zh-tw/docs/stdlib/net"
 ---
 

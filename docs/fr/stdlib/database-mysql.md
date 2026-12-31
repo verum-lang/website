@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — pilote MySQL 8 en pur Verum"
 description: "Implémentation en pur Verum du protocole binaire MySQL 8 — sans libmysqlclient ni couche FFI. Transactions affines, requêtes préparées COM_STMT_PREPARE/EXECUTE, authentification caching_sha2_password, algèbre d’ensembles GTID et diffusion CDC du binlog."
 status: partial
-status_detail: "Anneau 5 (domaine). La couverture sous l’interpréteur dans core-tests/database/mysql inclut auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder et wire/{backend, frame, frontend, types} ; le consommateur binlog asynchrone et les chemins réseau en direct nécessitent une validation séparée."
+status_detail: "Anneau 5 (domaine). La couverture sous l’interpréteur dans core-tests/database/mysql inclut auth/caching_sha2, adapter, async_binlog, async_binlog_consumer, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, error, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder et wire/{backend, frame, frontend, types} ; la diffusion binlog asynchrone en direct et les chemins réseau nécessitent une validation séparée."
 locale: "fr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "bd7a33dfb01efee6"
+canonicalSha256: "9431cf65d8caeddf"
 slug: "/fr/docs/stdlib/database-mysql"
 ---
 

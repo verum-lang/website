@@ -7,7 +7,7 @@ status_detail: "Uji kesesuaian interpreter lulus untuk core.shell.escape (comple
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -41,6 +41,34 @@ dalam aplikasi host Verum.
 | **Bawaan murni** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Langkah berkas/jalur lintas platform tanpa memunculkan biner eksternal |
 
 ## Mulai cepat {#quick-start}
+
+### Pengamanan karakter perintah dan utilitas teks murni (dapat dijalankan tanpa memunculkan proses) {#pure-shell-helpers}
+
+Bangun perintah yang dikutip secara aman serta saring dan deduplikasi baris sepenuhnya di dalam proses tanpa memunculkan proses eksternal sama sekali:
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### Menjalankan perintah eksternal dan glob (`async`) {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

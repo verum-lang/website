@@ -3,10 +3,10 @@ sidebar_position: 43
 title: core.database.mysql — MySQL-8-Treiber in reinem Verum
 description: "Implementierung des MySQL-8-Binärprotokolls in reinem Verum — kein libmysqlclient, kein FFI-Shim. Affine Transaktionen, vorbereitete Anweisungen über COM_STMT_PREPARE/EXECUTE, caching_sha2_password-Authentifizierung, GTID-Mengenalgebra und Binlog-CDC-Streaming."
 status: partial
-status_detail: "Ring 5 (Domain). Die Interpreter-Abdeckung in core-tests/database/mysql umfasst auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder und wire/{backend, frame, frontend, types}; der asynchrone Binlog-Consumer und Live-Netzwerkpfade erfordern eine separate Validierung."
+status_detail: "Ring 5 (Domain). Die Interpreter-Abdeckung in core-tests/database/mysql umfasst auth/caching_sha2, adapter, async_binlog, async_binlog_consumer, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, error, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder und wire/{backend, frame, frontend, types}; asynchrones Live-Binlog-Streaming und Netzwerkpfade erfordern eine separate Validierung."
 locale: "de"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "bd7a33dfb01efee6"
+canonicalSha256: "9431cf65d8caeddf"
 slug: "/de/docs/stdlib/database-mysql"
 ---
 

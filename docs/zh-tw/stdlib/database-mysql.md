@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — 純 Verum 實作的 MySQL 8 驅動程式"
 description: "純 Verum 實作的 MySQL 8 二進位協定 — 不依賴 libmysqlclient，無需 FFI 墊片。支援仿射（affine）交易、COM_STMT_PREPARE/EXECUTE 預備陳述式、caching_sha2_password 驗證、GTID 集合代數與 binlog CDC 串流。"
 status: partial
-status_detail: "Ring 5（領域層）。core-tests/database/mysql 中的直譯器涵蓋範圍包含 auth/caching_sha2、adapter、async_connection、async_pool、async_prepared_session、async_typed_database、binlog、binlog_rows、config、connection、decimal_codec、gtid、json_binary、load_data_csv、pool、prepared、stmt_cache、transaction、typed_database、typed_prepared、typed_row、wkb_decoder 與 wire/{backend, frame, frontend, types}；非同步 binlog 消費者與即時網路路徑需另行驗證。"
+status_detail: "Ring 5（領域層）。core-tests/database/mysql 中的直譯器涵蓋範圍包含 auth/caching_sha2、adapter、async_binlog、async_binlog_consumer、async_connection、async_pool、async_prepared_session、async_typed_database、binlog、binlog_rows、config、connection、decimal_codec、error、gtid、json_binary、load_data_csv、pool、prepared、stmt_cache、transaction、typed_database、typed_prepared、typed_row、wkb_decoder 與 wire/{backend, frame, frontend, types}；即時非同步 binlog 串流與網路路徑需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "bd7a33dfb01efee6"
+canonicalSha256: "9431cf65d8caeddf"
 slug: "/zh-tw/docs/stdlib/database-mysql"
 ---
 

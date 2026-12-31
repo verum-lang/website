@@ -3,10 +3,10 @@ sidebar_position: 42
 title: "core.database.postgres — 純 Verum 實作的 PostgreSQL 驅動程式"
 description: "純 Verum 實作的 PostgreSQL v3 線路協定 — 不依賴 libpq，無需 FFI 墊片。支援仿射（affine）交易、查詢取消、LISTEN/NOTIFY、COPY 串流傳輸、SCRAM-SHA-256 驗證，以及具備預備陳述式快取的擴展協定。"
 status: partial
-status_detail: "Ring 5（領域層）。core-tests/database/postgres 中的直譯器涵蓋範圍包含 auth/scram、adapter、base_backup、composite_registry、config、connection、copy、extended、migrations、notify、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、pool、async_pool、replication、replication_tracker、row、stmt_cache、transaction、typed_database、typed_row、wire/* 與 async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}；即時網路 I/O 與原生 AOT 對等性需另行驗證。"
+status_detail: "Ring 5（領域層）。core-tests/database/postgres 中的直譯器涵蓋範圍包含 auth/scram、adapter、base_backup、composite_registry、config、connection、copy、error、extended、migrations、notify、pg_prepared_session、pg_stmt_cache、pgoutput、pipeline、pool、async_pool、replication、replication_tracker、row、stmt_cache、transaction、typed_database、typed_row、wire/* 與 async_{base_backup, connection, copy, listener, pgoutput, pgoutput_buffered, pgoutput_typed, replication, typed_database}；即時網路 I/O 與原生 AOT 對等性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "3a6709a4f4f6a9e3"
+canonicalSha256: "faa7ffa88eddb21f"
 slug: "/zh-tw/docs/stdlib/database-postgres"
 ---
 

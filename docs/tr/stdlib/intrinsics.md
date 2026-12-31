@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı ve yerel uyumluluk kapsamı arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor ve gpu yerleşik işlevlerine uzanır; alt modül başına belgelenen Katman-1 AOT boşlukları INVENTORY.md içinde izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "2d015cff1b777670"
+canonicalSha256: "af8bf169e8a6ea88"
 slug: "/tr/docs/stdlib/intrinsics"
 ---
 
@@ -29,6 +29,23 @@ ve mikro-eniyileme uzmanları için ham arayüzü listeler.
 | `memory` (ayırma, kopyalama, ilklendirilmemiş) | [`core.base`](/tr/docs/stdlib/base) ve [`core.mem`](/tr/docs/stdlib/mem) içindeki `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` |
 | `simd` / `tensor` / `gpu` | [`core.simd`](/tr/docs/stdlib/simd), `core.math.tensor` ve [`core.math`](/tr/docs/stdlib/math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](/tr/docs/stdlib/sys) ve [`core.runtime`](/tr/docs/stdlib/runtime) |
+
+## Bir yerleşik işlev grubu seçme {#choosing-an-intrinsic-group}
+
+Daha üst düzey standart kütüphane sarmalayıcılarıyla ifade edilemeyen düşük düzeyli çalışma zamanı, ayırıcı (allocator) veya çekirdek temel öğelerini uygularken bu karar tablosunu kullanın:
+
+| Görev | Yerleşik işlev alt modülü | Halka | Notlar |
+| --- | --- | --- | --- |
+| Denetimli, sarmalayan, doygun veya genişleyen tamsayı aritmetiği | `core.intrinsics.arithmetic` | Ring 0 | `Int`/`UInt*` içsel işlemlerini destekleyen genişlik açısından doğru temel öğeler |
+| Kaydırmalar, döndürmeler, huni kaydırmalar, `clz`/`ctz`/`popcnt`, bayt takasları | `core.intrinsics.bitwise` | Ring 0 | Katman 0 ve Katman 1 genelinde deterministiktir |
+| IEEE 754 yuvarlama, FMA/FMS, sınıflandırma, bit yeniden yorumlama | `core.intrinsics.float`, `core.intrinsics.conversion` | Ring 0 | Taşınabilir skaler matematik için `core.math` tercih edin |
+| Kilitsiz yüklemeler, depolamalar, CAS, RMW işlemleri, bellek/derleyici bariyerleri | `core.intrinsics.atomic` | Ring 0 | `core.sync` (`AtomicInt`, `AtomicBool`, `AtomicPtr`) tercih edin |
+| Ham işaretçi kopyaları, `uninit`/`zeroed`, uçucu bloklar, ham dilim işlemleri | `core.intrinsics.memory` | Ring 0 | Yerleşim tanıklarını koruyun; `core.mem` güvenli sarmalayıcılarını tercih edin |
+| Derleme zamanı tür yerleşimi (`size`, `alignment`, `stride`, `needs_drop`) | `core.intrinsics.type_info` | Ring 0 | Bildirim sahipliğindeki yerleşim özellikleri |
+| Dallanma ipuçları, tuzaklar, `catch_unwind`, hedef meta verileri, `spin_hint` | `core.intrinsics.control`, `core.intrinsics.platform` | Ring 0 | İşletim sistemi RNG'si ve geri sarma (unwind) sınırları |
+| Vektör şeritleri, opak tensör işlemleri ve GPU aygıt/akış çekirdekleri | `core.intrinsics.simd`, `core.intrinsics.tensor`, `core.intrinsics.gpu` | Ring 0 | `core.simd` ve `core.math.tensor` tercih edin |
+| Doğrudan çalışma zamanı ABI kancaları (eşzamansız, CBGR, ham bellek, eşzamanlama, TLS, betikleme) | `core.intrinsics.runtime.*` | Ring 0 | Dahili çalışma zamanı sınırı; `core.async`/`core.runtime`/`core.sys` kullanın |
+| Mimariye özgü yazmaçlar, CPU özellikleri, çekirdek ve MMIO işlemleri | `core.intrinsics.lowlevel.*` | Ring 1 | `x86_64`, `aarch64` ve `kernel` `@llvm_only` kapsamındadır; `mmio` her iki katmanda da çalışır |
 
 ## Hızlı başlangıç {#quick-start}
 
@@ -119,13 +136,14 @@ birlikte [durum kuralını](./status-convention.md) izler.
 | `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — yorumlayıcı paketi yükleme/depolama/RMW/CAS/bariyer işlemlerini çalıştırır; AOT karşılaştır-ve-takas `(observed, succeeded)` demet işlemesi ve `List` destekli ham işaretçi atomik depolaması kısmi kalmaktadır. |
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — tür özellikleri her iki katmanda da bildirim tanıklarını korur; `needs_drop<T>()` bildirilen yok etme planını okur ve eksik tanıkları reddeder. |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — bkz. [bayt dönüşümü sınırlamaları](#byte-conversion-limitations); Float32 bit yeniden yorumlamasında da bir AOT sınırlaması vardır. |
-| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — dallanma ipuçları, boş işlemler, işletim sistemi rastgele sayı yardımcıları ve panik yükü kurtarma; aritmetik altında genel `expect<T>` kutudan çıkarma sınırlı kalmaktadır. |
+| `control` | `partial` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — dallanma ipuçları, boş işlemler ve işletim sistemi rastgele sayı yardımcıları yorumlayıcı altında geçer; `catch_unwind` panik yükü kurtarma ve aritmetik altında genel `expect<T>` kutudan çıkarma sınırlı kalmaktadır. |
 | `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — hedef meta verileri, atomik yeteneği, CPU özellik sorguları, `rdtsc`/`rdtscp`, `spin_hint`. |
 | `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — yorumlayıcı tam CPU çekirdeklerini çalıştırır; AOT çekirdek grubu indirger ve desteklenmeyen işlemlerde açıkça tuzak (trap) üretir. |
 | `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` şu anda tek şeritli skaler geri dönüşe indirgenir; `gpu` tam arka uç uyumluluğundan yoksundur. |
-| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64` ve `kernel` ayrıcalıklı/`@llvm_only` kapsamındadır; `lowlevel.mmio` her iki katmanda da çalışır. |
+| `lowlevel/*` | `partial` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `lowlevel.mmio` her iki katmanda da çalışır; `x86_64`, `aarch64` ve `kernel` ayrıcalıklı/`@llvm_only` kapsamındadır ve yorumlayıcıda kullanılamaz. |
 | `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — katman sorgularını, saatleri, ham belleği, CBGR'yi, futex/spinlock/bariyer/waitgroup yapılarını ve TLS yuvalarını kapsayan çalışma zamanı köprüsü paketleri yorumlayıcı altında geçer. |
-| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — düşük düzeyli metin kodlaması, G/Ç motoru ve işletim sistemi sistem çağrısı yerleşik köprüleri doğrulanmamış durumdadır. |
+| `runtime/text` | `partial` | [`core-tests/intrinsics/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/text) — düşük düzeyli UTF-8 ve metin kodlaması çalışma zamanı köprüsü yorumlayıcı altında birim/özellik paketlerinden geçer; seçili tümleştirme yolları kısmi kalmaktadır. |
+| `runtime/io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — düşük düzeyli G/Ç motoru ve işletim sistemi sistem çağrısı yerleşik köprüleri doğrulanmamış durumdadır. |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — yorumlayıcı sonuç sınıflandırmasını, `last_error_kind` değerini, genelleri, korumalı alan yakıtını ve `List` düzenlemesini kapsar; derleyici kancası olmayan AOT, hata türü `4` bildirir. |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — ham ABI bildirimleri; `core.async` ve `core.sys` içindeki türlenmiş sarmalayıcıları tercih edin. |
 | `mod` şemsiyeleri | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — joker karakterli küme-bağlamaları yerine açık yeniden dışa aktarma listelerini tercih edin. |

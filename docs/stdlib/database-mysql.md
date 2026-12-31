@@ -3,7 +3,7 @@ sidebar_position: 43
 title: core.database.mysql — pure-Verum MySQL 8 driver
 description: Pure-Verum implementation of the MySQL 8 binary protocol — no libmysqlclient, no FFI shim. Affine transactions, COM_STMT_PREPARE/EXECUTE prepared statements, caching_sha2_password authentication, GTID set algebra, and binlog CDC streaming.
 status: partial
-status_detail: "Ring 5 (domain). Interpreter coverage in core-tests/database/mysql includes auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder, and wire/{backend, frame, frontend, types}; async binlog consumer and live network paths require separate validation."
+status_detail: "Ring 5 (domain). Interpreter coverage in core-tests/database/mysql includes auth/caching_sha2, adapter, async_binlog, async_binlog_consumer, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, error, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder, and wire/{backend, frame, frontend, types}; live async binlog streaming and network paths require separate validation."
 ---
 
 # `core.database.mysql` — pure-Verum MySQL 8 driver

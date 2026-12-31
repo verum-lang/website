@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -30,6 +30,34 @@ Süreçleri ve dosyaları düzenleyen otomasyon, derleme, dağıtım ve DevOps b
 | **Saf yerleşikler** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Harici ikili dosya başlatmadan platformlar arası dosya/yol adımları |
 
 ## Hızlı başlangıç {#quick-start}
+
+### Saf komut kaçışlama ve metin araçları (süreç başlatmadan çalıştırılabilir) {#pure-shell-helpers}
+
+Hiç harici süreç başlatmadan, tamamen süreç içinde güvenli biçimde alıntılanmış komutlar oluşturun ve satırları süzün/tekilleştirin:
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### Harici komutları ve glob kalıplarını çalıştırma (`async`) {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

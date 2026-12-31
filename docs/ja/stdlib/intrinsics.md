@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタおよびネイティブの適合性カバレッジは arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor、および gpu 組み込み関数に及び、サブモジュールごとの Tier-1 AOT ギャップは INVENTORY.md に記録・追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "2d015cff1b777670"
+canonicalSha256: "af8bf169e8a6ea88"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -26,6 +26,23 @@ Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供�
 | `memory`（割り当て、コピー、未初期化） | [`core.base`](./base) および [`core.mem`](./mem) の `Heap<T>`、`Shared<T>`、`MaybeUninit<T>` |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd)、`core.math.tensor`、および [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) および [`core.runtime`](./runtime) |
+
+## 組み込み関数グループの選択 {#choosing-an-intrinsic-group}
+
+高水準な標準ライブラリラッパーでは表現できない低レベルなランタイム、アロケータ、またはカーネルプリミティブを実装する際は、この選択表を使用してください。
+
+| 用途 | 組み込み関数サブモジュール | Ring | 注記 |
+| --- | --- | --- | --- |
+| チェック付き、ラップ、飽和、またはワイド整数算術 | `core.intrinsics.arithmetic` | Ring 0 | `Int`/`UInt*` 固有演算を支えるビット幅に厳密なプリミティブ |
+| シフト、ローテート、ファネルシフト、`clz`/`ctz`/`popcnt`、バイトスワップ | `core.intrinsics.bitwise` | Ring 0 | Tier 0 と Tier 1 全体で決定論的 |
+| IEEE 754 丸め、FMA/FMS、分類、ビット再解釈 | `core.intrinsics.float`, `core.intrinsics.conversion` | Ring 0 | 移植性の高いスカラー数学には `core.math` を優先 |
+| ロックフリーなロード、ストア、CAS、RMW 操作、メモリ／コンパイラフェンス | `core.intrinsics.atomic` | Ring 0 | `core.sync`（`AtomicInt`、`AtomicBool`、`AtomicPtr`）を優先 |
+| 生ポインタコピー、`uninit`/`zeroed`、volatile ブロック、スライスの生操作 | `core.intrinsics.memory` | Ring 0 | レイアウトウィットネスを保持；`core.mem` の安全なラッパーを優先 |
+| コンパイル時の型レイアウト（`size`、`alignment`、`stride`、`needs_drop`） | `core.intrinsics.type_info` | Ring 0 | 宣言が所有するレイアウトプロパティ |
+| 分岐ヒント、トラップ、`catch_unwind`、ターゲットメタデータ、`spin_hint` | `core.intrinsics.control`, `core.intrinsics.platform` | Ring 0 | OS RNG およびアンワインド境界 |
+| ベクトルレーン、不透明テンソル操作、および GPU デバイス／ストリームカーネル | `core.intrinsics.simd`, `core.intrinsics.tensor`, `core.intrinsics.gpu` | Ring 0 | `core.simd` および `core.math.tensor` を優先 |
+| 直接的なランタイム ABI フック（非同期、CBGR、生メモリ、同期、TLS、スクリプティング） | `core.intrinsics.runtime.*` | Ring 0 | 内部ランタイム境界；`core.async`/`core.runtime`/`core.sys` を使用 |
+| アーキテクチャ固有レジスタ、CPU 機能、カーネルおよび MMIO 操作 | `core.intrinsics.lowlevel.*` | Ring 1 | `x86_64`、`aarch64`、および `kernel` は `@llvm_only`；`mmio` は両 Tier で実行可能 |
 
 ## クイックスタート {#quick-start}
 
@@ -98,13 +115,14 @@ fn main() {
 | `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — インタプリタスイートは load/store/RMW/CAS/フェンスを検証します。AOT の compare-and-swap `(observed, succeeded)` タプル処理および `List` バッキングの生ポインタによるアトミック格納は引き続き部分的です。 |
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — 型プロパティは両 Tier で宣言ウィットネスを保持します。`needs_drop<T>()` は宣言された破棄計画を読み取り、不完全なウィットネスを拒否します。 |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — [バイト変換の制限](#byte-conversion-limitations) を参照してください。Float32 のビット再解釈にも AOT の制限があります。 |
-| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — 分岐ヒント、ノーオペレーション、OS 乱数ヘルパー、およびパニックペイロード回復。算術演算下でのジェネリック `expect<T>` アンボックス化は引き続き制限があります。 |
+| `control` | `partial` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — 分岐ヒント、ノーオペレーション、および OS 乱数ヘルパーはインタプリタ下でパスします。`catch_unwind` によるパニックペイロード回復および算術演算下でのジェネリック `expect<T>` アンボックス化は引き続き制限があります。 |
 | `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — ターゲットメタデータ、アトミック機能、CPU 機能クエリ、`rdtsc`/`rdtscp`、`spin_hint`。 |
 | `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — インタプリタは完全な CPU カーネルを実行します。AOT はコアグループをローワリングし、未対応操作では明示的にトラップします。 |
 | `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` は現在単一レーンスカラーフォールバックにローワリングされます。`gpu` には完全なバックエンド適合性が不足しています。 |
-| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`、`aarch64`、および `kernel` は特権命令／`@llvm_only` です。`lowlevel.mmio` は両 Tier で動作します。 |
+| `lowlevel/*` | `partial` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `lowlevel.mmio` は両 Tier で動作します。`x86_64`、`aarch64`、および `kernel` は特権命令／`@llvm_only` であり、インタプリタでは利用できません。 |
 | `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — Tier クエリ、クロック、生メモリ、CBGR、futex/スピンロック/フェンス/WaitGroup、および TLS スロットをカバーするランタイムブリッジスイートがインタプリタ下でパスします。 |
-| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 低レベルテキストエンコーディング、I/O エンジン、および OS システムコールの組み込み関数ブリッジは未検証のままです。 |
+| `runtime/text` | `partial` | [`core-tests/intrinsics/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/text) — 低レベル UTF-8 およびテキストエンコーディングのランタイムブリッジはインタプリタ下でユニット／プロパティスイートをパスします。一部の統合パスは引き続き部分的です。 |
+| `runtime/io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 低レベル I/O エンジンおよび OS システムコールの組み込み関数ブリッジは未検証のままです。 |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — インタプリタは結果分類、`last_error_kind`、グローバル変数、サンドボックス燃料、および `List` マーシャリングをカバーします。コンパイラフックのない AOT はエラー種別 `4` を報告します。 |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — 生 ABI 宣言。`core.async` および `core.sys` の型付きラッパーを優先してください。 |
 | `mod` アンブレラ | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — ワイルドカードの中括弧マウントよりも明示的な再エクスポートリストを優先してください。 |

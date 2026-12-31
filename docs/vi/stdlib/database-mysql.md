@@ -3,10 +3,10 @@ sidebar_position: 43
 title: "core.database.mysql — trình điều khiển MySQL 8 thuần Verum"
 description: "Triển khai thuần Verum cho giao thức nhị phân MySQL 8 — không dùng libmysqlclient, không lớp đệm FFI. Giao dịch affine, câu lệnh chuẩn bị trước COM_STMT_PREPARE/EXECUTE, xác thực caching_sha2_password, đại số tập hợp GTID và truyền luồng binlog CDC."
 status: partial
-status_detail: "Ring 5 (miền ứng dụng). Độ bao phủ trình thông dịch trong core-tests/database/mysql bao gồm auth/caching_sha2, adapter, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder và wire/{backend, frame, frontend, types}; bộ tiêu thụ binlog bất đồng bộ và các đường dẫn mạng trực tiếp cần xác thực riêng."
+status_detail: "Ring 5 (miền ứng dụng). Độ bao phủ trình thông dịch trong core-tests/database/mysql bao gồm auth/caching_sha2, adapter, async_binlog, async_binlog_consumer, async_connection, async_pool, async_prepared_session, async_typed_database, binlog, binlog_rows, config, connection, decimal_codec, error, gtid, json_binary, load_data_csv, pool, prepared, stmt_cache, transaction, typed_database, typed_prepared, typed_row, wkb_decoder và wire/{backend, frame, frontend, types}; truyền luồng binlog bất đồng bộ trực tiếp và các đường dẫn mạng cần xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "bd7a33dfb01efee6"
+canonicalSha256: "9431cf65d8caeddf"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 

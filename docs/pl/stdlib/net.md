@@ -6,7 +6,7 @@ status: partial
 status_detail: "Reeksporty parasola, URL, CIDR, pamięć podręczna HTTP, zakresy HTTP, szablony URI oraz wybrane moduły liściowe HTTP/2, HTTP/3, QUIC i TLS 1.3 są stabilne w interpreterze; TCP, UDP, Unix, DNS, rozwiązywanie nazw, HTTP, klient HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (w tym automaty stanów uzgadniania klient/serwer oraz sesje z typowanym stanem), WebSocket, reverse proxy, Weft (moduł zbiorczy oraz zestawy H3/TLS i dla poszczególnych podmodułów), zamykanie i negocjacja treści mają częściowe pokrycie w interpreterze do czasu osiągnięcia pełnego parytetu międzypoziomowego i dla gniazd na żywo."
 locale: "pl"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/pl/docs/stdlib/net"
 ---
 

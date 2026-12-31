@@ -7,7 +7,7 @@ status_detail: "Les tests de conformité de l'interpréteur réussissent pour co
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -42,6 +42,34 @@ Verum.
 | **Utilitaires intégrés purs** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Opérations multiplateformes sur fichiers/chemins sans lancer de binaires externes |
 
 ## Démarrage rapide {#quick-start}
+
+### Échappement pur de commandes et utilitaires textuels (exécutables sans lancer de processus) {#pure-shell-helpers}
+
+Construisez des commandes protégées par guillemets en toute sécurité et filtrez/dédupliquez des lignes entièrement en processus, sans lancer aucun processus externe :
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### Exécution de commandes externes et motifs glob (`async`) {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

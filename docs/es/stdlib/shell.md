@@ -7,7 +7,7 @@ status_detail: "Las pruebas de conformidad del intérprete pasan para core.shell
 slug: "/es/docs/stdlib/shell"
 locale: "es"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -41,6 +41,34 @@ ejecución dentro de una aplicación anfitriona en Verum.
 | **Funciones integradas puras** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Operaciones portables de archivos y rutas sin lanzar binarios externos |
 
 ## Inicio rápido {#quick-start}
+
+### Escape puro de comandos y utilidades de texto (ejecutable sin lanzar procesos) {#pure-shell-helpers}
+
+Construya comandos entrecomillados de forma segura y filtre/deduplique líneas completamente en proceso sin lanzar ningún proceso externo:
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### Ejecución de comandos externos y globs (`async`) {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

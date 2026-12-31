@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは core.shell.escape（comp
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "2d7c0e54d67b6a69"
+canonicalSha256: "792269478821e78a"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -30,6 +30,34 @@ canonicalSha256: "2d7c0e54d67b6a69"
 | **純粋組み込み関数** | `core.shell.builtins`（`cp`、`mkdir_p`、`cat`、`which`） | 外部バイナリを起動しないクロスプラットフォームなファイル / パス操作 |
 
 ## クイックスタート {#quick-start}
+
+### 純粋なコマンドエスケープとテキストユーティリティ（プロセス起動なしで実行可能） {#pure-shell-helpers}
+
+外部プロセスを一切起動せず、安全にクォートされたコマンドの構築や行のフィルタリング・重複排除をすべてプロセス内で完結させます。
+
+```verum
+mount core.shell.command.ShellCommand;
+mount core.shell.escape.{ShellFlavour, shell_join_for};
+mount core.shell.text_utils.{grep, sort_unique};
+
+fn main() {
+    let args: List<Text> = ["rg".clone(), "--fixed-strings".clone(), "hello world".clone()];
+    let joined = shell_join_for(&args, ShellFlavour.Posix);
+    assert_eq(joined, "rg --fixed-strings 'hello world'");
+
+    let cmd = ShellCommand.new("echo ok".clone());
+    assert_eq(*cmd.as_text(), "echo ok");
+
+    let lines: List<Text> = ["ok:2".clone(), "skip".clone(), "ok:1".clone(), "ok:2".clone()];
+    let matched = grep(&"ok:", &lines);
+    let sorted = sort_unique(&matched);
+    assert_eq(sorted.len(), 2);
+    assert_eq(sorted[0], "ok:1");
+    assert_eq(sorted[1], "ok:2");
+}
+```
+
+### 外部コマンドと glob の実行（`async`） {#async-shell-commands}
 
 ```verum
 mount core.shell.*;

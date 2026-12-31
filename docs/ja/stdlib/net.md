@@ -6,7 +6,7 @@ status: partial
 status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、URI テンプレート、および一部の HTTP/2、HTTP/3、QUIC、TLS 1.3 リーフモジュールはインタプリタ下で安定（stable）しています。TCP、UDP、Unix、DNS、名前解決、HTTP、HTTP/1.1 クライアント、HTTP/2、HTTP/3、QUIC、TLS 1.3（クライアント／サーバーハンドシェイク状態機械および型状態セッションを含む）、WebSocket、リバースプロキシ、Weft（アンブレラに加えて H3/TLS およびサブモジュール別スイート）、シャットダウン、およびコンテンツネゴシエーションは、完全なクロスティアおよび実ソケットパリティの達成待ちとして部分的なインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/ja/docs/stdlib/net"
 ---
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie zgodności w interpreterze i kodzie natywnym obejmuje intrynzyki arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor oraz gpu, z udokumentowanymi dla poszczególnych podmodułów brakami Poziomu 1 AOT śledzonymi w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "2d015cff1b777670"
+canonicalSha256: "af8bf169e8a6ea88"
 slug: "/pl/docs/stdlib/intrinsics"
 ---
 
@@ -30,6 +30,23 @@ Większość kodu aplikacyjnego powinna montować bezpieczne, wysokopoziomowe op
 | `memory` (alokacja, kopiowanie, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` w [`core.base`](./base) i [`core.mem`](./mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` oraz [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) i [`core.runtime`](./runtime) |
+
+## Wybór grupy funkcji wbudowanych {#choosing-an-intrinsic-group}
+
+Użyj tej tabeli decyzyjnej podczas implementacji niskopoziomowych prymitywów środowiska uruchomieniowego, alokatora lub jądra, których nie można wyrazić za pomocą wysokopoziomowych opakowań biblioteki standardowej:
+
+| Zadanie | Podmoduł funkcji wbudowanych | Pierścień | Uwagi |
+| --- | --- | --- | --- |
+| Sprawdzana, zawijająca, nasycająca lub poszerzająca arytmetyka całkowitoliczbowa | `core.intrinsics.arithmetic` | Ring 0 | Dokładne co do szerokości prymitywy stojące za własnymi operacjami `Int`/`UInt*` |
+| Przesunięcia, rotacje, przesunięcia lejkowate (funnel shifts), `clz`/`ctz`/`popcnt`, zamiana bajtów | `core.intrinsics.bitwise` | Ring 0 | Deterministyczne na Poziomie 0 i Poziomie 1 |
+| Zaokrąglenia IEEE 754, FMA/FMS, klasyfikacja, reinterpretacja bitowa | `core.intrinsics.float`, `core.intrinsics.conversion` | Ring 0 | Preferuj `core.math` dla przenośnej matematyki skalarnej |
+| Bezblokadowe odczyty, zapisy, CAS, operacje RMW, bariery pamięci i kompilatora | `core.intrinsics.atomic` | Ring 0 | Preferuj `core.sync` (`AtomicInt`, `AtomicBool`, `AtomicPtr`) |
+| Kopiowanie surowych wskaźników, `uninit`/`zeroed`, bloki ulotne (volatile), surowe operacje na wycinkach | `core.intrinsics.memory` | Ring 0 | Zachowują świadectwa układu; preferuj bezpieczne opakowania w `core.mem` |
+| Układ typów z czasu kompilacji (`size`, `alignment`, `stride`, `needs_drop`) | `core.intrinsics.type_info` | Ring 0 | Własności układu należące do deklaracji |
+| Wskazówki rozgałęzień, pułapki, `catch_unwind`, metadane celu, `spin_hint` | `core.intrinsics.control`, `core.intrinsics.platform` | Ring 0 | RNG systemu operacyjnego i granice odwijania stosu (unwind) |
+| Linie wektora, nieprzezroczyste operacje tensorowe oraz jądra urządzeń i strumieni GPU | `core.intrinsics.simd`, `core.intrinsics.tensor`, `core.intrinsics.gpu` | Ring 0 | Preferuj `core.simd` oraz `core.math.tensor` |
+| Bezpośrednie punkty zaczepienia ABI środowiska uruchomieniowego (async, CBGR, surowa pamięć, sync, TLS, skryptowanie) | `core.intrinsics.runtime.*` | Ring 0 | Wewnętrzna granica środowiska uruchomieniowego; użyj `core.async`/`core.runtime`/`core.sys` |
+| Rejestry specyficzne dla architektury, funkcje CPU, operacje jądra i MMIO | `core.intrinsics.lowlevel.*` | Ring 1 | `x86_64`, `aarch64` i `kernel` są `@llvm_only`; `mmio` działa na obu poziomach |
 
 ## Szybki start {#quick-start}
 
@@ -122,13 +139,14 @@ testów zgodności znajdują się w `core-tests/intrinsics/<module>/`.
 | `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — zestaw interpretera testuje load/store/RMW/CAS/bariery; obsługa krotki `(observed, succeeded)` w AOT dla compare-and-swap oraz pamięć atomowa oparta na surowych wskaźnikach z `List` pozostają częściowe. |
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — własności typów zachowują świadectwa deklaracji na obu poziomach; `needs_drop<T>()` odczytuje zadeklarowany plan destrukcji i odrzuca niekompletne świadectwa. |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — zobacz [ograniczenia konwersji bajtowych](#byte-conversion-limitations); reinterpretacja bitów Float32 ma również ograniczenie w AOT. |
-| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — wskazówki rozgałęzień, operacje puste, pomocniki losowości OS i odzyskiwanie ładunku paniki; odpakowywanie generycznego `expect<T>` w arytmetyce pozostaje ograniczone. |
+| `control` | `partial` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — wskazówki rozgałęzień, operacje puste i pomocniki losowości OS przechodzą w interpreterze; odzyskiwanie ładunku paniki w `catch_unwind` oraz odpakowywanie generycznego `expect<T>` w arytmetyce pozostają ograniczone. |
 | `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — metadane celu, możliwości atomowe, zapytania o funkcje CPU, `rdtsc`/`rdtscp`, `spin_hint`. |
 | `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — interpreter uruchamia pełne jądra CPU; AOT obniża grupę podstawową i jawnie zgłasza pułapkę dla nieobsługiwanych operacji. |
 | `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` obniża się obecnie do jednoliniowego wariantu skalarnego; `gpu` nie ma pełnej zgodności backendu. |
-| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64` i `kernel` są uprzywilejowane/`@llvm_only`; `lowlevel.mmio` działa na obu poziomach. |
+| `lowlevel/*` | `partial` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `lowlevel.mmio` działa na obu poziomach; `x86_64`, `aarch64` i `kernel` są uprzywilejowane/`@llvm_only` i niedostępne w interpreterze. |
 | `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — zestawy pomostu uruchomieniowego obejmujące zapytania o poziom wykonania, zegary, surową pamięć, CBGR, futex/spinlock/bariery/waitgroup i gniazda TLS przechodzą w interpreterze. |
-| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — niskopoziomowe pomosty funkcji wbudowanych dla kodowania tekstu, silnika I/O i wywołań systemowych OS pozostają niezweryfikowane. |
+| `runtime/text` | `partial` | [`core-tests/intrinsics/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/text) — niskopoziomowy pomost uruchomieniowy dla UTF-8 i kodowania tekstu przechodzi zestawy testów jednostkowych i własnościowych w interpreterze; wybrane ścieżki integracyjne pozostają częściowe. |
+| `runtime/io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — niskopoziomowe pomosty funkcji wbudowanych dla silnika I/O i wywołań systemowych OS pozostają niezweryfikowane. |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — interpreter obejmuje klasyfikację wyników, `last_error_kind`, zmienne globalne, paliwo piaskownicy i marshaling `List`; AOT bez zaczepienia kompilatora zgłasza rodzaj błędu `4`. |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — surowe deklaracje ABI; należy preferować typowane opakowania w `core.async` i `core.sys`. |
 | moduły zbiorcze `mod` | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — należy preferować jawne listy reeksportów zamiast grupowych importów klamrowych z symbolem wieloznacznym. |

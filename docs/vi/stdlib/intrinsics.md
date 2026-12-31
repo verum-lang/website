@@ -6,7 +6,7 @@ status: partial
 status_detail: "Độ bao phủ tuân thủ trên trình thông dịch và native trải rộng trên các hàm nội tại arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor và gpu, với các khoảng trống Tier-1 AOT theo từng mô-đun con đã được ghi nhận và theo dõi trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "2d015cff1b777670"
+canonicalSha256: "af8bf169e8a6ea88"
 slug: "/vi/docs/stdlib/intrinsics"
 ---
 
@@ -29,6 +29,23 @@ Hầu hết mã ứng dụng nên gắn kết các lớp bọc bậc cao an toà
 | `memory` (cấp phát, sao chép, chưa khởi tạo) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` trong [`core.base`](./base) và [`core.mem`](./mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` và [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) và [`core.runtime`](./runtime) |
+
+## Chọn nhóm hàm nội tại {#choosing-an-intrinsic-group}
+
+Sử dụng bảng quyết định này khi triển khai các nguyên thủy thời gian chạy, trình cấp phát hoặc nhân cấp thấp mà không thể biểu diễn thông qua các lớp bọc thư viện chuẩn bậc cao hơn:
+
+| Tác vụ | Mô-đun con hàm nội tại | Ring | Ghi chú |
+| --- | --- | --- | --- |
+| Số học số nguyên có kiểm tra, bao vòng, bão hòa hoặc mở rộng | `core.intrinsics.arithmetic` | Ring 0 | Các nguyên thủy chính xác theo độ rộng làm nền cho thao tác gắn sẵn trên `Int`/`UInt*` |
+| Dịch bit, xoay bit, dịch phễu, `clz`/`ctz`/`popcnt`, hoán đổi byte | `core.intrinsics.bitwise` | Ring 0 | Tất định xuyên suốt Tầng 0 và Tầng 1 |
+| Làm tròn IEEE 754, FMA/FMS, phân loại, diễn giải lại bit | `core.intrinsics.float`, `core.intrinsics.conversion` | Ring 0 | Ưu tiên `core.math` cho toán học vô hướng khả chuyển |
+| Nạp, lưu, CAS, thao tác RMW không khóa, hàng rào bộ nhớ/trình biên dịch | `core.intrinsics.atomic` | Ring 0 | Ưu tiên `core.sync` (`AtomicInt`, `AtomicBool`, `AtomicPtr`) |
+| Sao chép con trỏ thô, `uninit`/`zeroed`, khối volatile, thao tác lát cắt thô | `core.intrinsics.memory` | Ring 0 | Bảo toàn chứng thực bố cục; ưu tiên các lớp bọc an toàn trong `core.mem` |
+| Bố cục kiểu thời gian biên dịch (`size`, `alignment`, `stride`, `needs_drop`) | `core.intrinsics.type_info` | Ring 0 | Các thuộc tính bố cục thuộc quyền sở hữu của khai báo |
+| Gợi ý rẽ nhánh, bẫy, `catch_unwind`, siêu dữ liệu đích, `spin_hint` | `core.intrinsics.control`, `core.intrinsics.platform` | Ring 0 | RNG của hệ điều hành và ranh giới unwind |
+| Làn vector, thao tác tensor mờ đục và nhân thiết bị/luồng GPU | `core.intrinsics.simd`, `core.intrinsics.tensor`, `core.intrinsics.gpu` | Ring 0 | Ưu tiên `core.simd` và `core.math.tensor` |
+| Móc nối ABI thời gian chạy trực tiếp (bất đồng bộ, CBGR, bộ nhớ thô, đồng bộ hóa, TLS, kịch bản) | `core.intrinsics.runtime.*` | Ring 0 | Ranh giới thời gian chạy nội bộ; dùng `core.async`/`core.runtime`/`core.sys` |
+| Thanh ghi đặc thù kiến trúc, tính năng CPU, thao tác nhân và MMIO | `core.intrinsics.lowlevel.*` | Ring 1 | `x86_64`, `aarch64` và `kernel` là `@llvm_only`; `mmio` chạy trên cả hai tầng |
 
 ## Bắt đầu nhanh {#quick-start}
 
@@ -120,13 +137,14 @@ bộ kiểm thử tuân thủ nằm trong `core-tests/intrinsics/<module>/`.
 | `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — bộ kiểm thử trình thông dịch kiểm nghiệm load/store/RMW/CAS/hàng rào; việc xử lý bộ đôi `(observed, succeeded)` của compare-and-swap trong AOT và vùng lưu trữ nguyên tử dựa trên con trỏ thô `List` vẫn chỉ hoàn thiện một phần. |
 | `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — thuộc tính kiểu bảo toàn chứng thực khai báo ở cả hai tầng; `needs_drop<T>()` đọc kế hoạch hủy đã khai báo và từ chối các chứng thực chưa đầy đủ. |
 | `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — xem [hạn chế chuyển đổi byte](#byte-conversion-limitations); việc diễn giải lại bit Float32 cũng có một hạn chế trong AOT. |
-| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — gợi ý rẽ nhánh, lệnh không làm gì, hàm trợ giúp ngẫu nhiên của hệ điều hành và khôi phục tải trọng panic; việc mở hộp `expect<T>` tổng quát trong biểu thức số học vẫn còn hạn chế. |
+| `control` | `partial` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — gợi ý rẽ nhánh, lệnh không làm gì và hàm trợ giúp ngẫu nhiên của hệ điều hành vượt qua dưới trình thông dịch; khôi phục tải trọng panic của `catch_unwind` và việc mở hộp `expect<T>` tổng quát trong biểu thức số học vẫn còn hạn chế. |
 | `platform` | `partial` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — siêu dữ liệu đích, năng lực nguyên tử, truy vấn tính năng CPU, `rdtsc`/`rdtscp`, `spin_hint`. |
 | `tensor` | `partial` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — trình thông dịch chạy đầy đủ nhân CPU; AOT hạ bậc nhóm lõi và bẫy tường minh ở các thao tác chưa hỗ trợ. |
 | `simd` / `gpu` | `partial` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` hiện hạ bậc về dự phòng vô hướng một làn; `gpu` thiếu tuân thủ phần phụ trợ hoàn chỉnh. |
-| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64` và `kernel` mang tính đặc quyền/`@llvm_only`; `lowlevel.mmio` hoạt động trên cả hai tầng. |
+| `lowlevel/*` | `partial` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `lowlevel.mmio` hoạt động trên cả hai tầng; `x86_64`, `aarch64` và `kernel` mang tính đặc quyền/`@llvm_only` và không khả dụng trong trình thông dịch. |
 | `runtime/tier,time,mem_raw,cbgr,sync,tls` | `partial` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — các bộ kiểm thử cầu nối thời gian chạy bao phủ truy vấn tầng thực thi, đồng hồ, bộ nhớ thô, CBGR, futex/spinlock/hàng rào/waitgroup và khe TLS vượt qua dưới trình thông dịch. |
-| `runtime/text,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — các cầu nối hàm nội tại cấp thấp cho mã hóa văn bản, động cơ I/O và syscall OS vẫn chưa được kiểm chứng. |
+| `runtime/text` | `partial` | [`core-tests/intrinsics/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/text) — cầu nối thời gian chạy UTF-8 và mã hóa văn bản cấp thấp vượt qua các bộ kiểm thử đơn vị/thuộc tính dưới trình thông dịch; một số đường dẫn tích hợp chọn lọc vẫn chỉ hoàn thiện một phần. |
+| `runtime/io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — các cầu nối hàm nội tại cấp thấp cho động cơ I/O và syscall OS vẫn chưa được kiểm chứng. |
 | `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — trình thông dịch bao phủ phân loại kết quả, `last_error_kind`, biến toàn cục, nhiên liệu sandbox và chuyển đổi `List`; AOT không có hook trình biên dịch báo mã lỗi `4`. |
 | `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — các khai báo ABI thô; nên ưu tiên các lớp bọc có kiểu trong `core.async` và `core.sys`. |
 | `mod` mô-đun gộp | `partial` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — ưu tiên danh sách tái xuất khẩu tường minh hơn `mount` dấu ngoặc nhọn dùng ký tự đại diện. |

@@ -68,7 +68,7 @@ fn main() {
 }
 ```
 
-## Choosing the right layer
+## Choosing the right layer {#choosing-the-right-layer}
 
 | Need | Primary module(s) | Key types & entry points |
 |---|---|---|

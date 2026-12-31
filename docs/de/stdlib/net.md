@@ -6,7 +6,7 @@ status: partial
 status_detail: "Dachmodul-Re-Exporte sowie URL-, CIDR-, HTTP-Cache-, HTTP-Range-, URI-Template- und ausgewählte Blattmodule von HTTP/2, HTTP/3, QUIC und TLS 1.3 sind unter dem Interpreter stabil; TCP, UDP, Unix, DNS, Auflösung, HTTP, HTTP/1.1-Client, HTTP/2, HTTP/3, QUIC, TLS 1.3 (einschließlich Client-/Server-Handshake-Zustandsautomaten und Typzustandssitzungen), WebSocket, Reverse-Proxy, Weft (Dachmodul plus H3/TLS und Suiten pro Submodul), Shutdown und Content-Negotiation verfügen über partielle Interpreter-Abdeckung bis zur vollständigen Cross-Tier- und Live-Socket-Parität."
 locale: "de"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/de/docs/stdlib/net"
 ---
 

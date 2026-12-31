@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các mô-đun tái xuất tổng hợp, URL, CIDR, bộ nhớ đệm HTTP, khoảng HTTP, mẫu URI và một số mô-đun lá HTTP/2, HTTP/3, QUIC và TLS 1.3 được chọn ổn định dưới trình thông dịch; TCP, UDP, Unix, DNS, phân giải, HTTP, máy khách HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3 (bao gồm máy trạng thái bắt tay máy khách/máy chủ và phiên có kiểu trạng thái), WebSocket, proxy ngược, Weft (mô-đun gộp cùng H3/TLS và các bộ kiểm thử theo từng mô-đun con), tắt máy và thương lượng nội dung có độ bao phủ trình thông dịch một phần trong khi chờ tính tương đương đầy đủ xuyên tầng và socket trực tiếp."
 locale: "vi"
 canonicalId: "stdlib/net"
-canonicalSha256: "13000d403518059b"
+canonicalSha256: "43c17b4af6490545"
 slug: "/vi/docs/stdlib/net"
 ---
 
