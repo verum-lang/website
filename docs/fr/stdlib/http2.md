@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité sous l’interpréteur réussissent sur l’ensemble des 8 sous-modules de core-tests/net/http2 : error, hpack, static_table et stream sont stables, tandis que les suites chapeau, frame, settings et huffman bénéficient d’une couverture partielle ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/fr/docs/stdlib/http2"
 ---
 
@@ -18,6 +18,17 @@ compagnon de compression d’en-têtes HPACK (RFC 7541), placée dans l’**Anne
 niveau filaire — encodage/décodage de trames, encodeur/décodeur HPACK,
 validation `SETTINGS` et machine à états finis par flux — à partir desquelles
 s’assemblent un client, un serveur ou un mandataire transparent HTTP/2.
+
+## Choisir un composant HTTP/2 {#choosing-an-http2-component}
+
+| Besoin | Utiliser | Module |
+| --- | --- | --- |
+| Analyser ou sérialiser des en-têtes de 9 octets et des trames typées (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Négocier les limites de connexion et valider les bornes RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Compresser et décompresser des blocs d’en-têtes avec les tables statique/dynamique | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Suivre les transitions de cycle de vie des flux RFC §5.1 et allouer des identifiants de flux | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Codec de Huffman partagé ou table statique d’en-têtes à 61 entrées (également réutilisés par QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Réseau de plus haut niveau, transport QUIC/HTTP/3 ou plans de contrôle de maillage de services | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) ou [`core.mesh`](./mesh) | Modules réseau / maillage frères |
 
 ## Alignement sur les spécifications {#spec-alignment}
 

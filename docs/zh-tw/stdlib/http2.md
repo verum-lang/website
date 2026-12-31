@@ -6,13 +6,24 @@ status: partial
 status_detail: "直譯器一致性測試已於 core-tests/net/http2 中的全部 8 個子模組通過：error、hpack、static_table 與 stream 為 stable，而傘狀模組、frame、settings 與 huffman 測試套件具備 partial 涵蓋範圍；原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/zh-tw/docs/stdlib/http2"
 ---
 
 # `core.net.http2` — HTTP/2 + HPACK {#core-net-http2-http-2-hpack}
 
 純 Verum 實作的 HTTP/2（RFC 7540 / RFC 9113）及其搭配的標頭壓縮格式 HPACK（RFC 7541），在 `core/rings.toml` 中位於 **Ring 5 — domain**。`core.net.http2` 提供線路層級（wire-level）的原語——訊框編碼／解碼、HPACK 編碼器／解碼器、`SETTINGS` 驗證以及逐串流有限狀態機——用以組裝 HTTP/2 用戶端、伺服器或透明代理伺服器。
+
+## 選擇 HTTP/2 元件 {#choosing-an-http2-component}
+
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 剖析或序列化 9 位元組標頭與具型別訊框（`DATA`、`HEADERS`、`SETTINGS`、`PING`、`GOAWAY`、`WINDOW_UPDATE`、`RST_STREAM`、`CONTINUATION`） | `FrameHeader`、`Http2Frame`、`FrameType`、`FrameFlags` | `core.net.http2.frame` |
+| 協商連線上限並驗證 RFC §6.5.2 邊界 | `Settings`、`SettingId`、`apply` | `core.net.http2.settings` |
+| 使用靜態／動態表壓縮與解壓縮標頭區塊 | `HpackEncoder`、`HpackDecoder`、`HeaderField`、`Http2DynamicTable` | `core.net.http2.hpack` |
+| 追蹤 RFC §5.1 串流生命週期轉移並配置串流 ID | `StreamFsm`、`StreamState`、`StreamEvent` | `core.net.http2.stream` |
+| 共用霍夫曼編解碼器或 61 項靜態標頭表（亦供 QPACK 重複使用） | `huffman`、`static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| 更高階的網路層、QUIC/HTTP/3 傳輸，或服務網格控制平面 | [`core.net`](./net)、[`core.net.quic` / HTTP/3](./quic-http3) 或 [`core.mesh`](./mesh) | 同層網路／網格模組 |
 
 ## 規格對齊 {#spec-alignment}
 

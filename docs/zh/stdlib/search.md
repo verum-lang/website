@@ -6,7 +6,7 @@ status: partial
 status_detail: "SearchIndex 协议、类型化查询/过滤代数以及线程安全的内存适配器 MemorySearchIndex 已在解释器下通过 core-tests/search/{types,memory} 覆盖；Meilisearch v1 REST 适配器针对实时服务器的验证仍处于未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/zh/docs/stdlib/search"
 ---
 
@@ -15,6 +15,16 @@ slug: "/zh/docs/stdlib/search"
 `core.search` 在 **Ring 5（domain）** 定义了一套与后端无关的搜索抽象。应用代码使用类型化的 `SearchQuery`、`SearchFilter` 与 `SearchResults` 值针对 `SearchIndex` 协议编写逻辑，并在构造时选择具体的后端适配器——既可以是零网络、线程安全的 `MemorySearchIndex`（`core.search.memory`，并在根模块重导出），也可以是 `core.search.meilisearch` 中基于调用方所提供任意 `core.net.http.HttpClient` 的 `MeiliClient<C>`。
 
 从根模块挂载协议类型、构造器与 `MemorySearchIndex`（`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），并从 `core.search.meilisearch` 挂载 Meilisearch 适配器。
+
+## 选择搜索 API {#choosing-a-search-api}
+
+| 需求 | 使用 | 模块 |
+| --- | --- | --- |
+| 与后端无关的查询、文档更新插入（upsert）与索引设置 | `SearchIndex` 协议、`SearchQuery`、`Document`、`IndexConfig` | `core.search.types`（在 `core.search` 重导出） |
+| 面向单元测试或嵌入式工作负载的零网络、线程安全进程内全文与分面搜索 | `MemorySearchIndex` | `core.search.memory`（在 `core.search` 重导出） |
+| 基于任意 `core.net.http.HttpClient` 的生产环境 Meilisearch v1 服务器 | `MeiliClient<C>`、`meili_config`、`meili_client`、`wait_for_task` | `core.search.meilisearch` |
+| 带后端原生逃生舱的可组合布尔与比较谓词 | `SearchFilter`（`Eq`..`Lte`、`In`、`And`、`Or`、`Not`、`RawFilter`） | `core.search.types` |
+| 在单个文件中与关系表共存的嵌入式 SQLite FTS5 全文索引 | [`core.database`](/zh/docs/stdlib/database)（`core.database.sqlite.native.fts5`） | `core.database.sqlite.native` |
 
 ## 快速开始 {#quick-start}
 

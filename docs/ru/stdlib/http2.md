@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят по всем 8 подмодулям в core-tests/net/http2: error, hpack, static_table и stream стабильны, а зонтичный набор, frame, settings и huffman имеют частичное покрытие; паритет с нативным AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/ru/docs/stdlib/http2"
 ---
 
@@ -18,6 +18,17 @@ domain** в `core/rings.toml`. `core.net.http2` предоставляет пр�
 проводного уровня — кодирование/декодирование фреймов, кодер/декодер HPACK,
 валидацию `SETTINGS` и поканальный конечный автомат потока — из которых
 собирается HTTP/2-клиент, сервер или прозрачный прокси.
+
+## Выбор компонента HTTP/2 {#choosing-an-http2-component}
+
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Разбирать или сериализовать 9-байтовые заголовки и типизированные фреймы (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Согласовывать ограничения соединения и проверять границы RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Сжимать и распаковывать блоки заголовков со статической и динамической таблицами | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Отслеживать переходы жизненного цикла потока по RFC §5.1 и распределять идентификаторы потоков | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Общий кодек Хаффмана или статическая таблица заголовков из 61 записи (также переиспользуется в QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Более высокоуровневая работа с сетью, транспорт QUIC/HTTP/3 или плоскости управления service mesh | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) или [`core.mesh`](./mesh) | Смежные сетевые модули / модули mesh |
 
 ## Соответствие спецификациям {#spec-alignment}
 

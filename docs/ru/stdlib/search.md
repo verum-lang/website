@@ -6,7 +6,7 @@ status: partial
 status_detail: "Протокол SearchIndex, типизированная алгебра запросов и фильтров, а также потокобезопасный адаптер в памяти MemorySearchIndex покрыты под интерпретатором в наборах core-tests/search/{types,memory}; REST-адаптер Meilisearch v1 остаётся непроверенным против работающего сервера."
 locale: "ru"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/ru/docs/stdlib/search"
 ---
 
@@ -15,6 +15,16 @@ slug: "/ru/docs/stdlib/search"
 `core.search` определяет абстракцию поиска, независимую от бэкенда, в **Кольце 5 (`domain`)**. Код приложения программируется под протокол `SearchIndex`, используя типизированные значения `SearchQuery`, `SearchFilter` и `SearchResults`, и выбирает конкретный адаптер бэкенда при конструировании — либо потокобезопасный адаптер в памяти без сети `MemorySearchIndex` (`core.search.memory`, реэкспортированный в корне), либо `MeiliClient<C>` в `core.search.meilisearch` поверх любого переданного вызывающей стороной `core.net.http.HttpClient`.
 
 Подключайте типы протокола, конструкторы и `MemorySearchIndex` из корня (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`), а адаптер Meilisearch — из `core.search.meilisearch`.
+
+## Выбор поискового API {#choosing-a-search-api}
+
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Независимые от бэкенда запросы, upsert документов и настройки индекса | Протокол `SearchIndex`, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (реэкспортируется в `core.search`) |
+| Потокобезопасный внутрипроцессный полнотекстовый и фасетный поиск без сети для модульных тестов или встроенных нагрузок | `MemorySearchIndex` | `core.search.memory` (реэкспортируется в `core.search`) |
+| Промышленный сервер Meilisearch v1 поверх любого `core.net.http.HttpClient` | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Компонуемые булевы предикаты и предикаты сравнения с нативным аварийным выходом бэкенда | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Встроенные полнотекстовые индексы SQLite FTS5 рядом с реляционными таблицами в одном файле | [`core.database`](/ru/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## Быстрый старт {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 8 submodul dalam core-tests/net/http2: error, hpack, static_table, dan stream berstatus stable, sementara rangkaian payung, frame, settings, dan huffman memiliki cakupan partial; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/id/docs/stdlib/http2"
 ---
 
@@ -18,6 +18,17 @@ dalam `core/rings.toml`. `core.net.http2` menyediakan primitif tingkat kawat —
 enkode/dekode frame, enkoder/dekoder HPACK, validasi SETTINGS, dan mesin
 keadaan berhingga per-stream — yang menjadi dasar penyusunan klien, server, atau
 proksi transparan HTTP/2.
+
+## Memilih komponen HTTP/2 {#choosing-an-http2-component}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Mengurai atau menserialisasi header 9-byte dan frame bertipe (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Menegosiasikan batas koneksi dan memvalidasi batas RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Mengompresi dan mendekompresi blok header dengan tabel statis/dinamis | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Melacak transisi siklus hidup stream RFC §5.1 dan mengalokasikan ID stream | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Kodek Huffman bersama atau tabel header statis 61-entri (juga dipakai ulang oleh QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Jaringan tingkat lebih tinggi, transport QUIC/HTTP/3, atau bidang kendali service-mesh | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3), atau [`core.mesh`](./mesh) | Modul jaringan / service-mesh saudara |
 
 ## Keselarasan spesifikasi {#spec-alignment}
 

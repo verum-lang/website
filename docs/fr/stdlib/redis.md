@@ -6,7 +6,7 @@ status: partial
 status_detail: "L'encodage et le décodage filaires RESP2/RESP3 sur les 16 variantes de RespValue ainsi que les types PubSubMessage, StreamEntry et TxResult sont couverts sous l'interpréteur dans core-tests/redis/{protocol,codec,pubsub,stream,transaction} ; l'intégration avec un serveur TCP réel et la parité AOT native restent suivies."
 locale: "fr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/fr/docs/stdlib/redis"
 ---
 
@@ -14,10 +14,16 @@ slug: "/fr/docs/stdlib/redis"
 
 `core.redis` est un client Redis polyvalent à l’**Anneau 5 (domaine)** parlant RESP3 (avec repli automatique sur RESP2) sur TCP (`core.net.tcp`). Il associe un pool de connexions borné par sémaphore à des enveloppes typées pour les chaînes, les clés/TTL, les listes, les tables de hachage, les ensembles, les ensembles triés, les flux (Streams), la publication Pub/Sub, les transactions `MULTI`/`EXEC` en pipeline et l’exécution de scripts Lua côté serveur.
 
-**Quand choisir `core.redis` plutôt que `core.cache` :**
+## Choisir une API Redis {#choosing-a-redis-api}
 
-- Utilisez [`core.cache`](/fr/docs/stdlib/cache) (adossé à `RedisCacheAdapter`) lorsque le code applicatif n’a besoin que d’un cache clé-valeur indépendant du backend avec TTL et compteurs.
-- Utilisez `core.redis` directement (ou empruntez `&RedisClient` via `RedisCacheAdapter.client()`) pour les pipelines, les flux, les groupes de consommateurs, les tables de hachage, les ensembles, les ensembles triés, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` ou Lua `EVAL`/`EVALSHA`.
+| Besoin | Utiliser | Module |
+| --- | --- | --- |
+| Cache clé-valeur indépendant du backend avec TTL et compteurs | [`core.cache`](/fr/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Configuration TCP en pool, `HELLO 3` / repli RESP2, `exec` / `exec_bytes` bruts et lots en pipeline | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Chaînes typées, clés/TTL, listes, tables de hachage, ensembles, ensembles triés et administration serveur (46 enveloppes) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan`, etc. | `core.redis.commands` |
+| Journaux d’événements en ajout seul, groupes de consommateurs et accusés de réception | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Blocs atomiques `MULTI`/`EXEC`, publication Pub/Sub ou scripts Lua côté serveur | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Encadrement et décodage filaires directs RESP2/RESP3 sans socket active | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Prise en main rapide {#quick-start}
 

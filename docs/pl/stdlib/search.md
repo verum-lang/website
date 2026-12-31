@@ -6,7 +6,7 @@ status: partial
 status_detail: "Protokół SearchIndex, typowana algebra zapytań i filtrów oraz bezpieczny wątkowo adapter pamięciowy MemorySearchIndex są pokryte w interpreterze w core-tests/search/{types,memory}; adapter REST Meilisearch v1 pozostaje niezweryfikowany wobec działającego serwera."
 locale: "pl"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/pl/docs/stdlib/search"
 ---
 
@@ -23,6 +23,16 @@ reeksportowany w katalogu głównym) albo `MeiliClient<C>` w
 
 Montuj typy protokołu, konstruktory oraz `MemorySearchIndex` z katalogu głównego (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`),
 a adapter Meilisearch z `core.search.meilisearch`.
+
+## Wybór API wyszukiwania {#choosing-a-search-api}
+
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Niezależne od backendu zapytania, wstawianie/aktualizacja dokumentów i ustawienia indeksu | Protokół `SearchIndex`, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (reeksportowane w `core.search`) |
+| Bezsieciowe, bezpieczne wątkowo wyszukiwanie pełnotekstowe i fasetowe wewnątrz procesu dla testów jednostkowych lub obciążeń wbudowanych | `MemorySearchIndex` | `core.search.memory` (reeksportowane w `core.search`) |
+| Produkcyjny serwer Meilisearch v1 nad dowolnym `core.net.http.HttpClient` | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Komponowalne predykaty logiczne i porównania z natywną furtką ucieczki backendu | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Wbudowane indeksy pełnotekstowe SQLite FTS5 obok tabel relacyjnych w jednym pliku | [`core.database`](/pl/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## Szybki start {#quick-start}
 

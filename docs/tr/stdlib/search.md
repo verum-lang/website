@@ -6,7 +6,7 @@ status: partial
 status_detail: "SearchIndex protokolü, türlü sorgu/filtre cebiri ve iş parçacığı güvenli bellek içi MemorySearchIndex bağdaştırıcısı core-tests/search/{types,memory} genelinde yorumlayıcı altında kapsanır; Meilisearch v1 REST bağdaştırıcısı canlı bir sunucuya karşı doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/tr/docs/stdlib/search"
 ---
 
@@ -23,6 +23,16 @@ kökten yeniden dışa aktarılır) ya da çağıran tarafından sağlanan herha
 
 Protokol türlerini, kurucuları ve `MemorySearchIndex` bağdaştırıcısını kökten (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`),
 Meilisearch bağdaştırıcısını ise `core.search.meilisearch` içinden bağlayın.
+
+## Bir arama API'si seçme {#choosing-a-search-api}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| Arka uçtan bağımsız sorgular, belge ekleme/güncelleme (upsert) işlemleri ve dizin ayarları | `SearchIndex` protokolü, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (`core.search` üzerinden yeniden dışa aktarılır) |
+| Birim testleri veya gömülü iş yükleri için ağsız, iş parçacığı güvenli, süreç içi tam metin ve fasetli arama | `MemorySearchIndex` | `core.search.memory` (`core.search` üzerinden yeniden dışa aktarılır) |
+| Herhangi bir `core.net.http.HttpClient` üzerinde üretim Meilisearch v1 sunucusu | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Arka uca özgü bir kaçış kapağıyla birleştirilebilir mantıksal ve karşılaştırma yüklemleri | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Tek bir dosyada ilişkisel tabloların yanında gömülü SQLite FTS5 tam metin dizinleri | [`core.database`](/tr/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## Hızlı başlangıç {#quick-start}
 

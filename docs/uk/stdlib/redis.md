@@ -6,7 +6,7 @@ status: partial
 status_detail: "Дротове кодування та декодування RESP2/RESP3 для всіх 16 варіантів RespValue, а також типи PubSubMessage, StreamEntry і TxResult покриті в інтерпретаторі у core-tests/redis/{protocol,codec,pubsub,stream,transaction}; інтеграція з живим TCP-сервером і паритет нативного AOT залишаються у відстеженні."
 locale: "uk"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/uk/docs/stdlib/redis"
 ---
 
@@ -19,14 +19,16 @@ TCP (`core.net.tcp`). Він поєднує обмежений семафоро�
 упорядкованих множин, потоків (Streams), публікації Pub/Sub, конвеєрних
 транзакцій `MULTI`/`EXEC` та серверного Lua-скриптингу.
 
-**Коли обирати `core.redis`, а коли `core.cache`:**
+## Вибір API Redis {#choosing-a-redis-api}
 
-- Використовуйте [`core.cache`](/uk/docs/stdlib/cache) (на базі `RedisCacheAdapter`),
-  коли коду застосунку потрібне лише незалежне від бекенда кешування
-  ключ/значення з TTL та лічильниками.
-- Використовуйте `core.redis` напряму (або позичайте `&RedisClient` через
-  `RedisCacheAdapter.client()`) для конвеєрів, потоків, груп споживачів, хешів,
-  множин, упорядкованих множин, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` або Lua `EVAL`/`EVALSHA`.
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Незалежне від бекенда кешування ключ/значення з TTL і лічильниками | [`core.cache`](/uk/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Налаштування пулованого TCP, `HELLO 3` / відкіт до RESP2, сирі виклики `exec` / `exec_bytes` і конвеєрні пакети | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Типізовані рядки, ключі/TTL, списки, хеші, множини, упорядковані множини й адміністрування сервера (46 обгорток) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan` тощо | `core.redis.commands` |
+| Журнали подій лише з додаванням (append-only), групи споживачів і підтвердження | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Атомарні блоки `MULTI`/`EXEC`, публікація Pub/Sub або серверні Lua-скрипти | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Пряме дротове кадрування й декодування RESP2/RESP3 без живого сокета | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Швидкий старт {#quick-start}
 

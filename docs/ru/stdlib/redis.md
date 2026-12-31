@@ -6,7 +6,7 @@ status: partial
 status_detail: "Сетевое кодирование и декодирование RESP2/RESP3 для всех 16 вариантов RespValue, а также типы PubSubMessage, StreamEntry и TxResult покрыты в интерпретаторе в core-tests/redis/{protocol,codec,pubsub,stream,transaction}; интеграция с живым TCP-сервером и паритет нативного AOT остаются в работе."
 locale: "ru"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/ru/docs/stdlib/redis"
 ---
 
@@ -14,10 +14,16 @@ slug: "/ru/docs/stdlib/redis"
 
 `core.redis` — это многоцелевой клиент Redis в **Кольце 5 (`domain`)**, общающийся по протоколу RESP3 (с автоматическим откатом на RESP2) поверх TCP (`core.net.tcp`). Он объединяет пул соединений, ограниченный семафором, с типизированными обёртками для строк, ключей/TTL, списков, хешей, множеств, сортированных множеств, потоков (Streams), публикации Pub/Sub, конвейерных транзакций `MULTI`/`EXEC` и серверных скриптов на Lua.
 
-**Когда выбирать `core.redis`, а когда `core.cache`:**
+## Выбор API Redis {#choosing-a-redis-api}
 
-- Используйте [`core.cache`](/ru/docs/stdlib/cache) (на базе `RedisCacheAdapter`), если коду приложения требуется только независимое от бэкенда кэширование ключ-значение с TTL и счётчиками.
-- Используйте `core.redis` напрямую (или заимствуйте `&RedisClient` через `RedisCacheAdapter.client()`) для конвейеров, потоков (Streams), групп потребителей, хешей, множеств, сортированных множеств, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` или Lua-скриптов `EVAL`/`EVALSHA`.
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Независимое от бэкенда кэширование ключ-значение с TTL и счётчиками | [`core.cache`](/ru/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Настройка пула TCP-соединений, `HELLO 3` / откат на RESP2, сырые вызовы `exec` / `exec_bytes` и конвейерные пакеты | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Типизированные строки, ключи/TTL, списки, хеши, множества, сортированные множества и администрирование сервера (46 обёрток) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan` и др. | `core.redis.commands` |
+| Журналы событий с добавлением в конец (append-only), группы потребителей и подтверждения доставки | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Атомарные блоки `MULTI`/`EXEC`, публикация Pub/Sub или серверные Lua-скрипты | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Прямое проводное фреймирование и декодирование RESP2/RESP3 без живого сокета | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Быстрый старт {#quick-start}
 

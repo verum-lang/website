@@ -6,7 +6,7 @@ status: partial
 status_detail: "Mã hóa và giải mã đường truyền RESP2/RESP3 trên toàn bộ 16 biến thể RespValue cùng các kiểu PubSubMessage, StreamEntry và TxResult được bao phủ dưới trình thông dịch trên core-tests/redis/{protocol,codec,pubsub,stream,transaction}; tích hợp máy chủ TCP trực tiếp và tính tương đương AOT gốc vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/vi/docs/stdlib/redis"
 ---
 
@@ -19,15 +19,16 @@ chuỗi, khóa/TTL, danh sách, bảng băm (hash), tập hợp, tập hợp có
 stream, xuất bản pub/sub, giao dịch `MULTI`/`EXEC` chạy pipeline và kịch bản Lua
 phía máy chủ.
 
-**Khi nào nên chọn `core.redis` thay cho `core.cache`:**
+## Chọn API Redis {#choosing-a-redis-api}
 
-- Dùng [`core.cache`](/vi/docs/stdlib/cache) (được hỗ trợ bởi `RedisCacheAdapter`)
-  khi mã ứng dụng chỉ cần bộ nhớ đệm khóa–giá trị không phụ thuộc backend kèm
-  TTL và bộ đếm.
-- Dùng trực tiếp `core.redis` (hoặc mượn `&RedisClient` qua
-  `RedisCacheAdapter.client()`) cho pipeline, stream, nhóm người tiêu thụ
-  (consumer group), hash, set, sorted set, `SCAN`, `MULTI`/`EXEC`, `PUBLISH`
-  hoặc Lua `EVAL`/`EVALSHA`.
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Bộ nhớ đệm khóa/giá trị không phụ thuộc backend kèm TTL và bộ đếm | [`core.cache`](/vi/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Thiết lập TCP dùng pool, `HELLO 3` / lùi về RESP2, lệnh thô `exec` / `exec_bytes` và các lô chạy pipeline | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Chuỗi, khóa/TTL, danh sách, hash, set, sorted set có định kiểu và quản trị máy chủ (46 lớp bao) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan`, v.v. | `core.redis.commands` |
+| Nhật ký sự kiện chỉ nối thêm, nhóm người tiêu thụ (consumer group) và xác nhận xử lý | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Khối `MULTI`/`EXEC` nguyên tử, xuất bản Pub/Sub hoặc kịch bản Lua phía máy chủ | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Đóng khung và giải mã đường truyền RESP2/RESP3 trực tiếp mà không cần socket sống | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Khởi đầu nhanh {#quick-start}
 

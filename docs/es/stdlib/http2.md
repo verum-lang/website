@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan en los 8 submódulos de core-tests/net/http2: error, hpack, static_table y stream son stable, mientras que las suites paraguas, frame, settings y huffman cuentan con cobertura partial; la paridad AOT nativa se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/es/docs/stdlib/http2"
 ---
 
@@ -17,6 +17,17 @@ compresión de cabeceras HPACK (RFC 7541), ubicada en el **Anillo 5 — domain**
 `core.net.http2` proporciona las primitivas a nivel de cable —codificación y decodificación de
 tramas, codificador y decodificador HPACK, validación de `SETTINGS` y la máquina de estados finitos
 por flujo— a partir de las cuales se ensambla un cliente, un servidor o un proxy transparente HTTP/2.
+
+## Cómo elegir un componente HTTP/2 {#choosing-an-http2-component}
+
+| Necesidad | Usar | Módulo |
+| --- | --- | --- |
+| Analizar o serializar cabeceras de 9 bytes y tramas tipadas (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Negociar límites de conexión y validar los rangos de RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Comprimir y descomprimir bloques de cabeceras con tablas estática y dinámica | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Rastrear transiciones del ciclo de vida de flujo según RFC §5.1 y asignar identificadores de flujo | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Códec Huffman compartido o tabla estática de cabeceras de 61 entradas (reutilizados también por QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Redes de nivel superior, transporte QUIC/HTTP/3 o planos de control de malla de servicios (*service mesh*) | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) o [`core.mesh`](./mesh) | Módulos hermanos de red / mesh |
 
 ## Alineación con especificaciones {#spec-alignment}
 

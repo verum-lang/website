@@ -6,7 +6,7 @@ status: partial
 status_detail: "SearchIndex 協定、具型別查詢／篩選代數與執行緒安全記憶體內 MemorySearchIndex 配接器已在直譯器下透過 core-tests/search/{types,memory} 涵蓋；Meilisearch v1 REST 配接器尚未針對即時伺服器進行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/zh-tw/docs/stdlib/search"
 ---
 
@@ -15,6 +15,16 @@ slug: "/zh-tw/docs/stdlib/search"
 `core.search` 在 **Ring 5（領域層）** 定義了與後端無關的搜尋抽象層。應用程式碼使用具型別的 `SearchQuery`、`SearchFilter` 與 `SearchResults` 值針對 `SearchIndex` 協定進行程式設計，並在建構時期選取具體的後端配接器——既可選擇零網路且執行緒安全的 `MemorySearchIndex`（位於 `core.search.memory`，並於根目錄重新匯出），也可選擇位於 `core.search.meilisearch`、運作於任何呼叫端提供之 `core.net.http.HttpClient` 上的 `MeiliClient<C>`。
 
 請從根目錄掛載協定型別、建構函式與 `MemorySearchIndex`（`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），並從 `core.search.meilisearch` 掛載 Meilisearch 配接器。
+
+## 選擇搜尋 API {#choosing-a-search-api}
+
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 與後端無關的查詢、文件新增更新（upsert）與索引設定 | `SearchIndex` 協定、`SearchQuery`、`Document`、`IndexConfig` | `core.search.types`（於 `core.search` 重新匯出） |
+| 適用於單元測試或內嵌式工作負載的零網路、執行緒安全行程內全文檢索與分面搜尋 | `MemorySearchIndex` | `core.search.memory`（於 `core.search` 重新匯出） |
+| 運作於任何 `core.net.http.HttpClient` 上的正式環境 Meilisearch v1 伺服器 | `MeiliClient<C>`、`meili_config`、`meili_client`、`wait_for_task` | `core.search.meilisearch` |
+| 具備後端原生逃生口的可組合布林與比較述詞 | `SearchFilter`（`Eq`..`Lte`、`In`、`And`、`Or`、`Not`、`RawFilter`） | `core.search.types` |
+| 在單一檔案中與關聯式資料表並存的內嵌式 SQLite FTS5 全文檢索索引 | [`core.database`](/zh-tw/docs/stdlib/database)（`core.database.sqlite.native.fts5`） | `core.database.sqlite.native` |
 
 ## 快速開始 {#quick-start}
 

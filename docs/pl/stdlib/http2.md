@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 8 podmodułach w core-tests/net/http2: error, hpack, static_table i stream mają status stable, podczas gdy zestawy parasolowy, frame, settings i huffman mają pokrycie częściowe (partial); parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/pl/docs/stdlib/http2"
 ---
 
@@ -14,6 +14,17 @@ slug: "/pl/docs/stdlib/http2"
 
 Implementacja protokołu HTTP/2 (RFC 7540 / RFC 9113) oraz powiązanego z nim
 formatu kompresji nagłówków HPACK (RFC 7541) w czystym języku Verum, umieszczona na poziomie **Ring 5 — domain** w `core/rings.toml`. Moduł `core.net.http2` dostarcza prymitywy poziomu sieciowego — kodowanie i dekodowanie ramek, koder i dekoder HPACK, walidację SETTINGS oraz automat stanów dla pojedynczego strumienia — z których buduje się klienta, serwer lub przezroczyste proxy HTTP/2.
+
+## Wybór komponentu HTTP/2 {#choosing-an-http2-component}
+
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Parsowanie lub serializacja 9-bajtowych nagłówków i typowanych ramek (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Negocjowanie limitów połączenia i walidacja granic z RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Kompresja i dekompresja bloków nagłówków z użyciem tablic statycznej i dynamicznej | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Śledzenie przejść cyklu życia strumienia według RFC §5.1 oraz alokowanie identyfikatorów strumieni | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Współdzielony kodek Huffmana lub 61-elementowa tablica statyczna nagłówków (wykorzystywane również przez QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Sieć wyższego poziomu, transport QUIC/HTTP/3 lub płaszczyzny sterowania service mesh | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) lub [`core.mesh`](./mesh) | Pokrewne moduły sieciowe / mesh |
 
 ## Zgodność ze specyfikacją {#spec-alignment}
 

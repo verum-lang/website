@@ -6,7 +6,7 @@ status: partial
 status_detail: "Протокол SearchIndex, типізована алгебра запитів/фільтрів і потокобезпечний адаптер у пам'яті MemorySearchIndex покриті в інтерпретаторі наборами core-tests/search/{types,memory}; REST-адаптер Meilisearch v1 залишається неперевіреним проти живого сервера."
 locale: "uk"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/uk/docs/stdlib/search"
 ---
 
@@ -15,6 +15,16 @@ slug: "/uk/docs/stdlib/search"
 `core.search` визначає незалежну від бекенда абстракцію пошуку на **Кільці 5 (domain)**. Код застосунку програмується проти протоколу `SearchIndex` із використанням типізованих значень `SearchQuery`, `SearchFilter` і `SearchResults`, а конкретний адаптер бекенда обирається під час конструювання — або потокобезпечний безмережевий `MemorySearchIndex` (`core.search.memory`, реекспортований із кореня), або `MeiliClient<C>` у `core.search.meilisearch` поверх будь-якого наданого викликачем `core.net.http.HttpClient`.
 
 Підключайте типи протоколу, конструктори та `MemorySearchIndex` із кореня (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`), а адаптер Meilisearch — із `core.search.meilisearch`.
+
+## Вибір пошукового API {#choosing-a-search-api}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Незалежні від бекенда запити, upsert документів та налаштування індексу | Протокол `SearchIndex`, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (реекспортовано в `core.search`) |
+| Безмережевий потокобезпечний внутрішньопроцесний повнотекстовий і фасетний пошук для модульних тестів або вбудованих навантажень | `MemorySearchIndex` | `core.search.memory` (реекспортовано в `core.search`) |
+| Промисловий сервер Meilisearch v1 поверх будь-якого `core.net.http.HttpClient` | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Компоновані булеві предикати й предикати порівняння з бекенд-нативним обхідним шляхом | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Вбудовані повнотекстові індекси SQLite FTS5 поруч із реляційними таблицями в одному файлі | [`core.database`](/uk/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## Швидкий старт {#quick-start}
 

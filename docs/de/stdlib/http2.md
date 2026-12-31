@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen in allen 8 Submodulen unter core-tests/net/http2: error, hpack, static_table und stream sind stable, während die Dachmodul-, frame-, settings- und huffman-Suiten über partial-Abdeckung verfügen; native AOT-Parität wird gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/de/docs/stdlib/http2"
 ---
 
@@ -19,6 +19,17 @@ Wire-Level-Primitiven — Frame-Kodierung/-Dekodierung, HPACK-Encoder/-Decoder,
 SETTINGS-Validierung und den pro Stream geführten endlichen Zustandsautomaten —,
 aus denen ein HTTP/2-Client, -Server oder transparenter Proxy zusammengesetzt
 wird.
+
+## Eine HTTP/2-Komponente wählen {#choosing-an-http2-component}
+
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| 9-Byte-Header und typisierte Frames parsen oder serialisieren (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Verbindungsgrenzen aushandeln und RFC-§6.5.2-Grenzwerte validieren | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Header-Blöcke mit statischen/dynamischen Tabellen komprimieren und dekomprimieren | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Stream-Lebenszyklusübergänge nach RFC §5.1 verfolgen und Stream-IDs zuweisen | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Gemeinsamer Huffman-Codec oder 61-Einträge umfassende statische Header-Tabelle (auch von QPACK wiederverwendet) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Netzwerkfunktionen höherer Ebene, QUIC/HTTP/3-Transport oder Service-Mesh-Kontrollebenen | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) oder [`core.mesh`](./mesh) | Verwandte Netzwerk- / Mesh-Module |
 
 ## Spezifikationsabgleich {#spec-alignment}
 

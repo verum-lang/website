@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete passano su tutti gli 8 sottomoduli in core-tests/net/http2: error, hpack, static_table e stream sono stable, mentre le suite ombrello, frame, settings e huffman dispongono di copertura partial; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/it/docs/stdlib/http2"
 ---
 
@@ -18,6 +18,17 @@ formato di compressione delle intestazioni HPACK (RFC 7541), collocata al
 primitive a livello wire — codifica/decodifica dei frame, codificatore/decodificatore
 HPACK, validazione di `SETTINGS` e macchina a stati finiti per singolo stream —
 da cui si assemblano un client, un server o un proxy trasparente HTTP/2.
+
+## Scegliere un componente HTTP/2 {#choosing-an-http2-component}
+
+| Esigenza | Usa | Modulo |
+| --- | --- | --- |
+| Analizzare o serializzare intestazioni da 9 byte e frame tipizzati (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Negoziare i limiti di connessione e validare i vincoli RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Comprimere e decomprimere blocchi di intestazioni con tabelle statiche e dinamiche | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Tracciare le transizioni del ciclo di vita degli stream RFC §5.1 e allocare gli ID degli stream | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Codec Huffman condiviso o tabella statica delle intestazioni a 61 voci (riutilizzati anche da QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Networking di livello superiore, trasporto QUIC/HTTP/3 o control plane per service mesh | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) o [`core.mesh`](./mesh) | Moduli fratelli di networking / mesh |
 
 ## Allineamento alle specifiche {#spec-alignment}
 

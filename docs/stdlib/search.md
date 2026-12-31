@@ -12,7 +12,17 @@ status_detail: "SearchIndex protocol, typed query/filter algebra, and the thread
 
 Mount protocol types, constructors, and `MemorySearchIndex` from the root (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) and the Meilisearch adapter from `core.search.meilisearch`.
 
-## Quick start
+## Choosing a search API {#choosing-a-search-api}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Backend-agnostic queries, document upserts, and index settings | `SearchIndex` protocol, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (re-exported at `core.search`) |
+| Zero-network, thread-safe in-process full-text & faceted search for unit tests or embedded workloads | `MemorySearchIndex` | `core.search.memory` (re-exported at `core.search`) |
+| Production Meilisearch v1 server over any `core.net.http.HttpClient` | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Composable boolean & comparison predicates with a backend-native escape hatch | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Embedded SQLite FTS5 full-text indexes alongside relational tables in one file | [`core.database`](/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
+
+## Quick start {#quick-start}
 
 ### Pure query and index-settings builder (runnable without a server) {#pure-query-builder}
 

@@ -6,13 +6,24 @@ status: partial
 status_detail: "Os testes de conformidade no interpretador passam em todos os 8 submódulos em core-tests/net/http2: error, hpack, static_table e stream são stable, enquanto as suítes agregadora, frame, settings e huffman possuem cobertura partial; a paridade AOT nativa é rastreada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/pt-br/docs/stdlib/http2"
 ---
 
 # `core.net.http2` — HTTP/2 + HPACK {#core-net-http2-http-2-hpack}
 
 Implementação em Verum puro de HTTP/2 (RFC 7540 / RFC 9113) e seu formato irmão de compressão de cabeçalhos HPACK (RFC 7541), posicionada no **Ring 5 — domain** em `core/rings.toml`. `core.net.http2` fornece as primitivas de nível de transmissão — codificação/decodificação de quadros, codificador/decodificador HPACK, validação de SETTINGS e a máquina de estados finita por stream — a partir das quais um cliente, servidor ou proxy transparente HTTP/2 é montado.
+
+## Escolhendo um componente HTTP/2 {#choosing-an-http2-component}
+
+| Necessidade | Use | Módulo |
+| --- | --- | --- |
+| Analisar ou serializar cabeçalhos de 9 bytes e quadros tipados (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Negociar limites de conexão e validar os limites da RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Comprimir e descomprimir blocos de cabeçalhos com tabelas estática/dinâmica | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Rastrear transições do ciclo de vida de streams da RFC §5.1 e alocar IDs de stream | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Codec Huffman compartilhado ou tabela estática de cabeçalhos de 61 entradas (também reutilizados pelo QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Rede de mais alto nível, transporte QUIC/HTTP/3 ou planos de controle de malha de serviços | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) ou [`core.mesh`](./mesh) | Módulos irmãos de rede / mesh |
 
 ## Alinhamento com especificações {#spec-alignment}
 

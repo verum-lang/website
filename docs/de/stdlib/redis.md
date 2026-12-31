@@ -6,7 +6,7 @@ status: partial
 status_detail: "RESP2-/RESP3-Wire-Kodierung und -Dekodierung über alle 16 RespValue-Varianten sowie die Typen PubSubMessage, StreamEntry und TxResult sind unter dem Interpreter über core-tests/redis/{protocol,codec,pubsub,stream,transaction} abgedeckt; Live-TCP-Server-Integration und native AOT-Parität bleiben nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/de/docs/stdlib/redis"
 ---
 
@@ -19,15 +19,16 @@ für Strings, Schlüssel/TTLs, Listen, Hashes, Sets, Sorted Sets, Streams,
 Pub/Sub-Veröffentlichung, gepipelinete `MULTI`/`EXEC`-Transaktionen und
 serverseitiges Lua-Scripting.
 
-**Wann `core.redis` statt `core.cache` wählen:**
+## Eine Redis-API wählen {#choosing-a-redis-api}
 
-- Verwenden Sie [`core.cache`](/de/docs/stdlib/cache) (gestützt durch
-  `RedisCacheAdapter`), wenn Anwendungscode nur backend-agnostisches
-  Schlüssel-Wert-Caching mit TTLs und Zählern benötigt.
-- Verwenden Sie `core.redis` direkt (oder leihen Sie `&RedisClient` über
-  `RedisCacheAdapter.client()` aus) für Pipelines, Streams, Consumer Groups,
-  Hashes, Sets, Sorted Sets, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` oder Lua
-  `EVAL`/`EVALSHA`.
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| Backend-agnostisches Schlüssel-Wert-Caching mit TTLs und Zählern | [`core.cache`](/de/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Gepooltes TCP-Setup, `HELLO 3` / RESP2-Fallback, direktes `exec` / `exec_bytes` und gepipelinete Batches | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Typisierte Strings, Schlüssel/TTL, Listen, Hashes, Sets, Sorted Sets und Server-Administration (46 Wrapper) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan` usw. | `core.redis.commands` |
+| Append-only-Ereignisprotokolle, Consumer Groups und Bestätigungen | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Atomare `MULTI`/`EXEC`-Blöcke, Pub/Sub-Veröffentlichung oder serverseitige Lua-Skripte | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Direktes RESP2/RESP3-Wire-Framing und -Dekodieren ohne Live-Socket | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Schnellstart {#quick-start}
 

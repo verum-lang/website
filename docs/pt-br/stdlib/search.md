@@ -6,7 +6,7 @@ status: partial
 status_detail: "O protocolo SearchIndex, a álgebra tipada de consulta/filtro e o adaptador em memória thread-safe MemorySearchIndex são cobertos sob o interpretador em core-tests/search/{types,memory}; o adaptador REST Meilisearch v1 permanece não verificado contra um servidor real."
 locale: "pt-br"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/pt-br/docs/stdlib/search"
 ---
 
@@ -15,6 +15,16 @@ slug: "/pt-br/docs/stdlib/search"
 `core.search` define uma abstração de busca agnóstica de backend no **Anel 5 (`domain`)**. O código da aplicação programa contra o protocolo `SearchIndex` usando valores tipados `SearchQuery`, `SearchFilter` e `SearchResults`, e seleciona um adaptador de backend concreto no momento da construção — seja o `MemorySearchIndex` thread-safe sem rede (`core.search.memory`, reexportado na raiz) ou `MeiliClient<C>` em `core.search.meilisearch` sobre qualquer `core.net.http.HttpClient` fornecido pelo chamador.
 
 Monte tipos de protocolo, construtores e `MemorySearchIndex` a partir da raiz (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) e o adaptador Meilisearch a partir de `core.search.meilisearch`.
+
+## Escolhendo uma API de busca {#choosing-a-search-api}
+
+| Necessidade | Use | Módulo |
+| --- | --- | --- |
+| Consultas agnósticas de backend, inserções/atualizações de documentos e configurações de índice | Protocolo `SearchIndex`, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (reexportado em `core.search`) |
+| Busca textual completa e facetada em processo, thread-safe e sem rede para testes unitários ou cargas embarcadas | `MemorySearchIndex` | `core.search.memory` (reexportado em `core.search`) |
+| Servidor Meilisearch v1 em produção sobre qualquer `core.net.http.HttpClient` | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Predicados booleanos e de comparação combináveis com válvula de escape nativa do backend | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Índices de texto completo SQLite FTS5 embarcados junto a tabelas relacionais em um único arquivo | [`core.database`](/pt-br/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## Início rápido {#quick-start}
 

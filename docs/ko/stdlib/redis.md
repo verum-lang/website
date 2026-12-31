@@ -6,7 +6,7 @@ status: partial
 status_detail: "16개 모든 RespValue 배리언트에 대한 RESP2/RESP3 와이어 인코딩 및 디코딩, PubSubMessage, StreamEntry 및 TxResult 타입은 core-tests/redis/{protocol,codec,pubsub,stream,transaction} 전반에서 인터프리터 커버리지를 갖추고 있습니다. 라이브 TCP 서버 통합 및 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/ko/docs/stdlib/redis"
 ---
 
@@ -14,10 +14,16 @@ slug: "/ko/docs/stdlib/redis"
 
 `core.redis`는 TCP(`core.net.tcp`) 위에서 RESP3(자동 RESP2 폴백 포함)로 통신하는 **Ring 5 (domain)**의 다목적 Redis 클라이언트입니다. 세마포어로 제한된 연결 풀과 문자열, 키/TTL, 리스트, 해시, 집합, 정렬된 집합, 스트림, pub/sub 게시, 파이프라인 방식의 `MULTI`/`EXEC` 트랜잭션 및 서버 측 Lua 스크립팅을 위한 타입 지정 래퍼를 결합합니다.
 
-**`core.redis` 대 `core.cache` 선택 기준:**
+## Redis API 선택하기 {#choosing-a-redis-api}
 
-- 애플리케이션 코드에 백엔드 비의존적인 TTL 및 카운터 기반 키/값 캐싱만 필요한 경우 [`core.cache`](/ko/docs/stdlib/cache)(`RedisCacheAdapter` 기반)를 사용하십시오.
-- 파이프라인, 스트림, 컨슈머 그룹, 해시, 집합, 정렬된 집합, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` 또는 Lua `EVAL`/`EVALSHA`를 사용하려면 `core.redis`를 직접 사용하거나 `RedisCacheAdapter.client()`를 통해 `&RedisClient`를 대여하십시오.
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| 백엔드 비의존적인 TTL 및 카운터 기반 키/값 캐싱 | [`core.cache`](/ko/docs/stdlib/cache)(`RedisCacheAdapter`) | `core.cache` |
+| 풀링 TCP 설정, `HELLO 3` / RESP2 폴백, 원시 `exec` / `exec_bytes` 및 파이프라인 배치 | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| 타입 지정 문자열, 키/TTL, 리스트, 해시, 집합, 정렬된 집합 및 서버 관리(래퍼 46개) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan` 등 | `core.redis.commands` |
+| 추가 전용 이벤트 로그, 컨슈머 그룹 및 확인 응답(acknowledgement) | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| 원자적 `MULTI`/`EXEC` 블록, Pub/Sub 게시 또는 서버 측 Lua 스크립트 | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| 라이브 소켓 없이 직접 RESP2/RESP3 와이어 프레이밍 및 디코딩 | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## 빠른 시작 {#quick-start}
 

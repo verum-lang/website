@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kodowanie i dekodowanie przewodowe RESP2/RESP3 dla wszystkich 16 wariantów RespValue oraz typy PubSubMessage, StreamEntry i TxResult są pokryte w interpreterze w core-tests/redis/{protocol,codec,pubsub,stream,transaction}; integracja z działającym serwerem TCP oraz równoważność natywnego AOT pozostają śledzone."
 locale: "pl"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/pl/docs/stdlib/redis"
 ---
 
@@ -19,15 +19,16 @@ opakowaniami dla napisów, kluczy/TTL, list, map (hashes), zbiorów, zbiorów
 uporządkowanych, strumieni, publikowania pub/sub, potokowych transakcji
 `MULTI`/`EXEC` oraz skryptów Lua po stronie serwera.
 
-**Kiedy wybrać `core.redis`, a kiedy `core.cache`:**
+## Wybór API Redis {#choosing-a-redis-api}
 
-- Użyj [`core.cache`](/pl/docs/stdlib/cache) (opartego na `RedisCacheAdapter`),
-  gdy kod aplikacji potrzebuje wyłącznie niezależnego od backendu buforowania
-  klucz/wartość z TTL oraz licznikami.
-- Użyj `core.redis` bezpośrednio (lub pożycz `&RedisClient` przez
-  `RedisCacheAdapter.client()`), gdy potrzebujesz potoków, strumieni, grup
-  konsumentów, map, zbiorów, zbiorów uporządkowanych, `SCAN`, `MULTI`/`EXEC`,
-  `PUBLISH` albo Lua `EVAL`/`EVALSHA`.
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Niezależne od backendu buforowanie klucz/wartość z TTL oraz licznikami | [`core.cache`](/pl/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Konfiguracja pulowanego połączenia TCP, powrót `HELLO 3` / RESP2, surowe `exec` / `exec_bytes` oraz partie potokowe | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Typowane napisy, klucze/TTL, listy, mapy (hashes), zbiory, zbiory uporządkowane i administracja serwerem (46 opakowań) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan` itd. | `core.redis.commands` |
+| Dzienniki zdarzeń tylko do dopisywania (append-only), grupy konsumentów i potwierdzenia odbioru | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Atomowe bloki `MULTI`/`EXEC`, publikowanie Pub/Sub lub skrypty Lua po stronie serwera | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Bezpośrednie ramkowanie i dekodowanie przewodowe RESP2/RESP3 bez aktywnego gniazda | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Szybki start {#quick-start}
 

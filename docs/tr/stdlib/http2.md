@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/net/http2 içindeki 8 alt modülün tamamında geçer: error, hpack, static_table ve stream stable durumundadır; şemsiye, frame, settings ve huffman paketleri ise partial kapsama sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/tr/docs/stdlib/http2"
 ---
 
@@ -18,6 +18,17 @@ saf Verum gerçekleştirimi. `core.net.http2`, bir HTTP/2 istemcisinin,
 sunucusunun veya şeffaf vekilinin üzerine kurulduğu kablo düzeyindeki
 ilkelleri — çerçeve kodlama/çözme, HPACK kodlayıcı/çözücü, `SETTINGS`
 doğrulaması ve akış başına sonlu durum makinesi — sağlar.
+
+## Bir HTTP/2 bileşeni seçme {#choosing-an-http2-component}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| 9 baytlık başlıkları ve tipli çerçeveleri (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) ayrıştırma veya serileştirme | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Bağlantı sınırlarını müzakere etme ve RFC §6.5.2 sınırlarını doğrulama | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Başlık bloklarını statik/dinamik tablolarla sıkıştırma ve açma | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| RFC §5.1 akış yaşam döngüsü geçişlerini izleme ve akış kimlikleri ayırma | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Paylaşılan Huffman kodeği veya 61 girdili statik başlık tablosu (QPACK tarafından da yeniden kullanılır) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Daha üst düzey ağ iletişimi, QUIC/HTTP/3 aktarımı veya servis ağı denetim düzlemleri | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) veya [`core.mesh`](./mesh) | Kardeş ağ / servis ağı modülleri |
 
 ## Belirtim uyumu {#spec-alignment}
 

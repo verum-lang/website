@@ -6,7 +6,7 @@ status: partial
 status_detail: "Giao thức SearchIndex, đại số truy vấn/bộ lọc có định kiểu và bộ điều hợp trong bộ nhớ an toàn luồng MemorySearchIndex được bao phủ dưới trình thông dịch trên core-tests/search/{types,memory}; bộ điều hợp REST Meilisearch v1 vẫn chưa được xác minh với một máy chủ trực tiếp."
 locale: "vi"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/vi/docs/stdlib/search"
 ---
 
@@ -15,6 +15,16 @@ slug: "/vi/docs/stdlib/search"
 `core.search` định nghĩa lớp trừu tượng tìm kiếm không phụ thuộc backend ở **Vành 5 (`domain`)**. Mã ứng dụng lập trình dựa trên giao thức `SearchIndex` bằng các giá trị có định kiểu `SearchQuery`, `SearchFilter` và `SearchResults`, và chọn một bộ điều hợp backend cụ thể tại thời điểm khởi tạo — hoặc `MemorySearchIndex` an toàn luồng không dùng mạng (`core.search.memory`, được tái xuất ở gốc) hoặc `MeiliClient<C>` trong `core.search.meilisearch` chạy trên bất kỳ `core.net.http.HttpClient` nào do bên gọi cung cấp.
 
 Mount các kiểu giao thức, hàm tạo và `MemorySearchIndex` từ gốc (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) và bộ điều hợp Meilisearch từ `core.search.meilisearch`.
+
+## Chọn API tìm kiếm {#choosing-a-search-api}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Truy vấn không phụ thuộc backend, thao tác chèn/cập nhật tài liệu (upsert) và cấu hình chỉ mục | Giao thức `SearchIndex`, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (tái xuất tại `core.search`) |
+| Tìm kiếm toàn văn & phân diện trong tiến trình, không dùng mạng, an toàn luồng cho kiểm thử đơn vị hoặc tác vụ nhúng | `MemorySearchIndex` | `core.search.memory` (tái xuất tại `core.search`) |
+| Máy chủ Meilisearch v1 thực tế qua bất kỳ `core.net.http.HttpClient` nào | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Vị từ logic & so sánh có thể tổ hợp cùng cửa thoát đặc thù cho backend | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Chỉ mục toàn văn SQLite FTS5 nhúng song song với các bảng quan hệ trong cùng một tệp | [`core.database`](/vi/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## Khởi đầu nhanh {#quick-start}
 

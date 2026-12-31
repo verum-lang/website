@@ -6,7 +6,7 @@ status: partial
 status_detail: "SearchIndex 프로토콜, 타입 지정 쿼리/필터 대수 및 스레드 안전 인메모리 MemorySearchIndex 어댑터는 core-tests/search/{types,memory} 전반에서 인터프리터 커버리지를 갖추고 있으며, Meilisearch v1 REST 어댑터는 라이브 서버에 대해 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/ko/docs/stdlib/search"
 ---
 
@@ -15,6 +15,16 @@ slug: "/ko/docs/stdlib/search"
 `core.search`는 **Ring 5 (domain)**에서 백엔드 비의존적 검색 추상화를 정의합니다. 애플리케이션 코드는 타입이 지정된 `SearchQuery`, `SearchFilter` 및 `SearchResults` 값을 사용하여 `SearchIndex` 프로토콜에 맞춰 작성하고, 생성 시점에 구체적인 백엔드 어댑터를 선택합니다 — 네트워크가 필요 없고 스레드 안전한 `MemorySearchIndex`(`core.search.memory`, 루트에서도 재내보냄) 또는 호출자가 제공한 임의의 `core.net.http.HttpClient` 위에서 동작하는 `core.search.meilisearch`의 `MeiliClient<C>` 중 하나를 선택할 수 있습니다.
 
 프로토콜 타입, 생성자 및 `MemorySearchIndex`는 루트(`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)에서 마운트하고, Meilisearch 어댑터는 `core.search.meilisearch`에서 마운트하십시오.
+
+## 검색 API 선택하기 {#choosing-a-search-api}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| 백엔드 비의존적 쿼리, 문서 업서트(upsert) 및 인덱스 설정 | `SearchIndex` 프로토콜, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types`(`core.search`에서 재내보냄) |
+| 단위 테스트나 임베디드 워크로드를 위한 무네트워크·스레드 안전 인프로세스 전문 검색 및 패싯 검색 | `MemorySearchIndex` | `core.search.memory`(`core.search`에서 재내보냄) |
+| 임의의 `core.net.http.HttpClient` 위에서 동작하는 프로덕션 Meilisearch v1 서버 | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| 백엔드 네이티브 탈출구(escape hatch)를 갖춘 조합 가능한 불리언 및 비교 술어 | `SearchFilter`(`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| 단일 파일 내 관계형 테이블과 함께 사용하는 임베디드 SQLite FTS5 전문 인덱스 | [`core.database`](/ko/docs/stdlib/database)(`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## 빠른 시작 {#quick-start}
 

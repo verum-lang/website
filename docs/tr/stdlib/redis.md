@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tüm 16 RespValue varyantı genelinde RESP2/RESP3 iletim kodlama ve kod çözme işlemleri ile PubSubMessage, StreamEntry ve TxResult türleri core-tests/redis/{protocol,codec,pubsub,stream,transaction} genelinde yorumlayıcı altında kapsanır; canlı TCP sunucu entegrasyonu ve yerel AOT denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/tr/docs/stdlib/redis"
 ---
 
@@ -20,15 +20,16 @@ kümeler, akışlar, pub/sub yayımlama, ardışık düzene sokulmuş `MULTI`/`E
 işlemleri ve sunucu tarafı Lua betik çalıştırma için türlü sarmalayıcılarla
 birleştirir.
 
-**Ne zaman `core.redis`, ne zaman `core.cache` seçilmeli:**
+## Bir Redis API'si seçme {#choosing-a-redis-api}
 
-- Uygulama kodu yalnızca TTL'ler ve sayaçlarla arka uçtan bağımsız
-  anahtar/değer önbelleklemeye gereksinim duyduğunda [`core.cache`](/tr/docs/stdlib/cache)
-  (`RedisCacheAdapter` tarafından desteklenir) kullanın.
-- Ardışık düzenler (pipelines), akışlar, tüketici grupları, özet eşlemler,
-  kümeler, sıralı kümeler, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` veya Lua
-  `EVAL`/`EVALSHA` için doğrudan `core.redis` kullanın (ya da
-  `RedisCacheAdapter.client()` üzerinden `&RedisClient` ödünç alın).
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| TTL'ler ve sayaçlarla arka uçtan bağımsız anahtar/değer önbellekleme | [`core.cache`](/tr/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Havuzlanmış TCP kurulumu, `HELLO 3` / RESP2 geri dönüşü, ham `exec` / `exec_bytes` ve ardışık düzen (pipeline) yığınları | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Türlü dizgeler, anahtarlar/TTL, listeler, özet eşlemler (hashes), kümeler, sıralı kümeler ve sunucu yönetimi (46 sarmalayıcı) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan`, vb. | `core.redis.commands` |
+| Yalnızca eklemeli olay günlükleri, tüketici grupları ve onaylar | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Atomik `MULTI`/`EXEC` blokları, Pub/Sub yayımlama veya sunucu tarafı Lua betikleri | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Canlı bir soket olmadan doğrudan RESP2/RESP3 kablo çerçevelemesi ve kod çözme | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Hızlı başlangıç {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Codificação e decodificação de rede RESP2/RESP3 em todas as 16 variantes de RespValue, além dos tipos PubSubMessage, StreamEntry e TxResult, são cobertas no interpretador em core-tests/redis/{protocol,codec,pubsub,stream,transaction}; integração com servidor TCP ao vivo e paridade AOT nativa continuam sendo acompanhadas."
 locale: "pt-br"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/pt-br/docs/stdlib/redis"
 ---
 
@@ -14,10 +14,16 @@ slug: "/pt-br/docs/stdlib/redis"
 
 `core.redis` é um cliente Redis multiúso no **Anel 5 (`domain`)** que fala RESP3 (com fallback automático para RESP2) sobre TCP (`core.net.tcp`). Ele combina um pool de conexões limitado por semáforo com invólucros tipados para strings, chaves/TTLs, listas, hashes, conjuntos, conjuntos ordenados, streams, publicação pub/sub, transações `MULTI`/`EXEC` em pipeline e scripting Lua no lado do servidor.
 
-**Quando escolher `core.redis` vs `core.cache`:**
+## Escolhendo uma API Redis {#choosing-a-redis-api}
 
-- Use [`core.cache`](/pt-br/docs/stdlib/cache) (respaldado por `RedisCacheAdapter`) quando o código da aplicação precisar apenas de cache chave/valor agnóstico de backend com TTLs e contadores.
-- Use `core.redis` diretamente (ou tome emprestado `&RedisClient` via `RedisCacheAdapter.client()`) para pipelines, streams, grupos de consumidores, hashes, conjuntos, conjuntos ordenados, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` ou Lua `EVAL`/`EVALSHA`.
+| Necessidade | Use | Módulo |
+| --- | --- | --- |
+| Cache chave/valor agnóstico de backend com TTLs e contadores | [`core.cache`](/pt-br/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Configuração de TCP em pool, fallback `HELLO 3` / RESP2, chamadas diretas `exec` / `exec_bytes` e lotes em pipeline | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Strings tipadas, chaves/TTL, listas, hashes, conjuntos, conjuntos ordenados e administração de servidor (46 invólucros) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan`, etc. | `core.redis.commands` |
+| Logs de eventos somente de acréscimo, grupos de consumidores e confirmações | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Blocos atômicos `MULTI`/`EXEC`, publicação Pub/Sub ou scripts Lua no lado do servidor | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Enquadramento e decodificação de rede RESP2/RESP3 diretos sem um socket ativo | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Início rápido {#quick-start}
 

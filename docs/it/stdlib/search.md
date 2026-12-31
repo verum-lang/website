@@ -6,7 +6,7 @@ status: partial
 status_detail: "Il protocollo SearchIndex, l'algebra tipizzata di query/filtri e l'adattatore in memoria thread-safe MemorySearchIndex sono coperti sotto l'interprete in core-tests/search/{types,memory}; l'adattatore REST Meilisearch v1 resta non verificato rispetto a un server attivo."
 locale: "it"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/it/docs/stdlib/search"
 ---
 
@@ -24,6 +24,16 @@ chiamante.
 Importa i tipi del protocollo, i costruttori e `MemorySearchIndex` dalla radice
 (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)
 e l'adattatore Meilisearch da `core.search.meilisearch`.
+
+## Scegliere un'API di ricerca {#choosing-a-search-api}
+
+| Esigenza | Usa | Modulo |
+| --- | --- | --- |
+| Query indipendenti dal backend, upsert di documenti e impostazioni dell'indice | Protocollo `SearchIndex`, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (riesportato in `core.search`) |
+| Ricerca full-text e a faccette in-process, thread-safe e senza rete per test unitari o carichi embedded | `MemorySearchIndex` | `core.search.memory` (riesportato in `core.search`) |
+| Server Meilisearch v1 in produzione su qualsiasi `core.net.http.HttpClient` | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Predicati booleani e di confronto componibili con valvola di sfogo nativa del backend | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Indici full-text SQLite FTS5 embedded affiancati a tabelle relazionali in un unico file | [`core.database`](/it/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## Avvio rapido {#quick-start}
 

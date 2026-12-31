@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengodean dan pendekodean wire RESP2/RESP3 pada seluruh 16 varian RespValue serta tipe PubSubMessage, StreamEntry, dan TxResult tercakup di bawah interpreter di core-tests/redis/{protocol,codec,pubsub,stream,transaction}; integrasi server TCP aktif dan paritas AOT native tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/id/docs/stdlib/redis"
 ---
 
@@ -14,10 +14,16 @@ slug: "/id/docs/stdlib/redis"
 
 `core.redis` adalah klien Redis serbaguna pada **Cincin 5 (domain)** yang berbicara RESP3 (dengan fallback RESP2 otomatis) melalui TCP (`core.net.tcp`). Modul ini memadukan pool koneksi yang dibatasi semafor dengan pembungkus bertipe untuk string, kunci/TTL, daftar, hash, himpunan, himpunan terurut, stream, publikasi pub/sub, transaksi `MULTI`/`EXEC` ter-pipeline, dan skrip Lua sisi server.
 
-**Kapan memilih `core.redis` vs `core.cache`:**
+## Memilih API Redis {#choosing-a-redis-api}
 
-- Gunakan [`core.cache`](/id/docs/stdlib/cache) (yang ditopang oleh `RedisCacheAdapter`) apabila kode aplikasi hanya memerlukan singgahan kunci/nilai yang agnostik-backend beserta TTL dan penghitung.
-- Gunakan `core.redis` secara langsung (atau pinjam `&RedisClient` melalui `RedisCacheAdapter.client()`) untuk pipeline, stream, grup konsumen, hash, himpunan, himpunan terurut, `SCAN`, `MULTI`/`EXEC`, `PUBLISH`, atau Lua `EVAL`/`EVALSHA`.
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Singgahan kunci/nilai yang agnostik-backend beserta TTL dan penghitung | [`core.cache`](/id/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Penyiapan TCP ber-pool, `HELLO 3` / fallback RESP2, `exec` / `exec_bytes` mentah, dan batch ter-pipeline | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| String bertipe, kunci/TTL, daftar, hash, himpunan, himpunan terurut, dan administrasi server (46 pembungkus) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan`, dll. | `core.redis.commands` |
+| Log peristiwa hanya-tambah, grup konsumen, dan pengakuan (acknowledgement) | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Blok `MULTI`/`EXEC` atomik, publikasi Pub/Sub, atau skrip Lua sisi server | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Pembingkaian dan pendekodean wire RESP2/RESP3 langsung tanpa soket aktif | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Mulai cepat {#quick-start}
 

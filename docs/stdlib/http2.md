@@ -10,6 +10,17 @@ status_detail: "Interpreter conformance tests pass across all 8 submodules in co
 
 Pure-Verum implementation of HTTP/2 (RFC 7540 / RFC 9113) and its sibling header compression format HPACK (RFC 7541), placed at **Ring 5 — domain** in `core/rings.toml`. `core.net.http2` supplies the wire-level primitives — frame encode/decode, HPACK encoder/decoder, SETTINGS validation, and the per-stream finite state machine — from which an HTTP/2 client, server, or transparent proxy is assembled.
 
+## Choosing an HTTP/2 component {#choosing-an-http2-component}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Parse or serialize 9-byte headers and typed frames (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Negotiate connection limits and validate RFC §6.5.2 bounds | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Compress and decompress header blocks with static/dynamic tables | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Track RFC §5.1 stream lifecycle transitions and allocate stream IDs | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Shared Huffman codec or 61-entry static header table (also reused by QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Higher-level networking, QUIC/HTTP/3 transport, or service-mesh control planes | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3), or [`core.mesh`](./mesh) | Sibling networking / mesh modules |
+
 ## Spec alignment
 
 | Spec | Title | Coverage |

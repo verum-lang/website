@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для всіх 8 підмодулів у core-tests/net/http2: error, hpack, static_table і stream стабільні (stable), тоді як парасольковий набір, frame, settings і huffman мають часткове покриття (partial); паритет із нативним AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/uk/docs/stdlib/http2"
 ---
 
@@ -17,6 +17,17 @@ slug: "/uk/docs/stdlib/http2"
 у `core/rings.toml`. `core.net.http2` надає примітиви дротового рівня — кодування/декодування
 кадрів, кодер/декодер HPACK, валідацію `SETTINGS` і скінченний автомат окремого потоку —
 з яких збирається клієнт, сервер або прозорий проксі HTTP/2.
+
+## Вибір компонента HTTP/2 {#choosing-an-http2-component}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Розбирати або серіалізувати 9-байтові заголовки й типізовані кадри (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Узгоджувати обмеження з'єднання та перевіряти межі RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Стискати й розпаковувати блоки заголовків зі статичною та динамічною таблицями | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Відстежувати переходи життєвого циклу потоку за RFC §5.1 і виділяти ідентифікатори потоків | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Спільний кодек Гаффмана або статична таблиця заголовків із 61 запису (також повторно використовується в QPACK) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Високорівнева мережева взаємодія, транспорт QUIC/HTTP/3 або площини керування service mesh | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) або [`core.mesh`](./mesh) | Споріднені мережеві модулі / модулі mesh |
 
 ## Відповідність специфікаціям {#spec-alignment}
 

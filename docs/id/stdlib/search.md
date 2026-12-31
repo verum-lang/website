@@ -6,7 +6,7 @@ status: partial
 status_detail: "Protokol SearchIndex, aljabar kueri/filter bertipe, dan adaptor dalam-memori aman-utas MemorySearchIndex tercakup di bawah interpreter di core-tests/search/{types,memory}; adaptor REST Meilisearch v1 tetap belum terverifikasi terhadap server aktif."
 locale: "id"
 canonicalId: "stdlib/search"
-canonicalSha256: "c9b19395db2e4819"
+canonicalSha256: "c0dc502998d5ecb0"
 slug: "/id/docs/stdlib/search"
 ---
 
@@ -15,6 +15,16 @@ slug: "/id/docs/stdlib/search"
 `core.search` mendefinisikan abstraksi pencarian yang agnostik-backend pada **Cincin 5 (domain)**. Kode aplikasi memprogram terhadap protokol `SearchIndex` menggunakan nilai `SearchQuery`, `SearchFilter`, dan `SearchResults` bertipe, lalu memilih adaptor backend konkret pada waktu konstruksi — baik `MemorySearchIndex` tanpa jaringan yang aman-utas (`core.search.memory`, diekspor ulang di akar) maupun `MeiliClient<C>` di `core.search.meilisearch` di atas `core.net.http.HttpClient` apa pun yang disediakan pemanggil.
 
 Mount tipe protokol, konstruktor, dan `MemorySearchIndex` dari akar (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) serta adaptor Meilisearch dari `core.search.meilisearch`.
+
+## Memilih API pencarian {#choosing-a-search-api}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Kueri yang agnostik-backend, upsert dokumen, dan pengaturan indeks | Protokol `SearchIndex`, `SearchQuery`, `Document`, `IndexConfig` | `core.search.types` (diekspor ulang di `core.search`) |
+| Pencarian teks penuh & berfaset dalam-proses, tanpa jaringan, dan aman-utas untuk pengujian unit atau beban kerja tertanam | `MemorySearchIndex` | `core.search.memory` (diekspor ulang di `core.search`) |
+| Server Meilisearch v1 produksi di atas `core.net.http.HttpClient` apa pun | `MeiliClient<C>`, `meili_config`, `meili_client`, `wait_for_task` | `core.search.meilisearch` |
+| Predikat boolean & perbandingan yang dapat dikomposisi dengan jalur keluar asli-backend | `SearchFilter` (`Eq`..`Lte`, `In`, `And`, `Or`, `Not`, `RawFilter`) | `core.search.types` |
+| Indeks teks penuh SQLite FTS5 tertanam berdampingan dengan tabel relasional dalam satu berkas | [`core.database`](/id/docs/stdlib/database) (`core.database.sqlite.native.fts5`) | `core.database.sqlite.native` |
 
 ## Mulai cepat {#quick-start}
 

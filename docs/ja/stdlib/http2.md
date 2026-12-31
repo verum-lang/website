@@ -6,13 +6,24 @@ status: partial
 status_detail: "core-tests/net/http2 の全 8 サブモジュールでインタプリタ適合性テストが通過しています：error、hpack、static_table、および stream は stable、アンブレラ、frame、settings、および huffman の各スイートは partial カバレッジを持ち、ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/ja/docs/stdlib/http2"
 ---
 
 # `core.net.http2` — HTTP/2 + HPACK {#core-net-http2-http-2-hpack}
 
 HTTP/2（RFC 7540 / RFC 9113）およびその対となるヘッダ圧縮形式 HPACK（RFC 7541）の純粋 Verum 実装であり、`core/rings.toml` では **Ring 5 — domain** に配置されています。`core.net.http2` はワイヤレベルのプリミティブ（フレームのエンコード/デコード、HPACK エンコーダ/デコーダ、SETTINGS 検証、およびストリーム単位の有限状態機械）を提供し、これらから HTTP/2 クライアント、サーバー、または透過プロキシが組み立てられます。
+
+## HTTP/2 コンポーネントの選択 {#choosing-an-http2-component}
+
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| 9 バイトヘッダおよび型付きフレーム（`DATA`、`HEADERS`、`SETTINGS`、`PING`、`GOAWAY`、`WINDOW_UPDATE`、`RST_STREAM`、`CONTINUATION`）のパースまたはシリアライズ | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| 接続上限のネゴシエーションおよび RFC §6.5.2 境界の検証 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| 静的／動的テーブルを用いたヘッダブロックの圧縮および展開 | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| RFC §5.1 ストリームライフサイクル遷移の追跡およびストリーム ID の割り当て | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| 共有 Huffman コーデックまたは 61 エントリの静的ヘッダテーブル（QPACK でも再利用） | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| より高レベルのネットワーク処理、QUIC/HTTP/3 トランスポート、またはサービスメッシュ制御プレーン | [`core.net`](./net)、[`core.net.quic` / HTTP/3](./quic-http3)、または [`core.mesh`](./mesh) | 関連するネットワーク／メッシュモジュール |
 
 ## 仕様への準拠 {#spec-alignment}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "La codifica e decodifica wire RESP2/RESP3 su tutte e 16 le varianti di RespValue e i tipi PubSubMessage, StreamEntry e TxResult sono coperti sotto l'interprete in core-tests/redis/{protocol,codec,pubsub,stream,transaction}; l'integrazione con un server TCP attivo e la parità AOT nativa restano tracciate."
 locale: "it"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/it/docs/stdlib/redis"
 ---
 
@@ -19,15 +19,16 @@ stringhe, chiavi/TTL, liste, hash, insiemi, insiemi ordinati, stream,
 pubblicazione pub/sub, transazioni `MULTI`/`EXEC` in pipeline e scripting Lua
 lato server.
 
-**Quando scegliere `core.redis` rispetto a `core.cache`:**
+## Scegliere un'API Redis {#choosing-a-redis-api}
 
-- Usa [`core.cache`](/it/docs/stdlib/cache) (supportato da `RedisCacheAdapter`)
-  quando il codice applicativo necessita soltanto di caching chiave/valore
-  indipendente dal backend con TTL e contatori.
-- Usa direttamente `core.redis` (oppure prendi in prestito `&RedisClient`
-  tramite `RedisCacheAdapter.client()`) per pipeline, stream, gruppi di
-  consumatori, hash, insiemi, insiemi ordinati, `SCAN`, `MULTI`/`EXEC`,
-  `PUBLISH` oppure `EVAL`/`EVALSHA` in Lua.
+| Esigenza | Usa | Modulo |
+| --- | --- | --- |
+| Caching chiave/valore indipendente dal backend con TTL e contatori | [`core.cache`](/it/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Configurazione TCP con pool, fallback `HELLO 3` / RESP2, `exec` / `exec_bytes` grezzi e batch in pipeline | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Stringhe tipizzate, chiavi/TTL, liste, hash, insiemi, insiemi ordinati e amministrazione del server (46 wrapper) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan`, ecc. | `core.redis.commands` |
+| Log di eventi append-only, gruppi di consumatori e conferme di ricezione | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Blocchi atomici `MULTI`/`EXEC`, pubblicazione Pub/Sub o script Lua lato server | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Framing e decodifica wire RESP2/RESP3 diretti senza un socket attivo | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## Avvio rapido {#quick-start}
 

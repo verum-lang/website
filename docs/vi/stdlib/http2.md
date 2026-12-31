@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 8 mô-đun con trong core-tests/net/http2: error, hpack, static_table và stream ở trạng thái stable, trong khi các bộ kiểm thử tổng hợp, frame, settings và huffman mang độ bao phủ partial; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/vi/docs/stdlib/http2"
 ---
 
@@ -18,6 +18,17 @@ tiêu đề đi kèm HPACK (RFC 7541), được đặt tại **Vòng 5 — domai
 dây truyền — mã hóa/giải mã khung, bộ mã hóa/giải mã HPACK, xác thực
 SETTINGS, và máy trạng thái hữu hạn theo từng luồng — để từ đó lắp ghép
 thành một máy khách, máy chủ hoặc proxy trong suốt HTTP/2.
+
+## Chọn thành phần HTTP/2 {#choosing-an-http2-component}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Phân tích cú pháp hoặc tuần tự hóa tiêu đề 9 byte và khung có định kiểu (`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| Thương lượng các giới hạn kết nối và xác thực biên RFC §6.5.2 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| Nén và giải nén các khối tiêu đề bằng bảng tĩnh/bảng động | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| Theo dõi các bước chuyển vòng đời luồng theo RFC §5.1 và cấp phát ID luồng | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| Bộ mã hóa/giải mã Huffman dùng chung hoặc bảng tiêu đề tĩnh 61 mục (cũng được QPACK tái sử dụng) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| Mạng cấp cao hơn, tầng truyền tải QUIC/HTTP/3 hoặc mặt phẳng điều khiển lưới dịch vụ | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3), hoặc [`core.mesh`](./mesh) | Các mô-đun mạng / lưới dịch vụ cùng cấp |
 
 ## Căn chỉnh đặc tả {#spec-alignment}
 

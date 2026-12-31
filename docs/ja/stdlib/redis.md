@@ -6,7 +6,7 @@ status: partial
 status_detail: "全 16 種類の RespValue バリアントにわたる RESP2/RESP3 ワイヤエンコードおよびデコード、PubSubMessage、StreamEntry、および TxResult 型は core-tests/redis/{protocol,codec,pubsub,stream,transaction} にわたりインタプリタ下でカバーされています。ライブ TCP サーバー統合およびネイティブ AOT パリティは引き続き追跡中です。"
 locale: "ja"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/ja/docs/stdlib/redis"
 ---
 
@@ -14,10 +14,16 @@ slug: "/ja/docs/stdlib/redis"
 
 `core.redis` は **Ring 5（domain）** に位置する多目的 Redis クライアントであり、TCP（`core.net.tcp`）上で RESP3（自動 RESP2 フォールバック付き）を話します。セマフォで上限管理されたコネクションプールと、文字列、キー/TTL、リスト、ハッシュ、セット、ソート済みセット、ストリーム、Pub/Sub パブリッシュ、パイプライン化された `MULTI`/`EXEC` トランザクション、およびサーバーサイド Lua スクリプティング向けの型付きラッパーを組み合わせて提供します。
 
-**`core.redis` と `core.cache` の使い分け:**
+## Redis API の選択 {#choosing-a-redis-api}
 
-- アプリケーションコードで TTL とカウンタを備えたバックエンド非依存のキー／バリューキャッシュのみが必要な場合は、[`core.cache`](/ja/docs/stdlib/cache)（`RedisCacheAdapter` をバックエンドに使用）を選択してください。
-- パイプライン、ストリーム、コンシューマーグループ、ハッシュ、セット、ソート済みセット、`SCAN`、`MULTI`/`EXEC`、`PUBLISH`、または Lua の `EVAL`/`EVALSHA` が必要な場合は、`core.redis` を直接使用する（あるいは `RedisCacheAdapter.client()` 経由で `&RedisClient` を借用する）必要があります。
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| TTL とカウンタを備えたバックエンド非依存のキー／バリューキャッシュ | [`core.cache`](/ja/docs/stdlib/cache)（`RedisCacheAdapter`） | `core.cache` |
+| プール済み TCP 構成、`HELLO 3` / RESP2 フォールバック、生コマンド `exec` / `exec_bytes`、およびパイプラインバッチ | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| 型付き文字列、キー/TTL、リスト、ハッシュ、セット、ソート済みセット、およびサーバー管理（46 ラッパー） | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan` など | `core.redis.commands` |
+| 追記専用イベントログ、コンシューマーグループ、および確認応答 | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| アトミックな `MULTI`/`EXEC` ブロック、Pub/Sub パブリッシュ、またはサーバーサイド Lua スクリプト | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| ライブソケットを用いない直接の RESP2/RESP3 ワイヤフレーミングおよびデコード | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
 ## クイックスタート {#quick-start}
 

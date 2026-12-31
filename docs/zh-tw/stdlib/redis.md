@@ -6,7 +6,7 @@ status: partial
 status_detail: "全部 16 種 RespValue 變體的 RESP2/RESP3 線路編解碼以及 PubSubMessage、StreamEntry 與 TxResult 型別已在 core-tests/redis/{protocol,codec,pubsub,stream,transaction} 下具備直譯器涵蓋；線上 TCP 伺服器整合與原生 AOT 一致性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/zh-tw/docs/stdlib/redis"
 ---
 
@@ -14,10 +14,16 @@ slug: "/zh-tw/docs/stdlib/redis"
 
 `core.redis` 是位於 **Ring 5（領域層）** 的多用途 Redis 用戶端，透過 TCP（`core.net.tcp`）以 RESP3（支援自動降級為 RESP2）通訊。它結合了受號誌（semaphore）限制的連線池與具型別包裝函式，涵蓋字串、鍵與 TTL、串列、雜湊表、集合、有序集合、Streams、Pub/Sub 發佈、管線化 `MULTI`/`EXEC` 交易以及伺服器端 Lua 指令碼。
 
-**何時選用 `core.redis` 與 `core.cache`：**
+## 選擇 Redis API {#choosing-a-redis-api}
 
-- 當應用程式碼僅需與後端無關、具備 TTL 與計數器的鍵值快取時，請使用 [`core.cache`](/zh-tw/docs/stdlib/cache)（由 `RedisCacheAdapter` 支援）。
-- 當需要使用管線（pipeline）、Streams、消費者群組（consumer groups）、雜湊表、集合、有序集合、`SCAN`、`MULTI`/`EXEC`、`PUBLISH` 或 Lua `EVAL`/`EVALSHA` 時，請直接使用 `core.redis`（或透過 `RedisCacheAdapter.client()` 借用 `&RedisClient`）。
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 與後端無關、具備 TTL 與計數器的鍵值快取 | [`core.cache`](/zh-tw/docs/stdlib/cache)（`RedisCacheAdapter`） | `core.cache` |
+| 連線池化 TCP 設定、`HELLO 3` / RESP2 降級、原始 `exec` / `exec_bytes` 以及管線化批次 | `RedisConfig`、`connect` / `connect_url`、`exec_pipeline` | `core.redis.client` |
+| 具型別字串、鍵與 TTL、串列、雜湊表、集合、有序集合與伺服器管理（46 個包裝函式） | `get_text`、`set_ex`、`incr`、`hset`、`zadd`、`scan` 等 | `core.redis.commands` |
+| 僅供附加的事件日誌、消費者群組與訊息確認 | `StreamEntry`、`xadd`、`xread`、`xreadgroup`、`xack`、`xgroup_create` | `core.redis.stream` |
+| 不可分割的 `MULTI`/`EXEC` 區塊、Pub/Sub 發佈，或伺服器端 Lua 指令碼 | `transaction_run`、`publish`、`script_load`、`eval`、`evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| 無須即時通訊端即可直接進行 RESP2/RESP3 線路成框與解碼 | `RespValue`、`encode`、`encode_command`、`Cursor`、`decode` | `core.redis.protocol` |
 
 ## 快速開始 {#quick-start}
 

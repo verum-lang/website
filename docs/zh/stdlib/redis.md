@@ -6,7 +6,7 @@ status: partial
 status_detail: "全部 16 种 RespValue 变体的 RESP2/RESP3 线协议编解码以及 PubSubMessage、StreamEntry 和 TxResult 类型已在 core-tests/redis/{protocol,codec,pubsub,stream,transaction} 下获得解释器覆盖；在线 TCP 服务器集成与原生 AOT 一致性仍在跟踪中。"
 locale: "zh"
 canonicalId: "stdlib/redis"
-canonicalSha256: "36a4b5e1ef675ce6"
+canonicalSha256: "2fd21eed29dcb8e6"
 slug: "/zh/docs/stdlib/redis"
 ---
 
@@ -14,10 +14,16 @@ slug: "/zh/docs/stdlib/redis"
 
 `core.redis` 是位于 **Ring 5（domain）** 的多用途 Redis 客户端，通过 TCP（`core.net.tcp`）使用 RESP3 协议（自动回退至 RESP2）通信。它将信号量限流的连接池与针对字符串、键/TTL、列表、哈希、集合、有序集合、流（Streams）、发布/订阅（Pub/Sub）消息发布、流水线化 `MULTI`/`EXEC` 事务以及服务端 Lua 脚本的类型化包装器结合在一起。
 
-**何时选择 `core.redis` 与 `core.cache`：**
+## 选择 Redis API {#choosing-a-redis-api}
 
-- 当应用代码只需要与后端无关的带 TTL 键值缓存与计数器时，使用 [`core.cache`](/zh/docs/stdlib/cache)（由 `RedisCacheAdapter` 支撑）。
-- 当需要流水线（pipeline）、流、消费者组、哈希、集合、有序集合、`SCAN`、`MULTI`/`EXEC`、`PUBLISH` 或 Lua `EVAL`/`EVALSHA` 时，直接使用 `core.redis`（或通过 `RedisCacheAdapter.client()` 借用 `&RedisClient`）。
+| 需求 | 使用 | 模块 |
+| --- | --- | --- |
+| 与后端无关、带 TTL 与计数器的键值缓存 | [`core.cache`](/zh/docs/stdlib/cache)（`RedisCacheAdapter`） | `core.cache` |
+| 连接池化 TCP 配置、`HELLO 3` / RESP2 回退、原始 `exec` / `exec_bytes` 以及流水线批次 | `RedisConfig`、`connect` / `connect_url`、`exec_pipeline` | `core.redis.client` |
+| 类型化字符串、键/TTL、列表、哈希、集合、有序集合与服务器管理（46 个包装器） | `get_text`、`set_ex`、`incr`、`hset`、`zadd`、`scan` 等 | `core.redis.commands` |
+| 只追加事件日志、消费者组与消息确认 | `StreamEntry`、`xadd`、`xread`、`xreadgroup`、`xack`、`xgroup_create` | `core.redis.stream` |
+| 原子 `MULTI`/`EXEC` 块、Pub/Sub 消息发布或服务端 Lua 脚本 | `transaction_run`、`publish`、`script_load`、`eval`、`evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| 无需实时套接字即可直接进行 RESP2/RESP3 线协议成帧与解码 | `RespValue`、`encode`、`encode_command`、`Cursor`、`decode` | `core.redis.protocol` |
 
 ## 快速开始 {#quick-start}
 

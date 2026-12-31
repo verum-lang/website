@@ -10,12 +10,18 @@ status_detail: "RESP2/RESP3 wire encoding and decoding across all 16 RespValue v
 
 `core.redis` is a multi-purpose Redis client at **Ring 5 (domain)** speaking RESP3 (with automatic RESP2 fallback) over TCP (`core.net.tcp`). It combines a semaphore-bounded connection pool with typed wrappers for strings, keys/TTLs, lists, hashes, sets, sorted sets, streams, pub/sub publishing, pipelined `MULTI`/`EXEC` transactions, and server-side Lua scripting.
 
-**When to choose `core.redis` vs `core.cache`:**
+## Choosing a Redis API {#choosing-a-redis-api}
 
-- Use [`core.cache`](/docs/stdlib/cache) (backed by `RedisCacheAdapter`) when application code only needs backend-agnostic key/value caching with TTLs and counters.
-- Use `core.redis` directly (or borrow `&RedisClient` via `RedisCacheAdapter.client()`) for pipelines, streams, consumer groups, hashes, sets, sorted sets, `SCAN`, `MULTI`/`EXEC`, `PUBLISH`, or Lua `EVAL`/`EVALSHA`.
+| Need | Use | Module |
+| --- | --- | --- |
+| Backend-agnostic key/value caching with TTLs and counters | [`core.cache`](/docs/stdlib/cache) (`RedisCacheAdapter`) | `core.cache` |
+| Pooled TCP setup, `HELLO 3` / RESP2 fallback, raw `exec` / `exec_bytes`, and pipelined batches | `RedisConfig`, `connect` / `connect_url`, `exec_pipeline` | `core.redis.client` |
+| Typed strings, keys/TTL, lists, hashes, sets, sorted sets, and server admin (46 wrappers) | `get_text`, `set_ex`, `incr`, `hset`, `zadd`, `scan`, etc. | `core.redis.commands` |
+| Append-only event logs, consumer groups, and acknowledgements | `StreamEntry`, `xadd`, `xread`, `xreadgroup`, `xack`, `xgroup_create` | `core.redis.stream` |
+| Atomic `MULTI`/`EXEC` blocks, Pub/Sub publishing, or server-side Lua scripts | `transaction_run`, `publish`, `script_load`, `eval`, `evalsha` | `core.redis.transaction` / `pubsub` / `script` |
+| Direct RESP2/RESP3 wire framing and decoding without a live socket | `RespValue`, `encode`, `encode_command`, `Cursor`, `decode` | `core.redis.protocol` |
 
-## Quick start
+## Quick start {#quick-start}
 
 ### Pure client config and RESP3 encoder (runnable without a server) {#pure-redis-config-and-resp3}
 

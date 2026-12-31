@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/http2의 8개 하위 모듈 전체에서 인터프리터 적합성 테스트가 통과합니다. error, hpack, static_table 및 stream은 stable 상태이며, 통합, frame, settings 및 huffman 스위트는 partial 커버리지를 보유합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/http2"
-canonicalSha256: "67bd2b5b9f94bf20"
+canonicalSha256: "d1b7a0953f3b7fb7"
 slug: "/ko/docs/stdlib/http2"
 ---
 
@@ -17,6 +17,17 @@ slug: "/ko/docs/stdlib/http2"
 HTTP/2 클라이언트, 서버 또는 투명 프록시를 조립하는 데 필요한 와이어 수준 프리미티브인
 프레임 인코딩/디코딩, HPACK 인코더/디코더, SETTINGS 검증 및 스트림별 유한 상태 머신을
 제공합니다.
+
+## HTTP/2 컴포넌트 선택하기 {#choosing-an-http2-component}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| 9바이트 헤더 및 타입 지정 프레임(`DATA`, `HEADERS`, `SETTINGS`, `PING`, `GOAWAY`, `WINDOW_UPDATE`, `RST_STREAM`, `CONTINUATION`) 파싱 또는 직렬화 | `FrameHeader`, `Http2Frame`, `FrameType`, `FrameFlags` | `core.net.http2.frame` |
+| 연결 제한 협상 및 RFC §6.5.2 경계 검증 | `Settings`, `SettingId`, `apply` | `core.net.http2.settings` |
+| 정적/동적 테이블을 사용한 헤더 블록 압축 및 압축 해제 | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable` | `core.net.http2.hpack` |
+| RFC §5.1 스트림 수명 주기 전이 추적 및 스트림 ID 할당 | `StreamFsm`, `StreamState`, `StreamEvent` | `core.net.http2.stream` |
+| 공유 허프만 코덱 또는 61개 항목 정적 헤더 테이블(QPACK에서도 재사용) | `huffman`, `static_table` | `core.net.http2.huffman` / `core.net.http2.static_table` |
+| 상위 수준 네트워킹, QUIC/HTTP/3 전송 또는 서비스 메시 제어 평면 | [`core.net`](./net), [`core.net.quic` / HTTP/3](./quic-http3) 또는 [`core.mesh`](./mesh) | 형제 네트워킹 / 메시 모듈 |
 
 ## 명세 준수 범위 {#spec-alignment}
 
