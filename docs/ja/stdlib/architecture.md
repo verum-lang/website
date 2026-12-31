@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/architecture の全 11 サブモジュールスイート（types、parse、capability_ontology、anti_patterns、mtac、counterfactual、adjunction、yoneda、composition、corpus、および phase）にわたってインタプリタ適合性テストが合格しています。カーネル放電ブリッジおよびネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/ja/docs/stdlib/architecture"
 ---
 
@@ -27,6 +27,16 @@ ATS-V は独立した別の型システムや新しい文法生成規則を導�
 3. **カーネル放電ブリッジ** — `core.verify.separation_soundness` や `core.verify.codegen_soundness` と同じパターンに従い、決定不能な静的解析を証明カーネルへ結び付ける `@kernel_discharge("<intrinsic>")` 公理。
 
 サブストラクチュラルな使用規律（`Linear`、`Affine`、`Relevant`、`Unrestricted`）は、`Capability` バリアントを重複させるのではなく、束縛箇所に `@quantity(...)` を介して直交的に付与されます。
+
+## ATS-V サブモジュールの選び方 {#choosing-an-atsv-submodule}
+
+| 用途 | 使用するモジュール | 主なサーフェス |
+| --- | --- | --- |
+| モジュールのケーパビリティ、境界、ティア、階層、およびライフサイクルを宣言する | `core.architecture.types`、`core.architecture.parse` | `Capability`、`capability_*`、`Boundary`、`Foundation`、`Tier`、`MsfsStratum`、`Lifecycle`、`arch_module_canonical_fields`、`ArchParseError` |
+| カスタムケーパビリティを登録する、または 46 パターンのアンチパターンカタログを検査する | `core.architecture.capability_ontology`、`core.architecture.anti_patterns` | `CapabilityRegistration`、`ATS_V_CANONICAL_CAPABILITIES`、`AntiPatternCode`、`AntiPatternViolation`、`anti_pattern_code_str` |
+| アーキテクチャの進化、反実仮想のトレードオフ、および随伴リファクタリングをモデル化する | `core.architecture.mtac`、`core.architecture.counterfactual`、`core.architecture.adjunction` | `ArchEvolution`、`ModalAssertion`、`CounterfactualReport`、`Refactoring`、`AdjunctionVerdict`、`RefactoringChain` |
+| 5 観測者米田同値、型付き `A ⊗ B` 合成、およびコーパス不変条件を検証する | `core.architecture.yoneda`、`core.architecture.composition`、`core.architecture.corpus`、`core.architecture.phase` | `YonedaVerdict`、`CompositionResult`、`CorpusInvariant`、`CorpusReport`、`ArchPhaseReport` |
+| 実行時依存性注入または形式的な証明証明書の放電 | [`core.context`](./context.md)、[`core.proof`](./proof.md) | `context` / `provide` / `using [...]`、`ProofCertificate` |
 
 ## クイックスタート {#quick-start}
 

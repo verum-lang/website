@@ -26,6 +26,24 @@ Most application code should mount the safe higher-level wrappers rather than ca
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor`, and [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) and [`core.runtime`](./runtime) |
 
+## Quick start {#quick-start}
+
+Call checked arithmetic, width-exact bit counting, and declaration-owned type layout properties directly:
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
+
 ### Ring layering: Ring 0 vs Ring 1
 
 | Subtree | Ring | Reason |

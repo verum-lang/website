@@ -4,7 +4,7 @@ title: Panoramica della libreria standard
 description: "Una libreria standard Verum coerente: 53 moduli core organizzati in una gerarchia di dipendenze a 9 anelli, indice rapido delle attività, tipi semantici e disponibilità a runtime."
 locale: "it"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/it/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/it/docs/stdlib/overview"
 Verum distribuisce **un'unica** libreria standard — **`core`** — scritta in Verum e compilata in un archivio VBC (bytecode Verum) precompilato incorporato (`runtime.vbca`). Non esiste **alcuna separazione `core` vs `std`**: il vocabolario di base (`Maybe`, `Result`, `List`, `Text`), le interfacce dirette di sistema operativo, la concorrenza strutturata, il networking, i database, la crittografia, la matematica in puro Verum (che sostituisce `libm` di libc) e le primitive di verifica risiedono tutti sotto `core/`.
 
 Invece di suddividere le librerie lungo il confine dell'allocatore, Verum organizza le capacità attraverso profili `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` e `no_runtime` (`"none"`)) e carica i moduli in modo lazy da `runtime.vbca` in base alla raggiungibilità dal grafo dei `mount`.
+
+## Avvio rapido {#quick-start}
 
 ```verum
 mount core.time.Duration;

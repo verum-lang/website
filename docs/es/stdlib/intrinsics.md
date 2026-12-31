@@ -6,7 +6,7 @@ status: partial
 status_detail: "La cobertura de conformidad en intérprete y nativo abarca los intrínsecos arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor y gpu, con brechas documentadas por submódulo en AOT de nivel 1 bajo seguimiento en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/es/docs/stdlib/intrinsics"
 ---
 
@@ -29,6 +29,24 @@ La mayoría del código de aplicación debería importar los envoltorios seguros
 | `memory` (asignación, copia, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` en [`core.base`](./base) y [`core.mem`](./mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` y [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) y [`core.runtime`](./runtime) |
+
+## Inicio rápido {#quick-start}
+
+Invoca directamente la aritmética verificada, el conteo de bits exacto por ancho y las propiedades de disposición de tipos determinadas por su declaración:
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### Capas de anillos: Ring 0 frente a Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

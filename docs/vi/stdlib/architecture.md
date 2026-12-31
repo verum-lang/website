@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 11 bộ kiểm thử mô-đun con trong core-tests/architecture (types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus và phase). Các cầu nối giải trừ nhân chứng minh và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/vi/docs/stdlib/architecture"
 ---
 
@@ -47,6 +47,16 @@ Nó xây dựng trên ba cơ chế sẵn có của Verum:
 Kỷ luật sử dụng cấu trúc con (`Linear`, `Affine`, `Relevant`,
 `Unrestricted`) gắn trực giao tại vị trí ràng buộc thông qua
 `@quantity(...)` thay vì nhân bản các biến thể `Capability`.
+
+## Chọn mô-đun con ATS-V {#choosing-an-atsv-submodule}
+
+| Nhu cầu | Mô-đun nên dùng | Bề mặt chính |
+| --- | --- | --- |
+| Khai báo năng lực, ranh giới, tầng, địa tầng và vòng đời của mô-đun | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| Đăng ký năng lực tùy chỉnh hoặc tra cứu danh mục 46 phản mẫu | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| Mô hình hóa tiến hóa kiến trúc, đánh đổi phản thực tế và tái cấu trúc liên hợp | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| Kiểm chứng tương đương Yoneda năm người quan sát, phép hợp thành định kiểu `A ⊗ B` và bất biến kho ngữ liệu | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| Chèn phụ thuộc lúc chạy hoặc giải trừ chứng chỉ chứng minh hình thức | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
 
 ## Bắt đầu nhanh {#quick-start}
 

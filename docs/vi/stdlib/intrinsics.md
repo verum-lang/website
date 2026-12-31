@@ -6,7 +6,7 @@ status: partial
 status_detail: "Độ bao phủ tuân thủ trên trình thông dịch và native trải rộng trên các hàm nội tại arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor và gpu, với các khoảng trống Tier-1 AOT theo từng mô-đun con đã được ghi nhận và theo dõi trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/vi/docs/stdlib/intrinsics"
 ---
 
@@ -29,6 +29,24 @@ Hầu hết mã ứng dụng nên gắn kết các lớp bọc bậc cao an toà
 | `memory` (cấp phát, sao chép, chưa khởi tạo) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` trong [`core.base`](./base) và [`core.mem`](./mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` và [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) và [`core.runtime`](./runtime) |
+
+## Bắt đầu nhanh {#quick-start}
+
+Gọi trực tiếp số học có kiểm tra, phép đếm bit chính xác theo độ rộng và các thuộc tính bố cục kiểu thuộc quyền sở hữu của khai báo:
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### Phân tầng Ring: Ring 0 so với Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

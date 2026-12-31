@@ -4,7 +4,7 @@ title: Tổng quan về Thư viện chuẩn
 description: "Một thư viện chuẩn Verum thống nhất — 53 mô-đun cốt lõi được tổ chức theo hệ thống phân cấp phụ thuộc 9 vòng, chỉ mục tác vụ nhanh, các kiểu ngữ nghĩa và mức độ sẵn sàng theo thời gian chạy."
 locale: "vi"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/vi/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/vi/docs/stdlib/overview"
 Verum cung cấp **một** thư viện chuẩn duy nhất — **`core`** — được viết bằng Verum và biên dịch thành kho lưu trữ VBC tiền biên dịch nhúng (`runtime.vbca`). Không có sự **tách biệt giữa `core` và `std`**: từ vựng nền tảng (`Maybe`, `Result`, `List`, `Text`), giao diện hệ thống trực tiếp của hệ điều hành, đồng thời hóa có cấu trúc, mạng, cơ sở dữ liệu, mật mã học, toán học thuần Verum (thay thế cho `libm` của libc) và các nguyên thủy kiểm chứng đều nằm trong `core/`.
 
 Thay vì tách thư viện theo ranh giới bộ cấp phát, Verum tổ chức các năng lực theo cấu hình `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`, và `no_runtime` (`"none"`)) và nạp các mô-đun một cách lười biếng từ `runtime.vbca` dựa trên khả năng tiếp cận từ đồ thị `mount` của bạn.
+
+## Bắt đầu nhanh {#quick-start}
 
 ```verum
 mount core.time.Duration;

@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器與原生一致性測試涵蓋 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 與 gpu 內建函式，各子模組已記錄的 Tier-1 AOT 落差則於 INVENTORY.md 中追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/zh-tw/docs/stdlib/intrinsics"
 ---
 
@@ -26,6 +26,24 @@ slug: "/zh-tw/docs/stdlib/intrinsics"
 | `memory`（配置、複製、未初始化記憶體） | 位於 [`core.base`](./base) 與 [`core.mem`](./mem) 中的 `Heap<T>`、`Shared<T>`、`MaybeUninit<T>` |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd)、`core.math.tensor` 與 [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) 與 [`core.runtime`](./runtime) |
+
+## 快速開始 {#quick-start}
+
+直接呼叫已檢查算術、精確位寬的位元計數以及由型別宣告擁有的型別配置屬性：
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### 環層級分層：Ring 0 與 Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

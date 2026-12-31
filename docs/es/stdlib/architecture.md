@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan en las 11 suites de submódulos de core-tests/architecture (types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus y phase). Los puentes de descargo del núcleo y la paridad AOT nativa se siguen por separado."
 locale: "es"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/es/docs/stdlib/architecture"
 ---
 
@@ -48,6 +48,16 @@ gramaticales. Se apoya en tres mecanismos existentes de Verum:
 La disciplina de uso subestructural (`Linear`, `Affine`, `Relevant`,
 `Unrestricted`) se adjunta de forma ortogonal en el punto de enlace mediante
 `@quantity(...)` en lugar de duplicar variantes de `Capability`.
+
+## Elección de un submódulo de ATS-V {#choosing-an-atsv-submodule}
+
+| Necesidad | Qué utilizar | Superficie principal |
+| --- | --- | --- |
+| Declarar capacidades, límites, niveles, estratos y ciclos de vida de módulos | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| Registrar capacidades personalizadas o inspeccionar el catálogo de 46 antipatrones | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| Modelar la evolución arquitectónica, los compromisos contrafactuales y las refactorizaciones adjuntas | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| Verificar la equivalencia de Yoneda de cinco observadores, la composición tipada `A ⊗ B` y los invariantes de corpus | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| Inyección de dependencias en tiempo de ejecución o descargo formal de certificados de demostración | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
 
 ## Inicio rápido {#quick-start}
 

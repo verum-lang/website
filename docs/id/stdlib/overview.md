@@ -4,7 +4,7 @@ title: Ikhtisar Pustaka Standar
 description: "Satu pustaka standar Verum yang koheren — 53 modul inti yang disusun dalam hierarki ketergantungan 9-cincin, indeks tugas cepat, tipe semantik, dan ketersediaan runtime."
 locale: "id"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/id/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/id/docs/stdlib/overview"
 Verum menyediakan **satu** pustaka standar — **`core`** — yang ditulis dalam Verum dan dikompilasi menjadi arsip VBC terprakompilasi tertanam (`runtime.vbca`). **Tidak ada pemisahan `core` vs `std`**: kosakata dasar (`Maybe`, `Result`, `List`, `Text`), antarmuka sistem OS langsung, konkurensi terstruktur, jaringan, basis data, kriptografi, matematika Verum murni (menggantikan `libm` milik libc), dan primitif verifikasi semuanya berada di bawah `core/`.
 
 Alih-alih memisahkan pustaka di sepanjang batas alokator, Verum mengatur kapabilitas melalui profil `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`, dan `no_runtime` (`"none"`)) dan memuat modul secara malas (lazy) dari `runtime.vbca` berdasarkan keterjangkauan dari graf `mount` Anda.
+
+## Mulai cepat {#quick-start}
 
 ```verum
 mount core.time.Duration;

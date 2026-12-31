@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 및 네이티브 적합성 커버리지는 arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor 및 gpu 인트린직에 걸쳐 있으며, 문서화된 하위 모듈별 Tier-1 AOT 공백은 INVENTORY.md에서 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/ko/docs/stdlib/intrinsics"
 ---
 
@@ -26,6 +26,24 @@ slug: "/ko/docs/stdlib/intrinsics"
 | `memory` (할당, 복사, uninit) | [`core.base`](./base) 및 [`core.mem`](./mem)의 `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` 및 [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) 및 [`core.runtime`](./runtime) |
+
+## 빠른 시작 {#quick-start}
+
+검사 산술, 정확한 비트 폭의 비트 계수 및 선언 소유 타입 레이아웃 속성을 직접 호출합니다:
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### 링 계층: Ring 0 대 Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

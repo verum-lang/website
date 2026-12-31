@@ -4,7 +4,7 @@ title: "Przegląd biblioteki standardowej"
 description: "Jedna spójna biblioteka standardowa Verum — 53 moduły core zorganizowane w 9-pierścieniową hierarchię zależności, szybki indeks zadań, typy semantyczne oraz dostępność w środowisku uruchomieniowym."
 locale: "pl"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/pl/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/pl/docs/stdlib/overview"
 Verum dostarcza **jedną** bibliotekę standardową — **`core`** — napisaną w Verum i skompilowaną do wbudowanego, wstępnie skompilowanego archiwum VBC (`runtime.vbca`). Nie ma tu **podziału na `core` i `std`**: podstawowe słownictwo (`Maybe`, `Result`, `List`, `Text`), bezpośrednie interfejsy systemowe OS, współbieżność strukturalna, obsługa sieci, bazy danych, kryptografia, matematyka w czystym Verum (zastępująca `libm` z libc) oraz prymitywy weryfikacji znajdują się pod wspólną przestrzenią `core/`.
 
 Zamiast dzielić biblioteki wzdłuż granicy alokatora, Verum organizuje możliwości w ramach profili `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` oraz `no_runtime` (`"none"`)) i ładuje moduły z `runtime.vbca` leniwie, na podstawie osiągalności w grafie instrukcji `mount`.
+
+## Szybki start {#quick-start}
 
 ```verum
 mount core.time.Duration;

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/architecture의 11개 하위 모듈 스위트(types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus 및 phase) 전체에서 인터프리터 적합성 테스트가 통과합니다. 커널 방출 브리지와 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/ko/docs/stdlib/architecture"
 ---
 
@@ -31,6 +31,16 @@ ATS-V는 별도의 타입 시스템이나 새로운 문법 생성 규칙을 도�
 3. **커널 방출(kernel-discharge) 브리지** — `core.verify.separation_soundness` 및 `core.verify.codegen_soundness`와 동일한 패턴을 따라 결정 불가능한 정적 분석을 증명 커널에 바인딩하는 `@kernel_discharge("<intrinsic>")` 공리입니다.
 
 부분구조적(substructural) 사용 규율(`Linear`, `Affine`, `Relevant`, `Unrestricted`)은 `Capability` 배리언트를 중복 정의하는 대신 바인딩 지점에 `@quantity(...)`를 통해 직교적으로 결합됩니다.
+
+## ATS-V 하위 모듈 선택하기 {#choosing-an-atsv-submodule}
+
+| 필요한 기능 | 사용할 모듈 | 주요 표면 |
+| --- | --- | --- |
+| 모듈 역량, 경계, 계층, 지층 및 생명주기 선언 | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| 사용자 지정 역량 등록 또는 46개 패턴의 안티패턴 카탈로그 검사 | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| 아키텍처 진화, 반사실적 트레이드오프 및 수반 리팩터링 모델링 | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| 5-관찰자 요네다 동치성, 타입 지정 `A ⊗ B` 합성 및 코퍼스 불변식 검증 | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| 런타임 의존성 주입 또는 형식 증명 인증서 방출 | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
 
 ## 빠른 시작 {#quick-start}
 

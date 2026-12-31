@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen über alle 11 Submodul-Suiten in core-tests/architecture (types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus und phase). Kernel-Discharge-Brücken und native AOT-Parität werden separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/de/docs/stdlib/architecture"
 ---
 
@@ -47,6 +47,16 @@ ein. Es baut auf drei bestehenden Verum-Mechanismen auf:
 Substrukturelle Nutzungsdisziplin (`Linear`, `Affine`, `Relevant`,
 `Unrestricted`) wird orthogonal an der Bindungsstelle über `@quantity(...)`
 angeheftet, statt `Capability`-Varianten zu duplizieren.
+
+## Ein ATS-V-Submodul auswählen {#choosing-an-atsv-submodule}
+
+| Bedarf | Greifen Sie zu | Primäre Oberfläche |
+| --- | --- | --- |
+| Modulfähigkeiten, Grenzen, Stufen, Strata und Lebenszyklen deklarieren | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| Benutzerdefinierte Fähigkeiten registrieren oder den 46-Muster-Anti-Pattern-Katalog inspizieren | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| Architekturevolution, kontrafaktische Abwägungen und adjungierte Refactorings modellieren | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| Fünf-Beobachter-Yoneda-Äquivalenz, typisierte `A ⊗ B`-Komposition und Korpus-Invarianten verifizieren | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| Laufzeit-Dependency-Injection oder formale Beweiszertifikats-Entladung | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
 
 ## Schnellstart {#quick-start}
 

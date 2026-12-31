@@ -44,7 +44,17 @@ Substructural usage discipline (`Linear`, `Affine`, `Relevant`,
 `Unrestricted`) attaches orthogonally at the binding site via
 `@quantity(...)` rather than duplicating `Capability` variants.
 
-## Quick start
+## Choosing an ATS-V submodule {#choosing-an-atsv-submodule}
+
+| Need | Reach for | Primary surface |
+| --- | --- | --- |
+| Declare module capabilities, boundaries, tiers, strata, and lifecycles | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| Register custom capabilities or inspect the 46-pattern anti-pattern catalogue | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| Model architectural evolution, counterfactual trade-offs, and adjoint refactorings | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| Verify five-observer Yoneda equivalence, typed `A ⊗ B` composition, and corpus invariants | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| Runtime dependency injection or formal proof-certificate discharge | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
+
+## Quick start {#quick-start}
 
 ```verum
 @arch_module(

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для всіх 11 наборів підмодулів у core-tests/architecture (types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus та phase). Мости розвантаження ядра та паритет нативного AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/uk/docs/stdlib/architecture"
 ---
 
@@ -47,6 +47,16 @@ ATS-V не запроваджує окрему систему типів чи н
 Субструктурна дисципліна використання (`Linear`, `Affine`, `Relevant`,
 `Unrestricted`) приєднується ортогонально в місці зв’язування через
 `@quantity(...)`, а не через дублювання варіантів `Capability`.
+
+## Вибір підмодуля ATS-V {#choosing-an-atsv-submodule}
+
+| Завдання | Що обрати | Основна поверхня |
+| --- | --- | --- |
+| Оголошення спроможностей, меж, рівнів виконання, страт і життєвих циклів модулів | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| Реєстрація користувацьких спроможностей або інспектування каталогу з 46 антипатернів | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| Моделювання еволюції архітектури, контрфактуальних компромісів і спряжених рефакторингів | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| Перевірка еквівалентності Йонеди для п'яти спостерігачів, типізованої композиції `A ⊗ B` та інваріантів корпусу | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| Впровадження залежностей під час виконання або розвантаження формальних сертифікатів доведень | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
 
 ## Швидкий старт {#quick-start}
 

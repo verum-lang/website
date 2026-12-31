@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı ve yerel uyumluluk kapsamı arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor ve gpu yerleşik işlevlerine uzanır; alt modül başına belgelenen Katman-1 AOT boşlukları INVENTORY.md içinde izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/tr/docs/stdlib/intrinsics"
 ---
 
@@ -29,6 +29,24 @@ ve mikro-eniyileme uzmanları için ham arayüzü listeler.
 | `memory` (ayırma, kopyalama, ilklendirilmemiş) | [`core.base`](/tr/docs/stdlib/base) ve [`core.mem`](/tr/docs/stdlib/mem) içindeki `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` |
 | `simd` / `tensor` / `gpu` | [`core.simd`](/tr/docs/stdlib/simd), `core.math.tensor` ve [`core.math`](/tr/docs/stdlib/math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](/tr/docs/stdlib/sys) ve [`core.runtime`](/tr/docs/stdlib/runtime) |
+
+## Hızlı başlangıç {#quick-start}
+
+Denetimli aritmetiği, genişlik açısından doğru bit sayımını ve bildirim sahipliğindeki tür yerleşim özelliklerini doğrudan çağırın:
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### Halka katmanlaması: Ring 0 ve Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

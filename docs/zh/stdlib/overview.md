@@ -4,7 +4,7 @@ title: 标准库概览
 description: "统一连贯的 Verum 标准库——按 9 环依赖层次组织的 53 个核心模块、快速任务索引、语义类型与运行时可用性。"
 locale: "zh"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/zh/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/zh/docs/stdlib/overview"
 Verum 仅提供一个标准库——**`core`**——采用 Verum 编写，并编译为嵌入式预编译 VBC（Verum 字节码）归档（`runtime.vbca`）。**不存在 `core` 与 `std` 的割裂**：基础词汇（`Maybe`、`Result`、`List`、`Text`）、直接操作系统接口、结构化并发、网络、数据库、密码学、纯 Verum 数学库（替代 libc 的 `libm`）以及验证原语全部位于 `core/` 之下。
 
 Verum 没有沿分配器边界拆分库，而是按 `@cfg(runtime = "...")` 运行时配置文件（`full`、`single_thread`、`no_async`、`no_heap`、`embedded` 与 `no_runtime`（`"none"`））组织能力，并从 `runtime.vbca` 中依据 `mount` 依赖图的可达性按需延迟加载模块。
+
+## 快速开始 {#quick-start}
 
 ```verum
 mount core.time.Duration;

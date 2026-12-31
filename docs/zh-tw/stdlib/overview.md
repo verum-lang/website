@@ -4,7 +4,7 @@ title: "標準程式庫總覽"
 description: "一個連貫一致的 Verum 標準程式庫——以 9 層環狀相依階層組織的 53 個核心模組、快速任務索引、語意型別與執行期可用性。"
 locale: "zh-tw"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/zh-tw/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/zh-tw/docs/stdlib/overview"
 Verum 提供**單一**的標準程式庫——**`core`**——以 Verum 撰寫並編譯為內嵌的預編譯 VBC（Verum 位元組碼）封存檔（`runtime.vbca`）。這裡**沒有 `core` 與 `std` 的劃分**：基礎詞彙（`Maybe`、`Result`、`List`、`Text`）、直接作業系統介面、結構化並行、網路、資料庫、密碼學、純 Verum 數學運算（取代 libc 的 `libm`），以及驗證原語，全數都位於 `core/` 之下。
 
 Verum 並非依配置器邊界拆分子程式庫，而是透過 `@cfg(runtime = "...")` 設定檔（`full`、`single_thread`、`no_async`、`no_heap`、`embedded` 與 `no_runtime`（`"none"`））來組織各項能力，並根據 `mount` 圖中的可達性，從 `runtime.vbca` 延遲載入模組。
+
+## 快速開始 {#quick-start}
 
 ```verum
 mount core.time.Duration;

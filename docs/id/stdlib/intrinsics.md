@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian interpreter dan natif meliputi intrinsik arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor, dan gpu, dengan kesenjangan AOT Tingkat-1 per submodul yang terdokumentasi serta dilacak dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/id/docs/stdlib/intrinsics"
 ---
 
@@ -29,6 +29,24 @@ Sebagian besar kode aplikasi sebaiknya me-mount pembungkus tingkat tinggi yang a
 | `memory` (alokasi, penyalinan, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` di [`core.base`](./base) dan [`core.mem`](./mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor`, dan [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) dan [`core.runtime`](./runtime) |
+
+## Mulai cepat {#quick-start}
+
+Panggil aritmetika checked, penghitungan bit yang akurat lebarnya, dan properti tata letak tipe milik deklarasi secara langsung:
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### Pelapisan ring: Ring 0 vs Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/architecture 中全部 11 个子模块测试套件（types、parse、capability_ontology、anti_patterns、mtac、counterfactual、adjunction、yoneda、composition、corpus 与 phase）的解释器一致性测试均已通过。内核解除桥接与原生 AOT 一致性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/zh/docs/stdlib/architecture"
 ---
 
@@ -27,6 +27,16 @@ ATS-V 不引入独立的类型系统或新的文法产生式，而是构建于�
 3. **内核解除桥接** —— `@kernel_discharge("<intrinsic>")` 公理，遵循与 `core.verify.separation_soundness` 和 `core.verify.codegen_soundness` 相同的模式，将不可判定的静态分析绑定到证明内核。
 
 亚结构使用纪律（`Linear`、`Affine`、`Relevant`、`Unrestricted`）通过 `@quantity(...)` 正交地附着在绑定位置，而不会复制 `Capability` 变体。
+
+## 选择 ATS-V 子模块 {#choosing-an-atsv-submodule}
+
+| 需求 | 选用模块 | 主要接口 |
+| --- | --- | --- |
+| 声明模块能力、边界、层级、分层与生命周期 | `core.architecture.types`、`core.architecture.parse` | `Capability`、`capability_*`、`Boundary`、`Foundation`、`Tier`、`MsfsStratum`、`Lifecycle`、`arch_module_canonical_fields`、`ArchParseError` |
+| 注册自定义能力或检视 46 项反模式目录 | `core.architecture.capability_ontology`、`core.architecture.anti_patterns` | `CapabilityRegistration`、`ATS_V_CANONICAL_CAPABILITIES`、`AntiPatternCode`、`AntiPatternViolation`、`anti_pattern_code_str` |
+| 对架构演进、反事实权衡与伴随重构进行建模 | `core.architecture.mtac`、`core.architecture.counterfactual`、`core.architecture.adjunction` | `ArchEvolution`、`ModalAssertion`、`CounterfactualReport`、`Refactoring`、`AdjunctionVerdict`、`RefactoringChain` |
+| 验证五观察者米田等价、类型化 `A ⊗ B` 组合与语料库不变量 | `core.architecture.yoneda`、`core.architecture.composition`、`core.architecture.corpus`、`core.architecture.phase` | `YonedaVerdict`、`CompositionResult`、`CorpusInvariant`、`CorpusReport`、`ArchPhaseReport` |
+| 运行时依赖注入或形式化证明证书解除 | [`core.context`](/zh/docs/stdlib/context)、[`core.proof`](/zh/docs/stdlib/proof) | `context` / `provide` / `using [...]`、`ProofCertificate` |
 
 ## 快速开始 {#quick-start}
 

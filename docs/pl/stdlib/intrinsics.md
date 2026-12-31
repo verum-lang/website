@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie zgodności w interpreterze i kodzie natywnym obejmuje intrynzyki arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor oraz gpu, z udokumentowanymi dla poszczególnych podmodułów brakami Poziomu 1 AOT śledzonymi w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/pl/docs/stdlib/intrinsics"
 ---
 
@@ -30,6 +30,24 @@ Większość kodu aplikacyjnego powinna montować bezpieczne, wysokopoziomowe op
 | `memory` (alokacja, kopiowanie, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` w [`core.base`](./base) i [`core.mem`](./mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` oraz [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) i [`core.runtime`](./runtime) |
+
+## Szybki start {#quick-start}
+
+Wywołuj bezpośrednio sprawdzaną arytmetykę, dokładne co do szerokości zliczanie bitów oraz należące do deklaracji własności układu typów:
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### Warstwy pierścieni: Ring 0 a Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

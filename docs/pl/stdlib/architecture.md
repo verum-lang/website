@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 11 zestawach podmodułów w core-tests/architecture (types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus i phase). Mosty rozładowania jądra oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/pl/docs/stdlib/architecture"
 ---
 
@@ -47,6 +47,16 @@ gramatycznych. Opiera się na trzech istniejących mechanizmach języka Verum:
 Substrukturalna dyscyplina użycia (`Linear`, `Affine`, `Relevant`,
 `Unrestricted`) dołącza się ortogonalnie w miejscu wiązania poprzez
 `@quantity(...)` zamiast powielać warianty typu `Capability`.
+
+## Wybór podmodułu ATS-V {#choosing-an-atsv-submodule}
+
+| Potrzeba | Użyj | Główna powierzchnia |
+| --- | --- | --- |
+| Deklarowanie zdolności modułu, granic, poziomów wykonania, warstw i cyklów życia | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| Rejestrowanie niestandardowych zdolności lub przeglądanie katalogu 46 antywzorców | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| Modelowanie ewolucji architektonicznej, kompromisów kontrfaktycznych i refaktoryzacji sprzężonych | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| Weryfikacja pięcioobserwatorowej równoważności Yonedy, typowanej kompozycji `A ⊗ B` oraz niezmienników korpusu | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| Wstrzykiwanie zależności w czasie wykonania lub formalne rozładowanie certyfikatów dowodowych | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
 
 ## Szybki start {#quick-start}
 

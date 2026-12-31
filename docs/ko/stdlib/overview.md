@@ -4,7 +4,7 @@ title: "표준 라이브러리 개요"
 description: "하나의 일관된 Verum 표준 라이브러리 — 9계층 링 의존성 계층으로 구성된 53개 핵심 모듈, 빠른 작업 색인, 시맨틱 타입, 런타임 가용성."
 locale: "ko"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/ko/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/ko/docs/stdlib/overview"
 Verum은 Verum으로 작성되어 내장 사전 컴파일 VBC(Verum 바이트코드) 아카이브(`runtime.vbca`)로 컴파일되는 **단 하나의** 표준 라이브러리 **`core`** 를 제공합니다. **`core`와 `std`의 분리는 없습니다.** 기초 어휘(`Maybe`, `Result`, `List`, `Text`), 직접 OS 시스템 인터페이스, 구조적 동시성, 네트워킹, 데이터베이스, 암호화, 순수 Verum 수학(libc의 `libm` 대체), 검증 프리미티브가 모두 `core/` 아래에 위치합니다.
 
 할당자 경계를 기준으로 라이브러리를 나누는 대신, Verum은 `@cfg(runtime = "...")` 프로필(`full`, `single_thread`, `no_async`, `no_heap`, `embedded`, `no_runtime` (`"none"`))에 따라 기능을 구성하고, `mount` 그래프에서의 도달 가능성에 따라 `runtime.vbca`에서 모듈을 지연 로드(lazy load)합니다.
+
+## 빠른 시작 {#quick-start}
 
 ```verum
 mount core.time.Duration;

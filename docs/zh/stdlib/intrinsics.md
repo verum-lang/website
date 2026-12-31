@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器与原生一致性覆盖范围涵盖 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 与 gpu 内建函数，各子模块已记录的 Tier-1 AOT 差距在 INVENTORY.md 中跟进。"
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -26,6 +26,24 @@ slug: "/zh/docs/stdlib/intrinsics"
 | `memory`（分配、复制、未初始化内存） | [`core.base`](./base) 与 [`core.mem`](./mem) 中的 `Heap<T>`、`Shared<T>`、`MaybeUninit<T>` |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd)、`core.math.tensor` 与 [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) 与 [`core.runtime`](./runtime) |
+
+## 快速开始 {#quick-start}
+
+直接调用检查溢出算术、精确位宽的位计数以及类型声明自带的布局属性：
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### 环层级划分：Ring 0 与 Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

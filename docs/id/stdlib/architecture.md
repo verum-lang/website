@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 11 rangkaian submodul dalam core-tests/architecture (types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus, dan phase). Jembatan pelepasan-kernel dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/id/docs/stdlib/architecture"
 ---
 
@@ -47,6 +47,16 @@ baru. Sistem ini dibangun di atas tiga mekanisme Verum yang sudah ada:
 Disiplin penggunaan substruktural (`Linear`, `Affine`, `Relevant`,
 `Unrestricted`) menempel secara ortogonal pada titik pengikatan melalui
 `@quantity(...)` alih-alih menduplikasi varian `Capability`.
+
+## Memilih submodul ATS-V {#choosing-an-atsv-submodule}
+
+| Kebutuhan | Gunakan | Permukaan utama |
+| --- | --- | --- |
+| Mendeklarasikan kapabilitas, batas, tingkat, strata, dan siklus hidup modul | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| Mendaftarkan kapabilitas kustom atau memeriksa katalog anti-pola 46 pola | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| Memodelkan evolusi arsitektural, kompromi kontrafaktual, dan pemfaktoran ulang adjoin | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| Memverifikasi kesetaraan-Yoneda lima pengamat, komposisi `A ⊗ B` bertipe, dan invarian korpus | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| Injeksi dependensi runtime atau pelepasan sertifikat bukti formal | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
 
 ## Mulai cepat {#quick-start}
 

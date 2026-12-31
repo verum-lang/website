@@ -4,7 +4,7 @@ title: Standart Kütüphane Genel Bakış
 description: "Tek ve tutarlı bir Verum standart kütüphanesi — 9 halkalı bağımlılık hiyerarşisinde düzenlenmiş 53 çekirdek modül, hızlı görev dizini, anlamsal türler ve çalışma zamanı kullanılabilirliği."
 locale: "tr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/tr/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/tr/docs/stdlib/overview"
 Verum, Verum dilinde yazılmış ve gömülü, önceden derlenmiş bir VBC arşivine (`runtime.vbca`) derlenen **tek** bir standart kütüphane — **`core`** — ile gelir. **`core` ve `std` şeklinde bir ayrım yoktur**: temel sözlük dağarcığı (`Maybe`, `Result`, `List`, `Text`), doğrudan işletim sistemi arayüzleri, yapılandırılmış eşzamanlılık, ağ iletişimi, veritabanları, kriptografi, saf-Verum matematik (`libc`'deki `libm`'in yerini alan) ve doğrulama ilkelleri tamamen `core/` altında yer alır.
 
 Verum, kütüphaneleri bir ayırıcı (allocator) sınırına göre bölmek yerine yetenekleri `@cfg(runtime = "...")` profilleri (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` ve `no_runtime` (`"none"`)) üzerinden düzenler ve modülleri `mount` grafiğinizden erişilebilirliğe göre `runtime.vbca` arşivinden tembel olarak (lazily) yükler.
+
+## Hızlı başlangıç {#quick-start}
 
 ```verum
 mount core.time.Duration;

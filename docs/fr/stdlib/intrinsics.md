@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité en interpréteur et en natif couvre les intrinsèques arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor et gpu, avec des lacunes documentées en Tier-1 AOT par sous-module suivies dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 
@@ -30,6 +30,24 @@ La plupart du code applicatif doit monter les enveloppes sûres de plus haut niv
 | `memory` (allocation, copie, non initialisé) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` dans [`core.base`](/fr/docs/stdlib/base) et [`core.mem`](/fr/docs/stdlib/mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](/fr/docs/stdlib/simd), `core.math.tensor` et [`core.math`](/fr/docs/stdlib/math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](/fr/docs/stdlib/sys) et [`core.runtime`](/fr/docs/stdlib/runtime) |
+
+## Démarrage rapide {#quick-start}
+
+Appelez directement l'arithmétique vérifiée, le comptage de bits à largeur exacte et les propriétés d'agencement de type issues de la déclaration :
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### Couches d'anneaux : Anneau 0 vs Anneau 1 {#ring-layering-ring-0-vs-ring-1}
 

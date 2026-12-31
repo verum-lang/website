@@ -4,7 +4,7 @@ title: 標準ライブラリ概要
 description: 1 つの一貫した Verum 標準ライブラリ — 9 リングの依存階層に整理された 53 のコアモジュール、タスク別クイックインデックス、セマンティック型、およびランタイム可用性。
 locale: "ja"
 canonicalId: "stdlib/overview"
-canonicalSha256: "f659a9828b106057"
+canonicalSha256: "314c0b33537e9c15"
 slug: "/ja/docs/stdlib/overview"
 ---
 
@@ -13,6 +13,8 @@ slug: "/ja/docs/stdlib/overview"
 Verum は**1 つの**標準ライブラリ — **`core`** — を提供します。これは Verum で記述され、埋め込みのプリコンパイル済み VBC（Verum バイトコード）アーカイブ（`runtime.vbca`）へとコンパイルされます。**`core` と `std` の分割はありません**。基本語彙（`Maybe`、`Result`、`List`、`Text`）、OS 直接システムインターフェース、構造化並行性、ネットワーキング、データベース、暗号、純粋 Verum 製数学ライブラリ（libc の `libm` を置き換え）、および検証プリミティブはすべて `core/` の下に配置されています。
 
 アロケータの境界でライブラリを分割するのではなく、Verum は `@cfg(runtime = "...")` プロファイル（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`、および `no_runtime`（`"none"`））によって機能を整理し、`mount` グラフからの到達可能性に基づいて `runtime.vbca` からモジュールを遅延ロードします。
+
+## クイックスタート {#quick-start}
 
 ```verum
 mount core.time.Duration;

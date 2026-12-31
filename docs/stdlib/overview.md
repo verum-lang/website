@@ -10,6 +10,8 @@ Verum ships **one** standard library — **`core`** — written in Verum and com
 
 Rather than splitting libraries along an allocator boundary, Verum organizes capabilities across `@cfg(runtime = "...")` profiles (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`, and `no_runtime` (`"none"`)) and loads modules lazily from `runtime.vbca` by reachability from your `mount` graph.
 
+## Quick start {#quick-start}
+
 ```verum
 mount core.time.Duration;
 

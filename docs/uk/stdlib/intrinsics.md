@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покриття відповідності в інтерпретаторі та нативному виконанні охоплює арифметичні, побітові, конверсійні, з рухомою комою, пам'яттєві, атомарні, керувальні, type_info, simd, тензорні та gpu-інтринсики, із задокументованими прогалинами Tier-1 AOT за підмодулями в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "87bb1836d0ee428f"
+canonicalSha256: "2d015cff1b777670"
 slug: "/uk/docs/stdlib/intrinsics"
 ---
 
@@ -29,6 +29,24 @@ slug: "/uk/docs/stdlib/intrinsics"
 | `memory` (алокація, копіювання, `uninit`) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` у [`core.base`](./base) та [`core.mem`](./mem) |
 | `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` та [`core.math`](./math) |
 | `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) та [`core.runtime`](./runtime) |
+
+## Швидкий старт {#quick-start}
+
+Викликайте перевірену арифметику, точний за розрядністю підрахунок бітів і визначені оголошенням властивості розмітки типів напряму:
+
+```verum
+mount core.intrinsics.arithmetic.{checked_add, saturating_sub};
+mount core.intrinsics.bitwise.{clz_u32, popcnt_u32};
+
+fn main() {
+    assert_eq(checked_add(40_i32, 2_i32), Maybe.Some(42_i32));
+    assert_eq(saturating_sub(3_u8, 10_u8), 0_u8);
+    assert_eq(clz_u32(1_u32), 31);
+    assert_eq(popcnt_u32(0b1011_u32), 3);
+    assert_eq(Int64.size, 8);
+    assert_eq(Int64.alignment, 8);
+}
+```
 
 ### Розподіл за кільцями: Кільце 0 проти Кільця 1 {#ring-layering-ring-0-vs-ring-1}
 

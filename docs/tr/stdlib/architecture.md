@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/architecture içindeki 11 alt modül paketinin tamamında (types, parse, capability_ontology, anti_patterns, mtac, counterfactual, adjunction, yoneda, composition, corpus ve phase) geçer. Çekirdek boşaltma köprüleri ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "702bbe0085e23977"
+canonicalSha256: "d2b13755a638b494"
 slug: "/tr/docs/stdlib/architecture"
 ---
 
@@ -46,6 +46,16 @@ ATS-V ayrı bir tür sistemi veya yeni dilbilgisi üretimleri getirmez. Mevcut
 Altyapısal kullanım disiplini (`Linear`, `Affine`, `Relevant`, `Unrestricted`),
 `Capability` varyantlarını çoğaltmak yerine bağlama noktasında `@quantity(...)`
 aracılığıyla dikey olarak eklenir.
+
+## Bir ATS-V alt modülü seçme {#choosing-an-atsv-submodule}
+
+| Gereksinim | Başvurulacak modül | Birincil yüzey |
+| --- | --- | --- |
+| Modül yetkinliklerini, sınırlarını, katmanlarını, tabakalarını ve yaşam döngülerini bildirme | `core.architecture.types`, `core.architecture.parse` | `Capability`, `capability_*`, `Boundary`, `Foundation`, `Tier`, `MsfsStratum`, `Lifecycle`, `arch_module_canonical_fields`, `ArchParseError` |
+| Özel yetkinlikleri kaydetme veya 46 örüntülü anti-kalıp kataloğunu inceleme | `core.architecture.capability_ontology`, `core.architecture.anti_patterns` | `CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`, `AntiPatternCode`, `AntiPatternViolation`, `anti_pattern_code_str` |
+| Mimari evrimi, karşıolgusal ödünleşimleri ve eklenik yeniden düzenlemeleri modelleme | `core.architecture.mtac`, `core.architecture.counterfactual`, `core.architecture.adjunction` | `ArchEvolution`, `ModalAssertion`, `CounterfactualReport`, `Refactoring`, `AdjunctionVerdict`, `RefactoringChain` |
+| Beş gözlemcili Yoneda denkliğini, tipli `A ⊗ B` bileşimini ve külliyat değişmezlerini doğrulama | `core.architecture.yoneda`, `core.architecture.composition`, `core.architecture.corpus`, `core.architecture.phase` | `YonedaVerdict`, `CompositionResult`, `CorpusInvariant`, `CorpusReport`, `ArchPhaseReport` |
+| Çalışma zamanı bağımlılık enjeksiyonu veya biçimsel kanıt sertifikası boşaltması | [`core.context`](./context.md), [`core.proof`](./proof.md) | `context` / `provide` / `using [...]`, `ProofCertificate` |
 
 ## Hızlı başlangıç {#quick-start}
 
