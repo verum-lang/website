@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluğu beş alt modülün tamamını kapsar: 
 slug: "/tr/docs/stdlib/decimal"
 locale: "tr"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — Kesin sayısal aritmetik {#core-text-numeric-exact-numeric-arithmetic}

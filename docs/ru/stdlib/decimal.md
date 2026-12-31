@@ -7,7 +7,7 @@ status_detail: "Тесты соответствия в интерпретато�
 slug: "/ru/docs/stdlib/decimal"
 locale: "ru"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — точная числовая арифметика {#core-text-numeric-exact-numeric-arithmetic}

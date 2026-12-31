@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze obejmują wszystkie pięć podmodułów: bigint, rational i modular są stabilne; decimal i bigdecimal są częściowe (z pokryciem regresyjnym w interpreterze i natywnym dla bigdecimal)."
 locale: "pl"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 slug: "/pl/docs/stdlib/decimal"
 ---
 

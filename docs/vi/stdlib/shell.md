@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3217eb14c36199c1"
+canonicalSha256: "2d7c0e54d67b6a69"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}

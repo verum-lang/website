@@ -7,7 +7,7 @@ status_detail: "Bộ kiểm thử tuân thủ trên trình thông dịch bao ph�
 slug: "/vi/docs/stdlib/decimal"
 locale: "vi"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — Số học chính xác {#core-text-numeric-exact-numeric-arithmetic}

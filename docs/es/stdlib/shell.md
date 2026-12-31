@@ -7,7 +7,7 @@ status_detail: "Las pruebas de conformidad del intérprete pasan para core.shell
 slug: "/es/docs/stdlib/shell"
 locale: "es"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3217eb14c36199c1"
+canonicalSha256: "2d7c0e54d67b6a69"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}

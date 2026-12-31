@@ -7,7 +7,7 @@ status_detail: "直譯器一致性測試涵蓋全部五個子模組：bigint、r
 slug: "/zh-tw/docs/stdlib/decimal"
 locale: "zh-tw"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — 精確數值算術 {#core-text-numeric-exact-numeric-arithmetic}

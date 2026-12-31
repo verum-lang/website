@@ -7,7 +7,7 @@ status_detail: "Kesesuaian interpreter mencakup kelima submodul: bigint, rationa
 slug: "/id/docs/stdlib/decimal"
 locale: "id"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — Aritmetika numerik eksak {#core-text-numeric-exact-numeric-arithmetic}

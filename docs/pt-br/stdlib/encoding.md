@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint é estável no interpretador; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack e der possuem cobertura parcial no interpretador; pem permanece não verificado e a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "dfcd1da064828510"
+canonicalSha256: "00383e1bb1efa03a"
 slug: "/pt-br/docs/stdlib/encoding"
 ---
 

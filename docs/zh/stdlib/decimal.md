@@ -7,7 +7,7 @@ status_detail: "解释器一致性测试覆盖全部五个子模块：bigint、r
 slug: "/zh/docs/stdlib/decimal"
 locale: "zh"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — 精确数值算术 {#core-text-numeric-exact-numeric-arithmetic}

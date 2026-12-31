@@ -7,7 +7,7 @@ status_detail: "Les tests de conformité de l'interpréteur réussissent pour co
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3217eb14c36199c1"
+canonicalSha256: "2d7c0e54d67b6a69"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}

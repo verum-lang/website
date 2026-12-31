@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint ổn định dưới trình thông dịch; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack và der có độ bao phủ trình thông dịch một phần; pem vẫn chưa được kiểm chứng và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "dfcd1da064828510"
+canonicalSha256: "00383e1bb1efa03a"
 slug: "/vi/docs/stdlib/encoding"
 ---
 

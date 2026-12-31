@@ -32,7 +32,7 @@ re-exported from `core.text.numeric`:
   (Tonelli-Shanks), Miller-Rabin `is_probable_prime`, and Chinese Remainder
   Theorem (`crt`, `crt2`).
 
-## Choosing the right numeric type
+## Choosing the right numeric type {#choosing-the-right-numeric-type}
 
 | Workload | Recommended type | Why |
 |---|---|---|
@@ -46,7 +46,7 @@ re-exported from `core.text.numeric`:
 | Scientific loops, ML tensors, statistics | `Float` | Hardware IEEE 754 `f64` throughput when binary rounding is acceptable |
 | Timestamps, byte offsets, exact counters | `Int` | Exact 64-bit integer without rounding or heap allocation |
 
-## Quick start
+## Quick start {#quick-start}
 
 ```verum
 mount core.text.numeric.{

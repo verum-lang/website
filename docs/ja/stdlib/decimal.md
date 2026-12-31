@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは 5 つのサブモジュ�
 slug: "/ja/docs/stdlib/decimal"
 locale: "ja"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — 厳密数値演算 {#core-text-numeric-exact-numeric-arithmetic}

@@ -7,7 +7,7 @@ status_detail: "Відповідність в інтерпретаторі ох�
 slug: "/uk/docs/stdlib/decimal"
 locale: "uk"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — точна числова арифметика {#core-text-numeric-exact-numeric-arithmetic}

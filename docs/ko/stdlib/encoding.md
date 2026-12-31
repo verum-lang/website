@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint는 인터프리터에서 stable 상태이며, hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack 및 der는 부분적인(partial) 인터프리터 커버리지를 갖추고 있습니다. pem은 아직 미검증(unverified) 상태이며 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "dfcd1da064828510"
+canonicalSha256: "00383e1bb1efa03a"
 slug: "/ko/docs/stdlib/encoding"
 ---
 

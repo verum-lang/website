@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint はインタプリタ下で stable であり、hex、base64、base32、base58、json、jsonb、value、jcs、json_pointer、json_patch、bson、cbor、msgpack、および der は部分的なインタプリタカバレッジを持ちます。pem は未検証のままであり、ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "dfcd1da064828510"
+canonicalSha256: "00383e1bb1efa03a"
 slug: "/ja/docs/stdlib/encoding"
 ---
 

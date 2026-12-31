@@ -15,7 +15,7 @@ utilities for textual, binary, and cryptographic wire formats without C FFI
 dependencies. All decoders enforce explicit nesting, length, or size bounds to
 guard against adversarial inputs.
 
-## Choosing a format
+## Choosing a format {#choosing-a-format}
 
 | Need | Submodule | Notes |
 |------|-----------|-------|
@@ -35,7 +35,7 @@ guard against adversarial inputs.
 **LEB128** (Protocol Buffers little-endian varints) lives alongside its wire
 format in `core.protobuf.wire` rather than being duplicated here.
 
-## Quick start
+## Quick start {#quick-start}
 
 ```verum
 mount core.encoding.json.{parse_strict, stringify, JsonError};

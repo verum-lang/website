@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3217eb14c36199c1"
+canonicalSha256: "2d7c0e54d67b6a69"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}

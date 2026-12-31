@@ -6,7 +6,7 @@ status: partial
 status_detail: "Moduł varint jest stabilny w interpreterze; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack oraz der mają częściowe pokrycie w interpreterze; pem pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "dfcd1da064828510"
+canonicalSha256: "00383e1bb1efa03a"
 slug: "/pl/docs/stdlib/encoding"
 ---
 

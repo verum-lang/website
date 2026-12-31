@@ -6,7 +6,7 @@ status: partial
 status_detail: "varint 在解释器下已达到稳定状态；hex、base64、base32、base58、json、jsonb、value、jcs、json_pointer、json_patch、bson、cbor、msgpack 与 der 具备 partial 解释器覆盖；pem 仍未验证，原生 AOT 一致性单独追踪。"
 locale: "zh"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "dfcd1da064828510"
+canonicalSha256: "00383e1bb1efa03a"
 slug: "/zh/docs/stdlib/encoding"
 ---
 

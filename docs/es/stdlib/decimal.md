@@ -7,7 +7,7 @@ status_detail: "La conformidad en el intérprete cubre los cinco submódulos: bi
 slug: "/es/docs/stdlib/decimal"
 locale: "es"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — Aritmética numérica exacta {#core-text-numeric-exact-numeric-arithmetic}

@@ -26,7 +26,7 @@ Choose `core.shell` for automation, build, deployment, and DevOps scripts that o
 | **Typed DSLs (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Refined inputs (`GitUrl`, `DockerImage`, `KubeName`) rejecting malformed args early |
 | **Pure built-ins** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Cross-platform file/path steps without spawning external binaries |
 
-## Quick start
+## Quick start {#quick-start}
 
 ```verum
 mount core.shell.*;

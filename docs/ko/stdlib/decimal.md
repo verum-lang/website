@@ -7,7 +7,7 @@ status_detail: "인터프리터 적합성 테스트가 5개 하위 모듈 전체
 slug: "/ko/docs/stdlib/decimal"
 locale: "ko"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — 정확 수치 연산 {#core-text-numeric-exact-numeric-arithmetic}

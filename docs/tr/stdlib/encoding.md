@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint yorumlayıcı altında kararlıdır; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack ve der kısmi yorumlayıcı kapsamına sahiptir; pem doğrulanmamış durumdadır ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "dfcd1da064828510"
+canonicalSha256: "00383e1bb1efa03a"
 slug: "/tr/docs/stdlib/encoding"
 ---
 

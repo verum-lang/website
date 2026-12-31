@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint berstatus stable di bawah interpreter; hex, base64, base32, base58, json, jsonb, value, jcs, json_pointer, json_patch, bson, cbor, msgpack, dan der memiliki cakupan interpreter parsial; pem masih berstatus unverified dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "dfcd1da064828510"
+canonicalSha256: "00383e1bb1efa03a"
 slug: "/id/docs/stdlib/encoding"
 ---
 

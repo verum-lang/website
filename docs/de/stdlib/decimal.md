@@ -7,7 +7,7 @@ status_detail: "Die Interpreter-Konformität deckt alle fünf Submodule ab: bigi
 slug: "/de/docs/stdlib/decimal"
 locale: "de"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ac2e541ca9136215"
+canonicalSha256: "add4bba3430df62d"
 ---
 
 # `core.text.numeric` — Exakte numerische Arithmetik {#core-text-numeric-exact-numeric-arithmetic}
