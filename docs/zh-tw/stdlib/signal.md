@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal 在 Signal 變體與 POSIX 訊號編號上具備部分直譯器涵蓋率；非同步訊號串流與程序守衛已在語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/zh-tw/docs/stdlib/signal"
 ---
 
@@ -32,12 +32,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**何時選擇哪一層：**
+## 選擇訊號處理 API {#choosing-a-signal-api}
 
-- 在需要將訊號處理與 `select`、`CancellationToken` 或 `AsyncIterator` 迴圈協調搭配的伺服器、守護程式與非同步應用程式中，請使用 **`core.signal`**。
-- 當處理常式必須擷取區域狀態，並透過 `dispatch_pending()` 在特定執行緒上確定性地執行時，請使用 **`core.sys.signal.SignalRegistration`**。
-- 當全程序共用、無擷取的處理常式已足夠時，請搭配靜態的 **`SignalFlag`** 使用 **`core.sys.signal.on_signal`**。
-- 在希望於作用域離開時自動恢復處置方式的 CLI 工具與指令碼中，請使用 **`core.shell.signal`**。
+| 需求 | API | 平台／生命週期 |
+| --- | --- | --- |
+| 在非同步伺服器中協調優雅關閉或重新載入（`select`、`CancellationToken`） | `core.signal`（`shutdown_signals`、`ctrl_c`、`signal_stream`、`SignalStream`） | Linux 與 macOS；由核心監看支援的合併式非同步串流 |
+| 在指定執行緒上確定性派送的擷取型處理常式 | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux 與 macOS；搭配明確輪詢的作用域註冊 |
+| 全程序無擷取旗標或輕量級回呼 | `core.sys.signal.on_signal` + `SignalFlag` | 極低開銷；於訊號上下文中設定原子旗標 |
+| 忽略或恢復預設核心訊號處置方式（`SIGPIPE`、`SIGINT`） | `ignore_signal`、`reset_signal`、`raise_signal`（`core.sys.signal`） | 直接控制程序處置方式 |
+| 離開作用域時自動恢復的具作用域 CLI／指令碼 trap | `core.shell.signal`（`SignalGuard`、`trap`、`with_trap`、`cleanup_on_exit`） | Linux 與 macOS；`@must_consume` `affine` RAII 守衛 |
 
 ---
 

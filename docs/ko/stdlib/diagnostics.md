@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics는 PanicReport, Location 합성 및 panic-context 포맷팅에 대한 부분적인 인터프리터 커버리지를 갖추고 있으며, 비동기 TaskInfo 및 MemHeaderView 런타임 빌더는 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/ko/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ slug: "/ko/docs/stdlib/diagnostics"
 - **읽기 전용 스냅샷.** 모든 진단 타입은 값으로 전달되는 메타데이터 스냅샷입니다. 가변 런타임 상태, 원시 태스크 컨티뉴에이션, 퓨처(future), 또는 CBGR(권한 기반 세대 참조)이나 비동기 취소를 우회할 수 있는 `&unsafe T` 페이로드 포인터를 노출하지 않습니다.
 - **스레드 간 안전성.** 스냅샷 값은 패닉이 발생한 스택이나 활성 실행기(executor) 프레임에 대한 빌린 참조(borrowed reference)를 포함하지 않으므로, 리포트를 스레드 경계 너머로 전달하고 로그로 안전하게 직렬화할 수 있습니다.
 - **선택적 런타임 비용.** 참조하지 않을 때는 재내보내기(re-export) 비용이 전혀 들지 않으며, 권한 감사 링은 원자적 게이트(`enable_cap_audit` / `disable_cap_audit`) 뒤에서 비활성화된 상태로 시작하므로 CBGR 핫 패스가 15ns 미만의 검증 예산을 유지합니다.
+
+## 진단 프리미티브 선택하기 {#choosing-a-diagnostic-primitive}
+
+| 요구 사항 | 프리미티브 | 비고 |
+| --- | --- | --- |
+| 스레드, 태스크, CBGR 컨텍스트를 결합한 패닉 지점 덤프 조립 | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | OOM 경로용 간결한 한 줄 `Display`; 충돌 로그용 다중 섹션 덤프 |
+| CBGR 할당 헤더 또는 활성 할당 수 검사 | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | `&unsafe` 페이로드 포인터를 노출하지 않는 읽기 전용 값 복사 스냅샷 |
+| 필요 시 CBGR 권한 검사 감사 | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | 15ns 미만 핫 패스에 영향을 주지 않도록 원자적 게이트 뒤에서 기본적으로 비활성화 |
+| 가장 안쪽 프레임부터 호출 프레임 캡처 | `CallFrame`, `current_call_stack(skip)` | 패닉 훅 프레임을 건너뛰려면 `1`, 캡처 지점부터 시작하려면 `0` 전달 |
+| 비동기 실행기 태스크 메타데이터 스냅샷 | `TaskInfo`, `TaskLifecycleState` | 활성 컨티뉴에이션을 빌리지 않는 스레드 간 안전한 메타데이터 스냅샷 |
+| 지속적인 프로덕션 카운터, 히스토그램 또는 분산 스팬 | [`core.metrics`](/ko/docs/stdlib/metrics) / [`core.tracing`](/ko/docs/stdlib/tracing) | 충돌 시점 진단 스냅샷 대신 운영 텔레메트리 모듈 사용 |
 
 ## 빠른 시작 {#quick-start}
 

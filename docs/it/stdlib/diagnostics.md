@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics offre una copertura parziale dell'interprete su PanicReport, composizione di Location e formattazione del contesto di panic; i builder runtime asincroni TaskInfo e MemHeaderView restano tracciati."
 locale: "it"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/it/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ Importa da `core.diagnostics` anziché accedere direttamente ai moduli locali di
 - **Snapshot in sola lettura.** Ogni tipo diagnostico è uno snapshot di metadati per valore. Nessuno espone stato mutable del runtime, continuazioni grezze di task, future o puntatori di payload `&unsafe T` che potrebbero aggirare il CBGR o la cancellazione asincrona.
 - **Sicuro tra thread.** I valori snapshot non contengono riferimenti in prestito a uno stack in panic né a un frame attivo dell'esecutore, per cui i report possono attraversare i confini dei thread ed essere serializzati nei log in sicurezza.
 - **Costo a runtime opt-in.** Le riesportazioni non hanno alcun costo quando non sono referenziate, e il ring di audit delle capability parte disabilitato dietro un gate atomico (`enable_cap_audit` / `disable_cap_audit`) in modo che il percorso critico CBGR mantenga il proprio budget di validazione inferiore a 15 ns.
+
+## Scegliere una primitiva diagnostica {#choosing-a-diagnostic-primitive}
+
+| Esigenza | Primitiva | Note |
+| --- | --- | --- |
+| Assemblare un dump nel sito del panic combinando contesto di thread, task e CBGR | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | `Display` compatto su singola riga per percorsi OOM; dump multi-sezione per i log di crash |
+| Ispezionare gli header di allocazione CBGR o i conteggi di allocazioni attive | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | Snapshot in sola lettura per valore senza esporre puntatori di payload `&unsafe` |
+| Effettuare l'audit dei controlli di capability CBGR su richiesta | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | Disabilitato per impostazione predefinita dietro un gate atomico per mantenere invariato il percorso critico inferiore a 15 ns |
+| Catturare i frame di chiamata dal più interno al più esterno | `CallFrame`, `current_call_stack(skip)` | Passa `1` per saltare il frame dell'hook di panic oppure `0` per iniziare dal punto di cattura |
+| Acquisire uno snapshot dei metadati dei task dell'esecutore asincrono | `TaskInfo`, `TaskLifecycleState` | Snapshot di metadati sicuro tra thread senza prendere in prestito continuazioni attive |
+| Contatori continui in produzione, istogrammi o span distribuiti | [`core.metrics`](/it/docs/stdlib/metrics) / [`core.tracing`](/it/docs/stdlib/tracing) | Usa i moduli di telemetria operativa anziché gli snapshot diagnostici al momento del crash |
 
 ## Avvio rapido {#quick-start}
 

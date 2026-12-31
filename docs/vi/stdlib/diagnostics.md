@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics có độ bao phủ trình thông dịch một phần trên PanicReport, cấu thành Location và định dạng ngữ cảnh panic; các trình dựng runtime TaskInfo bất đồng bộ và MemHeaderView vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/vi/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ Hãy nhập (`mount`) từ `core.diagnostics` thay vì đi thẳng vào các mô
 - **Ảnh chụp chỉ đọc.** Mọi kiểu chẩn đoán đều là ảnh chụp siêu dữ liệu truyền theo giá trị. Không kiểu nào để lộ trạng thái thời gian chạy khả biến, phần tiếp tục (continuation) thô của tác vụ, future, hay con trỏ tải trọng `&unsafe T` có thể vượt qua CBGR hoặc cơ chế hủy bất đồng bộ.
 - **An toàn xuyên luồng.** Giá trị ảnh chụp không chứa tham chiếu mượn trỏ vào ngăn xếp đã panic hoặc khung bộ thực thi đang sống, vì vậy các báo cáo có thể đi qua ranh giới luồng và tuần tự hóa vào nhật ký một cách an toàn.
 - **Chi phí thời gian chạy tùy chọn.** Việc tái xuất không tốn chi phí khi không được tham chiếu, và vòng kiểm toán quyền năng khởi đầu ở trạng thái tắt phía sau một cổng nguyên tử (`enable_cap_audit` / `disable_cap_audit`) để đường dẫn nóng CBGR giữ nguyên ngân sách xác thực dưới 15 ns.
+
+## Chọn nguyên thủy chẩn đoán {#choosing-a-diagnostic-primitive}
+
+| Nhu cầu | Nguyên thủy | Ghi chú |
+| --- | --- | --- |
+| Lắp ghép bản kết xuất tại điểm panic kết hợp ngữ cảnh luồng, tác vụ và CBGR | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | `Display` một dòng gọn nhẹ cho các đường dẫn OOM; bản kết xuất nhiều phần cho nhật ký sự cố |
+| Kiểm tra tiêu đề cấp phát CBGR hoặc số lượng cấp phát đang sống | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | Ảnh chụp chỉ đọc truyền theo giá trị mà không để lộ con trỏ tải trọng `&unsafe` |
+| Kiểm toán các bước kiểm tra quyền năng CBGR theo yêu cầu | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | Mặc định tắt phía sau một cổng nguyên tử để không làm ảnh hưởng đường dẫn nóng dưới 15 ns |
+| Chụp các khung gọi hàm theo thứ tự từ trong cùng ra ngoài | `CallFrame`, `current_call_stack(skip)` | Truyền `1` để bỏ qua khung panic-hook hoặc `0` để bắt đầu ngay tại điểm chụp |
+| Chụp ảnh siêu dữ liệu tác vụ bộ thực thi bất đồng bộ | `TaskInfo`, `TaskLifecycleState` | Ảnh chụp siêu dữ liệu an toàn xuyên luồng mà không mượn các phần tiếp tục đang sống |
+| Bộ đếm, biểu đồ tần suất hoặc span phân tán liên tục trên môi trường sản xuất | [`core.metrics`](/vi/docs/stdlib/metrics) / [`core.tracing`](/vi/docs/stdlib/tracing) | Dùng các mô-đun đo từ xa vận hành thay vì ảnh chụp chẩn đoán khi xảy ra sự cố |
 
 ## Bắt đầu nhanh {#quick-start}
 

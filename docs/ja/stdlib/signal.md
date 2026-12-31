@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/signal は Signal バリアントおよび POSIX シグナル番号に対する部分的なインタプリタカバレッジを持ちます。非同期シグナルストリームおよびプロセスガードは言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/ja/docs/stdlib/signal"
 ---
 
@@ -31,12 +31,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**どの層を選ぶべきか：**
+## シグナル処理 API の選択 {#choosing-a-signal-api}
 
-- `select`、`CancellationToken`、または `AsyncIterator` ループと連携してシグナル処理を調整するサーバー、デーモン、および非同期アプリケーションでは **`core.signal`** を使用してください。
-- ハンドラがローカル状態をキャプチャし、`dispatch_pending()` を介して特定のスレッド上で決定論的に実行される必要がある場合は **`core.sys.signal.SignalRegistration`** を使用してください。
-- プロセス全体で非キャプチャのハンドラだけで十分な場合は、静的な **`SignalFlag`** とともに **`core.sys.signal.on_signal`** を使用してください。
-- スコープ終了時に自動的にディスポジションを復元するスコープ付きトラップ設定を行いたい CLI ツールやスクリプトでは **`core.shell.signal`** を使用してください。
+| 用途 | API | プラットフォーム／ライフサイクル |
+| --- | --- | --- |
+| 非同期サーバーにおけるグレースフルシャットダウンや再読み込みの調整（`select`、`CancellationToken`） | `core.signal`（`shutdown_signals`、`ctrl_c`、`signal_stream`、`SignalStream`） | Linux および macOS；カーネル監視に裏打ちされた合流非同期ストリーム |
+| 選択したスレッド上で決定論的にディスパッチされるキャプチャ付きハンドラ | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux および macOS；明示的なポーリングを伴うスコープ付き登録 |
+| プロセス全体の非キャプチャフラグまたは軽量コールバック | `core.sys.signal.on_signal` + `SignalFlag` | 最小限のオーバーヘッド；シグナルコンテキストから設定されるアトミックフラグ |
+| カーネル既定のシグナルディスポジションの無視または復元（`SIGPIPE`、`SIGINT`） | `ignore_signal`、`reset_signal`、`raise_signal`（`core.sys.signal`） | 直接的なプロセスディスポジション制御 |
+| スコープ終了時の自動復元を備えた CLI／スクリプト用トラップ | `core.shell.signal`（`SignalGuard`、`trap`、`with_trap`、`cleanup_on_exit`） | Linux および macOS；`@must_consume` `affine` RAII ガード |
 
 ---
 

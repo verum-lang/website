@@ -6,7 +6,7 @@ status: partial
 status_detail: "ObjectStore protokol türleri, MemoryObjectStore bellek içi bağdaştırıcısı, S3 istemcisi davranışı ve SigV4 imzalama vektörleri core-tests/storage/{types,memory,s3/client,s3/signing} genelinde yorumlayıcı altında kapsanır; canlı uzak S3 entegrasyonu ve yerel AOT denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "fb8f60aca6eb3bd3"
+canonicalSha256: "d695cbe94ab9beff"
 slug: "/tr/docs/stdlib/storage"
 ---
 
@@ -110,6 +110,16 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
     Result.Ok(total)
 }
 ```
+
+## Nesne depolama API'si seçimi {#choosing-an-object-storage-api}
+
+| Gereksinim | API | Notlar |
+| --- | --- | --- |
+| İkili nesneler (blob) ve ön ekler üzerinde arka uçtan bağımsız uygulama mantığı | `ObjectStore` protokolü (`put`, `get`, `head`, `delete`, `list`, `head_bucket`, `presign`) | İş kodunu somut herhangi bir bulut veya test bağdaştırıcısından ayırır |
+| Ağ G/Ç'si olmadan hızlı ve belirlenimci birim ve bütünleştirme testleri | `MemoryObjectStore` (`core.storage`) | Tüm `ObjectStore` yüzeyini uygulayan iş parçacığı güvenli bellek içi bağdaştırıcı |
+| AWS S3, MinIO, Cloudflare R2, Backblaze B2 veya Wasabi kovaları | `S3Client<C>` (`core.storage.s3.{s3_config, s3_client}`) | Saf Verum HTTP + SigV4 imzalama; yol biçimli (path-style) ve sanal ana bilgisayar (virtual-host) uç noktalarını destekler |
+| Vekil sunucu kullanmadan tarayıcıdan veya istemciden doğrudan süre sınırlı yükleme/indirme | `store.presign(&key, &presign_options_get(ttl))` | Açık TTL sınırlarıyla eşzamanlı yerel SigV4 URL üretimi |
+| Yerel POSIX/Windows dosyaları veya yapılandırılmış ilişkisel tablolar | [`core.io`](/tr/docs/stdlib/io) / [`core.database`](/tr/docs/stdlib/database) | Yerel diskler için dosya sistemi G/Ç'sini, işlemsel SQL verileri için Spindle'ı tercih edin |
 
 ## Modül düzeni {#module-layout}
 

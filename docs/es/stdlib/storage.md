@@ -6,7 +6,7 @@ status: partial
 status_detail: "Los tipos del protocolo ObjectStore, el adaptador en memoria MemoryObjectStore, el comportamiento del cliente S3 y los vectores de firma SigV4 están cubiertos bajo el intérprete en core-tests/storage/{types,memory,s3/client,s3/signing}; la integración remota real con S3 y la paridad AOT nativa siguen en seguimiento."
 locale: "es"
 canonicalId: "stdlib/storage"
-canonicalSha256: "fb8f60aca6eb3bd3"
+canonicalSha256: "d695cbe94ab9beff"
 slug: "/es/docs/stdlib/storage"
 ---
 
@@ -121,6 +121,16 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
     Result.Ok(total)
 }
 ```
+
+## Cómo elegir una API de almacenamiento de objetos {#choosing-an-object-storage-api}
+
+| Necesidad | API | Notas |
+| --- | --- | --- |
+| Lógica de aplicación independiente del backend sobre blobs y prefijos | Protocolo `ObjectStore` (`put`, `get`, `head`, `delete`, `list`, `head_bucket`, `presign`) | Desacopla el código de negocio de cualquier adaptador concreto en la nube o de pruebas |
+| Pruebas unitarias y de integración rápidas y deterministas sin E/S de red | `MemoryObjectStore` (`core.storage`) | Adaptador en memoria seguro para hilos que implementa toda la superficie de `ObjectStore` |
+| Buckets de AWS S3, MinIO, Cloudflare R2, Backblaze B2 o Wasabi | `S3Client<C>` (`core.storage.s3.{s3_config, s3_client}`) | HTTP y firma SigV4 en Verum puro; admite puntos de conexión *path-style* y *virtual-host* |
+| Cargas o descargas directas y limitadas en el tiempo desde navegadores o clientes sin proxy | `store.presign(&key, &presign_options_get(ttl))` | Generación local y síncrona de URL SigV4 con límites explícitos de TTL |
+| Archivos locales POSIX/Windows o tablas relacionales estructuradas | [`core.io`](/es/docs/stdlib/io) / [`core.database`](/es/docs/stdlib/database) | Prefiera la E/S del sistema de archivos para discos locales y Spindle para datos SQL transaccionales |
 
 ## Estructura de módulos {#module-layout}
 

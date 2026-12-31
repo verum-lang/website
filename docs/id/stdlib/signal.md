@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal memiliki cakupan interpreter parsial atas varian Signal dan nomor sinyal POSIX; aliran sinyal asinkron dan penjaga proses diuji dalam rangkaian kesesuaian bahasa."
 locale: "id"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/id/docs/stdlib/signal"
 ---
 
@@ -37,12 +37,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**Kapan memilih lapisan yang mana:**
+## Memilih API penanganan sinyal {#choosing-a-signal-api}
 
-- Gunakan **`core.signal`** di server, daemon, dan aplikasi asinkron yang mengoordinasikan penanganan sinyal dengan `select`, `CancellationToken`, atau perulangan `AsyncIterator`.
-- Gunakan **`core.sys.signal.SignalRegistration`** saat penangan harus menangkap status lokal dan dieksekusi secara deterministik pada utas tertentu melalui `dispatch_pending()`.
-- Gunakan **`core.sys.signal.on_signal`** dengan **`SignalFlag`** statis saat penangan non-menangkap tingkat-proses sudah memadai.
-- Gunakan **`core.shell.signal`** di alat CLI dan skrip yang menginginkan pemasangan trap bercakupan dengan pemulihan disposisi otomatis saat keluar dari cakupan.
+| Kebutuhan | API | Platform / siklus hidup |
+| --- | --- | --- |
+| Mengoordinasikan pemadaman halus atau muat ulang di server asinkron (`select`, `CancellationToken`) | `core.signal` (`shutdown_signals`, `ctrl_c`, `signal_stream`, `SignalStream`) | Linux & macOS; aliran asinkron koalesen yang diawasi kernel |
+| Penangan penangkap yang didispatch secara deterministik pada utas tertentu | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux & macOS; registrasi bercakupan dengan polling eksplisit |
+| Penanda non-menangkap tingkat-proses atau callback ringan | `core.sys.signal.on_signal` + `SignalFlag` | Overhead minimal; penanda atomik disetel dari konteks sinyal |
+| Mengabaikan atau memulihkan disposisi sinyal kernel bawaan (`SIGPIPE`, `SIGINT`) | `ignore_signal`, `reset_signal`, `raise_signal` (`core.sys.signal`) | Kontrol disposisi proses secara langsung |
+| Trap CLI / skrip bercakupan dengan pemulihan otomatis saat keluar | `core.shell.signal` (`SignalGuard`, `trap`, `with_trap`, `cleanup_on_exit`) | Linux & macOS; penjaga RAII `affine` `@must_consume` |
 
 ---
 

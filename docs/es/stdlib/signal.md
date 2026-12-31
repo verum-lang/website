@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal cuenta con cobertura parcial de intérprete sobre variantes Signal y números de señal POSIX; los flujos asíncronos de señales y los guardas de proceso se ejercitan en la suite de conformidad del lenguaje."
 locale: "es"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/es/docs/stdlib/signal"
 ---
 
@@ -32,12 +32,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**Cuándo elegir cada capa:**
+## Cómo elegir una API de manejo de señales {#choosing-a-signal-api}
 
-- Use **`core.signal`** en servidores, demonios y aplicaciones asíncronas que coordinan el manejo de señales con `select`, `CancellationToken` o bucles `AsyncIterator`.
-- Use **`core.sys.signal.SignalRegistration`** cuando un manejador deba capturar estado local y ejecutarse de forma determinista en un hilo específico mediante `dispatch_pending()`.
-- Use **`core.sys.signal.on_signal`** con una **`SignalFlag`** estática cuando baste un manejador sin captura de alcance global para el proceso.
-- Use **`core.shell.signal`** en herramientas CLI y scripts que requieran instalación con ámbito de capturas (*traps*) con restauración automática de la disposición al salir del ámbito.
+| Necesidad | API | Plataforma / ciclo de vida |
+| --- | --- | --- |
+| Coordinar un apagado ordenado o una recarga en servidores asíncronos (`select`, `CancellationToken`) | `core.signal` (`shutdown_signals`, `ctrl_c`, `signal_stream`, `SignalStream`) | Linux y macOS; flujos asíncronos con coalescencia respaldados por observadores del núcleo |
+| Manejador con captura despachado de forma determinista en un hilo elegido | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux y macOS; registro con ámbito y sondeo explícito |
+| Indicador sin captura de alcance global para el proceso o callback ligero | `core.sys.signal.on_signal` + `SignalFlag` | Sobrecarga mínima; indicador atómico activado desde el contexto de la señal |
+| Ignorar o restaurar la disposición predeterminada del núcleo para una señal (`SIGPIPE`, `SIGINT`) | `ignore_signal`, `reset_signal`, `raise_signal` (`core.sys.signal`) | Control directo de la disposición del proceso |
+| Capturas (*traps*) con ámbito para CLI / scripts con restauración automática al salir | `core.shell.signal` (`SignalGuard`, `trap`, `with_trap`, `cleanup_on_exit`) | Linux y macOS; guarda RAII `@must_consume` `affine` |
 
 ---
 

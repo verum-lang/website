@@ -6,7 +6,7 @@ status: partial
 status_detail: "ObjectStore 프로토콜 타입, MemoryObjectStore 인메모리 어댑터, S3 클라이언트 동작 및 SigV4 서명 벡터는 core-tests/storage/{types,memory,s3/client,s3/signing} 전반에서 인터프리터 커버리지를 갖추고 있습니다. 라이브 원격 S3 통합 및 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "fb8f60aca6eb3bd3"
+canonicalSha256: "d695cbe94ab9beff"
 slug: "/ko/docs/stdlib/storage"
 ---
 
@@ -110,6 +110,16 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
     Result.Ok(total)
 }
 ```
+
+## 객체 스토리지 API 선택하기 {#choosing-an-object-storage-api}
+
+| 요구 사항 | API | 비고 |
+| --- | --- | --- |
+| 블롭 및 접두사에 대한 백엔드 비종속 애플리케이션 로직 | `ObjectStore` 프로토콜(`put`, `get`, `head`, `delete`, `list`, `head_bucket`, `presign`) | 비즈니스 코드를 구체적인 클라우드 또는 테스트 어댑터로부터 분리 |
+| 네트워크 I/O 없는 빠른 결정론적 단위 및 통합 테스트 | `MemoryObjectStore` (`core.storage`) | 전체 `ObjectStore` 표면을 구현하는 스레드 안전 인메모리 어댑터 |
+| AWS S3, MinIO, Cloudflare R2, Backblaze B2 또는 Wasabi 버킷 | `S3Client<C>` (`core.storage.s3.{s3_config, s3_client}`) | 순수 Verum HTTP + SigV4 서명; 경로 스타일 및 가상 호스트 엔드포인트 지원 |
+| 프록시 없는 직접 시간 제한 브라우저 또는 클라이언트 업로드/다운로드 | `store.presign(&key, &presign_options_get(ttl))` | 명시적 TTL 경계를 갖춘 동기식 로컬 SigV4 URL 생성 |
+| 로컬 POSIX/Windows 파일 또는 구조화된 관계형 테이블 | [`core.io`](/ko/docs/stdlib/io) / [`core.database`](/ko/docs/stdlib/database) | 로컬 디스크에는 파일시스템 I/O를, 트랜잭션 SQL 데이터에는 Spindle을 권장 |
 
 ## 모듈 구조 {#module-layout}
 

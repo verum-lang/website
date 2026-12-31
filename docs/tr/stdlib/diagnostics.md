@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics, PanicReport, Location bileşimi ve panik-bağlam biçimlendirmesi üzerinde kısmi yorumlayıcı kapsamına sahiptir; eşzamansız TaskInfo ve MemHeaderView çalışma zamanı oluşturucuları izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/tr/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ Uygulama ve panik kancası (panic-hook) kodlarının iç yerleşim değişiklikl
 - **Salt okunur anlık görüntüler.** Her tanılama türü, değere göre (by-value) bir üstveri anlık görüntüsüdür. Hiçbiri değiştirilebilir çalışma zamanı durumunu, ham görev devamlılıklarını (continuations), future'ları ya da CBGR veya eşzamansız iptali atlatabilecek `&unsafe T` yük işaretçilerini açığa çıkarmaz.
 - **İş parçacıkları arasında güvenli.** Anlık görüntü değerleri paniklemiş bir yığına veya canlı bir yürütücü çerçevesine ödünç alınmış referanslar içermez; bu sayede raporlar iş parçacığı sınırlarını aşabilir ve günlüklere güvenle serileştirilebilir.
 - **İsteğe bağlı çalışma zamanı maliyeti.** Yeniden dışa aktarımlar referans verilmediğinde hiçbir maliyet oluşturmaz; yetki denetim halkası ise atomik bir kapı (`enable_cap_audit` / `disable_cap_audit`) arkasında devre dışı olarak başlar, böylece CBGR sıcak yolu 15 ns altı doğrulama bütçesini korur.
+
+## Tanılama ilkeli seçimi {#choosing-a-diagnostic-primitive}
+
+| Gereksinim | İlkel | Notlar |
+| --- | --- | --- |
+| İş parçacığı, görev ve CBGR bağlamını birleştiren bir panik noktası dökümü oluşturmak | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | OOM yolları için kompakt tek satırlı `Display`; çökme günlükleri için çok bölümlü döküm |
+| CBGR ayırma başlıklarını veya canlı ayırma sayılarını incelemek | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | `&unsafe` yük işaretçilerini açığa çıkarmayan salt okunur değere göre anlık görüntüler |
+| CBGR yetki denetimlerini isteğe bağlı olarak denetlemek | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | 15 ns altı sıcak yolu etkilememek için atomik bir kapı arkasında varsayılan olarak devre dışıdır |
+| En içten dışa doğru çağrı çerçevelerini yakalamak | `CallFrame`, `current_call_stack(skip)` | Panik kancası çerçevesini atlamak için `1`, yakalama noktasından başlamak için `0` geçin |
+| Eşzamansız yürütücü görev üstverisinin anlık görüntüsünü almak | `TaskInfo`, `TaskLifecycleState` | Canlı devamlılıkları ödünç almadan iş parçacıkları arasında güvenli üstveri anlık görüntüsü |
+| Sürekli üretim sayaçları, histogramlar veya dağıtık aralıklar | [`core.metrics`](/tr/docs/stdlib/metrics) / [`core.tracing`](/tr/docs/stdlib/tracing) | Çökme anı tanılama anlık görüntüleri yerine operasyonel telemetri paketlerini kullanın |
 
 ## Hızlı başlangıç {#quick-start}
 

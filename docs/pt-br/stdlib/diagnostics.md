@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics possui cobertura parcial no interpretador sobre PanicReport, composição de Location e formatação de contexto de pânico; os construtores em tempo de execução TaskInfo assíncrono e MemHeaderView permanecem acompanhados."
 locale: "pt-br"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/pt-br/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ Importe com `mount` a partir de `core.diagnostics` em vez de acessar diretamente
 - **Instantâneos somente leitura.** Todo tipo de diagnóstico é um instantâneo de metadados passado por valor. Nenhum deles expõe estado mutável do runtime, continuações brutas de tarefas, futuros ou ponteiros de carga útil `&unsafe T` que possam contornar o CBGR ou o cancelamento assíncrono.
 - **Seguro entre threads.** Os valores de instantâneo não contêm referências emprestadas a uma pilha em pânico nem a um quadro ativo de executor, de modo que os relatórios podem cruzar fronteiras de threads e ser serializados em logs com segurança.
 - **Custo em tempo de execução opcional (opt-in).** Reexportações não custam nada quando não são referenciadas, e o anel de auditoria de capacidades inicia desabilitado atrás de uma porta atômica (`enable_cap_audit` / `disable_cap_audit`) para que o caminho crítico do CBGR mantenha seu orçamento de validação abaixo de 15 ns.
+
+## Escolhendo uma primitiva de diagnóstico {#choosing-a-diagnostic-primitive}
+
+| Necessidade | Primitiva | Observações |
+| --- | --- | --- |
+| Montar um despejo no ponto de pânico combinando contexto de thread, tarefa e CBGR | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | `Display` compacto em uma única linha para caminhos de falta de memória (OOM); despejo em múltiplas seções para logs de falha |
+| Inspecionar cabeçalhos de alocação CBGR ou contagens de alocações ativas | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | Instantâneos somente leitura passados por valor sem expor ponteiros de carga útil `&unsafe` |
+| Auditar verificações de capacidade CBGR sob demanda | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | Desabilitado por padrão atrás de uma porta atômica para manter o caminho crítico abaixo de 15 ns inalterado |
+| Capturar quadros de chamada do mais interno para o mais externo | `CallFrame`, `current_call_stack(skip)` | Passe `1` para ignorar o quadro do hook de pânico ou `0` para iniciar no ponto de captura |
+| Capturar instantâneos de metadados de tarefas do executor assíncrono | `TaskInfo`, `TaskLifecycleState` | Instantâneo de metadados seguro entre threads sem emprestar continuações ativas |
+| Contadores contínuos de produção, histogramas ou spans distribuídos | [`core.metrics`](/pt-br/docs/stdlib/metrics) / [`core.tracing`](/pt-br/docs/stdlib/tracing) | Use módulos de telemetria operacional em vez de instantâneos de diagnóstico de falha |
 
 ## Início rápido {#quick-start}
 

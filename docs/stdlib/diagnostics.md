@@ -25,7 +25,18 @@ Mount from `core.diagnostics` rather than reaching into the layer-local modules 
 - **Cross-thread safe.** Snapshot values contain no borrowed references into a panicked stack or live executor frame, so reports can cross thread boundaries and serialize into logs safely.
 - **Opt-in runtime cost.** Re-exports cost nothing when unreferenced, and the capability-audit ring starts disabled behind an atomic gate (`enable_cap_audit` / `disable_cap_audit`) so the CBGR hot path keeps its sub-15 ns validation budget.
 
-## Quick start
+## Choosing a diagnostic primitive {#choosing-a-diagnostic-primitive}
+
+| Need | Primitive | Notes |
+| --- | --- | --- |
+| Assemble a panic-site dump combining thread, task, and CBGR context | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | Compact single-line `Display` for OOM paths; multi-section dump for crash logs |
+| Inspect CBGR allocation headers or live allocation counts | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | Read-only by-value snapshots without exposing `&unsafe` payload pointers |
+| Audit CBGR capability checks on demand | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | Disabled by default behind an atomic gate to keep the sub-15 ns hot path unaffected |
+| Capture innermost-first call frames | `CallFrame`, `current_call_stack(skip)` | Pass `1` to skip the panic-hook frame or `0` to start at the capture site |
+| Snapshot async executor task metadata | `TaskInfo`, `TaskLifecycleState` | Cross-thread safe metadata snapshot without borrowing live continuations |
+| Continuous production counters, histograms, or distributed spans | [`core.metrics`](/docs/stdlib/metrics) / [`core.tracing`](/docs/stdlib/tracing) | Use operational telemetry crates rather than crash-time diagnostic snapshots |
+
+## Quick start {#quick-start}
 
 Construct a `PanicReport` from a `PanicInfo`, layer on whatever thread, task, CBGR, or call-stack context is available, and format it either as a compact single-line log entry (`Display`) or a multi-section dump (`format_panic_context`):
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics 在 PanicReport、Location 組合與 panic-context 格式化上具備部分直譯器涵蓋率；非同步 TaskInfo 與 MemHeaderView 執行期建構器仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/zh-tw/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ slug: "/zh-tw/docs/stdlib/diagnostics"
 - **唯讀快照。** 每個診斷型別皆為傳值（by-value）的中繼資料快照。不會公開任何可變執行期狀態、原始任務接續（continuations）、future，或可能繞過 CBGR（基於權能與世代的參考）與非同步取消機制的 `&unsafe T` 承載指標。
 - **跨執行緒安全。** 快照值不包含任何指向發生 panic 之堆疊或運作中執行器框架的借用參考，因此報告可以安全地跨越執行緒邊界並序列化至記錄檔中。
 - **選擇性啟用的執行期成本。** 未參考時重新匯出不產生任何成本；權能稽核環形緩衝區預設在原子閘門（`enable_cap_audit` / `disable_cap_audit`）後方處於停用狀態，使 CBGR 熱路徑得以維持低於 15 ns 的驗證預算。
+
+## 選擇診斷原語 {#choosing-a-diagnostic-primitive}
+
+| 需求 | 原語 | 備註 |
+| --- | --- | --- |
+| 組裝結合執行緒、任務與 CBGR 上下文的 panic 現場傾印 | `PanicReport`（`PanicReport.from_info`、`format_panic_context`） | 精簡的單行 `Display` 適用於 OOM 路徑；多區段傾印適用於當機日誌 |
+| 檢查 CBGR 配置標頭或運作中配置計數 | `MemHeaderView`、`header_view_of`、`live_allocations`、`live_allocation_count` | 唯讀的傳值快照，不公開 `&unsafe` 承載指標 |
+| 依需求稽核 CBGR 權能檢查 | `CapEvent`、`CapEventKind`、`enable_cap_audit` / `disable_cap_audit` | 預設在原子閘門後方處於停用狀態，使低於 15 ns 的熱路徑不受影響 |
+| 擷取由最內層向外的呼叫框架 | `CallFrame`、`current_call_stack(skip)` | 傳入 `1` 以略過 panic-hook 框架，或傳入 `0` 從擷取點開始 |
+| 擷取非同步執行器任務中繼資料快照 | `TaskInfo`、`TaskLifecycleState` | 跨執行緒安全的中繼資料快照，不借用運作中的接續（continuations） |
+| 持續性的正式環境計數器、直方圖或分散式 span | [`core.metrics`](/zh-tw/docs/stdlib/metrics) / [`core.tracing`](/zh-tw/docs/stdlib/tracing) | 應使用維運遙測套件，而非當機時的診斷快照 |
 
 ## 快速開始 {#quick-start}
 

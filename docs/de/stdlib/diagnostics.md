@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics verfügt über partielle Interpreter-Abdeckung für PanicReport, Location-Komposition und Panic-Kontext-Formatierung; asynchrone TaskInfo- und MemHeaderView-Laufzeit-Builder bleiben nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/de/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ Importieren Sie über `mount` aus `core.diagnostics`, statt direkt auf die schic
 - **Schreibgeschützte Snapshots.** Jeder Diagnosetyp ist ein By-Value-Metadaten-Snapshot. Keiner legt veränderlichen Laufzeitzustand, rohe Task-Continuations, Futures oder `&unsafe T`-Nutzlastzeiger offen, die CBGR oder asynchrone Abbrüche umgehen könnten.
 - **Thread-übergreifend sicher.** Snapshot-Werte enthalten keine ausgeliehenen Referenzen auf einen abgestürzten Stack oder einen aktiven Executor-Frame, sodass Berichte sicher Thread-Grenzen überschreiten und in Logs serialisiert werden können.
 - **Optionale Laufzeitkosten.** Re-Exports kosten nichts, wenn sie nicht referenziert werden, und der Capability-Audit-Ring startet deaktiviert hinter einem atomaren Gate (`enable_cap_audit` / `disable_cap_audit`), sodass der CBGR-Hot-Path sein Validierungsbudget von unter 15 ns einhält.
+
+## Ein Diagnose-Primitiv wählen {#choosing-a-diagnostic-primitive}
+
+| Bedarf | Primitiv | Hinweise |
+| --- | --- | --- |
+| Panic-Site-Dump mit kombiniertem Thread-, Task- und CBGR-Kontext zusammenstellen | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | Kompaktes einzeiliges `Display` für OOM-Pfade; mehrteiliger Dump für Absturzlogs |
+| CBGR-Allokationsheader oder Anzahl aktiver Allokationen inspizieren | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | Schreibgeschützte By-Value-Snapshots ohne Offenlegung von `&unsafe`-Nutzlastzeigern |
+| CBGR-Capability-Prüfungen bei Bedarf auditieren | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | Standardmäßig hinter einem atomaren Gate deaktiviert, um den Hot-Path unter 15 ns nicht zu beeinträchtigen |
+| Aufruf-Frames vom innersten zum äußersten erfassen | `CallFrame`, `current_call_stack(skip)` | Übergeben Sie `1`, um den Panic-Hook-Frame zu überspringen, oder `0`, um an der Erfassungsstelle zu beginnen |
+| Metadaten asynchroner Executor-Tasks als Snapshot festhalten | `TaskInfo`, `TaskLifecycleState` | Thread-übergreifend sicherer Metadaten-Snapshot ohne Ausleihen aktiver Continuations |
+| Kontinuierliche Produktionszähler, Histogramme oder verteilte Spans | [`core.metrics`](/de/docs/stdlib/metrics) / [`core.tracing`](/de/docs/stdlib/tracing) | Nutzen Sie operative Telemetrie-Module statt absturzbezogener Diagnose-Snapshots |
 
 ## Schnellstart {#quick-start}
 

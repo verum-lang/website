@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal ma częściowe pokrycie w interpreterze dla wariantów Signal i numerów sygnałów POSIX; asynchroniczne strumienie sygnałów oraz strażniki procesowe są sprawdzane w zestawie zgodności języka."
 locale: "pl"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/pl/docs/stdlib/signal"
 ---
 
@@ -32,12 +32,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**Kiedy wybrać którą warstwę:**
+## Wybór API obsługi sygnałów {#choosing-a-signal-api}
 
-- Użyj **`core.signal`** w serwerach, demonach i aplikacjach asynchronicznych, które koordynują obsługę sygnałów z `select`, `CancellationToken` lub pętlami `AsyncIterator`.
-- Użyj **`core.sys.signal.SignalRegistration`**, gdy procedura obsługi musi przechwytywać stan lokalny i wykonywać się deterministycznie w konkretnym wątku poprzez `dispatch_pending()`.
-- Użyj **`core.sys.signal.on_signal`** ze statyczną flagą **`SignalFlag`**, gdy wystarcza ogólnoprocesowa procedura obsługi bez przechwytywania.
-- Użyj **`core.shell.signal`** w narzędziach CLI i skryptach potrzebujących zakresowej instalacji pułapek z automatycznym przywróceniem dyspozycji przy wyjściu z zakresu.
+| Potrzeba | API | Platforma / cykl życia |
+| --- | --- | --- |
+| Koordynacja łagodnego zamykania lub przeładowania w serwerach asynchronicznych (`select`, `CancellationToken`) | `core.signal` (`shutdown_signals`, `ctrl_c`, `signal_stream`, `SignalStream`) | Linux i macOS; łączące (coalescing) asynchroniczne strumienie obserwowane przez jądro |
+| Procedura obsługi przechwytująca stan, wykonywana deterministycznie w wybranym wątku | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux i macOS; rejestracja zakresowa z jawnym odpytywaniem |
+| Ogólnoprocesowa flaga bez przechwytywania lub lekkie wywołanie zwrotne | `core.sys.signal.on_signal` + `SignalFlag` | Minimalny narzut; atomowa flaga ustawiana z kontekstu sygnału |
+| Ignorowanie lub przywracanie domyślnej dyspozycji sygnału jądra (`SIGPIPE`, `SIGINT`) | `ignore_signal`, `reset_signal`, `raise_signal` (`core.sys.signal`) | Bezpośrednia kontrola dyspozycji procesu |
+| Zakresowe pułapki dla CLI / skryptów z automatycznym przywracaniem przy wyjściu | `core.shell.signal` (`SignalGuard`, `trap`, `with_trap`, `cleanup_on_exit`) | Linux i macOS; strażnik RAII `@must_consume` `affine` |
 
 ---
 

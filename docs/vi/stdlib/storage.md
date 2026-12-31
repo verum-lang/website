@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểu giao thức ObjectStore, bộ điều hợp trong bộ nhớ MemoryObjectStore, hành vi máy khách S3 và các vector ký SigV4 được bao phủ dưới trình thông dịch trên core-tests/storage/{types,memory,s3/client,s3/signing}; tích hợp S3 từ xa trực tiếp và tính tương đương AOT gốc vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/storage"
-canonicalSha256: "fb8f60aca6eb3bd3"
+canonicalSha256: "d695cbe94ab9beff"
 slug: "/vi/docs/stdlib/storage"
 ---
 
@@ -110,6 +110,16 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
     Result.Ok(total)
 }
 ```
+
+## Chọn API lưu trữ đối tượng {#choosing-an-object-storage-api}
+
+| Nhu cầu | API | Ghi chú |
+| --- | --- | --- |
+| Logic ứng dụng độc lập với backend trên các blob và tiền tố | Giao thức `ObjectStore` (`put`, `get`, `head`, `delete`, `list`, `head_bucket`, `presign`) | Tách rời mã nghiệp vụ khỏi mọi bộ điều hợp đám mây hoặc kiểm thử cụ thể |
+| Kiểm thử đơn vị và tích hợp nhanh, tất định không cần I/O mạng | `MemoryObjectStore` (`core.storage`) | Bộ điều hợp trong bộ nhớ an toàn luồng triển khai đầy đủ bề mặt `ObjectStore` |
+| Các bucket AWS S3, MinIO, Cloudflare R2, Backblaze B2 hoặc Wasabi | `S3Client<C>` (`core.storage.s3.{s3_config, s3_client}`) | HTTP thuần Verum + ký SigV4; hỗ trợ điểm cuối kiểu đường dẫn và kiểu máy chủ ảo |
+| Tải lên/tải xuống trực tiếp có giới hạn thời gian từ trình duyệt hoặc máy khách không qua proxy | `store.presign(&key, &presign_options_get(ttl))` | Sinh URL SigV4 cục bộ đồng bộ với cận TTL tường minh |
+| Tệp POSIX/Windows cục bộ hoặc bảng quan hệ có cấu trúc | [`core.io`](/vi/docs/stdlib/io) / [`core.database`](/vi/docs/stdlib/database) | Ưu tiên I/O hệ thống tệp cho đĩa cục bộ và Spindle cho dữ liệu SQL giao dịch |
 
 ## Bố cục mô-đun {#module-layout}
 

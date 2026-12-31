@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/signal, Signal varyantları ve POSIX sinyal numaraları üzerinde kısmi yorumlayıcı kapsamına sahiptir; eşzamansız sinyal akışları ve süreç korumaları dil uyumluluk paketinde çalıştırılmaktadır."
 locale: "tr"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/tr/docs/stdlib/signal"
 ---
 
@@ -37,12 +37,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**Hangi katman ne zaman seçilmeli:**
+## Sinyal işleme API'si seçimi {#choosing-a-signal-api}
 
-- Sinyal işlemeyi `select`, `CancellationToken` veya `AsyncIterator` döngüleriyle koordine eden sunucular, artalan süreçleri ve eşzamansız uygulamalarda **`core.signal`** kullanın.
-- Bir işleyicinin yerel durumu yakalaması ve `dispatch_pending()` aracılığıyla belirli bir iş parçacığında belirlenimli olarak çalışması gerektiğinde **`core.sys.signal.SignalRegistration`** kullanın.
-- Süreç çapında, yakalamayan bir işleyici yeterli olduğunda statik bir **`SignalFlag`** ile **`core.sys.signal.on_signal`** kullanın.
-- Kapsam çıkışında otomatik eğilim geri yüklemeli kapsamlı tuzak kurulumu isteyen CLI araçları ve betiklerde **`core.shell.signal`** kullanın.
+| Gereksinim | API | Platform / yaşam döngüsü |
+| --- | --- | --- |
+| Eşzamansız sunucularda zarif kapatma veya yenilemeyi koordine etmek (`select`, `CancellationToken`) | `core.signal` (`shutdown_signals`, `ctrl_c`, `signal_stream`, `SignalStream`) | Linux ve macOS; birleştirici çekirdek izlemeli eşzamansız akışlar |
+| Seçilen bir iş parçacığında belirlenimli olarak dağıtılan yakalayan işleyici | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux ve macOS; açık yoklamalı kapsamlı kayıt |
+| Süreç çapında yakalamayan bayrak veya hafif geri çağırma | `core.sys.signal.on_signal` + `SignalFlag` | Asgari ek yük; sinyal bağlamından ayarlanan atomik bayrak |
+| Varsayılan çekirdek sinyal eğilimini yoksaymak veya geri yüklemek (`SIGPIPE`, `SIGINT`) | `ignore_signal`, `reset_signal`, `raise_signal` (`core.sys.signal`) | Doğrudan süreç eğilim denetimi |
+| Çıkışta otomatik geri yüklemeli kapsamlı CLI / betik tuzakları | `core.shell.signal` (`SignalGuard`, `trap`, `with_trap`, `cleanup_on_exit`) | Linux ve macOS; `@must_consume` `affine` RAII koruması |
 
 ---
 

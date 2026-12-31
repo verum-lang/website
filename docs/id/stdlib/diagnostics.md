@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics memiliki cakupan interpreter parsial atas PanicReport, komposisi Location, dan pemformatan konteks panik; pembangun runtime async TaskInfo dan MemHeaderView masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/id/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ Lakukan `mount` dari `core.diagnostics` alih-alih menjangkau langsung ke modul l
 - **Cuplikan baca-saja.** Setiap tipe diagnostik adalah cuplikan metadata berdasarkan nilai. Tidak satu pun yang mengekspos status runtime yang dapat dimutasi, kelanjutan tugas mentah, future, atau pointer payload `&unsafe T` yang dapat melewati CBGR atau pembatalan asinkron.
 - **Aman lintas thread.** Nilai cuplikan tidak memuat referensi pinjaman ke dalam tumpukan yang panik atau frame eksekutor yang hidup, sehingga laporan dapat melintasi batas thread dan diserialisasi ke dalam log dengan aman.
 - **Biaya runtime opsional.** Ekspor ulang tidak memakan biaya apa pun ketika tidak direferensikan, dan ring audit kapabilitas dimulai dalam keadaan nonaktif di balik gerbang atomik (`enable_cap_audit` / `disable_cap_audit`) sehingga jalur panas CBGR mempertahankan anggaran validasinya di bawah 15 ns.
+
+## Memilih primitif diagnostik {#choosing-a-diagnostic-primitive}
+
+| Kebutuhan | Primitif | Catatan |
+| --- | --- | --- |
+| Merakit dump di lokasi panik yang menggabungkan konteks thread, tugas, dan CBGR | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | `Display` satu baris yang ringkas untuk jalur OOM; dump multi-bagian untuk log crash |
+| Memeriksa header alokasi CBGR atau jumlah alokasi yang hidup | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | Cuplikan baca-saja berdasarkan nilai tanpa mengekspos pointer payload `&unsafe` |
+| Mengaudit pemeriksaan kapabilitas CBGR sesuai permintaan | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | Nonaktif secara bawaan di balik gerbang atomik agar jalur panas di bawah 15 ns tidak terpengaruh |
+| Menangkap frame panggilan dalam urutan terdalam-lebih-dulu | `CallFrame`, `current_call_stack(skip)` | Berikan `1` untuk melewati frame hook panik atau `0` untuk memulai di lokasi penangkapan |
+| Mengambil cuplikan metadata tugas eksekutor asinkron | `TaskInfo`, `TaskLifecycleState` | Cuplikan metadata aman lintas thread tanpa meminjam kelanjutan yang hidup |
+| Penghitung produksi berkelanjutan, histogram, atau span terdistribusi | [`core.metrics`](/id/docs/stdlib/metrics) / [`core.tracing`](/id/docs/stdlib/tracing) | Gunakan modul telemetri operasional alih-alih cuplikan diagnostik saat crash |
 
 ## Mulai cepat {#quick-start}
 

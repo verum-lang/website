@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal verfügt über partielle Interpreter-Abdeckung für Signal-Varianten und POSIX-Signalnummern; asynchrone Signal-Streams und Prozess-Guards werden in der Sprachkonformitätssuite geprüft."
 locale: "de"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/de/docs/stdlib/signal"
 ---
 
@@ -38,19 +38,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**Wann welche Schicht wählen:**
+## Eine Signalbehandlungs-API wählen {#choosing-a-signal-api}
 
-- Verwenden Sie **`core.signal`** in Servern, Daemons und asynchronen
-  Anwendungen, die Signalbehandlung mit `select`, `CancellationToken` oder
-  `AsyncIterator`-Schleifen koordinieren.
-- Verwenden Sie **`core.sys.signal.SignalRegistration`**, wenn ein Handler
-  lokalen Zustand erfassen und deterministisch auf einem bestimmten Thread über
-  `dispatch_pending()` ausgeführt werden muss.
-- Verwenden Sie **`core.sys.signal.on_signal`** mit einem statischen
-  **`SignalFlag`**, wenn ein prozessweiter, nicht-erfassender Handler ausreicht.
-- Verwenden Sie **`core.shell.signal`** in CLI-Werkzeugen und Skripten, die
-  eine bereichsgebundene Trap-Installation mit automatischer Wiederherstellung
-  der Disposition beim Verlassen des Scopes benötigen.
+| Bedarf | API | Plattform / Lebenszyklus |
+| --- | --- | --- |
+| Geordnetes Herunterfahren oder Neuladen in asynchronen Servern koordinieren (`select`, `CancellationToken`) | `core.signal` (`shutdown_signals`, `ctrl_c`, `signal_stream`, `SignalStream`) | Linux & macOS; koaleszierende, kernel-überwachte asynchrone Streams |
+| Erfassender Handler mit deterministischer Auslieferung auf einem gewählten Thread | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux & macOS; bereichsgebundene Registrierung mit explizitem Polling |
+| Prozessweites nicht-erfassendes Flag oder leichtgewichtiger Callback | `core.sys.signal.on_signal` + `SignalFlag` | Minimaler Overhead; atomares Flag aus dem Signalkontext gesetzt |
+| Standard-Kernel-Signaldisposition ignorieren oder wiederherstellen (`SIGPIPE`, `SIGINT`) | `ignore_signal`, `reset_signal`, `raise_signal` (`core.sys.signal`) | Direkte Kontrolle der Prozessdisposition |
+| Bereichsgebundene CLI- / Skript-Traps mit automatischer Wiederherstellung beim Verlassen | `core.shell.signal` (`SignalGuard`, `trap`, `with_trap`, `cleanup_on_exit`) | Linux & macOS; `@must_consume` `affine` RAII-Guard |
 
 ---
 

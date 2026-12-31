@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics は PanicReport、Location の合成、およびパニックコンテキストのフォーマットに対する部分的なインタプリタカバレッジを持ちます。非同期の TaskInfo および MemHeaderView ランタイムビルダーは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/ja/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ slug: "/ja/docs/stdlib/diagnostics"
 - **読み取り専用のスナップショット。** すべての診断型は値渡しのメタデータスナップショットです。可変のランタイム状態、生のタスク継続、Future、あるいは CBGR（ケイパビリティ付き世代参照）や非同期キャンセルを迂回しうる `&unsafe T` ペイロードポインタはいずれも公開しません。
 - **スレッド間での安全性。** スナップショット値にはパニック発生時のスタックや稼働中のエグゼキュータフレームへの借用参照が含まれないため、レポートをスレッド境界を越えて受け渡し、安全にログへシリアライズできます。
 - **オプトイン方式のランタイムコスト。** 参照されない場合、再エクスポートによるコストはゼロです。また、ケイパビリティ監査リングはアトミックゲート（`enable_cap_audit` / `disable_cap_audit`）の背後で無効状態で開始されるため、CBGR ホットパスは 15 ns 未満の検証バジェットを維持します。
+
+## 診断プリミティブの選択 {#choosing-a-diagnostic-primitive}
+
+| 用途 | プリミティブ | 注記 |
+| --- | --- | --- |
+| スレッド、タスク、および CBGR コンテキストを組み合わせたパニック発生箇所ダンプの組み立て | `PanicReport`（`PanicReport.from_info`、`format_panic_context`） | OOM 経路にはコンパクトな 1 行の `Display`、クラッシュログには複数セクションのダンプを使用 |
+| CBGR 割り当てヘッダや生存割り当て数の検査 | `MemHeaderView`、`header_view_of`、`live_allocations`、`live_allocation_count` | `&unsafe` ペイロードポインタを公開しない読み取り専用の値渡しスナップショット |
+| CBGR ケイパビリティ検証のオンデマンド監査 | `CapEvent`、`CapEventKind`、`enable_cap_audit` / `disable_cap_audit` | 15 ns 未満のホットパスに影響しないよう、アトミックゲートの背後でデフォルト無効 |
+| 最内フレームからのコールフレームの取得 | `CallFrame`、`current_call_stack(skip)` | パニックフックのフレームをスキップするには `1`、キャプチャ地点から開始するには `0` を渡す |
+| 非同期エグゼキュータのタスクメタデータのスナップショット取得 | `TaskInfo`、`TaskLifecycleState` | 稼働中の継続を借用しないスレッド間で安全なメタデータスナップショット |
+| 継続的な本番カウンタ、ヒストグラム、または分散スパン | [`core.metrics`](/ja/docs/stdlib/metrics) / [`core.tracing`](/ja/docs/stdlib/tracing) | クラッシュ時の診断スナップショットではなく、運用テレメトリモジュールを使用 |
 
 ## クイックスタート {#quick-start}
 

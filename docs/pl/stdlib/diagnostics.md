@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics ma częściowe pokrycie w interpreterze dla PanicReport, kompozycji Location oraz formatowania kontekstu paniki; asynchroniczne konstruktory czasu wykonania TaskInfo i MemHeaderView pozostają śledzone."
 locale: "pl"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/pl/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ Importuj z `core.diagnostics`, zamiast sięgać bezpośrednio do modułów lokal
 - **Migawki tylko do odczytu.** Każdy typ diagnostyczny jest migawką metadanych przekazywaną przez wartość. Żaden nie ujawnia mutowalnego stanu środowiska uruchomieniowego, surowych kontynuacji zadań, obiektów future ani wskaźników ładunku `&unsafe T`, które mogłyby ominąć CBGR (referencje generacyjne oparte na uprawnieniach) lub anulowanie asynchroniczne.
 - **Bezpieczeństwo między wątkami.** Wartości migawek nie zawierają zapożyczonych referencji do stosu w stanie paniki ani aktywnej ramki egzekutora, dzięki czemu raporty mogą bezpiecznie przekraczać granice wątków i być serializowane do logów.
 - **Opcjonalny koszt w czasie wykonania.** Reeksporty nic nie kosztują, gdy nie są używane, a pierścień audytu uprawnień startuje wyłączony za bramką atomową (`enable_cap_audit` / `disable_cap_audit`), dzięki czemu gorąca ścieżka CBGR zachowuje swój budżet walidacji poniżej 15 ns.
+
+## Wybór prymitywu diagnostycznego {#choosing-a-diagnostic-primitive}
+
+| Potrzeba | Prymityw | Uwagi |
+| --- | --- | --- |
+| Utworzenie zrzutu miejsca paniki łączącego kontekst wątku, zadania i CBGR | `PanicReport` (`PanicReport.from_info`, `format_panic_context`) | Zwarty jednowierszowy `Display` dla ścieżek braku pamięci (OOM); wielosekcyjny zrzut dla logów awarii |
+| Inspekcja nagłówków alokacji CBGR lub liczników aktywnych alokacji | `MemHeaderView`, `header_view_of`, `live_allocations`, `live_allocation_count` | Migawki tylko do odczytu przekazywane przez wartość bez ujawniania wskaźników ładunku `&unsafe` |
+| Audyt sprawdzeń uprawnień CBGR na żądanie | `CapEvent`, `CapEventKind`, `enable_cap_audit` / `disable_cap_audit` | Domyślnie wyłączony za bramką atomową, aby nie obciążać gorącej ścieżki poniżej 15 ns |
+| Przechwytywanie ramek wywołań w kolejności od najbardziej wewnętrznej | `CallFrame`, `current_call_stack(skip)` | Przekaż `1`, aby pominąć ramkę uchwytu paniki, lub `0`, aby rozpocząć w miejscu przechwycenia |
+| Migawka metadanych zadań asynchronicznego egzekutora | `TaskInfo`, `TaskLifecycleState` | Bezpieczna między wątkami migawka metadanych bez zapożyczania aktywnych kontynuacji |
+| Ciągłe liczniki produkcyjne, histogramy lub rozproszone przedziały (spany) | [`core.metrics`](/pl/docs/stdlib/metrics) / [`core.tracing`](/pl/docs/stdlib/tracing) | Używaj modułów telemetrii operacyjnej zamiast migawek diagnostycznych z chwili awarii |
 
 ## Szybki start {#quick-start}
 

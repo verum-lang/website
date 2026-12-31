@@ -6,7 +6,7 @@ status: partial
 status_detail: "ObjectStore 協定型別、MemoryObjectStore 記憶體內轉接器、S3 用戶端行為與 SigV4 簽署測試向量已在 core-tests/storage/{types,memory,s3/client,s3/signing} 下具備直譯器涵蓋；線上遠端 S3 整合與原生 AOT 一致性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/storage"
-canonicalSha256: "fb8f60aca6eb3bd3"
+canonicalSha256: "d695cbe94ab9beff"
 slug: "/zh-tw/docs/stdlib/storage"
 ---
 
@@ -110,6 +110,16 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
     Result.Ok(total)
 }
 ```
+
+## 選擇物件儲存 API {#choosing-an-object-storage-api}
+
+| 需求 | API | 備註 |
+| --- | --- | --- |
+| 針對二進位物件與前綴的後端無關應用邏輯 | `ObjectStore` 協定（`put`、`get`、`head`、`delete`、`list`、`head_bucket`、`presign`） | 將商務邏輯與任何具體雲端或測試轉接器解耦 |
+| 無網路 I/O 的快速確定性單元與整合測試 | `MemoryObjectStore`（`core.storage`） | 執行緒安全的記憶體內轉接器，實作完整的 `ObjectStore` 介面 |
+| AWS S3、MinIO、Cloudflare R2、Backblaze B2 或 Wasabi 儲存貯體 | `S3Client<C>`（`core.storage.s3.{s3_config, s3_client}`） | 純 Verum HTTP + SigV4 簽署；支援路徑風格與虛擬主機端點 |
+| 無需代理的瀏覽器或用戶端直連限時上傳／下載 | `store.presign(&key, &presign_options_get(ttl))` | 具明確 TTL 邊界的同步本機 SigV4 URL 產生 |
+| 本機 POSIX／Windows 檔案或結構化關聯式資料表 | [`core.io`](/zh-tw/docs/stdlib/io) / [`core.database`](/zh-tw/docs/stdlib/database) | 本機磁碟優先使用檔案系統 I/O，交易性 SQL 資料優先使用 Spindle |
 
 ## 模組配置 {#module-layout}
 

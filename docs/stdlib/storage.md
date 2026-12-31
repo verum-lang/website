@@ -14,7 +14,7 @@ Application code composes against the `ObjectStore` protocol and selects a concr
 
 Mount protocol types, option constructors, and `MemoryObjectStore` from the root (`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) and S3 client/signing primitives from `core.storage.s3` or `core.storage.s3.signing`.
 
-## Quick start
+## Quick start {#quick-start}
 
 ### Pure object options and S3 config builder (runnable without a bucket) {#pure-storage-options}
 
@@ -106,6 +106,16 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
     Result.Ok(total)
 }
 ```
+
+## Choosing an object-storage API {#choosing-an-object-storage-api}
+
+| Need | API | Notes |
+| --- | --- | --- |
+| Backend-agnostic application logic over blobs and prefixes | `ObjectStore` protocol (`put`, `get`, `head`, `delete`, `list`, `head_bucket`, `presign`) | Decouples business code from any concrete cloud or test adapter |
+| Fast deterministic unit and integration tests without network I/O | `MemoryObjectStore` (`core.storage`) | Thread-safe in-memory adapter implementing the full `ObjectStore` surface |
+| AWS S3, MinIO, Cloudflare R2, Backblaze B2, or Wasabi buckets | `S3Client<C>` (`core.storage.s3.{s3_config, s3_client}`) | Pure-Verum HTTP + SigV4 signing; supports path-style and virtual-host endpoints |
+| Direct time-limited browser or client uploads/downloads without proxying | `store.presign(&key, &presign_options_get(ttl))` | Synchronous local SigV4 URL generation with explicit TTL bounds |
+| Local POSIX/Windows files or structured relational tables | [`core.io`](/docs/stdlib/io) / [`core.database`](/docs/stdlib/database) | Prefer filesystem I/O for local disks and Spindle for transactional SQL data |
 
 ## Module layout
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tipe protokol ObjectStore, adaptor dalam-memori MemoryObjectStore, perilaku klien S3, dan vektor penandatanganan SigV4 tercakup di bawah interpreter di core-tests/storage/{types,memory,s3/client,s3/signing}; integrasi S3 jarak jauh aktif dan paritas AOT native tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/storage"
-canonicalSha256: "fb8f60aca6eb3bd3"
+canonicalSha256: "d695cbe94ab9beff"
 slug: "/id/docs/stdlib/storage"
 ---
 
@@ -117,6 +117,16 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
     Result.Ok(total)
 }
 ```
+
+## Memilih API penyimpanan objek {#choosing-an-object-storage-api}
+
+| Kebutuhan | API | Catatan |
+| --- | --- | --- |
+| Logika aplikasi agnostik-backend atas blob dan prefiks | Protokol `ObjectStore` (`put`, `get`, `head`, `delete`, `list`, `head_bucket`, `presign`) | Memisahkan kode bisnis dari adaptor cloud atau pengujian konkret mana pun |
+| Uji unit dan integrasi deterministik yang cepat tanpa I/O jaringan | `MemoryObjectStore` (`core.storage`) | Adaptor dalam-memori aman-utas yang mengimplementasikan seluruh permukaan `ObjectStore` |
+| Bucket AWS S3, MinIO, Cloudflare R2, Backblaze B2, atau Wasabi | `S3Client<C>` (`core.storage.s3.{s3_config, s3_client}`) | HTTP murni-Verum + penandatanganan SigV4; mendukung endpoint gaya-jalur dan gaya-host-virtual |
+| Unggahan/unduhan peramban atau klien langsung berbatas-waktu tanpa proxy | `store.presign(&key, &presign_options_get(ttl))` | Pembuatan URL SigV4 lokal sinkron dengan batas TTL eksplisit |
+| Berkas POSIX/Windows lokal atau tabel relasional terstruktur | [`core.io`](/id/docs/stdlib/io) / [`core.database`](/id/docs/stdlib/database) | Pilih I/O sistem berkas untuk disk lokal dan Spindle untuk data SQL transaksional |
 
 ## Tata letak modul {#module-layout}
 

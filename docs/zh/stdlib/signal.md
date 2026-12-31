@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal 针对 Signal 变体与 POSIX 信号编号具备 partial 解释器覆盖；异步信号流与进程守卫在语言一致性测试套件中有所验证。"
 locale: "zh"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/zh/docs/stdlib/signal"
 ---
 
@@ -32,12 +32,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**何时选用哪一层：**
+## 选择信号处理 API {#choosing-a-signal-api}
 
-- 在服务端、守护进程以及将信号处理与 `select`、`CancellationToken` 或 `AsyncIterator` 循环协同使用的异步应用中，使用 **`core.signal`**。
-- 当处理函数必须捕获局部状态并在特定线程上通过 `dispatch_pending()` 确定性地执行时，使用 **`core.sys.signal.SignalRegistration`**。
-- 当进程级、非捕获型处理函数配合静态 **`SignalFlag`** 已足够时，使用 **`core.sys.signal.on_signal`**。
-- 在 CLI 工具与脚本中需要作用域化安装 trap 并在退出作用域时自动恢复原信号处置时，使用 **`core.shell.signal`**。
+| 需求 | API | 平台 / 生命周期 |
+| --- | --- | --- |
+| 在异步服务端中协调优雅停机或重载（`select`、`CancellationToken`） | `core.signal`（`shutdown_signals`、`ctrl_c`、`signal_stream`、`SignalStream`） | Linux 与 macOS；由内核监视支持的合并式异步流 |
+| 在指定线程上确定性分发的捕获型处理函数 | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux 与 macOS；带显式轮询的作用域注册 |
+| 进程级非捕获标志或轻量级回调 | `core.sys.signal.on_signal` + `SignalFlag` | 极低开销；在信号上下文中设置原子标志 |
+| 忽略或恢复内核默认信号处置（`SIGPIPE`、`SIGINT`） | `ignore_signal`、`reset_signal`、`raise_signal`（`core.sys.signal`） | 直接控制进程信号处置 |
+| 退出作用域时自动恢复的作用域化 CLI / 脚本 trap | `core.shell.signal`（`SignalGuard`、`trap`、`with_trap`、`cleanup_on_exit`） | Linux 与 macOS；`@must_consume` `affine` RAII 守卫 |
 
 ---
 

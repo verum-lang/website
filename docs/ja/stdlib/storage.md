@@ -6,7 +6,7 @@ status: partial
 status_detail: "ObjectStore プロトコル型、MemoryObjectStore インメモリアダプタ、S3 クライアントの振る舞い、および SigV4 署名ベクトルは core-tests/storage/{types,memory,s3/client,s3/signing} にわたりインタプリタ下でカバーされています。ライブのリモート S3 統合およびネイティブ AOT パリティは引き続き追跡中です。"
 locale: "ja"
 canonicalId: "stdlib/storage"
-canonicalSha256: "fb8f60aca6eb3bd3"
+canonicalSha256: "d695cbe94ab9beff"
 slug: "/ja/docs/stdlib/storage"
 ---
 
@@ -110,6 +110,16 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
     Result.Ok(total)
 }
 ```
+
+## オブジェクトストレージ API の選択 {#choosing-an-object-storage-api}
+
+| 用途 | API | 注記 |
+| --- | --- | --- |
+| BLOB やプレフィックスを扱うバックエンド非依存のアプリケーションロジック | `ObjectStore` プロトコル（`put`、`get`、`head`、`delete`、`list`、`head_bucket`、`presign`） | ビジネスロジックを具体的なクラウドやテスト用アダプタから分離 |
+| ネットワーク I/O を伴わない高速かつ決定論的な単体・統合テスト | `MemoryObjectStore`（`core.storage`） | `ObjectStore` の全サーフェスを実装するスレッドセーフなインメモリアダプタ |
+| AWS S3、MinIO、Cloudflare R2、Backblaze B2、または Wasabi のバケット | `S3Client<C>`（`core.storage.s3.{s3_config, s3_client}`） | 純粋 Verum の HTTP + SigV4 署名；パス形式および仮想ホスト形式のエンドポイントに対応 |
+| プロキシを介さない、期限付きのブラウザ／クライアント直接アップロードおよびダウンロード | `store.presign(&key, &presign_options_get(ttl))` | 明示的な TTL 上限を備えた同期的なローカル SigV4 URL 生成 |
+| ローカルの POSIX／Windows ファイルや構造化されたリレーショナルテーブル | [`core.io`](/ja/docs/stdlib/io) / [`core.database`](/ja/docs/stdlib/database) | ローカルディスクにはファイルシステム I/O、トランザクション SQL データには Spindle を推奨 |
 
 ## モジュール構成 {#module-layout}
 

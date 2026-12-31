@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal có độ bao phủ trình thông dịch một phần trên các biến thể Signal và số hiệu tín hiệu POSIX; luồng tín hiệu bất đồng bộ và bộ bảo vệ tiến trình được kiểm tra trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/vi/docs/stdlib/signal"
 ---
 
@@ -32,12 +32,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**Khi nào chọn tầng nào:**
+## Chọn API xử lý tín hiệu {#choosing-a-signal-api}
 
-- Dùng **`core.signal`** trong máy chủ, tiến trình nền và ứng dụng bất đồng bộ phối hợp xử lý tín hiệu với `select`, `CancellationToken`, hoặc vòng lặp `AsyncIterator`.
-- Dùng **`core.sys.signal.SignalRegistration`** khi bộ xử lý phải bắt giữ trạng thái cục bộ và thực thi tất định trên một luồng cụ thể qua `dispatch_pending()`.
-- Dùng **`core.sys.signal.on_signal`** với một **`SignalFlag`** tĩnh khi chỉ cần một bộ xử lý toàn tiến trình không bắt giữ trạng thái.
-- Dùng **`core.shell.signal`** trong công cụ CLI và tập lệnh cần cài đặt bẫy tín hiệu theo phạm vi với khôi phục cách xử lý tự động khi thoát phạm vi.
+| Nhu cầu | API | Nền tảng / vòng đời |
+| --- | --- | --- |
+| Phối hợp tắt êm dịu hoặc tải lại trong các máy chủ bất đồng bộ (`select`, `CancellationToken`) | `core.signal` (`shutdown_signals`, `ctrl_c`, `signal_stream`, `SignalStream`) | Linux & macOS; luồng bất đồng bộ hợp nhất được nhân theo dõi |
+| Bộ xử lý bắt giữ trạng thái được điều phối tất định trên một luồng đã chọn | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux & macOS; đăng ký có phạm vi với thăm dò tường minh |
+| Cờ toàn tiến trình không bắt giữ trạng thái hoặc hàm gọi lại gọn nhẹ | `core.sys.signal.on_signal` + `SignalFlag` | Chi phí tối thiểu; cờ nguyên tử được thiết lập từ ngữ cảnh tín hiệu |
+| Bỏ qua hoặc khôi phục cách xử lý tín hiệu mặc định của nhân (`SIGPIPE`, `SIGINT`) | `ignore_signal`, `reset_signal`, `raise_signal` (`core.sys.signal`) | Kiểm soát trực tiếp cách xử lý của tiến trình |
+| Bẫy tín hiệu có phạm vi cho CLI / tập lệnh với khôi phục tự động khi thoát | `core.shell.signal` (`SignalGuard`, `trap`, `with_trap`, `cleanup_on_exit`) | Linux & macOS; bộ bảo vệ RAII `affine` `@must_consume` |
 
 ---
 

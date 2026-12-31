@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal은 Signal 배리언트 및 POSIX 시그널 번호에 대한 부분적인 인터프리터 커버리지를 갖추고 있으며, 비동기 시그널 스트림 및 프로세스 가드는 언어 적합성 스위트에서 검증됩니다."
 locale: "ko"
 canonicalId: "stdlib/signal"
-canonicalSha256: "f5de3570657f0023"
+canonicalSha256: "1d14fa15cc7f4df2"
 slug: "/ko/docs/stdlib/signal"
 ---
 
@@ -36,12 +36,15 @@ flowchart LR
     SYS --> SH
 ```
 
-**계층 선택 기준:**
+## 시그널 처리 API 선택하기 {#choosing-a-signal-api}
 
-- `select`, `CancellationToken` 또는 `AsyncIterator` 루프와 시그널 처리를 조율하는 서버, 데몬 및 비동기 애플리케이션에서는 **`core.signal`**을 사용하십시오.
-- 핸들러가 지역 상태를 캡처하고 `dispatch_pending()`을 통해 특정 스레드에서 결정론적으로 실행되어야 할 때는 **`core.sys.signal.SignalRegistration`**을 사용하십시오.
-- 프로세스 전역의 비캡처 핸들러로 충분할 때는 정적 **`SignalFlag`**와 함께 **`core.sys.signal.on_signal`**을 사용하십시오.
-- 스코프 종료 시 자동 처리 방식 복원을 갖춘 스코프 지정 트랩 설치가 필요한 CLI 도구 및 스크립트에서는 **`core.shell.signal`**을 사용하십시오.
+| 요구 사항 | API | 플랫폼 / 수명 주기 |
+| --- | --- | --- |
+| 비동기 서버에서 우아한 종료 또는 리로드 조율(`select`, `CancellationToken`) | `core.signal` (`shutdown_signals`, `ctrl_c`, `signal_stream`, `SignalStream`) | Linux 및 macOS; 커널 감시 기반 병합 비동기 스트림 |
+| 지정된 스레드에서 결정론적으로 디스패치되는 캡처 핸들러 | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux 및 macOS; 명시적 폴링을 갖춘 스코프 지정 등록 |
+| 프로세스 전역 비캡처 플래그 또는 경량 콜백 | `core.sys.signal.on_signal` + `SignalFlag` | 최소 오버헤드; 시그널 컨텍스트에서 원자적 플래그 설정 |
+| 기본 커널 시그널 처리 방식 무시 또는 복원(`SIGPIPE`, `SIGINT`) | `ignore_signal`, `reset_signal`, `raise_signal` (`core.sys.signal`) | 프로세스 처리 방식 직접 제어 |
+| 종료 시 자동 복원을 갖춘 스코프 지정 CLI / 스크립트 트랩 | `core.shell.signal` (`SignalGuard`, `trap`, `with_trap`, `cleanup_on_exit`) | Linux 및 macOS; `@must_consume` `affine` RAII 가드 |
 
 ---
 

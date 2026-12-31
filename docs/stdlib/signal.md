@@ -28,16 +28,19 @@ flowchart LR
     SYS --> SH
 ```
 
-**When to choose which layer:**
+## Choosing a signal-handling API {#choosing-a-signal-api}
 
-- Use **`core.signal`** in servers, daemons, and async applications that coordinate signal handling with `select`, `CancellationToken`, or `AsyncIterator` loops.
-- Use **`core.sys.signal.SignalRegistration`** when a handler must capture local state and execute deterministically on a specific thread via `dispatch_pending()`.
-- Use **`core.sys.signal.on_signal`** with a static **`SignalFlag`** when a process-wide, non-capturing handler suffices.
-- Use **`core.shell.signal`** in CLI tools and scripts that want scoped trap installation with automatic disposition restoration on scope exit.
+| Need | API | Platform / lifecycle |
+| --- | --- | --- |
+| Coordinate graceful shutdown or reload in async servers (`select`, `CancellationToken`) | `core.signal` (`shutdown_signals`, `ctrl_c`, `signal_stream`, `SignalStream`) | Linux & macOS; coalescing kernel-watched async streams |
+| Capturing handler dispatched deterministically on a chosen thread | `core.sys.signal.SignalRegistration` + `dispatch_pending()` | Linux & macOS; scoped registration with explicit polling |
+| Process-wide non-capturing flag or lightweight callback | `core.sys.signal.on_signal` + `SignalFlag` | Minimal overhead; atomic flag set from signal context |
+| Ignore or restore default kernel signal disposition (`SIGPIPE`, `SIGINT`) | `ignore_signal`, `reset_signal`, `raise_signal` (`core.sys.signal`) | Direct process disposition control |
+| Scoped CLI / script traps with automatic restoration on exit | `core.shell.signal` (`SignalGuard`, `trap`, `with_trap`, `cleanup_on_exit`) | Linux & macOS; `@must_consume` `affine` RAII guard |
 
 ---
 
-## Quick start
+## Quick start {#quick-start}
 
 ### Pure signal metadata and `SignalFlag` state (runnable without OS signals) {#pure-signal-helpers}
 

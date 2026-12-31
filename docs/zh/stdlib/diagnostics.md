@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics 针对 PanicReport、Location 组合与 panic 上下文格式化具备 partial 解释器覆盖；异步 TaskInfo 与 MemHeaderView 运行时构造器仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "833bcfd5eaa9a904"
+canonicalSha256: "4d9a0e270849fc1a"
 slug: "/zh/docs/stdlib/diagnostics"
 ---
 
@@ -28,6 +28,17 @@ slug: "/zh/docs/stdlib/diagnostics"
 - **只读快照。** 每个诊断类型都是按值传递的元数据快照。没有任何类型会暴露可变运行时状态、原始任务 continuation、future 或可能绕过 CBGR（基于能力与代际的引用）或异步取消机制的 `&unsafe T` 负载指针。
 - **跨线程安全。** 快照值不包含指向已发生 panic 的栈或活跃执行器栈帧的借用引用，因此报告可以安全地跨线程边界传递并序列化到日志中。
 - **按需启用的运行时开销。** 未被引用的重新导出不产生任何开销；能力审计环形缓冲区默认在原子开关（`enable_cap_audit` / `disable_cap_audit`）后处于关闭状态，以确保 CBGR 热路径维持在 15 ns 以内的验证预算。
+
+## 选择诊断原语 {#choosing-a-diagnostic-primitive}
+
+| 需求 | 原语 | 说明 |
+| --- | --- | --- |
+| 组装结合线程、任务与 CBGR 上下文的 panic 现场转储 | `PanicReport`（`PanicReport.from_info`、`format_panic_context`） | 紧凑的单行 `Display` 适用于 OOM 路径；多节转储适用于崩溃日志 |
+| 检查 CBGR 分配头或活跃分配计数 | `MemHeaderView`、`header_view_of`、`live_allocations`、`live_allocation_count` | 只读按值快照，不暴露 `&unsafe` 负载指针 |
+| 按需审计 CBGR 能力检查 | `CapEvent`、`CapEventKind`、`enable_cap_audit` / `disable_cap_audit` | 默认在原子开关后处于关闭状态，以确保 15 ns 以内的热路径不受影响 |
+| 捕获最内层优先的调用栈帧 | `CallFrame`、`current_call_stack(skip)` | 传入 `1` 以跳过 panic 钩子栈帧，或传入 `0` 从捕获点开始 |
+| 快照异步执行器任务元数据 | `TaskInfo`、`TaskLifecycleState` | 跨线程安全的元数据快照，不借用活跃的 continuation |
+| 持续的生产环境计数器、直方图或分布式 span | [`core.metrics`](/zh/docs/stdlib/metrics) / [`core.tracing`](/zh/docs/stdlib/tracing) | 应使用运维遥测模块，而非崩溃时的诊断快照 |
 
 ## 快速开始 {#quick-start}
 

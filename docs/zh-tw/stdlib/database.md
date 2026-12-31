@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 資料庫框架與原生 SQLite（\"loom\"）"
 description: "Spindle — Verum 統一的多後端資料庫框架（SQLite、PostgreSQL、MySQL），具備廠商無關協定、仿射交易、連線池，以及純 Verum 內嵌式 SQLite 引擎（\"loom\"）。"
 status: partial
-status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、filename_api、finalize、free_api、freelist_api、fts5、fts5_api、fts5_ranking_api、full_outer_join_api、fuzz、generated_col_api、get_table_api、having_clause_api、hooks_api、hot_journal_detector、identifier_quote_api、incrblob、index_key_sort_api、index_variants、initialize、integer_overflow_api、integrity、integrity_walker_api、interrupt、interrupt_deadline、io_methods、iter、journal_header_api、journal_mode、json1_fn_taxonomy、json_each_api、json_path_api、json_subtype、jsonb_binary_format、keyword_api、keyword_conflict_table、limits、limits_api、load_extension、lockfile、log、lookaside_allocator_api、malloc_fault_injection、master_btree_meta、math_fn_package、mem_methods、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
+status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、filename_api、finalize、free_api、freelist_api、fts5、fts5_api、fts5_ranking_api、full_outer_join_api、fuzz、generated_col_api、get_table_api、having_clause_api、hooks_api、hot_journal_detector、identifier_quote_api、incrblob、index_key_sort_api、index_variants、initialize、integer_overflow_api、integrity、integrity_walker_api、interrupt、interrupt_deadline、io_methods、iter、journal_header_api、journal_mode、json1_fn_taxonomy、json_each_api、json_path_api、json_subtype、jsonb_binary_format、keyword_api、keyword_conflict_table、limits、limits_api、load_extension、lockfile、log、lookaside_allocator_api、malloc_fault_injection、master_btree_meta、math_fn_package、mem_methods、memdb_vfs_api、memory_stats、mmap_region_api、mutex、mutex_assertions、next_stmt、observability、omit_join_ordering、opcode_catalog、open_v2、os_init_api、overflow_page_api、page_struct、pager_state_machine、partial_index_api、pcache_api、pcache_dirty_list、pcache_methods、planner_cost、pragma_op_list、pragmas、prefix_like_opt、prepare、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "5dfb7209145dcd0d"
+canonicalSha256: "d8903c38951597f3"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -725,6 +725,24 @@ public type StepResult is
 | **`master_btree_meta`** | `meta`、`row` | 資料庫標頭 `MetaSlot` 索引（`0..7`、`15`）、`WITHOUT ROWID` 結構描述格式檢查以及 `sqlite_schema` `SchemaRow`／自動索引述詞 |
 | **`math_fn_package`** | `kind`、`registry` | 七個 SQLite 數學函式分組（`MathKind`）與支援可變參數 `log` 元數查詢的 30 筆 `MathEntry` 登錄表 |
 | **`mem_methods`** | `vtable`、`stats`、`engine` | `sqlite3_mem_methods` 可行性檢查（`is_viable`/`missing_methods`）、`MemMethodStats` 記帳統計以及 8 位元組 `default_roundup` |
+| **`memdb_vfs_api`** | `policy`、`uri` | `MemdbPolicy` 最大大小／不可變上限（`fits`、`set_max_bytes`）與 `MemdbOpenSpec` `:memory:` / `file:/memdb` URI 快取模式剖析 |
+| **`mmap_region_api`** | `policy`、`region` | `MmapPolicy` `SQLITE_MAX_MMAP_SIZE` 上限鉗制與 `MmapRegion` 偏移量／範圍包含及重疊幾何檢查 |
+| **`mutex`** | `kind`、`state`、`methods` | 十一種 `MutexClass` SQLite 代碼、`MutexState` 快速對比遞迴所有權規則，以及 `MutexMethods`（`NoopMethods`/`TrackingMethods`） |
+| **`mutex_assertions`** | `mode`、`engine` | `BuildMode`（`BmDebug`/`BmRelease`）與 `MutexAssertEngine` 的 `sqlite3_mutex_held` / `sqlite3_mutex_notheld` 除錯檢查對比發行模式空操作 |
+| **`next_stmt`** | `stmt_list`、`engine` | 依插入順序維護的 `StmtList` 運作中陳述式登錄表與 `sqlite3_next_stmt` / `walk_all` 連線陳述式走訪 |
+| **`omit_join_ordering`** | `reason`、`lattice` | 七種重排屏障 `Reason` 變體（`CROSS JOIN`、外部聯結、具體化 CTE）與位元圖格 `join`/`meet`/`has_any_hard_barrier` |
+| **`open_v2`** | `flags`、`target`、`result` | `SQLITE_OPEN_*` `OpenV2Flags` 驗證、`OpenTarget`（`OtFile`/`OtMemory`/`OtTemporary`/`OtUri`）解析與 `OpenResult` 結果封裝 |
+| **`os_init_api`** | `phase`、`engine` | `OsPhase`（`OsFresh`/`OsInitialised`/`OsTornDown`）與 `OsInitEngine` 冪等 `sqlite3_os_init` / `sqlite3_os_end` 呼叫追蹤 |
+| **`overflow_page_api`** | `layout`、`chain` | 4 位元組溢位分頁標頭幾何（`usable_payload`、`max_local`/`min_local`、`inline_bytes_for_overflow`）與 `OverflowCursor` 分頁數計算 |
+| **`page_struct`** | `extra`、`page` | `SQLITE_CONFIG_PCACHE_HDRSZ` 8 位元組 `round_up` 對齊（`ExtraSlot`）與 `PcachePage` 配置／額外槽位述詞 |
+| **`pager_state_machine`** | `state`、`transition` | 七種 `PagerState` 鎖定／讀取／寫入不變量與 `PagerEvent` `step` 狀態轉移（`OPEN` → `READER` → `WRITER_*` / `ERROR` → `CLOSE`） |
+| **`partial_index_api`** | `spec`、`applicability` | `PartialIndexSpec` 述詞／元數中繼資料與三值 `Applicability`（`AppUsable`/`AppUnusable`/`AppInconclusive`）分類 |
+| **`pcache_api`** | `page_slot`、`cache`、`engine` | `PageSlot` 固定／髒頁／可驅逐旗標、LRU `PCache` 驅逐／截斷與 `sqlite3_pcache_{fetch,unpin,mark_dirty,truncate}` 門面介面 |
+| **`pcache_dirty_list`** | `state`、`list` | 四態 `DirtyState`（`clean`/`dirty`/`writing`/`pinned`）與 MRU/LRU `DirtyList` `touch`、`first_evictable` 及刷寫計數 |
+| **`pcache_methods`** | `flags`、`vtable`、`engine` | `CreateFlags`/`FetchDemand`（`0`/`1`/`2`）、`sqlite3_pcache_methods2` `PcacheMethodSet` 可行性與 `PCacheEngine.will_allocate` |
+| **`pragma_op_list`** | `category`、`names` | 五種 `PragmaCategory` 可變性類別與正準 SQLite PRAGMA 資料表（`all_pragmas`、不分大小寫的 `find`） |
+| **`prefix_like_opt`** | `pattern`、`range` | `LIKE`/`GLOB` 常值前綴擷取（`extract_prefix`、`is_pure_literal`）與半開 `[lo, hi)` `PrefixRange` 規劃器掃描邊界 |
+| **`prepare`** | `flags`、`request`、`result` | `SQLITE_PREPARE_*` v3 旗標（`PERSISTENT`/`NORMALIZE`/`NO_VTAB`）、`PrepareApiVersion` 請求與 `PrepareResult` 狀態輔助函式 |
 
 ## 可觀測性 {#observability}
 
