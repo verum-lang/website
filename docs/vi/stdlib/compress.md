@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho mod_gzip, mod_lz4, mod_brotli và mod_zstd (stable) và bao phủ bề mặt điều phối cấp cao nhất Algorithm và CompressError trong core-tests/compress/mod (partial); sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/vi/docs/stdlib/compress"
 ---
 
@@ -15,6 +15,16 @@ slug: "/vi/docs/stdlib/compress"
 `core.compress` cung cấp các bộ mã hóa một lần và bộ giải mã có giới hạn bằng Verum thuần túy ở **Vòng 5 (domain)** bao phủ **Gzip** (RFC 1952), **DEFLATE thô** (RFC 1951), **zlib** (RFC 1950), **Brotli** (RFC 7932), **Zstandard** (RFC 8878, bao gồm từ điển thô và từ điển đã huấn luyện), **LZ4** (khung và khối thô), và **Identity** (truyền qua không nén).
 
 Mọi bộ giải mã đều áp đặt một trần dương tường minh `max_output_bytes` để ngăn chặn bom giải nén và dàn dựng các byte đã giải mã theo kiểu giao dịch để bất kỳ lỗi nào cũng giữ nguyên vẹn bộ đệm đích của bên gọi.
+
+## Chọn codec nén {#choosing-a-compression-codec}
+
+| Codec / API | Mô-đun | Phù hợp nhất cho | Ghi chú |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | Lưu trữ đa dụng, RPC và các payload nhỏ lặp lại | Tỉ lệ nén và tốc độ cao; hỗ trợ từ điển thô và từ điển đã huấn luyện (`encode_with_dict`) |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | Bộ nhớ đệm siêu nhanh, khung WAL và đường ống thời gian thực | Đóng khung (`encode`/`decode` kèm XXH32) hoặc khối thô (`encode_raw`/`decode_raw`) |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | Tài nguyên HTTP/web tĩnh (`Content-Encoding: br`) | Tỉ lệ nén văn bản/HTML/JS cao nhất |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | HTTP truyền thống (`gzip`), kho lưu trữ `.tar.gz` và tương thích phổ quát | Gzip RFC 1952 (`Gzip`), zlib RFC 1950 và DEFLATE thô RFC 1951 |
+| **Điều phối động** | `core.compress.Algorithm` | Thương lượng tiêu đề `Content-Encoding` lúc chạy | `Algorithm.from_content_encoding` + `encode`/`decode` cấp cao nhất (bao gồm `Identity`) |
 
 ## Bắt đầu nhanh {#quick-start}
 

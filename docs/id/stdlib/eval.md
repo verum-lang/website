@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter dalam core-tests/eval/cbpv mencakup aljabar CbpvTerm, klasifikasi jenis (kind), predikat nilai kanonik, substitusi penghindar-tangkapan, reduksi langkah-kecil, normalisasi beranggaran, dan ekuivalensi-alfa. Paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/id/docs/stdlib/eval"
 ---
 
@@ -34,6 +34,15 @@ Pembagian ini memberi strategi evaluasi tempat yang bersih. Call-by-value dan ca
 - CBN = menangguhkan argumen sebagai nilai `thunk (return V)` dan melakukan `force` di setiap lokasi penggunaan.
 
 CBPV adalah representasi perantara pilihan saat menalar tentang kemalasan dan keketatan secara bersamaan, yang menjadi alasan kompiler Verum menggunakannya untuk menganalisis fungsi `pure`, menurunkan kode meta bertahap, serta memeriksa pemisahan `Async` / `IO`.
+
+## Memilih model evaluasi {#choosing-an-evaluation-model}
+
+| Model | Representasi di `core.eval.cbpv` | Penggunaan lazim |
+|---|---|---|
+| **Call-by-value (CBV)** | Mengurutkan argumen melalui `SeqTo`, lalu meneruskan term `CbpvKind.Value` | Semantik evaluasi bersemangat (eager) dan penurunan IR ketat |
+| **Call-by-name (CBN)** | Menangguhkan argumen dengan `Thunk(Return(V))` dan menerapkan `Force` di setiap lokasi penggunaan | Semantik evaluasi malas dan bukti penerjemahan non-ketat |
+| **Call-by-push-value (CBPV)** | Pemisahan eksplisit antara `CbpvKind.Value` dan `CbpvKind.Computation` | Analisis terpadu untuk pencampuran ketat/malas, kemurnian, dan eksekusi bertahap |
+| **Kelanjutan terbatas** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | Memodelkan handler efek dan kalkulus alur kontrol tingkat tinggi |
 
 ## Bentuk modul {#module-shape}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試已於 core-tests/concurrency/{process,session} 全面通過，涵蓋 π-演算項、自由名稱、避免捕捉的代換、α-等價、Clone/Eq、會談 Protocol 對偶性、相容性與結構相等性。原生 AOT 一致性將另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/zh-tw/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,15 @@ slug: "/zh-tw/docs/stdlib/concurrency"
 | `session.vr` | `Protocol`（會談型別）、智慧建構子、`dual`、`compatible`、`protocols_equal` |
 
 如需執行時期並行機制（執行緒、工作、通道），請參閱 [`async`](/zh-tw/docs/stdlib/async) 與 [`sync`](/zh-tw/docs/stdlib/sync)。
+
+## 選擇並行模組 {#choosing-a-concurrency-module}
+
+| 目標 | 模組 | 提供內容 |
+|---|---|---|
+| 衍生非同步工作、結構化取消、通道、`select` | [`core.async`](./async.md) | `Nursery`、`Future`、`Stream`、有界／無界通道、`select` |
+| 作業系統執行緒鎖定、原子操作、屏障、無等待原語 | [`core.sync`](./sync.md) | `Mutex`、`RwLock`、`AtomicInt`、`Once`、`Barrier`、`Condvar` |
+| 對 π-演算並行行程進行建模與比較 | `core.concurrency.process` | `Process` AST、`free_names`、避免捕捉的 `substitute`、`alpha_eq` |
+| 規格化並驗證雙方通訊協定 | `core.concurrency.session` | 會談 `Protocol` AST、`dual`、`compatible`、結構 `protocols_equal` |
 
 ## 快速入門 {#quick-start}
 

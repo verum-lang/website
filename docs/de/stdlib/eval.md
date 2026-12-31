@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests in core-tests/eval/cbpv decken die CbpvTerm-Algebra, Kind-Klassifizierung, das Prädikat für kanonische Werte, Capture-vermeidende Substitution, Kleinschritt-Reduktion, budgetierte Normalisierung und Alpha-Äquivalenz ab. Native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/de/docs/stdlib/eval"
 ---
 
@@ -48,6 +48,15 @@ CBPV ist die Zwischendarstellung der Wahl, wenn man gleichzeitig über Lazyness
 und Striktheit argumentiert — weshalb Verums Compiler es nutzt, um
 `pure`-Funktionen zu analysieren, gestuften Meta-Code zu senken und die
 Trennung von `Async` / `IO` zu prüfen.
+
+## Ein Auswertungsmodell wählen {#choosing-an-evaluation-model}
+
+| Modell | Darstellung in `core.eval.cbpv` | Typische Verwendung |
+|---|---|---|
+| **Call-by-Value (CBV)** | Argumente über `SeqTo` sequenzieren, dann `CbpvKind.Value`-Terme übergeben | Strikte Auswertungssemantik und striktes IR-Lowering |
+| **Call-by-Name (CBN)** | Argumente mit `Thunk(Return(V))` aussetzen und an jeder Verwendungsstelle mit `Force` erzwingen | Verzögerte Auswertungssemantik und nicht-strikte Übersetzungsbeweise |
+| **Call-by-Push-Value (CBPV)** | Explizite Trennung von `CbpvKind.Value` und `CbpvKind.Computation` | Vereinheitlichte Analyse von strikter/verzögerter Mischung, Reinheit und gestufter Ausführung |
+| **Abgegrenzte Fortsetzungen** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | Modellierung von Effekt-Handlern und Kontrollflusskalkülen höherer Ordnung |
 
 ## Modulstruktur {#module-shape}
 

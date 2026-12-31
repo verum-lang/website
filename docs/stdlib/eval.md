@@ -45,6 +45,15 @@ both laziness and strictness together, which is why Verum's compiler
 uses it to analyse `pure` functions, lower staged meta code, and check
 `Async` / `IO` separation.
 
+## Choosing an evaluation model {#choosing-an-evaluation-model}
+
+| Model | Representation in `core.eval.cbpv` | Typical use |
+|---|---|---|
+| **Call-by-value (CBV)** | Sequence arguments via `SeqTo`, then pass `CbpvKind.Value` terms | Eager evaluation semantics and strict IR lowering |
+| **Call-by-name (CBN)** | Suspend arguments with `Thunk(Return(V))` and `Force` at each use site | Lazy evaluation semantics and non-strict translation proofs |
+| **Call-by-push-value (CBPV)** | Explicit separation of `CbpvKind.Value` and `CbpvKind.Computation` | Unified analysis of strict/lazy mixing, purity, and staged execution |
+| **Delimited continuations** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | Modeling effect handlers and higher-order control-flow calculi |
+
 ## Module shape
 
 | File | What's in it |

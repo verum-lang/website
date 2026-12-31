@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для mod_gzip, mod_lz4, mod_brotli и mod_zstd (stable) и покрывают интерфейс диспетчеризации верхнего уровня Algorithm и CompressError в core-tests/compress/mod (partial); полный паритет нативного AOT продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/ru/docs/stdlib/compress"
 ---
 
@@ -23,6 +23,16 @@ slug: "/ru/docs/stdlib/compress"
 `max_output_bytes` для остановки декомпрессионных бомб и подготавливает
 декодированные байты транзакционно, чтобы любая ошибка оставляла буфер
 назначения вызывающей стороны нетронутым.
+
+## Выбор кодека сжатия {#choosing-a-compression-codec}
+
+| Кодек / API | Модуль | Лучше всего подходит для | Примечания |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | Хранилища общего назначения, RPC и небольших повторяющихся полезных нагрузок | Высокая степень сжатия и скорость; поддерживает сырые и обученные словари (`encode_with_dict`) |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | Сверхбыстрых кэшей, кадров WAL и конвейеров реального времени | Фреймовый режим (`encode`/`decode` с XXH32) или сырые блоки (`encode_raw`/`decode_raw`) |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | Статических HTTP/веб-ресурсов (`Content-Encoding: br`) | Максимальная степень сжатия текста/HTML/JS |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | Классического HTTP (`gzip`), архивов `.tar.gz` и универсальной совместимости | Gzip RFC 1952 (`Gzip`), zlib RFC 1950 и чистый DEFLATE RFC 1951 |
+| **Динамическая диспетчеризация** | `core.compress.Algorithm` | Согласования заголовков `Content-Encoding` во время выполнения | `Algorithm.from_content_encoding` + функции верхнего уровня `encode`/`decode` (включая `Identity`) |
 
 ## Быстрый старт {#quick-start}
 

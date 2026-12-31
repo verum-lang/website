@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core-tests/concurrency/{process,session}, bao phủ các hạng tử pi-calculus, tên tự do, phép thế tránh bắt giữ biến, tương đương alpha, Clone/Eq, tính đối ngẫu Protocol phiên, tính tương thích và tính bằng nhau cấu trúc. Độ tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/vi/docs/stdlib/concurrency"
 ---
 
@@ -26,6 +26,15 @@ các giao thức đồng thời trực tiếp trong Verum.
 
 Để biết tính đồng thời tại thời điểm chạy (luồng, tác vụ, kênh), xem
 [`async`](/vi/docs/stdlib/async) và [`sync`](/vi/docs/stdlib/sync).
+
+## Chọn mô-đun đồng thời {#choosing-a-concurrency-module}
+
+| Mục tiêu | Mô-đun | Thành phần cung cấp |
+|---|---|---|
+| Khởi chạy tác vụ bất đồng bộ, hủy có cấu trúc, kênh, select | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, kênh có giới hạn/không giới hạn, `select` |
+| Khóa luồng hệ điều hành, phép toán nguyên tử, rào chắn, nguyên thủy không chờ | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| Mô hình hóa và so sánh các tiến trình đồng thời π-calculus | `core.concurrency.process` | AST `Process`, `free_names`, `substitute` tránh bắt giữ biến, `alpha_eq` |
+| Đặc tả và kiểm chứng các giao thức giao tiếp hai bên | `core.concurrency.session` | AST `Protocol` phiên, `dual`, `compatible`, `protocols_equal` cấu trúc |
 
 ## Bắt đầu nhanh {#quick-start}
 

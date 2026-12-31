@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트가 core-tests/concurrency/{process,session} 전반에서 통과하며, π-계산 항, 자유 이름, 포획 회피 치환, α-동치, Clone/Eq, 세션 Protocol 쌍대성, 호환성 및 구조적 동등성을 다룹니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/ko/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,15 @@ slug: "/ko/docs/stdlib/concurrency"
 | `session.vr` | `Protocol` (세션 타입), 스마트 생성자, `dual`, `compatible`, `protocols_equal` |
 
 런타임 동시성(스레드, 태스크, 채널)에 대해서는 [`async`](/ko/docs/stdlib/async) 및 [`sync`](/ko/docs/stdlib/sync)를 참조하시기 바랍니다.
+
+## 동시성 모듈 선택하기 {#choosing-a-concurrency-module}
+
+| 목표 | 모듈 | 제공 기능 |
+|---|---|---|
+| 비동기 태스크 생성, 구조화된 취소, 채널, `select` | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, 유한/무한 채널, `select` |
+| OS 스레드 락, 원자적 연산, 배리어, 대기 없는(wait-free) 프리미티브 | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| π-계산 동시 프로세스 모델링 및 비교 | `core.concurrency.process` | `Process` AST, `free_names`, 포획 회피 `substitute`, `alpha_eq` |
+| 양자간 통신 프로토콜 명세 및 검증 | `core.concurrency.session` | 세션 `Protocol` AST, `dual`, `compatible`, 구조적 `protocols_equal` |
 
 ## 빠른 시작 {#quick-start}
 

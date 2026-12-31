@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete in core-tests/eval/cbpv coprono l'algebra CbpvTerm, la classificazione dei kind, il predicato di valore canonico, la sostituzione con evitamento della cattura, la riduzione small-step, la normalizzazione con budget e l'alfa-equivalenza. La parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/it/docs/stdlib/eval"
 ---
 
@@ -48,6 +48,15 @@ Il CBPV è la rappresentazione intermedia d'elezione quando si ragiona congiunta
 pigrizia (laziness) e valutazione stretta, motivo per cui il compilatore Verum
 lo impiega per analizzare funzioni `pure`, abbassare codice meta a stadi e verificare
 la separazione `Async` / `IO`.
+
+## Scelta di un modello di valutazione {#choosing-an-evaluation-model}
+
+| Modello | Rappresentazione in `core.eval.cbpv` | Uso tipico |
+|---|---|---|
+| **Call-by-value (CBV)** | Sequenzia gli argomenti tramite `SeqTo`, poi passa termini `CbpvKind.Value` | Semantica di valutazione eager e abbassamento stretto dell'IR |
+| **Call-by-name (CBN)** | Sospende gli argomenti con `Thunk(Return(V))` e applica `Force` in ogni punto di utilizzo | Semantica di valutazione pigra e dimostrazioni di traduzione non stretta |
+| **Call-by-push-value (CBPV)** | Separazione esplicita tra `CbpvKind.Value` e `CbpvKind.Computation` | Analisi unificata di combinazioni stretto/pigro, purezza ed esecuzione a stadi |
+| **Continuazioni delimitate** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | Modellazione di gestori di effetti e calcoli del flusso di controllo di ordine superiore |
 
 ## Struttura del modulo {#module-shape}
 

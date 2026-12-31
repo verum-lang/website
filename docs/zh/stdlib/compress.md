@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已通过 mod_gzip、mod_lz4、mod_brotli 与 mod_zstd（stable），并在 core-tests/compress/mod 中覆盖顶层 Algorithm 与 CompressError 分发接口（partial）；完整的原生 AOT 对等性仍在跟进中。"
 locale: "zh"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/zh/docs/stdlib/compress"
 ---
 
@@ -15,6 +15,16 @@ slug: "/zh/docs/stdlib/compress"
 `core.compress` 在 **Ring 5（domain）** 提供纯 Verum 编写的一次性编码器与有界解码器，涵盖 **Gzip**（RFC 1952）、**原始 DEFLATE**（RFC 1951）、**zlib**（RFC 1950）、**Brotli**（RFC 7932）、**Zstandard**（RFC 8878，含原始字典与训练字典）、**LZ4**（带帧流与原始块）以及 **Identity**（空操作直通）。
 
 每个解码器都强制执行显式的正数 `max_output_bytes` 上限以阻止解压炸弹，并以事务方式暂存解码字节，因此任何错误都会使调用方的目标缓冲区保持原封不动。
+
+## 选择压缩编解码器 {#choosing-a-compression-codec}
+
+| 编解码器 / API | 模块 | 最适用于 | 说明 |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | 通用存储、RPC 以及小型重复载荷 | 高压缩率与高速度；支持原始字典与经训练字典（`encode_with_dict`） |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | 超高速缓存、WAL 帧以及实时流水线 | 带帧流（使用 XXH32 的 `encode`/`decode`）或原始块（`encode_raw`/`decode_raw`） |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | 静态 HTTP/Web 资源（`Content-Encoding: br`） | 最高的文本/HTML/JS 压缩率 |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | 传统 HTTP（`gzip`）、`.tar.gz` 归档与通用互操作 | RFC 1952 Gzip（`Gzip`）、RFC 1950 zlib 与 RFC 1951 原始 DEFLATE |
+| **动态分发** | `core.compress.Algorithm` | 在运行时协商 `Content-Encoding` 头部 | `Algorithm.from_content_encoding` + 顶层 `encode`/`decode`（含 `Identity`） |
 
 ## 快速开始 {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для mod_gzip, mod_lz4, mod_brotli та mod_zstd (stable) і охоплюють інтерфейс диспетчеризації верхнього рівня Algorithm і CompressError у core-tests/compress/mod (partial); повний паритет із нативним AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/uk/docs/stdlib/compress"
 ---
 
@@ -15,6 +15,16 @@ slug: "/uk/docs/stdlib/compress"
 `core.compress` надає одноразові кодувальники та обмежені декодувальники чистою мовою Verum на рівні **Кільця 5 (`domain`)**, що охоплюють **Gzip** (RFC 1952), **сирий DEFLATE** (RFC 1951), **zlib** (RFC 1950), **Brotli** (RFC 7932), **Zstandard** (RFC 8878, включно із сирими та тренованими словниками), **LZ4** (обрамлені й сирі блоки) та **Identity** (пропуск без перетворення).
 
 Кожен декодувальник примусово перевіряє явну додатну верхню межу `max_output_bytes`, щоб зупиняти бомби розпакування, і буферизує декодовані байти транзакційно, тож будь-яка помилка залишає буфер призначення викликача недоторканим.
+
+## Вибір кодека стиснення {#choosing-a-compression-codec}
+
+| Кодек / API | Модуль | Найкраще підходить для | Примітки |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | Сховищ загального призначення, RPC та невеликих повторюваних корисних навантажень | Високий коефіцієнт стиснення та швидкість; підтримує сирі й треновані словники (`encode_with_dict`) |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | Надшвидких кешів, кадрів WAL і конвеєрів реального часу | Обрамлений режим (`encode`/`decode` із XXH32) або сирі блоки (`encode_raw`/`decode_raw`) |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | Статичних HTTP/веб-ресурсів (`Content-Encoding: br`) | Найвищий коефіцієнт стиснення тексту/HTML/JS |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | Класичного HTTP (`gzip`), архівів `.tar.gz` та універсальної сумісності | Gzip RFC 1952 (`Gzip`), zlib RFC 1950 і сирий DEFLATE RFC 1951 |
+| **Динамічна диспетчеризація** | `core.compress.Algorithm` | Узгодження заголовків `Content-Encoding` під час виконання | `Algorithm.from_content_encoding` + функції верхнього рівня `encode`/`decode` (включно з `Identity`) |
 
 ## Швидкий старт {#quick-start}
 

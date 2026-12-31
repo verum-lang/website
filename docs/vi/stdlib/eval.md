@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/eval/cbpv bao phủ đại số CbpvTerm, phân loại kind, vị từ giá trị chuẩn tắc, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa có ngân sách và tương đương alpha. Tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/vi/docs/stdlib/eval"
 ---
 
@@ -34,6 +34,15 @@ Sự phân tách này mang lại một nền tảng rõ ràng cho chiến lượ
 - CBN = tạm hoãn đối số thành giá trị `thunk (return V)` và gọi `force` tại mỗi điểm sử dụng.
 
 CBPV là biểu diễn trung gian được lựa chọn khi lập luận đồng thời về cả tính lười biếng (laziness) và tính nghiêm ngặt (strictness), đó là lý do trình biên dịch Verum sử dụng nó để phân tích các hàm `pure`, hạ tầng mã meta theo giai đoạn và kiểm tra sự tách biệt `Async` / `IO`.
+
+## Chọn mô hình đánh giá {#choosing-an-evaluation-model}
+
+| Mô hình | Biểu diễn trong `core.eval.cbpv` | Mục đích sử dụng tiêu biểu |
+|---|---|---|
+| **Truyền theo giá trị (CBV)** | Tuần tự hóa đối số qua `SeqTo`, sau đó truyền các biểu thức `CbpvKind.Value` | Ngữ nghĩa đánh giá nóng (eager) và hạ tầng IR nghiêm ngặt |
+| **Truyền theo tên (CBN)** | Tạm hoãn đối số bằng `Thunk(Return(V))` và gọi `Force` tại mỗi điểm sử dụng | Ngữ nghĩa đánh giá lười và chứng minh phép dịch không nghiêm ngặt |
+| **Call-by-push-value (CBPV)** | Tách biệt tường minh `CbpvKind.Value` và `CbpvKind.Computation` | Phân tích thống nhất việc kết hợp nghiêm ngặt/lười biếng, tính thuần khiết và thực thi theo giai đoạn |
+| **Phần tiếp tục có giới hạn** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | Mô hình hóa các trình xử lý hiệu ứng và các phép tính luồng điều khiển bậc cao |
 
 ## Cấu trúc mô-đun {#module-shape}
 

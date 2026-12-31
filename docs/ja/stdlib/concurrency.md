@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/concurrency/{process,session} 全体でインタプリタ適合性テストがパスしており、π 計算の項、自由名、変数捕獲を回避する代入、α 同値性、Clone/Eq、セッション Protocol 双対性、互換性、および構造的等価性をカバーしています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/ja/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,15 @@ slug: "/ja/docs/stdlib/concurrency"
 | `session.vr` | `Protocol`（セッション型）、スマートコンストラクタ、`dual`、`compatible`、`protocols_equal` |
 
 ランタイム並行処理（スレッド、タスク、チャネル）については、[`async`](/ja/docs/stdlib/async) および [`sync`](/ja/docs/stdlib/sync) を参照してください。
+
+## 並行処理モジュールの選択 {#choosing-a-concurrency-module}
+
+| 目的 | モジュール | 提供される機能 |
+|---|---|---|
+| 非同期タスクの起動、構造化キャンセル、チャネル、select | [`core.async`](./async.md) | `Nursery`、`Future`、`Stream`、有界／無界チャネル、`select` |
+| OS スレッドロック、アトミック操作、バリア、待機フリープリミティブ | [`core.sync`](./sync.md) | `Mutex`、`RwLock`、`AtomicInt`、`Once`、`Barrier`、`Condvar` |
+| π計算の並行プロセスのモデル化と比較 | `core.concurrency.process` | `Process` AST、`free_names`、変数捕獲を回避する `substitute`、`alpha_eq` |
+| 二者間通信プロトコルの仕様記述と検証 | `core.concurrency.session` | セッション `Protocol` AST、`dual`、`compatible`、構造的な `protocols_equal` |
 
 ## クイックスタート {#quick-start}
 

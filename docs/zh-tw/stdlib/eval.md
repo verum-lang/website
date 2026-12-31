@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/eval/cbpv 中的直譯器一致性測試涵蓋 CbpvTerm 代數、種類（kind）分類、正規值述詞、避免捕獲的替換、小步歸約、具預算上限的正規化與 α-等價判斷。原生 AOT 一致性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/zh-tw/docs/stdlib/eval"
 ---
 
@@ -34,6 +34,15 @@ CBPV 將語法劃分為**值（values）**與**計算（computations）**：
 - CBN = 將引數懸置為 `thunk (return V)` 值，並於每個使用點執行 `force`。
 
 當需要同時推理惰性與嚴格求值時，CBPV 是首選的中間表示，這也是為何 Verum 編譯器使用它來分析 `pure` 函式、降階（lower）分階段元程式碼，以及檢查 `Async` / `IO` 分離。
+
+## 選擇求值模型 {#choosing-an-evaluation-model}
+
+| 模型 | 在 `core.eval.cbpv` 中的表示方式 | 典型用途 |
+|---|---|---|
+| **傳值呼叫（CBV）** | 透過 `SeqTo` 序列化引數，再傳遞 `CbpvKind.Value` 項 | 及早求值語意與嚴格 IR 降階 |
+| **傳名呼叫（CBN）** | 以 `Thunk(Return(V))` 懸置引數，並於每個使用點執行 `Force` | 惰性求值語意與非嚴格轉譯證明 |
+| **推值呼叫（CBPV）** | 明確分離 `CbpvKind.Value` 與 `CbpvKind.Computation` | 統一分析嚴格／惰性混合、純度與分階段執行 |
+| **定界接續** | [`core.control.continuation`](./control.md)（`shift` / `reset`） | 對效應處理常式與高階控制流演算進行建模 |
 
 ## 模組結構 {#module-shape}
 

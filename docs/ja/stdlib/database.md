@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、backup、bind、builtins、busy_timeout、changes、close_api、column、complete、concurrency、config、constraints、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、explain、export、ext、fts5、fuzz、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、fts5、fuzz、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "2ca5dedd868ea4a4"
+canonicalSha256: "931980cffd03a9fd"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -677,6 +677,18 @@ public type StepResult is
 | **`close_api`** | `mode`, `state`, `engine` | `CloseMode`（`CmStrict`/`CmDeferred`）、`ConnectionState`（`CsLive`/`CsZombie`/`CsClosed`）、および `CloseEngine` の `SQLITE_BUSY` 対 `close_v2` ドレインセマンティクス |
 | **`deserialize`** | `flags`, `image`, `engine` | `SQLITE_DESERIALIZE_*` `FlagSet`、1 始まりページ `DbImage`、ゼロパディングを行う `SerializeEngine`、および `DeserializeEngine` の検証／読み取り専用優先規則 |
 | **`memory_stats`** | `counter`, `engine`, `release` | `MemoryCounter` のソフト／ハードヒープ上限、`sqlite3_memory_used`/`highwater` リセットラッパー、および `RelaxationAttempt` 解放クォータ追跡 |
+| **`autovacuum_pages_api`** | `request`, `decision`, `engine` | `AutoVacuumRequest` の空きページ比率計算、`DecisionOutcome`（`default_policy`/`threshold_policy`）、および `AutoVacuumEngine` コールバック呼び出し |
+| **`backup_api`** | `handle`, `outcome`, `request` | `BackupHandle` のページ数進捗追跡、`BackupOutcome`（`BoOk`/`BoDone`/`BoBusy`/`BoLocked`/`BoFailed`）、および `BackupStepRequest`（`from_n_pages`） |
+| **`bind_pointer`** | `tag`, `handle`, `engine` | 既知の SQLite ポインタタグ（`carray`/`json`/`regexp`/`series`）、`TagRegistry`、`TypedPointer`、および 1 始まりタグ検査付き `BindPointerEngine` |
+| **`changegroup`** | `group`, `ingest`, `outcome` | スキーマ認識型 `Changegroup` のテーブル／サイズ追跡、`IngestKind`（`IkBuffered`/`IkIterator`）、および `AddOutcome`/`OutputOutcome` |
+| **`changeset_iter`** | `op`, `iter_state`, `apply` | `ChangeOp`（`INSERT`/`UPDATE`/`DELETE`）の列テーブル述語、`IteratorState`、`FilterVerdict`、`ApplyFlags`、および `ApplyOutcome` |
+| **`checkpoint_api`** | `autoconfig`, `progress`, `request` | `AutoCheckpoint` のページしきい値トリガ（既定 1000 ページ）、`CheckpointProgress` の残フレーム計算、および `CheckpointRequest` |
+| **`context_api`** | `auxdata`, `result`, `context` | 引数ごとのハンドル用 `AuxRegistry` スロット、`FnResult` バリアント、および `FunctionContext`（`sqlite3_aggregate_context`、auxdata、`sqlite3_result_subtype`） |
+| **`create_collation`** | `spec`, `needed`, `outcome` | `CollationSpec` の UTF-8/UTF-16／遅延記述子、`NeededHook`/`NeededOutcome`、および `validate` エンコーディング検査 |
+| **`create_function`** | `kind`, `spec`, `outcome` | `FunctionKind`（`FkScalar`/`FkAggregate`/`FkWindow`）、`FunctionSpec`/`pure_spec`、および `validate_n_arg`（`-1..=127`）検査 |
+| **`cte_api`** | `materialization`, `definition`, `clause` | `MaterializeHint`（`MATERIALIZED`/`NOT MATERIALIZED`）、`CteDefinition` の列／再帰メタデータ、および `WithClause` のルックアップ／重複検査 |
+| **`exec`** | `callback`, `row`, `engine` | `CallbackDecision`（`CdContinue`/`CdAbort`）、型付き `ExecRow`/`ExecColumn` レコード、および `ExecOutcome`（`EoOk`/`EoAborted`/`EoError`） |
+| **`file_control`** | `opcode`, `request`, `result` | `FileCtrlOp`（`SQLITE_FCNTL_*`）コード／書き込み可否、`FileCtrlRequest`、および `FileCtrlResult` の VFS チェーンカスケード（`should_cascade`） |
 
 ## 可観測性 {#observability}
 

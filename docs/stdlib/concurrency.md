@@ -23,6 +23,15 @@ concurrent protocols directly in Verum.
 For runtime concurrency (threads, tasks, channels), see
 [`async`](/docs/stdlib/async) and [`sync`](/docs/stdlib/sync).
 
+## Choosing a concurrency module {#choosing-a-concurrency-module}
+
+| Goal | Module | What it provides |
+|---|---|---|
+| Spawn async tasks, structured cancellation, channels, select | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, bounded/unbounded channels, `select` |
+| OS thread locks, atomics, barriers, wait-free primitives | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| Model and compare π-calculus concurrent processes | `core.concurrency.process` | `Process` AST, `free_names`, capture-avoiding `substitute`, `alpha_eq` |
+| Specify and verify two-party communication protocols | `core.concurrency.session` | Session `Protocol` AST, `dual`, `compatible`, structural `protocols_equal` |
+
 ## Quick start {#quick-start}
 
 ```verum

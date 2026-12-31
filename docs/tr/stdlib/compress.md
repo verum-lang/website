@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri mod_gzip, mod_lz4, mod_brotli ve mod_zstd (stable) için geçer ve core-tests/compress/mod içindeki üst düzey Algorithm ve CompressError dağıtım yüzeyini (partial) kapsar; tam yerel AOT denkliği izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/tr/docs/stdlib/compress"
 ---
 
@@ -22,6 +22,16 @@ Her çözücü, açma bombalarını (decompression bombs) durdurmak için açık
 pozitif `max_output_bytes` tavanı zorlar ve herhangi bir hatanın çağıranın
 hedef arabelleğine dokunmaması için çözülmüş baytları işlemsel (transactional)
 olarak aşamalandırır.
+
+## Sıkıştırma kodeği seçimi {#choosing-a-compression-codec}
+
+| Kodek / API | Modül | En uygun kullanım | Notlar |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | Genel amaçlı depolama, RPC ve küçük yinelenen yükler | Yüksek oran ve hız; ham ve eğitilmiş sözlükleri destekler (`encode_with_dict`) |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | Ultra hızlı önbellekler, WAL çerçeveleri ve gerçek zamanlı ardışık düzenler | Çerçeveli (XXH32 ile `encode`/`decode`) veya ham bloklar (`encode_raw`/`decode_raw`) |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | Statik HTTP/web varlıkları (`Content-Encoding: br`) | En yüksek metin/HTML/JS sıkıştırma oranı |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | Eski HTTP (`gzip`), `.tar.gz` arşivleri ve evrensel birlikte çalışabilirlik | RFC 1952 Gzip (`Gzip`), RFC 1950 zlib ve RFC 1951 ham DEFLATE |
+| **Dinamik dağıtım** | `core.compress.Algorithm` | Çalışma zamanında `Content-Encoding` başlıklarının uzlaşması | `Algorithm.from_content_encoding` + üst düzey `encode`/`decode` (`Identity` dahil) |
 
 ## Hızlı başlangıç {#quick-start}
 

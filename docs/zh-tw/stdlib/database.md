@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 資料庫框架與原生 SQLite（\"loom\"）"
 description: "Spindle — Verum 統一的多後端資料庫框架（SQLite、PostgreSQL、MySQL），具備廠商無關協定、仿射交易、連線池，以及純 Verum 內嵌式 SQLite 引擎（\"loom\"）。"
 status: partial
-status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、auth、backup、bind、builtins、busy_timeout、changes、close_api、column、complete、concurrency、config、constraints、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、explain、export、ext、fts5、fuzz、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
+status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、fts5、fuzz、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "2ca5dedd868ea4a4"
+canonicalSha256: "931980cffd03a9fd"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -678,6 +678,18 @@ public type StepResult is
 | **`close_api`** | `mode`、`state`、`engine` | `CloseMode`（`CmStrict`/`CmDeferred`）、`ConnectionState`（`CsLive`/`CsZombie`/`CsClosed`），以及 `CloseEngine` 的 `SQLITE_BUSY` 與 `close_v2` 排空語意 |
 | **`deserialize`** | `flags`、`image`、`engine` | `SQLITE_DESERIALIZE_*` `FlagSet`、1 起算分頁 `DbImage`、補零 `SerializeEngine`，以及 `DeserializeEngine` 驗證／唯讀優先順序 |
 | **`memory_stats`** | `counter`、`engine`、`release` | `MemoryCounter` 軟／硬堆積上限、`sqlite3_memory_used`/`highwater` 重設包裝器，以及 `RelaxationAttempt` 釋放配額追蹤 |
+| **`autovacuum_pages_api`** | `request`、`decision`、`engine` | `AutoVacuumRequest` 空閒分頁比例計算、`DecisionOutcome`（`default_policy`/`threshold_policy`），以及 `AutoVacuumEngine` 回呼呼叫 |
+| **`backup_api`** | `handle`、`outcome`、`request` | `BackupHandle` 分頁數進度追蹤、`BackupOutcome`（`BoOk`/`BoDone`/`BoBusy`/`BoLocked`/`BoFailed`），以及 `BackupStepRequest`（`from_n_pages`） |
+| **`bind_pointer`** | `tag`、`handle`、`engine` | 熟知 SQLite 指標標籤（`carray`/`json`/`regexp`/`series`）、`TagRegistry`、`TypedPointer`，以及 1 起算標籤閘門 `BindPointerEngine` |
+| **`changegroup`** | `group`、`ingest`、`outcome` | 結構描述感知的 `Changegroup` 資料表／大小追蹤、`IngestKind`（`IkBuffered`/`IkIterator`），以及 `AddOutcome`/`OutputOutcome` |
+| **`changeset_iter`** | `op`、`iter_state`、`apply` | `ChangeOp`（`INSERT`/`UPDATE`/`DELETE`）欄位表述詞、`IteratorState`、`FilterVerdict`、`ApplyFlags`，以及 `ApplyOutcome` |
+| **`checkpoint_api`** | `autoconfig`、`progress`、`request` | `AutoCheckpoint` 分頁臨界值觸發器（預設 1000 頁）、`CheckpointProgress` 剩餘訊框計算，以及 `CheckpointRequest` |
+| **`context_api`** | `auxdata`、`result`、`context` | `AuxRegistry` 逐引數控制代碼槽位、`FnResult` 變體，以及 `FunctionContext`（`sqlite3_aggregate_context`、auxdata、`sqlite3_result_subtype`） |
+| **`create_collation`** | `spec`、`needed`、`outcome` | `CollationSpec` UTF-8/UTF-16／惰性描述子、`NeededHook`/`NeededOutcome`，以及 `validate` 編碼檢查 |
+| **`create_function`** | `kind`、`spec`、`outcome` | `FunctionKind`（`FkScalar`/`FkAggregate`/`FkWindow`）、`FunctionSpec`/`pure_spec`，以及 `validate_n_arg`（`-1..=127`）檢查 |
+| **`cte_api`** | `materialization`、`definition`、`clause` | `MaterializeHint`（`MATERIALIZED`/`NOT MATERIALIZED`）、`CteDefinition` 欄位／遞迴中繼資料，以及 `WithClause` 查詢／重複檢查 |
+| **`exec`** | `callback`、`row`、`engine` | `CallbackDecision`（`CdContinue`/`CdAbort`）、具型別 `ExecRow`/`ExecColumn` 記錄，以及 `ExecOutcome`（`EoOk`/`EoAborted`/`EoError`） |
+| **`file_control`** | `opcode`、`request`、`result` | `FileCtrlOp`（`SQLITE_FCNTL_*`）操作碼／可寫性、`FileCtrlRequest`，以及 `FileCtrlResult` VFS 鏈串聯傳遞（`should_cascade`） |
 
 ## 可觀測性 {#observability}
 

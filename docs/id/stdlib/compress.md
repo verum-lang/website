@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk mod_gzip, mod_lz4, mod_brotli, dan mod_zstd (stable) serta mencakup permukaan dispatch Algorithm dan CompressError tingkat atas dalam core-tests/compress/mod (partial); paritas AOT natif penuh tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/id/docs/stdlib/compress"
 ---
 
@@ -15,6 +15,16 @@ slug: "/id/docs/stdlib/compress"
 `core.compress` menyediakan pengenkode sekali jalan (one-shot) dan pendekode terbatas dalam Verum murni pada **Cincin 5 (domain)** yang mencakup **Gzip** (RFC 1952), **DEFLATE mentah** (RFC 1951), **zlib** (RFC 1950), **Brotli** (RFC 7932), **Zstandard** (RFC 8878, termasuk kamus mentah dan terlatih), **LZ4** (blok berbingkai dan mentah), serta **Identity** (penerusan no-op).
 
 Setiap pendekode memberlakukan batas atas `max_output_bytes` positif secara eksplisit untuk menghentikan bom dekompresi dan menampung bita terdekode secara transaksional sehingga galat apa pun membiarkan penyangga tujuan pemanggil tetap utuh.
+
+## Memilih kodek kompresi {#choosing-a-compression-codec}
+
+| Kodek / API | Modul | Paling cocok untuk | Catatan |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | Penyimpanan serbaguna, RPC, dan muatan kecil yang berulang | Rasio dan kecepatan tinggi; mendukung kamus mentah dan terlatih (`encode_with_dict`) |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | Cache ultra-cepat, bingkai WAL, dan jalur pipa waktu nyata | Berbingkai (`encode`/`decode` dengan XXH32) atau blok mentah (`encode_raw`/`decode_raw`) |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | Aset HTTP/web statis (`Content-Encoding: br`) | Rasio kompresi teks/HTML/JS tertinggi |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | HTTP lama (`gzip`), arsip `.tar.gz`, dan interoperabilitas universal | Gzip RFC 1952 (`Gzip`), zlib RFC 1950, dan DEFLATE mentah RFC 1951 |
+| **Penyaluran dinamis** | `core.compress.Algorithm` | Menegosiasikan header `Content-Encoding` saat runtime | `Algorithm.from_content_encoding` + `encode`/`decode` tingkat atas (termasuk `Identity`) |
 
 ## Mulai cepat {#quick-start}
 

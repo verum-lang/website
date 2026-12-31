@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uji kesesuaian interpreter lulus di seluruh core-tests/concurrency/{process,session}, mencakup suku kalkulus-pi, nama bebas, substitusi penghindar-penangkapan, kesetaraan-alfa, Clone/Eq, dualitas Protocol sesi, kompatibilitas, dan kesamaan struktural. Paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/id/docs/stdlib/concurrency"
 ---
 
@@ -26,6 +26,15 @@ tentang protokol konkuren secara langsung di Verum.
 
 Untuk konkurensi runtime (utas, tugas, saluran), lihat
 [`async`](/id/docs/stdlib/async) dan [`sync`](/id/docs/stdlib/sync).
+
+## Memilih modul konkurensi {#choosing-a-concurrency-module}
+
+| Tujuan | Modul | Yang disediakan |
+|---|---|---|
+| Menjalankan tugas asinkron, pembatalan terstruktur, saluran, select | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, saluran terbatas/tak terbatas, `select` |
+| Kunci utas OS, atomik, penghalang (barrier), primitif bebas-tunggu | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| Memodelkan dan membandingkan proses konkuren kalkulus-π | `core.concurrency.process` | AST `Process`, `free_names`, `substitute` yang menghindari penangkapan, `alpha_eq` |
+| Menspesifikasikan dan memverifikasi protokol komunikasi dua pihak | `core.concurrency.session` | AST `Protocol` sesi, `dual`, `compatible`, `protocols_equal` struktural |
 
 ## Mulai cepat {#quick-start}
 

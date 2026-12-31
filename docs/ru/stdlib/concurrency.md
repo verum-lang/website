@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия интерпретатора проходят для core-tests/concurrency/{process,session}, покрывая термы пи-исчисления, свободные имена, подстановку с предотвращением захвата, альфа-эквивалентность, Clone/Eq, дуальность сеансового Protocol, совместимость и структурное равенство. Паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/ru/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,15 @@ slug: "/ru/docs/stdlib/concurrency"
 | `session.vr` | `Protocol` (сеансовые типы), умные конструкторы, `dual`, `compatible`, `protocols_equal` |
 
 Для примитивов параллельного выполнения во время работы программы (потоков, задач, каналов) см. [`async`](/ru/docs/stdlib/async) и [`sync`](/ru/docs/stdlib/sync).
+
+## Выбор модуля конкурентности {#choosing-a-concurrency-module}
+
+| Задача | Модуль | Что предоставляет |
+|---|---|---|
+| Запуск асинхронных задач, структурированная отмена, каналы, select | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, ограниченные/неограниченные каналы, `select` |
+| Блокировки потоков ОС, атомарные типы, барьеры, wait-free-примитивы | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| Моделирование и сравнение параллельных процессов π-исчисления | `core.concurrency.process` | AST `Process`, `free_names`, `substitute` с предотвращением захвата, `alpha_eq` |
+| Спецификация и верификация двусторонних коммуникационных протоколов | `core.concurrency.session` | AST сеансового `Protocol`, `dual`, `compatible`, структурное `protocols_equal` |
 
 ## Быстрый старт {#quick-start}
 

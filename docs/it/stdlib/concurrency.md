@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete superano core-tests/concurrency/{process,session}, coprendo i termini del pi-calcolo, i nomi liberi, la sostituzione che evita la cattura, l'alfa-equivalenza, Clone/Eq, la dualità di Protocol di sessione, la compatibilità e l'uguaglianza strutturale. La parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/it/docs/stdlib/concurrency"
 ---
 
@@ -26,6 +26,15 @@ protocolli concorrenti direttamente in Verum.
 
 Per la concorrenza a runtime (thread, task, canali), consulta
 [`async`](/it/docs/stdlib/async) e [`sync`](/it/docs/stdlib/sync).
+
+## Scelta di un modulo di concorrenza {#choosing-a-concurrency-module}
+
+| Obiettivo | Modulo | Cosa offre |
+|---|---|---|
+| Avviare task asincroni, cancellazione strutturata, canali, select | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, canali limitati/illimitati, `select` |
+| Lock per thread del sistema operativo, atomici, barriere, primitive wait-free | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| Modellare e confrontare processi concorrenti del π-calcolo | `core.concurrency.process` | AST `Process`, `free_names`, `substitute` che evita la cattura, `alpha_eq` |
+| Specificare e verificare protocolli di comunicazione tra due parti | `core.concurrency.session` | AST `Protocol` di sessione, `dual`, `compatible`, `protocols_equal` strutturale |
 
 ## Avvio rapido {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/eval/cbpv içindeki yorumlayıcı uyumluluk testleri CbpvTerm cebirini, tür (kind) sınıflandırmasını, kanonik değer yüklemini, yakalamadan kaçınan ikameyi, küçük adımlı indirgemeyi, bütçeli normalleştirmeyi ve alfa-eşdeğerliğini kapsar. Yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/tr/docs/stdlib/eval"
 ---
 
@@ -50,6 +50,15 @@ CBPV, hem tembellik hem de katılık (strictness) üzerine birlikte akıl
 yürütürken tercih edilen ara temsildir; Verum derleyicisinin `pure`
 işlevleri analiz etmek, aşamalı meta kodu aşağı indirmek (lower) ve
 `Async` / `IO` ayrımını denetlemek için bunu kullanmasının nedeni budur.
+
+## Değerlendirme modeli seçimi {#choosing-an-evaluation-model}
+
+| Model | `core.eval.cbpv` içindeki gösterim | Tipik kullanım |
+|---|---|---|
+| **Değerle çağrı (CBV)** | Argümanları `SeqTo` aracılığıyla sırala, ardından `CbpvKind.Value` terimleri geçir | Hevesli (eager) değerlendirme anlambilimi ve katı IR aşağı indirmesi |
+| **Adla çağrı (CBN)** | Argümanları `Thunk(Return(V))` ile askıya al ve her kullanım noktasında `Force` uygula | Tembel değerlendirme anlambilimi ve katı olmayan çeviri kanıtları |
+| **Call-by-push-value (CBPV)** | `CbpvKind.Value` ve `CbpvKind.Computation` türlerinin açık ayrımı | Katı/tembel birleşimi, saflık ve aşamalı yürütmenin birleşik analizi |
+| **Sınırlandırılmış devamlılıklar** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | Etki işleyicilerini ve yüksek mertebeli denetim akışı kalkülüslerini modelleme |
 
 ## Modül yapısı {#module-shape}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已在 core-tests/concurrency/{process,session} 全面通过，涵盖 π-演算项、自由名、避免变量捕获的替换、α-等价、Clone/Eq、会话 Protocol 对偶性、兼容性及结构相等性。原生 AOT 对等性将另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/zh/docs/stdlib/concurrency"
 ---
 
@@ -21,6 +21,15 @@ slug: "/zh/docs/stdlib/concurrency"
 
 关于运行时并发（线程、任务、通道），请参阅
 [`async`](/zh/docs/stdlib/async) 与 [`sync`](/zh/docs/stdlib/sync)。
+
+## 选择并发模块 {#choosing-a-concurrency-module}
+
+| 目标 | 模块 | 提供的能力 |
+|---|---|---|
+| 派生异步任务、结构化取消、通道、`select` | [`core.async`](./async.md) | `Nursery`、`Future`、`Stream`、有界/无界通道、`select` |
+| 操作系统线程锁、原子操作、屏障、无等待原语 | [`core.sync`](./sync.md) | `Mutex`、`RwLock`、`AtomicInt`、`Once`、`Barrier`、`Condvar` |
+| 对 π-演算并发进程进行建模与比较 | `core.concurrency.process` | `Process` AST、`free_names`、避免变量捕获的 `substitute`、`alpha_eq` |
+| 规范并验证两方通信协议 | `core.concurrency.session` | 会话 `Protocol` AST、`dual`、`compatible`、结构化 `protocols_equal` |
 
 ## 快速开始 {#quick-start}
 

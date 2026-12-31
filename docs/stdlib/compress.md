@@ -12,7 +12,17 @@ status_detail: "Interpreter conformance tests pass for mod_gzip, mod_lz4, mod_br
 
 Every decoder enforces an explicit positive `max_output_bytes` ceiling to stop decompression bombs and stages decoded bytes transactionally so any error leaves the caller's destination buffer untouched.
 
-## Quick start
+## Choosing a compression codec {#choosing-a-compression-codec}
+
+| Codec / API | Module | Best for | Notes |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | General-purpose storage, RPC, and small repeated payloads | High ratio and speed; supports raw and trained dictionaries (`encode_with_dict`) |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | Ultra-fast caches, WAL frames, and real-time pipelines | Framed (`encode`/`decode` with XXH32) or raw blocks (`encode_raw`/`decode_raw`) |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | Static HTTP/web assets (`Content-Encoding: br`) | Highest text/HTML/JS compression ratio |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | Legacy HTTP (`gzip`), `.tar.gz` archives, and universal interop | RFC 1952 Gzip (`Gzip`), RFC 1950 zlib, and RFC 1951 raw DEFLATE |
+| **Dynamic dispatch** | `core.compress.Algorithm` | Negotiating `Content-Encoding` headers at runtime | `Algorithm.from_content_encoding` + top-level `encode`/`decode` (including `Identity`) |
+
+## Quick start {#quick-start}
 
 ### Decode a gzip member
 

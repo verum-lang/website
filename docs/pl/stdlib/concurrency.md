@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności interpretera przechodzą dla core-tests/concurrency/{process,session}, obejmując termy rachunku pi, nazwy wolne, podstawianie unikające przechwytywania, alfa-równoważność, Clone/Eq, dualność Protocol sesyjnych, zgodność i równość strukturalną. Parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/pl/docs/stdlib/concurrency"
 ---
 
@@ -27,6 +27,15 @@ bezpośrednio w Verum.
 
 Współbieżność czasu wykonania (wątki, zadania, kanały) opisano w
 [`async`](/pl/docs/stdlib/async) i [`sync`](/pl/docs/stdlib/sync).
+
+## Wybór modułu współbieżności {#choosing-a-concurrency-module}
+
+| Cel | Moduł | Co zapewnia |
+|---|---|---|
+| Uruchamianie zadań asynchronicznych, strukturalne anulowanie, kanały, select | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, kanały ograniczone/nieograniczone, `select` |
+| Blokady wątków systemu operacyjnego, operacje atomowe, bariery, prymitywy wait-free | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| Modelowanie i porównywanie współbieżnych procesów rachunku π | `core.concurrency.process` | Drzewo AST `Process`, `free_names`, podstawianie unikające przechwytywania `substitute`, `alpha_eq` |
+| Specyfikowanie i weryfikowanie dwustronnych protokołów komunikacji | `core.concurrency.session` | Drzewo AST `Protocol` sesji, `dual`, `compatible`, strukturalne `protocols_equal` |
 
 ## Szybki start {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für core-tests/concurrency/{process,session} und decken Pi-Kalkül-Terme, freie Namen, Capture-vermeidende Substitution, Alpha-Äquivalenz, Clone/Eq, Session-Protocol-Dualität, Kompatibilität und strukturelle Gleichheit ab. Native AOT-Parität wird gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/de/docs/stdlib/concurrency"
 ---
 
@@ -26,6 +26,15 @@ Verum zu modellieren und über sie zu argumentieren.
 
 Für Laufzeit-Nebenläufigkeit (Threads, Tasks, Channels) siehe
 [`async`](/de/docs/stdlib/async) und [`sync`](/de/docs/stdlib/sync).
+
+## Ein Nebenläufigkeitsmodul wählen {#choosing-a-concurrency-module}
+
+| Ziel | Modul | Leistungsumfang |
+|---|---|---|
+| Asynchrone Tasks starten, strukturierter Abbruch, Channels, select | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, begrenzte/unbegrenzte Channels, `select` |
+| OS-Thread-Sperren, Atomics, Barrieren, wartefreie Primitive | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| Nebenläufige π-Kalkül-Prozesse modellieren und vergleichen | `core.concurrency.process` | `Process`-AST, `free_names`, Capture-vermeidendes `substitute`, `alpha_eq` |
+| Zwei-Parteien-Kommunikationsprotokolle spezifizieren und verifizieren | `core.concurrency.session` | Session-`Protocol`-AST, `dual`, `compatible`, strukturelles `protocols_equal` |
 
 ## Schnellstart {#quick-start}
 

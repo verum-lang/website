@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/eval/cbpv のインタプリタ適合性テストは CbpvTerm 代数、カインド分類、正規値述語、変数捕獲を回避する代入、小ステップ簡約、ステップ上限付きの正規化、および α 同値性をカバーしています。ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/ja/docs/stdlib/eval"
 ---
 
@@ -34,6 +34,15 @@ CBPV は構文を**値（value）**と**計算（computation）**に分離しま
 - CBN = 引数を `thunk (return V)` 値として中断し、各利用箇所で `force` する。
 
 遅延評価と正格評価の両方を同時に推論したい場合、CBPV は理想的な中間表現となります。Verum のコンパイラが `pure` 関数の解析、ステージングされたメタコードのローワリング、および `Async` / `IO` 分離の検証に CBPV を使用しているのもそのためです。
+
+## 評価モデルの選択 {#choosing-an-evaluation-model}
+
+| モデル | `core.eval.cbpv` での表現 | 典型的な用途 |
+|---|---|---|
+| **値呼び（CBV）** | `SeqTo` で引数を逐次化し、その後 `CbpvKind.Value` 項を渡す | 正格評価意味論および正格 IR ローワリング |
+| **名前呼び（CBN）** | `Thunk(Return(V))` で引数を中断し、各利用箇所で `Force` する | 遅延評価意味論および非正格変換の証明 |
+| **Call-by-Push-Value（CBPV）** | `CbpvKind.Value` と `CbpvKind.Computation` の明示的な分離 | 正格／遅延の混在、純粋性、およびステージング実行の統一解析 |
+| **限定継続** | [`core.control.continuation`](./control.md)（`shift` / `reset`） | エフェクトハンドラおよび高階制御フロー計算体系のモデル化 |
 
 ## モジュール構成 {#module-shape}
 

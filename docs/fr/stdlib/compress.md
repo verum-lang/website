@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité dans l’interpréteur passent pour mod_gzip, mod_lz4, mod_brotli et mod_zstd (stable) et couvrent la surface de répartition de premier niveau Algorithm et CompressError dans core-tests/compress/mod (partial) ; la parité AOT native complète reste suivie."
 locale: "fr"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/fr/docs/stdlib/compress"
 ---
 
@@ -22,6 +22,16 @@ Chaque décodeur impose un plafond positif explicite `max_output_bytes` pour
 stopper les bombes de décompression et prépare les octets décodés de façon
 transactionnelle afin que toute erreur laisse intact le tampon de destination
 de l’appelant.
+
+## Choisir un codec de compression {#choosing-a-compression-codec}
+
+| Codec / API | Module | Idéal pour | Notes |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | Stockage polyvalent, RPC et petites charges utiles répétées | Taux de compression et vitesse élevés ; prend en charge les dictionnaires bruts et entraînés (`encode_with_dict`) |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | Caches ultra-rapides, trames WAL et pipelines temps réel | Encadré (`encode`/`decode` avec XXH32) ou blocs bruts (`encode_raw`/`decode_raw`) |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | Ressources HTTP/web statiques (`Content-Encoding: br`) | Meilleur taux de compression pour texte/HTML/JS |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | HTTP historique (`gzip`), archives `.tar.gz` et interopérabilité universelle | Gzip RFC 1952 (`Gzip`), zlib RFC 1950 et DEFLATE brut RFC 1951 |
+| **Répartition dynamique** | `core.compress.Algorithm` | Négocier les en-têtes `Content-Encoding` à l’exécution | `Algorithm.from_content_encoding` + `encode`/`decode` de premier niveau (y compris `Identity`) |
 
 ## Démarrage rapide {#quick-start}
 

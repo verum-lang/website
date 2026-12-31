@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/eval/cbpv의 인터프리터 적합성 테스트는 CbpvTerm 대수, 카인드 분류, 정규 값 술어, 포획 회피 치환, 작은 단계 축약, 예산 제한 정규화 및 알파 동치를 다룹니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/ko/docs/stdlib/eval"
 ---
 
@@ -34,6 +34,15 @@ CBPV는 구문을 **값(value)**과 **계산(computation)**으로 분리합니�
 - CBN = 인자를 `thunk (return V)` 값으로 지연(suspend)시키고, 각 사용 지점에서 `force`합니다.
 
 CBPV는 지연성(laziness)과 엄격성(strictness)을 함께 추론할 때 선택하는 중간 표현이며, Verum 컴파일러가 `pure` 함수를 분석하고, 단계별(staged) 메타 코드를 낮추며(lower), `Async` / `IO` 분리를 검사하는 데 이를 사용하는 이유이기도 합니다.
+
+## 평가 모델 선택하기 {#choosing-an-evaluation-model}
+
+| 모델 | `core.eval.cbpv`에서의 표현 | 대표적인 용도 |
+|---|---|---|
+| **값에 의한 호출 (CBV)** | `SeqTo`를 통해 인자를 순차화한 뒤 `CbpvKind.Value` 항 전달 | 즉시(eager) 평가 의미론 및 엄격한 IR 로워링 |
+| **이름에 의한 호출 (CBN)** | `Thunk(Return(V))`로 인자를 지연시키고 각 사용 지점에서 `Force` 수행 | 지연 평가 의미론 및 비엄격 변환 증명 |
+| **Call-by-push-value (CBPV)** | `CbpvKind.Value`와 `CbpvKind.Computation`의 명시적 분리 | 엄격/지연 혼합, 순수성 및 단계별 실행의 통합 분석 |
+| **구분된 컨티뉴에이션** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | 이펙트 핸들러 및 고차 제어 흐름 계산법 모델링 |
 
 ## 모듈 구성 {#module-shape}
 

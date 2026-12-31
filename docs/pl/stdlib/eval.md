@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze w core-tests/eval/cbpv obejmują algebrę CbpvTerm, klasyfikację rodzajów, predykat wartości kanonicznej, podstawienie unikające przechwytywania zmiennych, redukcję małokrokową, normalizację z budżetem kroków oraz alfa-równoważność. Parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/pl/docs/stdlib/eval"
 ---
 
@@ -46,6 +46,15 @@ CBPV jest preferowaną reprezentacją pośrednią przy wspólnym rozumowaniu
 zarówno o leniwości, jak i o gorliwości — dlatego kompilator Verum używa jej
 do analizy funkcji `pure`, obniżania kodu metaprogramowania wieloetapowego
 oraz sprawdzania separacji `Async` / `IO`.
+
+## Wybór modelu ewaluacji {#choosing-an-evaluation-model}
+
+| Model | Reprezentacja w `core.eval.cbpv` | Typowe zastosowanie |
+|---|---|---|
+| **Wywołanie przez wartość (CBV)** | Sekwencjonuj argumenty przez `SeqTo`, a następnie przekaż termy `CbpvKind.Value` | Semantyka ewaluacji gorliwej i ścisłe obniżanie reprezentacji pośredniej (IR) |
+| **Wywołanie przez nazwę (CBN)** | Zawieś argumenty za pomocą `Thunk(Return(V))` i zastosuj `Force` w każdym miejscu użycia | Semantyka ewaluacji leniwej oraz dowody przekładu nieścisłego |
+| **Call-by-push-value (CBPV)** | Jawne rozdzielenie `CbpvKind.Value` i `CbpvKind.Computation` | Zunifikowana analiza mieszania strategii ścisłej i leniwej, czystości oraz wykonania wieloetapowego |
+| **Ograniczone kontynuacje** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | Modelowanie procedur obsługi efektów i rachunków przepływu sterowania wyższego rzędu |
 
 ## Struktura modułu {#module-shape}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/concurrency/{process,session} genelinde geçmektedir; pi-kalkülüs terimleri, serbest adlar, yakalamadan kaçınan yerine koyma, alfa-denklik, Clone/Eq, oturum Protocol ikiliği, uyumluluk ve yapısal eşitlik kapsanmaktadır. Yerel AOT eşdeğerliği ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "6d282279b46c007a"
+canonicalSha256: "f4ba07ebacb86dc8"
 slug: "/tr/docs/stdlib/concurrency"
 ---
 
@@ -26,6 +26,15 @@ yürütmeniz için cebirsel veri türleri sunar.
 
 Çalışma zamanı eşzamanlılığı (iş parçacıkları, görevler, kanallar) için
 [`async`](/tr/docs/stdlib/async) ve [`sync`](/tr/docs/stdlib/sync) modüllerine bakın.
+
+## Eşzamanlılık modülü seçimi {#choosing-a-concurrency-module}
+
+| Amaç | Modül | Sağladıkları |
+|---|---|---|
+| Eşzamansız görevler başlatma, yapılandırılmış iptal, kanallar, select | [`core.async`](./async.md) | `Nursery`, `Future`, `Stream`, sınırlı/sınırsız kanallar, `select` |
+| İşletim sistemi iş parçacığı kilitleri, atomikler, bariyerler, beklemesiz ilkeller | [`core.sync`](./sync.md) | `Mutex`, `RwLock`, `AtomicInt`, `Once`, `Barrier`, `Condvar` |
+| π-kalkülüs eşzamanlı süreçlerini modelleme ve karşılaştırma | `core.concurrency.process` | `Process` AST, `free_names`, yakalamadan kaçınan `substitute`, `alpha_eq` |
+| İki taraflı iletişim protokollerini belirtme ve doğrulama | `core.concurrency.session` | Oturum `Protocol` AST, `dual`, `compatible`, yapısal `protocols_equal` |
 
 ## Hızlı başlangıç {#quick-start}
 

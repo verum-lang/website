@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete en core-tests/eval/cbpv cubren el álgebra CbpvTerm, la clasificación de categorías sintácticas, el predicado de valor canónico, la sustitución que evita captura, la reducción de paso pequeño, la normalización con presupuesto y la equivalencia alfa. La paridad AOT nativa se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/eval"
-canonicalSha256: "1b3b0e0913a7dc52"
+canonicalSha256: "2530b6db0d121b34"
 slug: "/es/docs/stdlib/eval"
 ---
 
@@ -47,6 +47,15 @@ CBPV es la representación intermedia idónea cuando se razona a la vez sobre
 pereza y evaluación estricta, razón por la cual el compilador de Verum
 lo emplea para analizar funciones `pure`, reducir metacódigo por etapas y
 verificar la separación entre `Async` e `IO`.
+
+## Elección de un modelo de evaluación {#choosing-an-evaluation-model}
+
+| Modelo | Representación en `core.eval.cbpv` | Uso habitual |
+|---|---|---|
+| **Call-by-value (CBV)** | Secuenciar los argumentos mediante `SeqTo` y luego pasar términos `CbpvKind.Value` | Semántica de evaluación ansiosa y reducción estricta de IR |
+| **Call-by-name (CBN)** | Suspender los argumentos con `Thunk(Return(V))` y aplicar `Force` en cada punto de uso | Semántica de evaluación perezosa y pruebas de traducciones no estrictas |
+| **Call-by-push-value (CBPV)** | Separación explícita de `CbpvKind.Value` y `CbpvKind.Computation` | Análisis unificado de mezcla estricta/perezosa, pureza y ejecución por etapas |
+| **Continuaciones delimitadas** | [`core.control.continuation`](./control.md) (`shift` / `reset`) | Modelado de manejadores de efectos y cálculos de flujo de control de orden superior |
 
 ## Estructura del módulo {#module-shape}
 

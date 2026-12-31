@@ -6,7 +6,7 @@ status: partial
 status_detail: "mod_gzip, mod_lz4, mod_brotli 및 mod_zstd에 대한 인터프리터 적합성 테스트가 통과(stable)했으며, core-tests/compress/mod에서 최상위 Algorithm 및 CompressError 디스패치 표면을 포괄합니다(partial). 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/ko/docs/stdlib/compress"
 ---
 
@@ -15,6 +15,16 @@ slug: "/ko/docs/stdlib/compress"
 `core.compress`는 **Ring 5 (domain)**에서 **Gzip** (RFC 1952), **원시 DEFLATE** (RFC 1951), **zlib** (RFC 1950), **Brotli** (RFC 7932), **Zstandard** (RFC 8878, 원시 및 학습된 사전 포함), **LZ4** (프레임 및 원시 블록), 그리고 **Identity** (무변환 통과)를 다루는 순수 Verum 단발성 인코더 및 상한 디코더를 제공합니다.
 
 모든 디코더는 압축 폭탄(decompression bomb)을 막기 위해 명시적인 양수 `max_output_bytes` 상한을 강제하며, 디코딩된 바이트를 트랜잭션 방식으로 스테이징하므로 오류가 발생해도 호출자의 대상 버퍼는 손상되지 않은 상태로 유지됩니다.
+
+## 압축 코덱 선택하기 {#choosing-a-compression-codec}
+
+| 코덱 / API | 모듈 | 가장 적합한 용도 | 비고 |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | 범용 저장소, RPC 및 반복되는 소형 페이로드 | 높은 압축률과 속도; 원시 및 학습된 사전 지원(`encode_with_dict`) |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | 초고속 캐시, WAL 프레임 및 실시간 파이프라인 | 프레임 모드(XXH32 기반 `encode`/`decode`) 또는 원시 블록(`encode_raw`/`decode_raw`) |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | 정적 HTTP/웹 애셋(`Content-Encoding: br`) | 가장 높은 텍스트/HTML/JS 압축률 |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | 레거시 HTTP(`gzip`), `.tar.gz` 아카이브 및 범용 상호 운용 | RFC 1952 Gzip(`Gzip`), RFC 1950 zlib 및 RFC 1951 원시 DEFLATE |
+| **동적 디스패치** | `core.compress.Algorithm` | 런타임에 `Content-Encoding` 헤더 협상 | `Algorithm.from_content_encoding` + 최상위 `encode`/`decode`(`Identity` 포함) |
 
 ## 빠른 시작 {#quick-start}
 

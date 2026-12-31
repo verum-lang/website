@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性テストが mod_gzip、mod_lz4、mod_brotli、および mod_zstd（stable）で通過し、core-tests/compress/mod（partial）におけるトップレベルの Algorithm および CompressError ディスパッチサーフェスをカバーしています。完全なネイティブ AOT パリティは引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/compress"
-canonicalSha256: "3e45f3bb93d86697"
+canonicalSha256: "e61f74dd6daf6bd2"
 slug: "/ja/docs/stdlib/compress"
 ---
 
@@ -15,6 +15,16 @@ slug: "/ja/docs/stdlib/compress"
 `core.compress` は、**Ring 5（`domain`）** において **Gzip**（RFC 1952）、**生 DEFLATE**（RFC 1951）、**zlib**（RFC 1950）、**Brotli**（RFC 7932）、**Zstandard**（RFC 8878、生辞書および学習済み辞書を含む）、**LZ4**（フレーム形式および生ブロック）、および **Identity**（ノーオペレーションパススルー）をカバーする純粋 Verum 製のワンショットエンコーダおよび有界デコーダを提供します。
 
 すべてのデコーダは伸長爆弾（decompression bomb）を防ぐために明示的な正の `max_output_bytes` 上限を強制し、エラー発生時に呼び出し側の出力先バッファが一切変更されないようデコード済みバイト列をトランザクション的にステージングします。
+
+## 圧縮コーデックの選択 {#choosing-a-compression-codec}
+
+| コーデック / API | モジュール | 最適な用途 | 注記 |
+| --- | --- | --- | --- |
+| **Zstandard (`Zstd`)** | `core.compress.mod_zstd` | 汎用ストレージ、RPC、および繰り返し現れる小さなペイロード | 高い圧縮率と高速性；生辞書および学習済み辞書に対応（`encode_with_dict`） |
+| **LZ4 (`Lz4`)** | `core.compress.mod_lz4` | 超高速キャッシュ、WAL フレーム、およびリアルタイムパイプライン | フレーム形式（XXH32 付き `encode`/`decode`）または生ブロック（`encode_raw`/`decode_raw`） |
+| **Brotli (`Brotli`)** | `core.compress.mod_brotli` | 静的 HTTP/Web アセット（`Content-Encoding: br`） | テキスト／HTML／JS に対する最高の圧縮率 |
+| **Gzip / zlib / DEFLATE** | `core.compress.mod_gzip` | レガシー HTTP（`gzip`）、`.tar.gz` アーカイブ、および汎用的な相互運用 | RFC 1952 Gzip（`Gzip`）、RFC 1950 zlib、および RFC 1951 生 DEFLATE |
+| **動的ディスパッチ** | `core.compress.Algorithm` | 実行時の `Content-Encoding` ヘッダネゴシエーション | `Algorithm.from_content_encoding` ＋ トップレベルの `encode`/`decode`（`Identity` を含む） |
 
 ## クイックスタート {#quick-start}
 
