@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time yorumlayıcı altında stable durumundadır; core-tests/subtle/zeroize ve core-tests/security/util/constant_time kısmi yorumlayıcı kapsamına sahiptir (kod üretimi düzeyinde uçucu memset korunması sabitlenmiştir); core-tests/security/util/zeroize unverified olarak kalmaktadır ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/tr/docs/stdlib/subtle"
 ---
 
@@ -31,12 +31,16 @@ burada bir CSPRNG (`core.random.secure`) ile yeniden üretilebilir bir
 üreteç (`core.random.deterministic`) arasındaki seçim `mount` satırında
 açıkça yapılır.
 
+## Yan kanal güvenli ilkel seçimi {#choosing-a-subtle-primitive}
+
 | Gereksinim | Başarısız olan safça seçenek | Yerine kullanılacak |
 |---|---|---|
 | Gizli bir etiketi veya anahtarı güvenilmeyen baytlarla karşılaştırma | `==` (ilk farklı baytta çıkar) | [`constant_time_eq`](#constant-time-equality) |
 | Gizli UTF-8 dizelerini karşılaştırma (hex özetler, taşıyıcı belirteçler, base64 MAC'ler) | `Text` üzerinde `==` (ilk farklı baytta kısa devre yapar) | [`constant_time_eq_text`](#constant-time-equality) |
 | Büyük tamsayı veya sabit uzunluklu gizli bayt dizilerini karşılaştırma | Sözlüksel `<` / `==` döngüsü | [`constant_time_compare`](#constant-time-equality) |
-| Düşürmeden önce gizli baytları veya `Text` değerini silme | Düz atama veya uçucu olmayan `memset` (DSE tarafından silinir) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Düşürmeden önce gizli bayt dilimlerini veya arabelleklerini silme | Düz atama veya uçucu olmayan `memset` (DSE tarafından silinir) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Düşürmeden önce gizli UTF-8 `Text` arabelleklerini silme | Yeniden atama veya silmeden `Text` değerinin düşürülmesine izin verme | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Anahtarlı bir HMAC veya Poly1305 kimlik doğrulama etiketini doğrulama | Etiketi hesaplayıp `==` ile denetleme | [`core.mac`](/tr/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` işlevleri `constant_time_eq` işlevine devreder) |
 
 ## Hızlı başlangıç {#quick-start}
 

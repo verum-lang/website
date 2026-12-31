@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, auth, autovacuum_pages_api, backup, backup_api, bind, bind_pointer, builtins, busy_timeout, changegroup, changes, changeset_iter, checkpoint_api, close_api, column, complete, concurrency, config, constraints, context_api, create_collation, create_function, cte_api, datetime, dbstat, deserialize, differential, distribution, dst, encryption, errors, exec, explain, export, ext, file_control, filename_api, finalize, free_api, freelist_api, fts5, fts5_api, fts5_ranking_api, full_outer_join_api, fuzz, generated_col_api, get_table_api, having_clause_api, hooks_api, hot_journal_detector, identifier_quote_api, incrblob, index_key_sort_api, index_variants, initialize, integer_overflow_api, integrity, integrity_walker_api, journal_mode, limits, load_extension, lockfile, log, memory_stats, observability, opcode_catalog, planner_cost, pragmas, profiler, rbu, recover, replication, result_codes, rtree, session, shadow_tables, sql_render, statistics, status, stmt_cache, test_vectors, text_encoding, triggers, txn, uri, vacuum, views, vtab_helpers, vtabs, wal_index, window_frame_api), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
+status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, auth, autovacuum_pages_api, backup, backup_api, bind, bind_pointer, builtins, busy_timeout, changegroup, changes, changeset_iter, checkpoint_api, close_api, column, complete, concurrency, config, constraints, context_api, create_collation, create_function, cte_api, datetime, dbstat, deserialize, differential, distribution, dst, encryption, errors, exec, explain, export, ext, file_control, filename_api, finalize, free_api, freelist_api, fts5, fts5_api, fts5_ranking_api, full_outer_join_api, fuzz, generated_col_api, get_table_api, having_clause_api, hooks_api, hot_journal_detector, identifier_quote_api, incrblob, index_key_sort_api, index_variants, initialize, integer_overflow_api, integrity, integrity_walker_api, interrupt, interrupt_deadline, io_methods, iter, journal_header_api, journal_mode, json1_fn_taxonomy, json_each_api, json_path_api, json_subtype, jsonb_binary_format, keyword_api, keyword_conflict_table, limits, limits_api, load_extension, lockfile, log, lookaside_allocator_api, malloc_fault_injection, master_btree_meta, math_fn_package, mem_methods, memory_stats, observability, opcode_catalog, planner_cost, pragmas, profiler, rbu, recover, replication, result_codes, rtree, session, shadow_tables, sql_render, statistics, status, stmt_cache, test_vectors, text_encoding, triggers, txn, uri, vacuum, views, vtab_helpers, vtabs, wal_index, window_frame_api), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "bd47dc172bcb1fb8"
+canonicalSha256: "5dfb7209145dcd0d"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -707,6 +707,24 @@ public type StepResult is
 | **`initialize`** | `phase`, `engine` | `InitPhase`(`IpFresh`/`IpBringing`/`IpRunning`/`IpFailed`) 및 멱등 `InitEngine` / `drive_full` 서브시스템 기동 |
 | **`integer_overflow_api`** | `policy`, `arithmetic` | `OverflowPolicy`(`OpPromoteReal`/`OpWrap`/`OpError`) 기본값 및 정밀 `Int64` `add`/`sub`/`mul`/`div`/`neg` 오버플로 프로브(`INT64_MIN` 포함) |
 | **`integrity_walker_api`** | `finding`, `walker` | 8개 배리언트 `FindingKind` 구조적/논리적 심각도 등급 및 `WalkerIntegrityReport` `PRAGMA integrity_check` 결과 행 누적 |
+| **`interrupt`** | `token`, `engine` | `InterruptReason`/`InterruptToken` 상태 머신(`ItArmed` → `ItFiring` → `ItServed`), `sqlite3_interrupt`/`is_interrupted` 및 `check_vdbe_tick` |
+| **`interrupt_deadline`** | `deadline`, `engine` | 단조 나노초 `Deadline`(`armed_at`/`disarm`/`has_elapsed`/`remaining_ns`) 및 단발성 `DeadlineEngine` 틱 드라이버 |
+| **`io_methods`** | `method_set`, `version` | `sqlite3_io_methods` v1/v2/v3 기능 집합(`supports_wal`, `supports_mmap`) 및 `IoMethodsVersion` 일관성 검증 |
+| **`iter`** | `outcome`, `cursor`, `collect` | `RawStepOutcome`(`SQLITE_ROW`/`DONE`/`BUSY`/`ERROR`/`MISUSE`), `StmtCursor` 종료 상태 가드 및 `step_once`/`collect_all` 드라이버 |
+| **`journal_header_api`** | `constants`, `header` | 28바이트 롤백 저널 헤더 매직(`0xD9D505F920A163D7`), 2의 거듭제곱 섹터/페이지 검증 및 `0xFFFFFFFF` 미지 길이 센티널 |
+| **`json1_fn_taxonomy`** | `kind`, `entry` | 5개 `JsonFnKind` 순수성/출력 분류 및 고정/가변 항수 검사를 갖춘 16개 함수 SQLite JSON1 `FnEntry` 레지스트리 |
+| **`json_each_api`** | `mode`, `row_shape` | `WalkMode`(`json_each` 대 재귀 `json_tree`), `JsonTypeName` 컨테이너/스칼라 술어 및 8개 컬럼 `WalkRow` 메타데이터 |
+| **`json_path_api`** | `segment`, `path` | `PathSegment`(`$`, `.key`, `[n]`, `[#-n]`, `.**`) 및 `JsonPath` 적격성, 와일드카드 감지 및 구체 경로 게이트 |
+| **`json_subtype`** | `tag`, `dispatch` | `'J'`(`0x4A`) 서브타입 태그, `JsonbKind` 4비트 니블(`0x0..0xF`) 및 `FunctionFlags` 서브타입 전파/제거 규칙 |
+| **`jsonb_binary_format`** | `element`, `header` | 13개 배리언트 `JsonbElementType` 니블 분류 체계 및 빈 페이로드 검사를 갖춘 1바이트 인라인 / 1-2-4-8바이트 확장 JSONB `Header` 코덱 |
+| **`keyword_api`** | `table`, `engine` | 안정적인 대문자 SQLite 키워드 테이블(`keywords`, `keyword_count`) 및 대소문자를 구분하지 않는 길이 제한 `sqlite3_keyword_check` |
+| **`keyword_conflict_table`** | `class_`, `entry` | `KeywordClass`(`KcFullReserved`/`KcContextReserved`/`KcFallback`), 문법 위치 사용 가능 여부 및 대소문자 미구분 `find` |
+| **`limits_api`** | `category`, `budget` | 12개 전체 `SQLITE_LIMIT_*` 범주, `default_hard_max` 상한 및 커넥션별 `LimitBudget.sqlite3_limit` 조회/하향/클램핑 시맨틱 |
+| **`lookaside_allocator_api`** | `config`, `stats` | `LookasideConfig`(기본 120 KB, 2크기 모드, 슬롯 적합성 검사) 및 `LookasideStats` 히트율, 소진 및 피크 추적 |
+| **`malloc_fault_injection`** | `schedule`, `engine` | 결정론적 ENOMEM 테스트 스케줄(`FsDisabled`/`FsAfterNth`/`FsEveryNth`/`FsAlways`) 및 `FaultEngine.tick` 오류 카운터 |
+| **`master_btree_meta`** | `meta`, `row` | 데이터베이스 헤더 `MetaSlot` 인덱스(`0..7`, `15`), `WITHOUT ROWID` 스키마 형식 검사 및 `sqlite_schema` `SchemaRow` / 자동 인덱스 술어 |
+| **`math_fn_package`** | `kind`, `registry` | 7개 SQLite 수학 함수 그룹(`MathKind`) 및 가변 인자 `log` 항수 조회를 지원하는 30개 항목 `MathEntry` 레지스트리 |
+| **`mem_methods`** | `vtable`, `stats`, `engine` | `sqlite3_mem_methods` 유효성 검사(`is_viable`/`missing_methods`), `MemMethodStats` 회계 및 8바이트 `default_roundup` |
 
 ## 관측 가능성 {#observability}
 

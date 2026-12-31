@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터에서 core-tests/protobuf/wire는 stable 상태이며 core-tests/protobuf/error는 partial 커버리지를 가집니다. 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/ko/docs/stdlib/protobuf"
 ---
 
@@ -20,7 +20,7 @@ gRPC/Connect 엔벨로프를 구축하거나, 외부 protobuf 서비스와 상�
 스키마 주도 `.proto` 코드 생성은 의도적으로 이 모듈 밖에 두었습니다 — `core.protobuf`를
 일반 Verum 타입과 직접 조합하여 사용하십시오.
 
-## 빠른 시작: 메시지 인코딩 및 디코딩 {#quick-start-encode-and-decode-a-message}
+## 빠른 시작: 메시지 인코딩 및 디코딩 {#quick-start}
 
 이 예제는 varint, ZigZag 부호 있는 정수, 문자열 및 fixed64 필드를 포함하는 메시지를
 인코딩한 다음, 알 수 없는 필드를 건너뛰면서 `Cursor`(`ProtobufCursor`의 재내보내기 별칭)로
@@ -74,6 +74,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## protobuf 와이어 프리미티브 선택하기 {#choosing-a-protobuf-primitive}
+
+| 요구 사항 | 와이어 프리미티브 | 비고 |
+| --- | --- | --- |
+| 음이 아닌 정수, 불리언 및 열거형(`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | 간결한 base-128 varint(1–10바이트); 음수가 빈번한 경우에는 지양 |
+| 음수 값이 흔한 부호 있는 정수(`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | ZigZag 인코딩을 적용해 `-1`, `-2` 등이 10바이트 대신 1바이트로 인코딩됨 |
+| 고정 너비 32/64비트 해시, 비트셋 또는 IEEE 부동소수점 | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | 고정 4바이트 또는 8바이트 리틀 엔디언 레이아웃(`WireType.Fixed32` / `WireType.Fixed64`) |
+| UTF-8 문자열, 바이트 블롭, 내장 메시지 또는 packed 반복 필드 | `write_string` / `write_bytes` (`WireType.LengthDelim`) | 길이 접두사가 붙은 페이로드이며 디코딩 시 `MAX_LENGTH_DELIM`으로 크기가 제한됨 |
+| 알 수 없는 필드를 포함하는 전방 호환 디코딩 | `cursor.skip(wire_type)` | 인식되지 않은 필드 번호를 건너뛰며, 지원 중단된 proto2 그룹은 `UnsupportedGroup`으로 거부 |
+| 사람이 읽을 수 있는 구성 파일 또는 JSON/Base64/16진수 페이로드 | [`core.configuration`](/ko/docs/stdlib/configuration) / [`core.encoding`](/ko/docs/stdlib/encoding) | 바이너리 와이어 간결성보다 스키마 없는 가독성이 중요할 때는 텍스트/구성 코덱을 우선 선택 |
 
 ## 모듈 구성 {#module-layout}
 

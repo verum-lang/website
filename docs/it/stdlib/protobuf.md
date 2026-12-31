@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire è stable e core-tests/protobuf/error dispone di copertura partial sotto l'interprete; la piena parità nativa AOT resta tracciata."
 locale: "it"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/it/docs/stdlib/protobuf"
 ---
 
@@ -21,7 +21,7 @@ protocolli binari personalizzati senza introdurre generazione di codice.
 La generazione di codice guidata da schema `.proto` è intenzionalmente esterna
 a questo modulo — componi `core.protobuf` direttamente con normali tipi Verum.
 
-## Avvio rapido: codificare e decodificare un messaggio {#quick-start-encode-and-decode-a-message}
+## Avvio rapido: codificare e decodificare un messaggio {#quick-start}
 
 Questo esempio codifica un messaggio con campi varint, intero con segno ZigZag,
 stringa e fixed64, quindi lo decodifica con `Cursor` (alias riesportato di
@@ -75,6 +75,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Scelta di una primitiva wire protobuf {#choosing-a-protobuf-primitive}
+
+| Esigenza | Primitiva wire | Note |
+| --- | --- | --- |
+| Interi non negativi, booleani ed enum (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Varint compatto in base 128 (1–10 byte); evitare per interi negativi frequenti |
+| Interi con segno in cui i valori negativi sono comuni (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | Applica la codifica ZigZag affinché `-1`, `-2`, ... occupino 1 byte invece di 10 |
+| Hash a larghezza fissa a 32/64 bit, bitset o float IEEE | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Layout little-endian costante a 4 o 8 byte (`WireType.Fixed32` / `WireType.Fixed64`) |
+| Stringhe UTF-8, blob di byte, messaggi incorporati o campi ripetuti packed | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Payload con prefisso di lunghezza limitato in decodifica da `MAX_LENGTH_DELIM` |
+| Decodifica compatibile in avanti con campi sconosciuti | `cursor.skip(wire_type)` | Salta i numeri di campo non riconosciuti; rifiuta i gruppi proto2 deprecati con `UnsupportedGroup` |
+| File di configurazione leggibili dall'uomo o payload JSON/Base64/hex | [`core.configuration`](/it/docs/stdlib/configuration) / [`core.encoding`](/it/docs/stdlib/encoding) | Preferire codec di testo/configurazione quando la leggibilità senza schema conta più della compattezza binaria sul wire |
 
 ## Struttura del modulo {#module-layout}
 

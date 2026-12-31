@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time имеет статус stable в интерпретаторе, а core-tests/subtle/zeroize и core-tests/security/util/constant_time имеют частичное покрытие в интерпретаторе (с сохранением volatile-memset на уровне кодогенерации); core-tests/security/util/zeroize остаётся в статусе unverified, а нативный паритет AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/ru/docs/stdlib/subtle"
 ---
 
@@ -30,12 +30,16 @@ slug: "/ru/docs/stdlib/subtle"
 между криптостойким генератором (`core.random.secure`) и воспроизводимым
 генератором (`core.random.deterministic`) задаётся явно в строке `mount`.
 
+## Выбор примитива, защищённого от атак по побочным каналам {#choosing-a-subtle-primitive}
+
 | Задача | Наивный вариант, который подводит | Используйте вместо него |
 |---|---|---|
 | Сравнить секретный тег или ключ с недоверенными байтами | `==` (выходит на первом отличающемся байте) | [`constant_time_eq`](#constant-time-equality) |
 | Сравнить секретные строки UTF-8 (hex-дайджесты, bearer-токены, base64 MAC) | `==` для `Text` (прерывается на первом отличающемся байте) | [`constant_time_eq_text`](#constant-time-equality) |
 | Сравнить длинные целые или секретные байтовые массивы фиксированной длины | Лексикографический цикл `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
-| Стереть секретные байты или `Text` перед освобождением | Обычное присваивание или не-volatile `memset` (удаляется DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Стереть секретные байтовые срезы или буферы перед освобождением | Обычное присваивание или не-volatile `memset` (удаляется DSE) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Стереть секретные буферы `Text` в UTF-8 перед освобождением | Переприсваивание или освобождение `Text` без затирания | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Проверить ключевой тег аутентификации HMAC или Poly1305 | Вычисление тега и проверка через `==` | [`core.mac`](/ru/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` делегируют в `constant_time_eq`) |
 
 ## Быстрый старт {#quick-start}
 

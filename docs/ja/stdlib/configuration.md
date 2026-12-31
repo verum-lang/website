@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/configuration/{error,format,value,merge,convert,toml,json} 全体でインタプリタ適合性テストがパスしており、フォーマット ID、ConfigError ルーティング、ConfigValue の Clone/Debug/Eq、オーバーレイマージ、ケーパビリティ検査付き変換、および TOML 1.0 / JSON ラウンドトリップをカバーしています。インタプリタ下での FormatRegistry の shared-dyn クリーンアップおよびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/ja/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## 設定 API の選び方 {#choosing-a-configuration-api}
+
+| 用途 | API | 備考 |
+| --- | --- | --- |
+| TOML 1.0 を直接パースまたは整形する | `core.configuration.toml.{parse, stringify, stringify_pretty}` | レジストリ検索オーバーヘッドなしの直接的な `TomlValue` / `TomlError` サーフェス |
+| ファイル名から設定フォーマットを自動検出する | `load_text_for_path(text, &filename)` | `.toml` および `.json` を `builtin_registry()` 経由で `ConfigValue` へルーティング |
+| 明示的なフォーマット識別子でパースまたはダンプする | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | ファイル拡張子に依存しない決定論的なフォーマット選択 |
+| 忠実度検査付きでドキュメントをフォーマット間変換する | `convert(text, &src_id, &dst_id, policy)` | `LossPolicy` を強制し、変換先フォーマットに元の型が存在しない場合に `ConversionWarning` を報告 |
+| ベース既定値に環境ごとの上書きを重ねる | `merge_values` / `merge_tables` (`core.configuration.value`) | `ConfigValue` テーブルに対する再帰的ディープオーバーレイマージ |
+| ワイヤフォーマットの機械間交換（JSON、Base64、16 進数、varint） | [`core.encoding`](/ja/docs/stdlib/encoding) | 設定ハブやオーバーレイ抽象化を介さない低水準コーデック |
 
 ## モジュール構成 {#module-layout}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "在解释器下，core-tests/protobuf/wire 为 stable，core-tests/protobuf/error 具有 partial 覆盖率；完整的原生 AOT 对等性仍在跟进中。"
 locale: "zh"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/zh/docs/stdlib/protobuf"
 ---
 
@@ -16,7 +16,7 @@ slug: "/zh/docs/stdlib/protobuf"
 
 由 Schema 驱动的 `.proto` 代码生成刻意置于本模块之外——请直接将 `core.protobuf` 与普通的 Verum 类型组合使用。
 
-## 快速开始：编码与解码消息 {#quick-start-encode-and-decode-a-message}
+## 快速开始：编码与解码消息 {#quick-start}
 
 以下示例编码了一条包含 varint、ZigZag 有符号整数、字符串和 fixed64 字段的消息，随后使用 `Cursor`（`ProtobufCursor` 的重导出别名）对其进行解码，同时跳过未知字段：
 
@@ -68,6 +68,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## 选择 protobuf 线格式原语 {#choosing-a-protobuf-primitive}
+
+| 需求 | 线格式原语 | 说明 |
+| --- | --- | --- |
+| 非负整数、布尔值与枚举（`uint32`/`uint64`/`bool`/`enum`） | `write_varint` / `read_varint`（`WireType.Varint`） | 紧凑的 base-128 varint（1–10 字节）；频繁出现负整数时应避免使用 |
+| 常见负值的有符号整数（`sint32`/`sint64`） | `write_sint32` / `write_sint64`（`read_sint32` / `read_sint64`） | 应用 ZigZag 编码，使 `-1`、`-2` 等仅占 1 字节而非 10 字节 |
+| 定宽 32/64 位哈希、位集合或 IEEE 浮点数 | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | 固定 4 字节或 8 字节小端序布局（`WireType.Fixed32` / `WireType.Fixed64`） |
+| UTF-8 字符串、字节块、内嵌消息或紧凑重复字段 | `write_string` / `write_bytes`（`WireType.LengthDelim`） | 带长度前缀的载荷，解码时受 `MAX_LENGTH_DELIM` 上限约束 |
+| 含未知字段的前向兼容解码 | `cursor.skip(wire_type)` | 跳过无法识别的字段编号；遇到已弃用的 proto2 组时返回 `UnsupportedGroup` 拒绝 |
+| 人类可读的配置文件或 JSON/Base64/十六进制载荷 | [`core.configuration`](/zh/docs/stdlib/configuration) / [`core.encoding`](/zh/docs/stdlib/encoding) | 当无 Schema 的可读性比二进制线格式紧凑性更重要时，优先选用文本/配置编解码器 |
 
 ## 模块布局 {#module-layout}
 

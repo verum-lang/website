@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора проходять для core-tests/configuration/{error,format,value,merge,convert,toml,json}, охоплюючи ідентифікатори форматів, маршрутизацію ConfigError, Clone/Debug/Eq для ConfigValue, злиття шарів, перетворення з перевіркою можливостей і кругові перетворення TOML 1.0 / JSON. Очищення Shared<dyn ConfigFormat> в інтерпретаторі та паритет нативного AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/uk/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Вибір API конфігурації {#choosing-a-configuration-api}
+
+| Потреба | API | Примітки |
+| --- | --- | --- |
+| Безпосередньо розбирати або форматувати TOML 1.0 | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Пряма поверхня `TomlValue` / `TomlError` із нульовими накладними витратами на пошук у реєстрі |
+| Автоматично визначати формат конфігурації за іменем файла | `load_text_for_path(text, &filename)` | Маршрутизує `.toml` і `.json` через `builtin_registry()` у `ConfigValue` |
+| Розбирати або серіалізувати з явним ідентифікатором формату | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Детермінований вибір формату без залежності від розширень файлів |
+| Перетворювати документи між форматами з перевіркою точності | `convert(text, &src_id, &dst_id, policy)` | Забезпечує дотримання `LossPolicy` і повертає `ConversionWarning`, коли цільовому формату бракує вихідних типів |
+| Накладати перевизначення середовища поверх базових типових значень | `merge_values` / `merge_tables` (`core.configuration.value`) | Рекурсивне глибоке злиття шарів над таблицями `ConfigValue` |
+| Машинний обмін у мережевих форматах (JSON, Base64, hex, varint) | [`core.encoding`](/uk/docs/stdlib/encoding) | Нижчорівневі кодеки без абстракцій концентратора конфігурації чи накладання шарів |
 
 ## Структура модулів {#module-layout}
 

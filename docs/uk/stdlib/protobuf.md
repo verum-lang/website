@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire має статус stable, а core-tests/protobuf/error — часткове покриття (partial) в інтерпретаторі; повний паритет із нативним AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/uk/docs/stdlib/protobuf"
 ---
 
@@ -21,7 +21,7 @@ slug: "/uk/docs/stdlib/protobuf"
 Генерація коду за схемами з файлів `.proto` свідомо винесена за межі цього модуля —
 компонуйте `core.protobuf` безпосередньо зі звичайними типами Verum.
 
-## Швидкий старт: кодування й декодування повідомлення {#quick-start-encode-and-decode-a-message}
+## Швидкий старт: кодування й декодування повідомлення {#quick-start}
 
 Цей приклад кодує повідомлення з полями varint, знаковим цілим ZigZag, рядком і fixed64, а потім декодує його за допомогою `Cursor` (реекспортований псевдонім для `ProtobufCursor`), пропускаючи невідомі поля:
 
@@ -73,6 +73,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Вибір дротового примітива protobuf {#choosing-a-protobuf-primitive}
+
+| Потреба | Дротовий примітив | Примітки |
+| --- | --- | --- |
+| Невід'ємні цілі, булеві значення та перелічення (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Компактний varint за основою 128 (1–10 байтів); уникайте для частих від'ємних чисел |
+| Знакові цілі, де часто трапляються від'ємні значення (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | Застосовує кодування ZigZag, щоб `-1`, `-2`, ... кодувалися в 1 байт замість 10 |
+| 32/64-бітні хеші фіксованої ширини, бітові набори або числа з рухомою комою IEEE | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Стала 4- або 8-байтова розкладка little-endian (`WireType.Fixed32` / `WireType.Fixed64`) |
+| Рядки UTF-8, бінарні блоки байтів, вкладені повідомлення або упаковані повторювані поля | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Корисне навантаження з префіксом довжини, обмежене під час декодування константою `MAX_LENGTH_DELIM` |
+| Прямосумісне декодування з невідомими полями | `cursor.skip(wire_type)` | Пропускає невідомі номери полів; відхиляє застарілі групи proto2 помилкою `UnsupportedGroup` |
+| Людиночитані файли конфігурації або дані JSON/Base64/hex | [`core.configuration`](/uk/docs/stdlib/configuration) / [`core.encoding`](/uk/docs/stdlib/encoding) | Обирайте текстові/конфігураційні кодеки, коли читаність без схеми важливіша за компактність дротового формату |
 
 ## Структура модуля {#module-layout}
 

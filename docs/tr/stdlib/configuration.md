@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/configuration/{error,format,value,merge,convert,toml,json} genelinde geçmektedir; biçim kimlikleri, ConfigError yönlendirmesi, ConfigValue Clone/Debug/Eq, katman birleştirme, yetenek denetimli dönüştürme ve TOML 1.0 / JSON gidiş-dönüşleri kapsanmaktadır. Yorumlayıcı altında FormatRegistry shared-dyn temizliği ve yerel AOT eşdeğerliği ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/tr/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Yapılandırma API'si seçimi {#choosing-a-configuration-api}
+
+| Gereksinim | API | Notlar |
+| --- | --- | --- |
+| TOML 1.0'ı doğrudan ayrıştırma veya biçimlendirme | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Sıfır kayıt defteri arama ek yüküyle doğrudan `TomlValue` / `TomlError` yüzeyi |
+| Dosya adından yapılandırma biçimini otomatik algılama | `load_text_for_path(text, &filename)` | `.toml` ve `.json` dosyalarını `builtin_registry()` üzerinden `ConfigValue` içine yönlendirir |
+| Açık bir biçim tanımlayıcısıyla ayrıştırma veya döküm alma | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Dosya uzantılarına dayanmadan belirlenimci biçim seçimi |
+| Aslına uygunluk denetimleriyle belgeleri biçimler arasında dönüştürme | `convert(text, &src_id, &dst_id, policy)` | `LossPolicy` uygular ve hedef biçim kaynak türlerinden yoksunsa `ConversionWarning` bildirir |
+| Temel varsayılanları ortam geçersiz kılmalarıyla katmanlama | `merge_values` / `merge_tables` (`core.configuration.value`) | `ConfigValue` tabloları üzerinde özyinelemeli derin katman birleştirme |
+| İletim biçimli makine alışverişi (JSON, Base64, onaltılık, varint) | [`core.encoding`](/tr/docs/stdlib/encoding) | Yapılandırma merkezi veya katman soyutlamaları olmadan daha düşük düzeyli kodekler |
 
 ## Modül düzeni {#module-layout}
 

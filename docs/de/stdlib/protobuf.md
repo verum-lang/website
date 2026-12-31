@@ -6,7 +6,7 @@ status: partial
 status_detail: "Unter dem Interpreter ist core-tests/protobuf/wire stabil, und core-tests/protobuf/error verfügt über partielle Abdeckung; volle native AOT-Parität wird weiterhin verfolgt."
 locale: "de"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/de/docs/stdlib/protobuf"
 ---
 
@@ -21,7 +21,7 @@ Binärprotokolle ohne Codegenerierung benötigt werden.
 Schemagesteuerte `.proto`-Codegenerierung liegt bewusst außerhalb dieses Moduls
 — kombinieren Sie `core.protobuf` direkt mit gewöhnlichen Verum-Typen.
 
-## Schnellstart: eine Nachricht kodieren und dekodieren {#quick-start-encode-and-decode-a-message}
+## Schnellstart: eine Nachricht kodieren und dekodieren {#quick-start}
 
 Dieses Beispiel kodiert eine Nachricht mit Varint-, vorzeichenbehaftetem
 ZigZag-Integer-, String- und Fixed64-Feldern und dekodiert sie anschließend mit
@@ -76,6 +76,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Wahl einer Protobuf-Wire-Primitive {#choosing-a-protobuf-primitive}
+
+| Bedarf | Wire-Primitive | Hinweise |
+| --- | --- | --- |
+| Nicht-negative Ganzzahlen, Wahrheitswerte und Enums (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Kompaktes Base-128-Varint (1–10 Bytes); bei häufigen negativen Ganzzahlen vermeiden |
+| Vorzeichenbehaftete Ganzzahlen mit häufig negativen Werten (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | Wendet ZigZag-Kodierung an, sodass `-1`, `-2`, ... in 1 Byte statt 10 Bytes kodiert werden |
+| 32-/64-Bit-Hashes fester Breite, Bitsets oder IEEE-Gleitkommazahlen | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Konstantes Little-Endian-Layout mit 4 oder 8 Bytes (`WireType.Fixed32` / `WireType.Fixed64`) |
+| UTF-8-Zeichenketten, Byte-Blobs, eingebettete Nachrichten oder gepackte wiederholte Felder | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Längenpräfigierte Nutzdaten, beim Dekodieren begrenzt durch `MAX_LENGTH_DELIM` |
+| Vorwärtskompatibles Dekodieren mit unbekannten Feldern | `cursor.skip(wire_type)` | Überspringt unbekannte Feldnummern; lehnt veraltete Proto2-Gruppen mit `UnsupportedGroup` ab |
+| Menschenlesbare Konfigurationsdateien oder JSON-/Base64-/Hex-Nutzdaten | [`core.configuration`](/de/docs/stdlib/configuration) / [`core.encoding`](/de/docs/stdlib/encoding) | Bevorzugen Sie Text-/Konfigurations-Codecs, wenn schemalose Lesbarkeit wichtiger ist als binäre Wire-Kompaktheit |
 
 ## Modulaufbau {#module-layout}
 

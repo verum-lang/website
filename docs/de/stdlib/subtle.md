@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time ist unter dem Interpreter stable, und core-tests/subtle/zeroize sowie core-tests/security/util/constant_time verfügen über partielle Interpreter-Abdeckung (wobei die Beibehaltung von flüchtigem memset auf Codegen-Ebene abgesichert ist); core-tests/security/util/zeroize bleibt unverified und die native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/de/docs/stdlib/subtle"
 ---
 
@@ -31,12 +31,16 @@ Wahl zwischen einem CSPRNG (`core.random.secure`) und einem reproduzierbaren
 Generator (`core.random.deterministic`) explizit in der `mount`-Zeile getroffen
 wird.
 
+## Wahl einer seitenkanalsicheren Primitive {#choosing-a-subtle-primitive}
+
 | Bedarf | Naive Alternative, die scheitert | Stattdessen verwenden |
 |---|---|---|
 | Geheimes Tag oder geheimen Schlüssel mit nicht vertrauenswürdigen Bytes vergleichen | `==` (bricht beim ersten abweichenden Byte ab) | [`constant_time_eq`](#constant-time-equality) |
 | Geheime UTF-8-Zeichenketten vergleichen (Hex-Digests, Bearer-Tokens, Base64-MACs) | `==` auf `Text` (bricht beim ersten abweichenden Byte ab) | [`constant_time_eq_text`](#constant-time-equality) |
 | Big-Integer- oder geheime Byte-Arrays fester Länge vergleichen | Lexikographische `<`- / `==`-Schleife | [`constant_time_compare`](#constant-time-equality) |
-| Geheime Bytes oder `Text` vor dem Drop löschen | Einfache Zuweisung oder nicht-flüchtiges `memset` (durch DSE entfernt) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Geheime Byte-Slices oder Puffer vor dem Drop löschen | Einfache Zuweisung oder nicht-flüchtiges `memset` (durch DSE entfernt) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Geheime UTF-8-`Text`-Puffer vor dem Drop löschen | Neu zuweisen oder `Text` ohne Löschen droppen lassen | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Ein schlüsselbasiertes HMAC- oder Poly1305-Authentifizierungs-Tag verifizieren | Tag berechnen und mit `==` prüfen | [`core.mac`](/de/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` delegieren an `constant_time_eq`) |
 
 ## Schnellstart {#quick-start}
 

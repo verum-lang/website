@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité de l'interpréteur réussissent sur core-tests/configuration/{error,format,value,merge,convert,toml,json}, couvrant les identifiants de format, le routage de ConfigError, Clone/Debug/Eq de ConfigValue, la fusion de couches, la conversion vérifiée par capacités et les allers-retours TOML 1.0 / JSON. Le nettoyage de Shared<dyn ConfigFormat> sous l'interpréteur et la parité AOT native sont suivis séparément."
 locale: "fr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/fr/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Choisir une API de configuration {#choosing-a-configuration-api}
+
+| Besoin | API | Notes |
+| --- | --- | --- |
+| Analyser ou formater directement du TOML 1.0 | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Surface directe `TomlValue` / `TomlError` sans surcoût de recherche dans le registre |
+| Détecter automatiquement le format de configuration depuis le nom de fichier | `load_text_for_path(text, &filename)` | Achemine `.toml` et `.json` via `builtin_registry()` vers `ConfigValue` |
+| Analyser ou sérialiser avec un identifiant de format explicite | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Sélection déterministe du format sans dépendre des extensions de fichier |
+| Convertir des documents entre formats avec vérification de fidélité | `convert(text, &src_id, &dst_id, policy)` | Applique `LossPolicy` et signale `ConversionWarning` lorsque le format cible ne dispose pas des types source |
+| Superposer des valeurs par défaut de base et des surcharges d’environnement | `merge_values` / `merge_tables` (`core.configuration.value`) | Fusion récursive en profondeur par recouvrement sur des tables `ConfigValue` |
+| Échange machine en format filaire (JSON, Base64, hexadécimal, varint) | [`core.encoding`](/fr/docs/stdlib/encoding) | Codecs de plus bas niveau sans abstractions de concentrateur de configuration ni de recouvrement |
 
 ## Organisation des modules {#module-layout}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "在直譯器下，core-tests/protobuf/wire 為 stable，而 core-tests/protobuf/error 具 partial 涵蓋率；完整的原生 AOT 同等支援仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/zh-tw/docs/stdlib/protobuf"
 ---
 
@@ -16,7 +16,7 @@ slug: "/zh-tw/docs/stdlib/protobuf"
 
 結構描述驅動的 `.proto` 程式碼產生刻意不包含在此模組內——請直接將 `core.protobuf` 與一般的 Verum 型別自由組合。
 
-## 快速開始：編碼與解碼訊息 {#quick-start-encode-and-decode-a-message}
+## 快速開始：編碼與解碼訊息 {#quick-start}
 
 此範例編碼一則包含 varint、ZigZag 有號整數、字串與 fixed64 欄位的訊息，接著使用 `Cursor`（`ProtobufCursor` 的重新匯出別名）將其解碼並略過未知欄位：
 
@@ -68,6 +68,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## 選擇 protobuf 線路原語 {#choosing-a-protobuf-primitive}
+
+| 需求 | 線路原語 | 說明 |
+| --- | --- | --- |
+| 非負整數、布林值與列舉（`uint32`/`uint64`/`bool`/`enum`） | `write_varint` / `read_varint`（`WireType.Varint`） | 精簡的 base-128 varint（1–10 位元組）；經常出現負整數時應避免使用 |
+| 常見負值的有號整數（`sint32`/`sint64`） | `write_sint32` / `write_sint64`（`read_sint32` / `read_sint64`） | 套用 ZigZag 編碼，使 `-1`、`-2` 等僅需 1 位元組而非 10 位元組 |
+| 固定寬度 32/64 位元雜湊、位元集合或 IEEE 浮點數 | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | 固定 4 或 8 位元組小端序配置（`WireType.Fixed32` / `WireType.Fixed64`） |
+| UTF-8 字串、位元組區塊、內嵌訊息或緊密重複欄位 | `write_string` / `write_bytes`（`WireType.LengthDelim`） | 具長度前綴的酬載，解碼時受 `MAX_LENGTH_DELIM` 上限約束 |
+| 含未知欄位的前向相容解碼 | `cursor.skip(wire_type)` | 略過無法辨識的欄位編號；遇到已棄用的 proto2 群組時以 `UnsupportedGroup` 拒絕 |
+| 人類可讀的組態檔或 JSON／Base64／十六進位酬載 | [`core.configuration`](/zh-tw/docs/stdlib/configuration) / [`core.encoding`](/zh-tw/docs/stdlib/encoding) | 當無結構描述的可讀性比二進位線路精簡度更重要時，優先選用文字／組態編解碼器 |
 
 ## 模組配置 {#module-layout}
 

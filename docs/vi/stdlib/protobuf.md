@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire ở trạng thái stable và core-tests/protobuf/error có độ bao phủ partial dưới trình thông dịch; sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/vi/docs/stdlib/protobuf"
 ---
 
@@ -16,7 +16,7 @@ slug: "/vi/docs/stdlib/protobuf"
 
 Việc sinh mã `.proto` theo lược đồ được giữ có chủ ý bên ngoài mô-đun này — hãy kết hợp trực tiếp `core.protobuf` với các kiểu Verum thông thường.
 
-## Khởi động nhanh: mã hóa và giải mã một thông điệp {#quick-start-encode-and-decode-a-message}
+## Khởi động nhanh: mã hóa và giải mã một thông điệp {#quick-start}
 
 Ví dụ này mã hóa một thông điệp gồm các trường varint, số nguyên có dấu ZigZag, chuỗi và fixed64, sau đó giải mã nó bằng `Cursor` (bí danh tái xuất của `ProtobufCursor`) đồng thời bỏ qua các trường chưa biết:
 
@@ -68,6 +68,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Chọn nguyên thủy tầng dây protobuf {#choosing-a-protobuf-primitive}
+
+| Nhu cầu | Nguyên thủy dây | Ghi chú |
+| --- | --- | --- |
+| Số nguyên không âm, giá trị boolean và enum (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Varint cơ số 128 gọn nhẹ (1–10 byte); tránh dùng cho số nguyên âm xuất hiện thường xuyên |
+| Số nguyên có dấu trong đó giá trị âm phổ biến (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | Áp dụng mã hóa ZigZag để `-1`, `-2`, ... chỉ chiếm 1 byte thay vì 10 byte |
+| Mã băm, tập bit hoặc số thực dấu phẩy động IEEE độ rộng cố định 32/64-bit | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Bố cục little-endian 4 hoặc 8 byte cố định (`WireType.Fixed32` / `WireType.Fixed64`) |
+| Chuỗi UTF-8, khối byte, thông điệp nhúng hoặc trường lặp đóng gói | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Tải trọng có tiền tố độ dài, bị giới hạn khi giải mã bởi `MAX_LENGTH_DELIM` |
+| Giải mã tương thích xuôi với các trường chưa biết | `cursor.skip(wire_type)` | Bước qua các số trường không nhận diện được; từ chối các nhóm proto2 đã lỗi thời với `UnsupportedGroup` |
+| Tệp cấu hình người đọc được hoặc tải trọng JSON/Base64/hex | [`core.configuration`](/vi/docs/stdlib/configuration) / [`core.encoding`](/vi/docs/stdlib/encoding) | Ưu tiên các bộ mã hóa/giải mã văn bản/cấu hình khi khả năng đọc không cần lược đồ quan trọng hơn độ gọn nhị phân trên dây |
 
 ## Bố cục mô-đun {#module-layout}
 

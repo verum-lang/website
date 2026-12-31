@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트가 core-tests/configuration/{error,format,value,merge,convert,toml,json} 전반에서 통과하며, 형식 ID, ConfigError 라우팅, ConfigValue Clone/Debug/Eq, 오버레이 병합, 기능 검사 기반 변환 및 TOML 1.0 / JSON 왕복을 다룹니다. 인터프리터 하에서의 FormatRegistry shared-dyn 정리 및 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/ko/docs/stdlib/configuration"
 ---
 
@@ -72,6 +72,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## 구성 API 선택하기 {#choosing-a-configuration-api}
+
+| 요구 사항 | API | 비고 |
+| --- | --- | --- |
+| TOML 1.0을 직접 파싱하거나 포매팅 | `core.configuration.toml.{parse, stringify, stringify_pretty}` | 레지스트리 조회 오버헤드 없이 직접 `TomlValue` / `TomlError` 표면을 제공 |
+| 파일 이름으로부터 구성 형식 자동 감지 | `load_text_for_path(text, &filename)` | `builtin_registry()`를 통해 `.toml`과 `.json`을 `ConfigValue`로 라우팅 |
+| 명시적 형식 식별자로 파싱 또는 덤프 | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | 파일 확장자에 의존하지 않는 결정론적 형식 선택 |
+| 충실도 검사와 함께 형식 간 문서 변환 | `convert(text, &src_id, &dst_id, policy)` | `LossPolicy`를 적용하며 대상 형식에 원본 타입이 없을 경우 `ConversionWarning`을 보고 |
+| 기본값 위에 환경별 재정의 계층화 | `merge_values` / `merge_tables` (`core.configuration.value`) | `ConfigValue` 테이블에 대한 재귀적 심층 오버레이 병합 |
+| 와이어 형식의 기계 간 데이터 교환(JSON, Base64, 16진수, varint) | [`core.encoding`](/ko/docs/stdlib/encoding) | 구성 허브나 오버레이 추상화가 없는 저수준 코덱 |
 
 ## 모듈 구조 {#module-layout}
 

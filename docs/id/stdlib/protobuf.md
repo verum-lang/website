@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire berstatus stable dan core-tests/protobuf/error memiliki cakupan partial di bawah interpreter; paritas AOT natif penuh tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/id/docs/stdlib/protobuf"
 ---
 
@@ -21,7 +21,7 @@ eksternal, atau membingkai protokol biner kustom tanpa menarik pembuatan kode.
 Pembuatan kode dari `.proto` berbasis skema sengaja berada di luar modul ini
 — komposisikan `core.protobuf` secara langsung dengan tipe Verum biasa.
 
-## Mulai cepat: mengodekan dan mendekodekan pesan {#quick-start-encode-and-decode-a-message}
+## Mulai cepat: mengodekan dan mendekodekan pesan {#quick-start}
 
 Contoh ini mengodekan pesan dengan bidang varint, bilangan bulat bertanda
 ZigZag, string, dan fixed64, lalu mendekodekannya dengan `Cursor` (alias
@@ -76,6 +76,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Memilih primitif kawat protobuf {#choosing-a-protobuf-primitive}
+
+| Kebutuhan | Primitif kawat | Catatan |
+| --- | --- | --- |
+| Bilangan bulat non-negatif, boolean, dan enum (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Varint basis-128 ringkas (1–10 byte); hindari untuk bilangan bulat negatif yang sering muncul |
+| Bilangan bulat bertanda saat nilai negatif sering muncul (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | Menerapkan pengodean ZigZag sehingga `-1`, `-2`, ... terkodekan dalam 1 byte alih-alih 10 byte |
+| Hash 32/64-bit berlebar tetap, bitset, atau bilangan titik-ambang IEEE | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Tata letak little-endian 4 atau 8 byte konstan (`WireType.Fixed32` / `WireType.Fixed64`) |
+| String UTF-8, blob byte, pesan tertanam, atau bidang berulang terkemas | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Muatan berawalan panjang yang dibatasi saat pendekodean oleh `MAX_LENGTH_DELIM` |
+| Pendekodean kompatibel maju dengan bidang yang tidak dikenal | `cursor.skip(wire_type)` | Melewati nomor bidang yang tidak dikenali; menolak grup proto2 yang telah diusangkan dengan `UnsupportedGroup` |
+| Berkas konfigurasi yang dapat dibaca manusia atau muatan JSON/Base64/hex | [`core.configuration`](/id/docs/stdlib/configuration) / [`core.encoding`](/id/docs/stdlib/encoding) | Pilih kodek teks/konfigurasi ketika keterbacaan tanpa skema lebih penting daripada keringkasan kawat biner |
 
 ## Tata letak modul {#module-layout}
 

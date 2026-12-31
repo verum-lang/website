@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time ở trạng thái stable dưới trình thông dịch, còn core-tests/subtle/zeroize và core-tests/security/util/constant_time có độ bao phủ trình thông dịch một phần (với việc bảo toàn volatile-memset được ghim ở cấp sinh mã); core-tests/security/util/zeroize vẫn ở trạng thái unverified và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/vi/docs/stdlib/subtle"
 ---
 
@@ -30,12 +30,16 @@ Tính năng sinh số ngẫu nhiên nằm trong [`core.random`](/vi/docs/stdlib/
 nơi lựa chọn giữa CSPRNG (`core.random.secure`) và bộ sinh tái lập được
 (`core.random.deterministic`) được thực hiện tường minh ngay tại dòng `mount`.
 
+## Chọn nguyên thủy an toàn trước kênh kề {#choosing-a-subtle-primitive}
+
 | Nhu cầu | Phương án ngây thơ bị lỗi | Dùng thay thế bằng |
 |---|---|---|
 | So sánh một thẻ bí mật hoặc khóa với các byte không đáng tin cậy | `==` (thoát ở byte khác nhau đầu tiên) | [`constant_time_eq`](#constant-time-equality) |
 | So sánh các chuỗi UTF-8 bí mật (mã băm hex, bearer token, MAC base64) | `==` trên `Text` (ngắn mạch ở byte khác nhau đầu tiên) | [`constant_time_eq_text`](#constant-time-equality) |
 | So sánh mảng byte bí mật số nguyên lớn hoặc độ dài cố định | Vòng lặp `<` / `==` theo thứ tự từ điển | [`constant_time_compare`](#constant-time-equality) |
-| Xóa các byte hoặc `Text` bí mật trước khi hủy | Gán thông thường hoặc `memset` không khả biến (bị DSE xóa mất) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Xóa các lát cắt byte hoặc bộ đệm bí mật trước khi hủy | Gán thông thường hoặc `memset` không khả biến (bị DSE xóa mất) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Xóa các bộ đệm `Text` UTF-8 bí mật trước khi hủy | Gán lại hoặc để `Text` bị hủy mà không xóa trắng | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Xác minh thẻ xác thực HMAC hoặc Poly1305 có khóa | Tính thẻ và kiểm tra bằng `==` | [`core.mac`](/vi/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` ủy quyền cho `constant_time_eq`) |
 
 ## Bắt đầu nhanh {#quick-start}
 

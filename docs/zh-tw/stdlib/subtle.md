@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time 在直譯器下為 stable，core-tests/subtle/zeroize 與 core-tests/security/util/constant_time 具備 partial 直譯器涵蓋率（程式碼產生層級已釘選揮發性 memset 的保留）；core-tests/security/util/zeroize 仍為 unverified，原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/zh-tw/docs/stdlib/subtle"
 ---
 
@@ -21,12 +21,16 @@ slug: "/zh-tw/docs/stdlib/subtle"
 
 亂數功能位於 [`core.random`](/zh-tw/docs/stdlib/random)，其中在密碼學安全偽亂數產生器（`core.random.secure`）與可重現產生器（`core.random.deterministic`）之間的選擇，會在 `mount` 那一行明確做出。
 
+## 選擇側通道安全原語 {#choosing-a-subtle-primitive}
+
 | 需求 | 會失敗的樸素替代做法 | 應改用的項目 |
 |---|---|---|
 | 將機密標籤或金鑰與不受信任的位元組比較 | `==`（在第一個相異位元組即離開） | [`constant_time_eq`](#constant-time-equality) |
 | 比較機密 UTF-8 字串（十六進位摘要、Bearer 權杖、base64 MAC） | 在 `Text` 上使用 `==`（會在第一個相異位元組短路離開） | [`constant_time_eq_text`](#constant-time-equality) |
 | 比較大整數或固定長度的機密位元組陣列 | 字典序 `<` / `==` 迴圈 | [`constant_time_compare`](#constant-time-equality) |
-| 在卸除前抹除機密位元組或 `Text` | 一般賦值或非揮發性 `memset`（會被 DSE 刪除） | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| 在卸除前抹除機密位元組切片或緩衝區 | 一般賦值或非揮發性 `memset`（會被 DSE 刪除） | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| 在卸除前抹除機密 UTF-8 `Text` 緩衝區 | 重新賦值或未經清除即讓 `Text` 卸除 | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| 驗證具金鑰的 HMAC 或 Poly1305 驗證標籤 | 計算標籤後以 `==` 檢查 | [`core.mac`](/zh-tw/docs/stdlib/mac)（`verify_hmac_*` / `poly1305_verify` 皆委派給 `constant_time_eq`） |
 
 ## 快速入門 {#quick-start}
 

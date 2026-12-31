@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für core-tests/configuration/{error,format,value,merge,convert,toml,json} und decken Format-IDs, ConfigError-Routing, Clone/Debug/Eq für ConfigValue, Overlay-Merging, fähigkeitsgeprüfte Konvertierung sowie TOML-1.0-/JSON-Roundtrips ab. Die Bereinigung von Shared<dyn ConfigFormat> im Interpreter und native AOT-Parität werden gesondert verfolgt."
 locale: "de"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/de/docs/stdlib/configuration"
 ---
 
@@ -80,6 +80,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Wahl einer Konfigurations-API {#choosing-a-configuration-api}
+
+| Bedarf | API | Hinweise |
+| --- | --- | --- |
+| TOML 1.0 direkt parsen oder formatieren | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Direkte `TomlValue`- / `TomlError`-Oberfläche ohne Registry-Lookup-Overhead |
+| Konfigurationsformat automatisch anhand des Dateinamens erkennen | `load_text_for_path(text, &filename)` | Leitet `.toml` und `.json` über `builtin_registry()` in `ConfigValue` weiter |
+| Mit explizitem Formatbezeichner parsen oder ausgeben | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Deterministische Formatauswahl ohne Abhängigkeit von Dateierweiterungen |
+| Dokumente mit Treueprüfungen zwischen Formaten konvertieren | `convert(text, &src_id, &dst_id, policy)` | Setzt `LossPolicy` durch und meldet `ConversionWarning`, wenn dem Zielformat Quelltypen fehlen |
+| Basisvorgaben mit Umgebungs-Überschreibungen schichten | `merge_values` / `merge_tables` (`core.configuration.value`) | Rekursives tiefes Overlay-Merging über `ConfigValue`-Tabellen |
+| Maschineller Wire-Format-Austausch (JSON, Base64, Hex, Varint) | [`core.encoding`](/de/docs/stdlib/encoding) | Niedrigere Codecs ohne Konfigurations-Drehscheiben- oder Overlay-Abstraktionen |
 
 ## Modulaufbau {#module-layout}
 

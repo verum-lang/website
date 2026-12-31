@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time é estável no interpretador, e core-tests/subtle/zeroize e core-tests/security/util/constant_time possuem cobertura parcial no interpretador (com preservação de memset volátil garantida no nível de geração de código); core-tests/security/util/zeroize permanece não verificado e a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/pt-br/docs/stdlib/subtle"
 ---
 
@@ -30,12 +30,16 @@ A aleatoriedade vive em [`core.random`](/pt-br/docs/stdlib/random), onde a
 escolha entre um CSPRNG (`core.random.secure`) e um gerador
 reproduzível (`core.random.deterministic`) é explícita na linha `mount`.
 
+## Escolhendo uma primitiva segura contra canais laterais {#choosing-a-subtle-primitive}
+
 | Necessidade | Alternativa ingênua que falha | O que usar |
 |---|---|---|
 | Comparar uma tag ou chave secreta com bytes não confiáveis | `==` (encerra no primeiro byte diferente) | [`constant_time_eq`](#constant-time-equality) |
 | Comparar strings UTF-8 secretas (digests hexadecimais, tokens bearer, MACs base64) | `==` em `Text` (curto-circuita no primeiro byte diferente) | [`constant_time_eq_text`](#constant-time-equality) |
 | Comparar inteiros grandes ou arrays de bytes secretos de tamanho fixo | Laço lexicográfico `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
-| Apagar bytes secretos ou `Text` antes do descarte | Atribuição simples ou `memset` não volátil (removido por DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Apagar fatias ou buffers de bytes secretos antes do descarte | Atribuição simples ou `memset` não volátil (removido por DSE) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Apagar buffers `Text` UTF-8 secretos antes do descarte | Reatribuir ou deixar `Text` ser descartado sem limpeza | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Verificar uma tag de autenticação HMAC ou Poly1305 com chave | Calcular a tag e conferir com `==` | [`core.mac`](/pt-br/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` delegam para `constant_time_eq`) |
 
 ## Início rápido {#quick-start}
 

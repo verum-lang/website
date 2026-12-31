@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testes de conformidade do interpretador passam em core-tests/configuration/{error,format,value,merge,convert,toml,json} cobrindo IDs de formato, roteamento de ConfigError, Clone/Debug/Eq de ConfigValue, mesclagem de sobreposição, conversão com verificação de capacidades e ida e volta TOML 1.0 / JSON. A limpeza de shared-dyn do FormatRegistry sob o interpretador e a paridade com AOT nativo são acompanhadas separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/pt-br/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Escolhendo uma API de configuração {#choosing-a-configuration-api}
+
+| Necessidade | API | Observações |
+| --- | --- | --- |
+| Analisar ou formatar TOML 1.0 diretamente | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Superfície direta de `TomlValue` / `TomlError` sem custo adicional de consulta ao registro |
+| Detectar automaticamente o formato de configuração a partir do nome do arquivo | `load_text_for_path(text, &filename)` | Roteia `.toml` e `.json` através de `builtin_registry()` para `ConfigValue` |
+| Analisar ou serializar com um identificador de formato explícito | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Seleção determinística de formato sem depender de extensões de arquivo |
+| Converter documentos entre formatos com verificações de fidelidade | `convert(text, &src_id, &dst_id, policy)` | Impõe `LossPolicy` e relata `ConversionWarning` quando o formato de destino não possui os tipos de origem |
+| Sobrepor padrões base com substituições de ambiente | `merge_values` / `merge_tables` (`core.configuration.value`) | Mesclagem recursiva profunda de sobreposição sobre tabelas `ConfigValue` |
+| Intercâmbio entre máquinas em formato de rede (JSON, Base64, hex, varint) | [`core.encoding`](/pt-br/docs/stdlib/encoding) | Codecs de mais baixo nível sem abstrações de hub de configuração ou sobreposição |
 
 ## Estrutura de módulos {#module-layout}
 

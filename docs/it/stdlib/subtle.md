@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time è stabile sotto l'interprete, mentre core-tests/subtle/zeroize e core-tests/security/util/constant_time dispongono di copertura parziale nell'interprete (con la preservazione di memset volatile fissata a livello di codegen); core-tests/security/util/zeroize resta non verificato e la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/it/docs/stdlib/subtle"
 ---
 
@@ -31,12 +31,16 @@ La generazione di numeri casuali risiede in
 (`core.random.secure`) e un generatore riproducibile
 (`core.random.deterministic`) è esplicita alla riga di `mount`.
 
+## Scelta di una primitiva sicura rispetto ai canali laterali {#choosing-a-subtle-primitive}
+
 | Esigenza | Alternativa ingenua che fallisce | Cosa usare |
 |---|---|---|
 | Confrontare un tag o una chiave segreta con byte non fidati | `==` (esce al primo byte diverso) | [`constant_time_eq`](#constant-time-equality) |
 | Confrontare stringhe UTF-8 segrete (digest esadecimali, bearer token, MAC base64) | `==` su `Text` (cortocircuita al primo byte diverso) | [`constant_time_eq_text`](#constant-time-equality) |
 | Confrontare array di byte segreti di lunghezza fissa o big-integer | Ciclo `<` / `==` lessicografico | [`constant_time_compare`](#constant-time-equality) |
-| Cancellare byte segreti o `Text` prima del drop | Assegnazione semplice o `memset` non volatile (eliminata da DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Cancellare slice o buffer di byte segreti prima del drop | Assegnazione semplice o `memset` non volatile (eliminata da DSE) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Cancellare buffer `Text` UTF-8 segreti prima del drop | Riassegnare o lasciare che `Text` venga eliminato senza pulizia | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Verificare un tag di autenticazione HMAC o Poly1305 con chiave | Calcolare il tag e verificarlo con `==` | [`core.mac`](/it/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` delegano a `constant_time_eq`) |
 
 ## Avvio rapido {#quick-start}
 

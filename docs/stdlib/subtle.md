@@ -26,12 +26,16 @@ Randomness lives in [`core.random`](/docs/stdlib/random), where the
 choice between a CSPRNG (`core.random.secure`) and a reproducible
 generator (`core.random.deterministic`) is explicit at the mount line.
 
+## Choosing a side-channel-safe primitive {#choosing-a-subtle-primitive}
+
 | Need | Naive alternative that fails | Use instead |
 |---|---|---|
 | Compare a secret tag or key against untrusted bytes | `==` (exits on first differing byte) | [`constant_time_eq`](#constant-time-equality) |
 | Compare secret UTF-8 strings (hex digests, bearer tokens, base64 MACs) | `==` on `Text` (short-circuits on first differing byte) | [`constant_time_eq_text`](#constant-time-equality) |
 | Compare big-integer or fixed-length secret byte arrays | Lexicographic `<` / `==` loop | [`constant_time_compare`](#constant-time-equality) |
-| Erase secret bytes or `Text` before drop | Plain assignment or non-volatile `memset` (deleted by DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Erase secret byte slices or buffers before drop | Plain assignment or non-volatile `memset` (deleted by DSE) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Erase secret UTF-8 `Text` buffers before drop | Reassigning or letting `Text` drop without wiping | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Verify a keyed HMAC or Poly1305 authentication tag | Computing tag and checking with `==` | [`core.mac`](/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` delegate to `constant_time_eq`) |
 
 ## Quick start {#quick-start}
 

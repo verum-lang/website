@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試已於 core-tests/configuration/{error,format,value,merge,convert,toml,json} 全面通過，涵蓋格式 ID、ConfigError 路由、ConfigValue Clone/Debug/Eq、覆蓋合併、受能力檢查的轉換以及 TOML 1.0 / JSON 往返。直譯器下 FormatRegistry 的 shared-dyn 清理與原生 AOT 一致性將另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/zh-tw/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## 選擇組態 API {#choosing-a-configuration-api}
+
+| 需求 | API | 說明 |
+| --- | --- | --- |
+| 直接剖析或格式化 TOML 1.0 | `core.configuration.toml.{parse, stringify, stringify_pretty}` | 直接的 `TomlValue` / `TomlError` 介面，無登錄表查詢開銷 |
+| 依據檔案名稱自動偵測組態格式 | `load_text_for_path(text, &filename)` | 透過 `builtin_registry()` 將 `.toml` 與 `.json` 路由至 `ConfigValue` |
+| 使用明確的格式識別碼解析或輸出 | `load_text` / `dump_text`（`format_id_toml()`、`format_id_json()`） | 確定性地選取格式，不仰賴副檔名 |
+| 進行具保真度檢查的跨格式文件轉換 | `convert(text, &src_id, &dst_id, policy)` | 強制套用 `LossPolicy`，並在目標格式缺乏來源型別時回報 `ConversionWarning` |
+| 在基礎預設值之上疊加環境覆寫設定 | `merge_values` / `merge_tables`（`core.configuration.value`） | 針對 `ConfigValue` 資料表執行遞迴深層覆蓋合併 |
+| 線路格式機器資料交換（JSON、Base64、hex、varint） | [`core.encoding`](/zh-tw/docs/stdlib/encoding) | 較低階的編解碼器，不含組態樞紐或覆蓋抽象層 |
 
 ## 模組配置 {#module-layout}
 

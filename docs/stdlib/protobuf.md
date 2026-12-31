@@ -12,7 +12,7 @@ status_detail: "core-tests/protobuf/wire is stable and core-tests/protobuf/error
 
 Schema-driven `.proto` code generation is intentionally outside this module — compose `core.protobuf` directly with ordinary Verum types.
 
-## Quick start: encode and decode a message
+## Quick start: encode and decode a message {#quick-start}
 
 This example encodes a message with varint, ZigZag signed integer, string, and fixed64 fields, then decodes it with `Cursor` (re-exported alias for `ProtobufCursor`) while skipping unknown fields:
 
@@ -64,6 +64,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Choosing a protobuf wire primitive {#choosing-a-protobuf-primitive}
+
+| Need | Wire primitive | Notes |
+| --- | --- | --- |
+| Non-negative integers, booleans, and enums (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Compact base-128 varint (1–10 bytes); avoid for frequent negative integers |
+| Signed integers where negative values are common (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | Applies ZigZag encoding so `-1`, `-2`, ... encode in 1 byte instead of 10 |
+| Fixed-width 32/64-bit hashes, bitsets, or IEEE floats | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Constant 4- or 8-byte little-endian layout (`WireType.Fixed32` / `WireType.Fixed64`) |
+| UTF-8 strings, byte blobs, embedded messages, or packed repeated fields | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Length-prefixed payload bounded on decode by `MAX_LENGTH_DELIM` |
+| Forward-compatible decoding with unknown fields | `cursor.skip(wire_type)` | Advances past unrecognised field numbers; rejects deprecated proto2 groups with `UnsupportedGroup` |
+| Human-readable config files or JSON/Base64/hex payloads | [`core.configuration`](/docs/stdlib/configuration) / [`core.encoding`](/docs/stdlib/encoding) | Prefer text/config codecs when schema-less readability matters more than binary wire compactness |
 
 ## Module layout
 

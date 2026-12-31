@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time jest stabilny w interpreterze, a core-tests/subtle/zeroize oraz core-tests/security/util/constant_time mają częściowe pokrycie w interpreterze (przy zachowaniu ulotnego memset utrwalonym na poziomie generowania kodu); core-tests/security/util/zeroize pozostaje niezweryfikowane, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/pl/docs/stdlib/subtle"
 ---
 
@@ -30,12 +30,16 @@ Losowość znajduje się w [`core.random`](/pl/docs/stdlib/random), gdzie
 wybór między CSPRNG (`core.random.secure`) a generatorem odtwarzalnym
 (`core.random.deterministic`) odbywa się jawnie w linii `mount`.
 
+## Wybór prymitywu odpornego na kanały boczne {#choosing-a-subtle-primitive}
+
 | Potrzeba | Naiwna alternatywa, która zawodzi | Czego użyć zamiast |
 |---|---|---|
 | Porównanie tajnego znacznika lub klucza z niezaufanymi bajtami | `==` (przerywa na pierwszym różnym bajcie) | [`constant_time_eq`](#constant-time-equality) |
 | Porównanie tajnych napisów UTF-8 (skrótów szesnastkowych, tokenów nośnikowych, MAC w base64) | `==` na `Text` (skraca na pierwszym różnym bajcie) | [`constant_time_eq_text`](#constant-time-equality) |
 | Porównanie dużych liczb całkowitych lub tajnych tablic bajtów o stałej długości | Pętla leksykograficzna `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
-| Wymazanie tajnych bajtów lub `Text` przed porzuceniem | Zwykłe przypisanie lub nieulotne `memset` (usuwane przez DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Wymazanie tajnych wycinków lub buforów bajtów przed porzuceniem | Zwykłe przypisanie lub nieulotne `memset` (usuwane przez DSE) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Wymazanie tajnych buforów `Text` UTF-8 przed porzuceniem | Ponowne przypisanie lub porzucenie `Text` bez wyczyszczenia | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Weryfikacja znacznika uwierzytelniającego HMAC lub Poly1305 z kluczem | Obliczenie znacznika i sprawdzenie przez `==` | [`core.mac`](/pl/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` delegują do `constant_time_eq`) |
 
 ## Szybki start {#quick-start}
 

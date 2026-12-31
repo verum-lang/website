@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time berstatus stable di bawah interpreter, sementara core-tests/subtle/zeroize dan core-tests/security/util/constant_time memiliki cakupan interpreter parsial (dengan pelestarian memset volatil disematkan pada tingkat codegen); core-tests/security/util/zeroize tetap berstatus unverified dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/id/docs/stdlib/subtle"
 ---
 
@@ -30,12 +30,16 @@ Keacakan berada di [`core.random`](/id/docs/stdlib/random), tempat pilihan
 antara CSPRNG (`core.random.secure`) dan generator yang dapat direproduksi
 (`core.random.deterministic`) bersifat eksplisit pada baris mount.
 
+## Memilih primitif aman saluran samping {#choosing-a-subtle-primitive}
+
 | Kebutuhan | Alternatif naif yang gagal | Gunakan sebagai gantinya |
 |---|---|---|
 | Membandingkan tag atau kunci rahasia terhadap byte tidak tepercaya | `==` (keluar pada byte berbeda pertama) | [`constant_time_eq`](#constant-time-equality) |
 | Membandingkan string UTF-8 rahasia (digest hex, token pembawa, MAC base64) | `==` pada `Text` (hubung singkat pada byte berbeda pertama) | [`constant_time_eq_text`](#constant-time-equality) |
 | Membandingkan array byte rahasia bilangan bulat besar atau panjang tetap | Perulangan `<` / `==` leksikografis | [`constant_time_compare`](#constant-time-equality) |
-| Menghapus byte rahasia atau `Text` sebelum drop | Penugasan biasa atau `memset` non-volatil (dihapus oleh DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Menghapus irisan byte atau buffer rahasia sebelum drop | Penugasan biasa atau `memset` non-volatil (dihapus oleh DSE) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Menghapus buffer `Text` UTF-8 rahasia sebelum drop | Menugaskan ulang atau membiarkan `Text` di-drop tanpa penghapusan | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Memverifikasi tag autentikasi HMAC atau Poly1305 berkunci | Menghitung tag dan memeriksanya dengan `==` | [`core.mac`](/id/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` mendelegasikan ke `constant_time_eq`) |
 
 ## Mulai cepat {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ下で core-tests/protobuf/wire は stable であり、core-tests/protobuf/error は部分的なカバレッジを持ちます。完全なネイティブ AOT パリティは引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/ja/docs/stdlib/protobuf"
 ---
 
@@ -16,7 +16,7 @@ slug: "/ja/docs/stdlib/protobuf"
 
 スキーマ駆動の `.proto` コード生成は意図的にこのモジュール外に置かれています — `core.protobuf` を通常の Verum 型と直接組み合わせてください。
 
-## クイックスタート：メッセージのエンコードとデコード {#quick-start-encode-and-decode-a-message}
+## クイックスタート：メッセージのエンコードとデコード {#quick-start}
 
 この例では、varint、ZigZag 符号付き整数、文字列、および fixed64 フィールドを持つメッセージをエンコードし、`Cursor`（`ProtobufCursor` の再エクスポートされたエイリアス）を用いて未知フィールドをスキップしながらデコードします。
 
@@ -68,6 +68,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## protobuf ワイヤプリミティブの選び方 {#choosing-a-protobuf-primitive}
+
+| 用途 | ワイヤプリミティブ | 備考 |
+| --- | --- | --- |
+| 非負整数、真偽値、および列挙型（`uint32`/`uint64`/`bool`/`enum`） | `write_varint` / `read_varint` (`WireType.Varint`) | コンパクトな Base-128 varint（1〜10 バイト）。負の整数が多い場合は非推奨 |
+| 負の値が頻繁に現れる符号付き整数（`sint32`/`sint64`） | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | ZigZag エンコーディングを適用し、`-1`、`-2`、... を 10 バイトではなく 1 バイトでエンコード |
+| 固定幅の 32/64 ビットハッシュ、ビットセット、または IEEE 浮動小数点数 | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | 一定の 4 バイトまたは 8 バイトのリトルエンディアン配置（`WireType.Fixed32` / `WireType.Fixed64`） |
+| UTF-8 文字列、バイト列、埋め込みメッセージ、またはパック済み repeated フィールド | `write_string` / `write_bytes` (`WireType.LengthDelim`) | 長さプレフィックス付きペイロード（デコード時は `MAX_LENGTH_DELIM` で上限管理） |
+| 未知フィールドを含む前方互換デコード | `cursor.skip(wire_type)` | 未知のフィールド番号をスキップ。非推奨の proto2 グループは `UnsupportedGroup` で拒否 |
+| 人間が読める設定ファイルや JSON/Base64/16 進数ペイロード | [`core.configuration`](/ja/docs/stdlib/configuration) / [`core.encoding`](/ja/docs/stdlib/encoding) | バイナリワイヤのコンパクトさよりもスキーマレスな可読性を重視する場合はテキスト／設定コーデックを優先 |
 
 ## モジュール構成 {#module-layout}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı altında core-tests/protobuf/wire stable durumundadır ve core-tests/protobuf/error partial kapsama sahiptir; tam yerel AOT denkliği izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/tr/docs/stdlib/protobuf"
 ---
 
@@ -22,7 +22,7 @@ ilkellerini verir.
 dışındadır — `core.protobuf` modülünü doğrudan sıradan Verum türleriyle
 birleştirin.
 
-## Hızlı başlangıç: bir iletiyi kodlama ve çözme {#quick-start-encode-and-decode-a-message}
+## Hızlı başlangıç: bir iletiyi kodlama ve çözme {#quick-start}
 
 Bu örnek varint, ZigZag işaretli tamsayı, dizge ve fixed64 alanlarına sahip bir
 iletiyi kodlar, ardından bilinmeyen alanları atlarken `Cursor` (`ProtobufCursor`
@@ -76,6 +76,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Protobuf tel ilkeli seçimi {#choosing-a-protobuf-primitive}
+
+| Gereksinim | Tel ilkeli | Notlar |
+| --- | --- | --- |
+| Negatif olmayan tamsayılar, boole değerleri ve enum'lar (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Sıkışık 128 tabanlı varint (1–10 bayt); sık negatif tamsayılar için kaçının |
+| Negatif değerlerin yaygın olduğu işaretli tamsayılar (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | `-1`, `-2`, ... değerlerinin 10 yerine 1 baytta kodlanması için ZigZag kodlaması uygular |
+| Sabit genişlikli 32/64 bit özetler, bit kümeleri veya IEEE kayan noktalı sayılar | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Sabit 4 veya 8 baytlık küçük sonlu (little-endian) yerleşim (`WireType.Fixed32` / `WireType.Fixed64`) |
+| UTF-8 dizgeleri, bayt blokları, gömülü iletiler veya paketlenmiş yinelenen alanlar | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Çözümleme sırasında `MAX_LENGTH_DELIM` ile sınırlandırılmış uzunluk önekli yük |
+| Bilinmeyen alanlarla ileriye dönük uyumlu çözümleme | `cursor.skip(wire_type)` | Tanınmayan alan numaralarını atlar; kullanımdan kaldırılmış proto2 gruplarını `UnsupportedGroup` ile reddeder |
+| İnsan tarafından okunabilir yapılandırma dosyaları veya JSON/Base64/hex yükleri | [`core.configuration`](/tr/docs/stdlib/configuration) / [`core.encoding`](/tr/docs/stdlib/encoding) | Şemasız okunabilirlik ikili tel sıkışıklığından önemliyse metin/yapılandırma kodeklerini tercih edin |
 
 ## Modül düzeni {#module-layout}
 

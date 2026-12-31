@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire es stable y core-tests/protobuf/error cuenta con cobertura partial bajo el intérprete; la paridad nativa AOT completa sigue bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/es/docs/stdlib/protobuf"
 ---
 
@@ -16,7 +16,7 @@ slug: "/es/docs/stdlib/protobuf"
 
 La generación de código dirigida por esquemas a partir de archivos `.proto` queda intencionadamente fuera de este módulo — componga `core.protobuf` directamente con tipos ordinarios de Verum.
 
-## Inicio rápido: codificar y decodificar un mensaje {#quick-start-encode-and-decode-a-message}
+## Inicio rápido: codificar y decodificar un mensaje {#quick-start}
 
 Este ejemplo codifica un mensaje con campos varint, entero con signo ZigZag, cadena y fixed64, y luego lo decodifica con `Cursor` (alias reexportado de `ProtobufCursor`) omitiendo los campos desconocidos:
 
@@ -68,6 +68,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Cómo elegir una primitiva de cable de protobuf {#choosing-a-protobuf-primitive}
+
+| Necesidad | Primitiva de cable | Notas |
+| --- | --- | --- |
+| Enteros no negativos, booleanos y enumeraciones (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Varint compacto en base 128 (1–10 bytes); evítelo si los enteros negativos son frecuentes |
+| Enteros con signo donde los valores negativos son habituales (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | Aplica codificación ZigZag para que `-1`, `-2`, ... se codifiquen en 1 byte en lugar de 10 |
+| Hashes de ancho fijo de 32/64 bits, conjuntos de bits o flotantes IEEE | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Disposición constante *little-endian* de 4 u 8 bytes (`WireType.Fixed32` / `WireType.Fixed64`) |
+| Cadenas UTF-8, bloques de bytes, mensajes embebidos o campos repetidos empaquetados | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Carga con prefijo de longitud acotada al decodificar por `MAX_LENGTH_DELIM` |
+| Decodificación compatible hacia adelante con campos desconocidos | `cursor.skip(wire_type)` | Avanza sobre números de campo no reconocidos; rechaza grupos obsoletos de proto2 con `UnsupportedGroup` |
+| Archivos de configuración legibles por humanos o cargas JSON/Base64/hex | [`core.configuration`](/es/docs/stdlib/configuration) / [`core.encoding`](/es/docs/stdlib/encoding) | Prefiera códecs de texto o configuración cuando la legibilidad sin esquema importe más que la compacidad binaria |
 
 ## Organización del módulo {#module-layout}
 

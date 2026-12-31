@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete superano core-tests/configuration/{error,format,value,merge,convert,toml,json}, coprendo ID di formato, instradamento di ConfigError, Clone/Debug/Eq di ConfigValue, fusione di overlay, conversione con verifica delle capability e round-trip TOML 1.0 / JSON. La pulizia shared-dyn di FormatRegistry sotto l'interprete e la parità AOT nativa sono tracciate separatamente."
 locale: "it"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/it/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Scelta di un'API di configurazione {#choosing-a-configuration-api}
+
+| Esigenza | API | Note |
+| --- | --- | --- |
+| Analizzare o formattare direttamente TOML 1.0 | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Superficie diretta `TomlValue` / `TomlError` senza alcun overhead di ricerca nel registro |
+| Rilevare automaticamente il formato di configurazione dal nome file | `load_text_for_path(text, &filename)` | Instrada `.toml` e `.json` attraverso `builtin_registry()` in `ConfigValue` |
+| Analizzare o serializzare con un identificatore di formato esplicito | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Selezione deterministica del formato senza dipendere dalle estensioni dei file |
+| Convertire documenti tra formati con verifiche di fedeltà | `convert(text, &src_id, &dst_id, policy)` | Impone `LossPolicy` e segnala `ConversionWarning` quando il formato di destinazione non supporta i tipi di origine |
+| Stratificare i valori predefiniti di base con override di ambiente | `merge_values` / `merge_tables` (`core.configuration.value`) | Fusione ricorsiva profonda di overlay sulle tabelle `ConfigValue` |
+| Scambio automatico in formato wire (JSON, Base64, hex, varint) | [`core.encoding`](/it/docs/stdlib/encoding) | Codec di livello inferiore senza astrazioni da hub di configurazione o overlay |
 
 ## Struttura dei moduli {#module-layout}
 

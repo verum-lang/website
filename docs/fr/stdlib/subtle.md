@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time est stable sous l’interpréteur, et core-tests/subtle/zeroize ainsi que core-tests/security/util/constant_time disposent d’une couverture partielle dans l’interpréteur (avec la préservation du memset volatile épinglée au niveau de la génération de code) ; core-tests/security/util/zeroize reste non vérifié et la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/fr/docs/stdlib/subtle"
 ---
 
@@ -30,12 +30,16 @@ L’aléa réside dans [`core.random`](/fr/docs/stdlib/random), où le choix ent
 un CSPRNG (`core.random.secure`) et un générateur reproductible
 (`core.random.deterministic`) est explicite dès la ligne `mount`.
 
+## Choisir une primitive résistante aux canaux auxiliaires {#choosing-a-subtle-primitive}
+
 | Besoin | Alternative naïve qui échoue | Utiliser à la place |
 |---|---|---|
 | Comparer une étiquette ou une clé secrète à des octets non fiables | `==` (s’arrête au premier octet différent) | [`constant_time_eq`](#constant-time-equality) |
 | Comparer des chaînes UTF-8 secrètes (condensats hexadécimaux, jetons porteurs, MAC base64) | `==` sur `Text` (court-circuite au premier octet différent) | [`constant_time_eq_text`](#constant-time-equality) |
 | Comparer de grands entiers ou des tableaux d’octets secrets de longueur fixe | Boucle lexicographique `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
-| Effacer des octets secrets ou un `Text` avant destruction | Affectation simple ou `memset` non volatile (supprimé par la DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Effacer des tranches d’octets ou des tampons secrets avant destruction | Affectation simple ou `memset` non volatile (supprimé par la DSE) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| Effacer des tampons `Text` UTF-8 secrets avant destruction | Réaffecter ou laisser `Text` être détruit sans l’effacer | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| Vérifier une étiquette d’authentification HMAC ou Poly1305 à clé | Calculer l’étiquette et vérifier avec `==` | [`core.mac`](/fr/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify` délèguent à `constant_time_eq`) |
 
 ## Démarrage rapide {#quick-start}
 

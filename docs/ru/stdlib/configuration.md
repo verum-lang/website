@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия интерпретатора проходят для core-tests/configuration/{error,format,value,merge,convert,toml,json}, покрывая идентификаторы форматов, маршрутизацию ConfigError, Clone/Debug/Eq для ConfigValue, слияние слоёв, конвертацию с проверкой возможностей и круговое преобразование TOML 1.0 / JSON. Очистка Shared<dyn ConfigFormat> в интерпретаторе и паритет нативного AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/ru/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Выбор API конфигурации {#choosing-a-configuration-api}
+
+| Задача | API | Примечания |
+| --- | --- | --- |
+| Напрямую разбирать или форматировать TOML 1.0 | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Прямой интерфейс `TomlValue` / `TomlError` без накладных расходов на поиск в реестре |
+| Автоматически определять формат конфигурации по имени файла | `load_text_for_path(text, &filename)` | Маршрутизирует `.toml` и `.json` через `builtin_registry()` в `ConfigValue` |
+| Разбирать или сериализовать с явным идентификатором формата | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Детерминированный выбор формата без опоры на расширения файлов |
+| Конвертировать документы между форматами с проверкой точности | `convert(text, &src_id, &dst_id, policy)` | Применяет `LossPolicy` и сообщает `ConversionWarning`, когда целевому формату не хватает исходных типов |
+| Накладывать переопределения окружения поверх базовых значений по умолчанию | `merge_values` / `merge_tables` (`core.configuration.value`) | Рекурсивное глубокое слияние слоёв для таблиц `ConfigValue` |
+| Машинный обмен в сетевых форматах (JSON, Base64, hex, varint) | [`core.encoding`](/ru/docs/stdlib/encoding) | Более низкоуровневые кодеки без абстракций конфигурационного концентратора и наложения слоёв |
 
 ## Структура модуля {#module-layout}
 

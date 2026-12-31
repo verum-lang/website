@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire ma status stable, a core-tests/protobuf/error ma pokrycie partial w interpreterze; pełny parytet natywnego AOT pozostaje śledzony."
 locale: "pl"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "dbdd2dca2c38acd9"
+canonicalSha256: "c976ed9b284d7204"
 slug: "/pl/docs/stdlib/protobuf"
 ---
 
@@ -16,7 +16,7 @@ slug: "/pl/docs/stdlib/protobuf"
 
 Generowanie kodu na podstawie schematów `.proto` celowo znajduje się poza tym modułem — komponuj `core.protobuf` bezpośrednio ze zwykłymi typami Verum.
 
-## Szybki start: kodowanie i dekodowanie komunikatu {#quick-start-encode-and-decode-a-message}
+## Szybki start: kodowanie i dekodowanie komunikatu {#quick-start}
 
 Ten przykład koduje komunikat z polami varint, liczbą całkowitą ze znakiem ZigZag, tekstem oraz fixed64, a następnie dekoduje go za pomocą `Cursor` (reeksportowany alias dla `ProtobufCursor`), pomijając nieznane pola:
 
@@ -68,6 +68,17 @@ fn main() {
     assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
+
+## Wybór prymitywu przewodowego protobuf {#choosing-a-protobuf-primitive}
+
+| Potrzeba | Prymityw przewodowy | Uwagi |
+| --- | --- | --- |
+| Liczby całkowite nieujemne, wartości logiczne i wyliczenia (`uint32`/`uint64`/`bool`/`enum`) | `write_varint` / `read_varint` (`WireType.Varint`) | Kompaktowy varint w podstawie 128 (1–10 bajtów); unikaj przy częstych liczbach ujemnych |
+| Liczby całkowite ze znakiem, w których częste są wartości ujemne (`sint32`/`sint64`) | `write_sint32` / `write_sint64` (`read_sint32` / `read_sint64`) | Stosuje kodowanie ZigZag, dzięki czemu `-1`, `-2`, ... zajmują 1 bajt zamiast 10 |
+| Skróty o stałej szerokości 32/64-bitowe, zbiory bitów (bitsety) lub liczby zmiennoprzecinkowe IEEE | `write_fixed32` / `write_fixed64` / `write_float32` / `write_float64` | Stały 4- lub 8-bajtowy układ little-endian (`WireType.Fixed32` / `WireType.Fixed64`) |
+| Napisy UTF-8, bloby bajtów, zagnieżdżone komunikaty lub upakowane pola powtarzalne | `write_string` / `write_bytes` (`WireType.LengthDelim`) | Ładunek z prefiksem długości ograniczony przy dekodowaniu przez `MAX_LENGTH_DELIM` |
+| Dekodowanie zgodne w przód z nieznanymi polami | `cursor.skip(wire_type)` | Pomija nierozpoznane numery pól; odrzuca przestarzałe grupy proto2 błędem `UnsupportedGroup` |
+| Czytelne dla człowieka pliki konfiguracyjne lub ładunki JSON/Base64/hex | [`core.configuration`](/pl/docs/stdlib/configuration) / [`core.encoding`](/pl/docs/stdlib/encoding) | Wybieraj kodeki tekstowe/konfiguracyjne, gdy czytelność bez schematu jest ważniejsza niż kompaktowość binarnego formatu przewodowego |
 
 ## Układ modułu {#module-layout}
 

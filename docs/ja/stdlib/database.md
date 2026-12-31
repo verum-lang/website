@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、filename_api、finalize、free_api、freelist_api、fts5、fts5_api、fts5_ranking_api、full_outer_join_api、fuzz、generated_col_api、get_table_api、having_clause_api、hooks_api、hot_journal_detector、identifier_quote_api、incrblob、index_key_sort_api、index_variants、initialize、integer_overflow_api、integrity、integrity_walker_api、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、filename_api、finalize、free_api、freelist_api、fts5、fts5_api、fts5_ranking_api、full_outer_join_api、fuzz、generated_col_api、get_table_api、having_clause_api、hooks_api、hot_journal_detector、identifier_quote_api、incrblob、index_key_sort_api、index_variants、initialize、integer_overflow_api、integrity、integrity_walker_api、interrupt、interrupt_deadline、io_methods、iter、journal_header_api、journal_mode、json1_fn_taxonomy、json_each_api、json_path_api、json_subtype、jsonb_binary_format、keyword_api、keyword_conflict_table、limits、limits_api、load_extension、lockfile、log、lookaside_allocator_api、malloc_fault_injection、master_btree_meta、math_fn_package、mem_methods、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "bd47dc172bcb1fb8"
+canonicalSha256: "5dfb7209145dcd0d"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -706,6 +706,24 @@ public type StepResult is
 | **`initialize`** | `phase`, `engine` | `InitPhase`（`IpFresh`/`IpBringing`/`IpRunning`/`IpFailed`）および冪等な `InitEngine` / `drive_full` サブシステム立ち上げ |
 | **`integer_overflow_api`** | `policy`, `arithmetic` | `OverflowPolicy`（`OpPromoteReal`/`OpWrap`/`OpError`）既定値、および `INT64_MIN` を含む厳密な `Int64` `add`/`sub`/`mul`/`div`/`neg` オーバーフロー検証 |
 | **`integrity_walker_api`** | `finding`, `walker` | 8 バリアントの `FindingKind` 構造的／論理的重要度ランクおよび `WalkerIntegrityReport` による `PRAGMA integrity_check` 行集計 |
+| **`interrupt`** | `token`, `engine` | `InterruptReason`/`InterruptToken` 状態機械（`ItArmed` → `ItFiring` → `ItServed`）、`sqlite3_interrupt`/`is_interrupted`、および `check_vdbe_tick` |
+| **`interrupt_deadline`** | `deadline`, `engine` | 単調増加ナノ秒 `Deadline`（`armed_at`/`disarm`/`has_elapsed`/`remaining_ns`）および一度だけ発火する `DeadlineEngine` ティックドライバ |
+| **`io_methods`** | `method_set`, `version` | `sqlite3_io_methods` v1/v2/v3 ケーパビリティセット（`supports_wal`、`supports_mmap`）および `IoMethodsVersion` 整合性検証 |
+| **`iter`** | `outcome`, `cursor`, `collect` | `RawStepOutcome`（`SQLITE_ROW`/`DONE`/`BUSY`/`ERROR`/`MISUSE`）、`StmtCursor` 終端ガード、および `step_once`/`collect_all` ドライバ |
+| **`journal_header_api`** | `constants`, `header` | 28 バイトのロールバックジャーナルヘッダマジック（`0xD9D505F920A163D7`）、2 の冪乗セクタ／ページサイズ検証、および `0xFFFFFFFF` 長さ未確定センチネル |
+| **`json1_fn_taxonomy`** | `kind`, `entry` | 5 つの `JsonFnKind` 純粋性／出力クラスおよび固定／可変長引数数検査を備えた 16 関数の SQLite JSON1 `FnEntry` レジストリ |
+| **`json_each_api`** | `mode`, `row_shape` | `WalkMode`（`json_each` 対再帰的 `json_tree`）、`JsonTypeName` コンテナ／スカラー述語、および 8 列 `WalkRow` メタデータ |
+| **`json_path_api`** | `segment`, `path` | `PathSegment`（`$`、`.key`、`[n]`、`[#-n]`、`.**`）および `JsonPath` 整形式検証、ワイルドカード検出、具体パスゲート |
+| **`json_subtype`** | `tag`, `dispatch` | `'J'`（`0x4A`）サブタイプタグ、`JsonbKind` 4 ビットニブル（`0x0..0xF`）、および `FunctionFlags` サブタイプ伝播／除去規則 |
+| **`jsonb_binary_format`** | `element`, `header` | 13 バリアントの `JsonbElementType` ニブル分類体系、および空ペイロード検査付き 1 バイトインライン／1・2・4・8 バイト拡張 JSONB `Header` コーデック |
+| **`keyword_api`** | `table`, `engine` | 安定した大文字 SQLite キーワード表（`keywords`、`keyword_count`）および大文字小文字非区別・長さ制限付き `sqlite3_keyword_check` |
+| **`keyword_conflict_table`** | `class_`, `entry` | `KeywordClass`（`KcFullReserved`/`KcContextReserved`/`KcFallback`）、文法位置ごとの使用可否、および大文字小文字非区別 `find` |
+| **`limits_api`** | `category`, `budget` | 全 12 種の `SQLITE_LIMIT_*` カテゴリ、`default_hard_max` 上限、および接続ごとの `LimitBudget.sqlite3_limit` 照会／引き下げ／クランプ意味論 |
+| **`lookaside_allocator_api`** | `config`, `stats` | `LookasideConfig`（既定 120 KB、2 サイズモード、スロット適合検査）および `LookasideStats` ヒット率・枯渇・ピーク追跡 |
+| **`malloc_fault_injection`** | `schedule`, `engine` | 決定論的 ENOMEM テストスケジュール（`FsDisabled`/`FsAfterNth`/`FsEveryNth`/`FsAlways`）および `FaultEngine.tick` 障害カウンタ |
+| **`master_btree_meta`** | `meta`, `row` | データベースヘッダ `MetaSlot` インデックス（`0..7`、`15`）、`WITHOUT ROWID` スキーマ形式検査、および `sqlite_schema` の `SchemaRow` ／自動インデックス述語 |
+| **`math_fn_package`** | `kind`, `registry` | 7 つの SQLite 数学関数グループ（`MathKind`）および可変長 `log` 引数数検索を備えた 30 件の `MathEntry` レジストリ |
+| **`mem_methods`** | `vtable`, `stats`, `engine` | `sqlite3_mem_methods` 有効性検査（`is_viable`/`missing_methods`）、`MemMethodStats` 会計、および 8 バイト `default_roundup` |
 
 ## 可観測性 {#observability}
 

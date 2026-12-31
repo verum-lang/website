@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności interpretera przechodzą dla core-tests/configuration/{error,format,value,merge,convert,toml,json}, obejmując identyfikatory formatów, trasowanie ConfigError, Clone/Debug/Eq dla ConfigValue, scalanie nakładek, konwersję sprawdzaną pod kątem możliwości oraz konwersje zwrotne TOML 1.0 / JSON. Sprzątanie shared-dyn dla FormatRegistry w interpreterze oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/pl/docs/stdlib/configuration"
 ---
 
@@ -73,6 +73,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Wybór API konfiguracji {#choosing-a-configuration-api}
+
+| Potrzeba | API | Uwagi |
+| --- | --- | --- |
+| Bezpośrednie parsowanie lub formatowanie TOML 1.0 | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Bezpośrednia powierzchnia `TomlValue` / `TomlError` bez narzutu wyszukiwania w rejestrze |
+| Automatyczne wykrywanie formatu konfiguracji z nazwy pliku | `load_text_for_path(text, &filename)` | Kieruje `.toml` i `.json` przez `builtin_registry()` do `ConfigValue` |
+| Parsowanie lub serializacja z jawnym identyfikatorem formatu | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Deterministyczny wybór formatu bez polegania na rozszerzeniach plików |
+| Konwersja dokumentów między formatami ze sprawdzaniem wierności | `convert(text, &src_id, &dst_id, policy)` | Egzekwuje `LossPolicy` i zgłasza `ConversionWarning`, gdy format docelowy nie obsługuje typów źródłowych |
+| Warstwowe łączenie wartości domyślnych z nadpisaniami środowiskowymi | `merge_values` / `merge_tables` (`core.configuration.value`) | Rekurencyjne, głębokie scalanie nakładek na tablicach `ConfigValue` |
+| Maszynowa wymiana formatów sieciowych (JSON, Base64, hex, varint) | [`core.encoding`](/pl/docs/stdlib/encoding) | Kodeki niższego poziomu bez abstrakcji węzła konfiguracyjnego ani nakładek |
 
 ## Układ modułu {#module-layout}
 

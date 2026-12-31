@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time은 인터프리터에서 stable 상태이고 core-tests/subtle/zeroize 및 core-tests/security/util/constant_time은 부분적인(partial) 인터프리터 커버리지를 보유하며(휘발성 memset 보존은 코드 생성 수준에서 고정됨), core-tests/security/util/zeroize는 unverified 상태로 남아 있고 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/ko/docs/stdlib/subtle"
 ---
 
@@ -28,12 +28,16 @@ slug: "/ko/docs/stdlib/subtle"
 난수 생성은 [`core.random`](/ko/docs/stdlib/random)에 있으며, 여기서는 CSPRNG(`core.random.secure`)와
 재현 가능한 생성기(`core.random.deterministic`) 사이의 선택이 mount 구문에서 명시적으로 이루어집니다.
 
+## 부채널 안전한 프리미티브 선택하기 {#choosing-a-subtle-primitive}
+
 | 필요 | 실패하는 순진한 대안 | 대신 사용할 항목 |
 |---|---|---|
 | 신뢰할 수 없는 바이트와 비밀 태그 또는 키 비교 | `==` (첫 번째 다른 바이트에서 종료) | [`constant_time_eq`](#constant-time-equality) |
 | 비밀 UTF-8 문자열(16진수 다이제스트, 베어러 토큰, base64 MAC) 비교 | `Text`에 대한 `==` (첫 번째 다른 바이트에서 단락 평가) | [`constant_time_eq_text`](#constant-time-equality) |
 | 큰 정수 또는 고정 길이 비밀 바이트 배열 비교 | 사전식 `<` / `==` 루프 | [`constant_time_compare`](#constant-time-equality) |
-| 드롭 전에 비밀 바이트 또는 `Text` 삭제 | 일반 대입 또는 비휘발성 `memset` (DSE로 삭제됨) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| 드롭 전에 비밀 바이트 슬라이스 또는 버퍼 삭제 | 일반 대입 또는 비휘발성 `memset` (DSE로 삭제됨) | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| 드롭 전에 비밀 UTF-8 `Text` 버퍼 삭제 | 지우지 않고 재대입하거나 `Text`를 그대로 드롭 | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| 키가 지정된 HMAC 또는 Poly1305 인증 태그 검증 | 태그를 계산한 뒤 `==`로 확인 | [`core.mac`](/ko/docs/stdlib/mac) (`verify_hmac_*` / `poly1305_verify`가 `constant_time_eq`에 위임) |
 
 ## 빠른 시작 {#quick-start}
 

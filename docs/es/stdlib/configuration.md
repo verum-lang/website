@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan en core-tests/configuration/{error,format,value,merge,convert,toml,json}, cubriendo identificadores de formato, enrutamiento de ConfigError, Clone/Debug/Eq de ConfigValue, combinación de superposiciones, conversión comprobada por capacidades e ida y vuelta de TOML 1.0 / JSON. La limpieza de Shared<dyn ConfigFormat> bajo el intérprete y la paridad con AOT nativo se siguen por separado."
 locale: "es"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/es/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Cómo elegir una API de configuración {#choosing-a-configuration-api}
+
+| Necesidad | API | Notas |
+| --- | --- | --- |
+| Analizar o formatear TOML 1.0 directamente | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Superficie directa `TomlValue` / `TomlError` sin sobrecarga de búsqueda en el registro |
+| Detectar automáticamente el formato de configuración por el nombre de archivo | `load_text_for_path(text, &filename)` | Enruta `.toml` y `.json` a través de `builtin_registry()` hacia `ConfigValue` |
+| Analizar o serializar con un identificador de formato explícito | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Selección determinista de formato sin depender de las extensiones de archivo |
+| Convertir documentos entre formatos con comprobaciones de fidelidad | `convert(text, &src_id, &dst_id, policy)` | Aplica `LossPolicy` e informa `ConversionWarning` cuando el formato de destino carece de los tipos de origen |
+| Superponer anulaciones de entorno sobre valores predeterminados base | `merge_values` / `merge_tables` (`core.configuration.value`) | Combinación profunda recursiva de superposiciones sobre tablas `ConfigValue` |
+| Intercambio entre máquinas en formato de red (JSON, Base64, hex, varint) | [`core.encoding`](/es/docs/stdlib/encoding) | Códecs de más bajo nivel sin abstracciones de concentrador de configuración ni superposiciones |
 
 ## Estructura de módulos {#module-layout}
 

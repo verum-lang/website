@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uji kesesuaian interpreter lulus di seluruh core-tests/configuration/{error,format,value,merge,convert,toml,json}, mencakup ID format, perutean ConfigError, ConfigValue Clone/Debug/Eq, penggabungan lapisan, konversi dengan pemeriksaan kapabilitas, serta round-trip TOML 1.0 / JSON. Pembersihan shared-dyn FormatRegistry di bawah interpreter dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/id/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Memilih API konfigurasi {#choosing-a-configuration-api}
+
+| Kebutuhan | API | Catatan |
+| --- | --- | --- |
+| Mengurai atau memformat TOML 1.0 secara langsung | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Permukaan `TomlValue` / `TomlError` langsung dengan nol overhead pencarian registri |
+| Mendeteksi otomatis format konfigurasi dari nama berkas | `load_text_for_path(text, &filename)` | Merutekan `.toml` dan `.json` melalui `builtin_registry()` ke dalam `ConfigValue` |
+| Mengurai atau mengeluarkan dengan pengenal format eksplisit | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Pemilihan format deterministik tanpa bergantung pada ekstensi berkas |
+| Mengonversi dokumen antar format dengan pemeriksaan kesetiaan | `convert(text, &src_id, &dst_id, policy)` | Menegakkan `LossPolicy` dan melaporkan `ConversionWarning` saat format tujuan tidak memiliki tipe sumber |
+| Melapisi nilai bawaan dasar dengan timpaan lingkungan | `merge_values` / `merge_tables` (`core.configuration.value`) | Penggabungan lapisan mendalam rekursif di atas tabel `ConfigValue` |
+| Pertukaran mesin format-wire (JSON, Base64, hex, varint) | [`core.encoding`](/id/docs/stdlib/encoding) | Kodek tingkat lebih rendah tanpa abstraksi pusat konfigurasi atau pelapisan |
 
 ## Tata letak modul {#module-layout}
 

@@ -15,7 +15,7 @@ status_detail: "Interpreter conformance tests pass across core-tests/configurati
 - Use `core.configuration` for human-authored configuration files (manifests, service settings, TOML documents), format auto-detection by path/extension/MIME, and capability-checked cross-format conversion with explicit loss policies.
 - Use [`core.encoding`](/docs/stdlib/encoding) directly for wire-format machine interchange (JSON, Base64, hex, varint, JSON Pointer) without configuration-hub abstractions.
 
-## Quick start
+## Quick start {#quick-start}
 
 ### Pure TOML parse and format-identifier helpers (runnable without disk I/O) {#pure-toml-helpers}
 
@@ -64,6 +64,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Choosing a configuration API {#choosing-a-configuration-api}
+
+| Need | API | Notes |
+| --- | --- | --- |
+| Parse or format TOML 1.0 directly | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Direct `TomlValue` / `TomlError` surface with zero registry lookup overhead |
+| Auto-detect configuration format from filename | `load_text_for_path(text, &filename)` | Routes `.toml` and `.json` through `builtin_registry()` into `ConfigValue` |
+| Parse or dump with an explicit format identifier | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Deterministic format selection without relying on file extensions |
+| Convert documents between formats with fidelity checks | `convert(text, &src_id, &dst_id, policy)` | Enforces `LossPolicy` and reports `ConversionWarning` when target format lacks source types |
+| Layer base defaults with environment overrides | `merge_values` / `merge_tables` (`core.configuration.value`) | Recursive deep overlay merge over `ConfigValue` tables |
+| Wire-format machine interchange (JSON, Base64, hex, varint) | [`core.encoding`](/docs/stdlib/encoding) | Lower-level codecs without configuration-hub or overlay abstractions |
 
 ## Module layout
 

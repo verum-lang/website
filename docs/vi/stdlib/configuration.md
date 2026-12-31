@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core-tests/configuration/{error,format,value,merge,convert,toml,json}, bao phủ các ID định dạng, định tuyến ConfigError, ConfigValue Clone/Debug/Eq, gộp lớp phủ, chuyển đổi có kiểm tra năng lực và khứ hồi TOML 1.0 / JSON. Việc dọn dẹp shared-dyn của FormatRegistry dưới trình thông dịch và độ tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "c773fb448537c26a"
+canonicalSha256: "4e610e6b1e6346b7"
 slug: "/vi/docs/stdlib/configuration"
 ---
 
@@ -68,6 +68,17 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     dump_text(&doc, &dst_fmt)
 }
 ```
+
+## Chọn API cấu hình {#choosing-a-configuration-api}
+
+| Nhu cầu | API | Ghi chú |
+| --- | --- | --- |
+| Phân tích cú pháp hoặc định dạng TOML 1.0 trực tiếp | `core.configuration.toml.{parse, stringify, stringify_pretty}` | Bề mặt `TomlValue` / `TomlError` trực tiếp với chi phí tra cứu sổ đăng ký bằng không |
+| Tự động nhận diện định dạng cấu hình từ tên tệp | `load_text_for_path(text, &filename)` | Định tuyến `.toml` và `.json` qua `builtin_registry()` thành `ConfigValue` |
+| Phân tích cú pháp hoặc xuất dữ liệu với định danh định dạng tường minh | `load_text` / `dump_text` (`format_id_toml()`, `format_id_json()`) | Lựa chọn định dạng tất định mà không phụ thuộc vào phần mở rộng tệp |
+| Chuyển đổi tài liệu giữa các định dạng có kiểm tra độ trung thực | `convert(text, &src_id, &dst_id, policy)` | Cưỡng chế `LossPolicy` và báo cáo `ConversionWarning` khi định dạng đích thiếu kiểu của định dạng nguồn |
+| Xếp lớp cấu hình mặc định nền với ghi đè theo môi trường | `merge_values` / `merge_tables` (`core.configuration.value`) | Gộp lớp phủ sâu đệ quy trên các bảng `ConfigValue` |
+| Trao đổi dữ liệu máy ở định dạng truyền dẫn (JSON, Base64, hex, varint) | [`core.encoding`](/vi/docs/stdlib/encoding) | Các bộ mã hóa/giải mã cấp thấp hơn không kèm lớp trừu tượng trung tâm cấu hình hay lớp phủ |
 
 ## Bố cục mô-đun {#module-layout}
 

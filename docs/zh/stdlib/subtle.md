@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time 在解释器下为 stable，core-tests/subtle/zeroize 与 core-tests/security/util/constant_time 具备 partial 解释器覆盖（并在代码生成层面固定了 volatile-memset 保留行为）；core-tests/security/util/zeroize 仍未验证，原生 AOT 一致性单独追踪。"
 locale: "zh"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/zh/docs/stdlib/subtle"
 ---
 
@@ -21,12 +21,16 @@ slug: "/zh/docs/stdlib/subtle"
 
 随机数位于 [`core.random`](/zh/docs/stdlib/random)，在那里必须在 `mount` 行显式选择 CSPRNG（`core.random.secure`）或可复现生成器（`core.random.deterministic`）。
 
+## 选择侧信道安全原语 {#choosing-a-subtle-primitive}
+
 | 需求 | 会失败的朴素替代方案 | 应使用的原语 |
 |---|---|---|
 | 将秘密标签或密钥与不可信字节进行比较 | `==`（在首个不同字节处提前退出） | [`constant_time_eq`](#constant-time-equality) |
 | 比较秘密 UTF-8 字符串（十六进制摘要、Bearer 令牌、base64 MAC） | 对 `Text` 使用 `==`（在首个不同字节处短路） | [`constant_time_eq_text`](#constant-time-equality) |
 | 比较大整数或定长秘密字节数组 | 字典序 `<` / `==` 循环 | [`constant_time_compare`](#constant-time-equality) |
-| 在释放前擦除秘密字节或 `Text` | 普通赋值或非易失性 `memset`（会被 DSE 删除） | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| 在释放前擦除秘密字节切片或缓冲区 | 普通赋值或非易失性 `memset`（会被 DSE 删除） | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| 在释放前擦除秘密 UTF-8 `Text` 缓冲区 | 重新赋值或直接释放 `Text` 而不清零 | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| 验证带密钥的 HMAC 或 Poly1305 认证标签 | 计算标签后使用 `==` 进行校验 | [`core.mac`](/zh/docs/stdlib/mac)（`verify_hmac_*` / `poly1305_verify` 内部委托给 `constant_time_eq`） |
 
 ## 快速开始 {#quick-start}
 

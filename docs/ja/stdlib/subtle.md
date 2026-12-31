@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time はインタプリタ下で stable であり、core-tests/subtle/zeroize および core-tests/security/util/constant_time は部分的なインタプリタカバレッジを持ちます（コード生成レベルでは volatile memset の保持が固定されています）。core-tests/security/util/zeroize は unverified のままであり、ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "3d3de11d73323223"
+canonicalSha256: "faa93cde8f7b705c"
 slug: "/ja/docs/stdlib/subtle"
 ---
 
@@ -21,12 +21,16 @@ slug: "/ja/docs/stdlib/subtle"
 
 乱数は [`core.random`](/ja/docs/stdlib/random) に配置されており、CSPRNG（`core.random.secure`）と再現可能な生成器（`core.random.deterministic`）の選択は `mount` 行で明示的に行われます。
 
+## サイドチャネル安全なプリミティブの選び方 {#choosing-a-subtle-primitive}
+
 | 用途 | 失敗する素朴な代替手段 | 代わりに使用すべきもの |
 |---|---|---|
 | 秘密タグまたは鍵を信頼できないバイト列と比較する | `==`（最初の不一致バイトで終了） | [`constant_time_eq`](#constant-time-equality) |
 | 秘密の UTF-8 文字列（16 進ダイジェスト、ベアラー・トークン、base64 MAC）を比較する | `Text` 上の `==`（最初の不一致バイトで短絡評価） | [`constant_time_eq_text`](#constant-time-equality) |
 | 多倍長整数または固定長秘密バイト配列を比較する | 辞書順の `<` / `==` ループ | [`constant_time_compare`](#constant-time-equality) |
-| ドロップ前に秘密バイト列や `Text` を消去する | 通常の代入または非揮発性 `memset`（DSE で削除される） | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| ドロップ前に秘密バイトスライスまたはバッファを消去する | 通常の代入または非揮発性 `memset`（DSE で削除される） | [`secure_zero` / `secure_zero_bytes`](#zeroise-clearing-secrets-from-memory) |
+| ドロップ前に秘密 UTF-8 `Text` バッファを消去する | 再代入するか、消去せずに `Text` をドロップさせる | [`secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+| 鍵付き HMAC または Poly1305 認証タグを検証する | タグを計算して `==` で検査する | [`core.mac`](/ja/docs/stdlib/mac)（`verify_hmac_*` / `poly1305_verify` は `constant_time_eq` に委譲） |
 
 ## クイックスタート {#quick-start}
 
