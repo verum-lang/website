@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 9 mô-đun con trong core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client và k8s.tlsroute) đối với các kiểu dữ liệu thuần, bộ dựng, ADT lỗi và mô hình bản vá/cấu hình; luồng mặt phẳng điều khiển gRPC/HTTP trực tiếp và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/vi/docs/stdlib/mesh"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 }
 ```
 
-### Bắt đầu nhanh: kết nối, đăng ký và vòng lặp khám phá {#quick-start-connect-subscribe-and-discovery-loop}
+### Bắt đầu nhanh: kết nối, đăng ký và vòng lặp khám phá {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

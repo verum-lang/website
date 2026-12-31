@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 9 submodul dalam core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client, dan k8s.tlsroute) untuk tipe data murni, pembangun, ADT galat, dan model patch/konfigurasi; pengaliran control-plane gRPC/HTTP langsung dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/id/docs/stdlib/mesh"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 }
 ```
 
-### Mulai cepat: hubungkan, berlangganan, dan loop penemuan {#quick-start-connect-subscribe-and-discovery-loop}
+### Mulai cepat: hubungkan, berlangganan, dan loop penemuan {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

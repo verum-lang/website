@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri saf veri türleri, oluşturucular, hata ADT'leri ve yama/yapılandırma modelleri için core-tests/mesh içindeki 9 alt modülün tamamında (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client ve k8s.tlsroute) geçer; canlı gRPC/HTTP denetim düzlemi akışı ve yerel AOT denkliği ayrı olarak izlenir."
 locale: "tr"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/tr/docs/stdlib/mesh"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 }
 ```
 
-### Hızlı başlangıç: bağlan, abone ol ve keşif döngüsü {#quick-start-connect-subscribe-and-discovery-loop}
+### Hızlı başlangıç: bağlan, abone ol ve keşif döngüsü {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

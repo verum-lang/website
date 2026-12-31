@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/mesh の全 9 個のサブモジュール（xds.error、xds.types、xds.resources、xds.client、k8s.config、k8s.gateway、k8s.httproute、k8s.client、および k8s.tlsroute）にわたって、純粋データ型、ビルダー、エラー ADT、およびパッチ／設定モデルに対するインタプリタ適合性テストが合格しています。ライブの gRPC/HTTP コントロールプレーンストリーミングおよびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/ja/docs/stdlib/mesh"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 }
 ```
 
-### クイックスタート：接続、購読、およびディスカバリループ {#quick-start-connect-subscribe-and-discovery-loop}
+### クイックスタート：接続、購読、およびディスカバリループ {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

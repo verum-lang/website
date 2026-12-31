@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/mesh의 전체 9개 하위 모듈(xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client 및 k8s.tlsroute) 전반에서 순수 데이터 타입, 빌더, 오류 ADT 및 패치/구성 모델에 대한 인터프리터 적합성 테스트가 통과합니다. 라이브 gRPC/HTTP 컨트롤 플레인 스트리밍과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/ko/docs/stdlib/mesh"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 }
 ```
 
-### 빠른 시작: 연결, 구독 및 디스커버리 루프 {#quick-start-connect-subscribe-and-discovery-loop}
+### 빠른 시작: 연결, 구독 및 디스커버리 루프 {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

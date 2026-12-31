@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/mesh 中全部 9 个子模块（xds.error、xds.types、xds.resources、xds.client、k8s.config、k8s.gateway、k8s.httproute、k8s.client 与 k8s.tlsroute）的纯数据类型、构建器、错误 ADT 及补丁/配置模型均已通过解释器一致性测试；实时 gRPC/HTTP 控制平面流与原生 AOT 对等性另行追踪。"
 locale: "zh"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/zh/docs/stdlib/mesh"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 }
 ```
 
-### 快速开始：连接、订阅与发现循环 {#quick-start-connect-subscribe-and-discovery-loop}
+### 快速开始：连接、订阅与发现循环 {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

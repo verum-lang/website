@@ -6,7 +6,7 @@ status: partial
 status_detail: "Os testes de conformidade no interpretador passam em todos os 9 submódulos em core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client e k8s.tlsroute) para tipos de dados puros, construtores, ADTs de erro e modelos de patch/configuração; streaming ao vivo de plano de controle gRPC/HTTP e paridade AOT nativa são acompanhados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/pt-br/docs/stdlib/mesh"
 ---
 
@@ -65,7 +65,7 @@ fn main() {
 }
 ```
 
-### Início rápido: conectar, assinar e laço de descoberta {#quick-start-connect-subscribe-and-discovery-loop}
+### Início rápido: conectar, assinar e laço de descoberta {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

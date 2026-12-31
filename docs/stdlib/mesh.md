@@ -55,7 +55,7 @@ fn main() {
 }
 ```
 
-### Quick start: connect, subscribe, and discovery loop
+### Quick start: connect, subscribe, and discovery loop {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

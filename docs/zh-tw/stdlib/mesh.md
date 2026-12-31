@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/mesh 中全部 9 個子模組（xds.error、xds.types、xds.resources、xds.client、k8s.config、k8s.gateway、k8s.httproute、k8s.client 與 k8s.tlsroute）的純資料型別、建構器、錯誤 ADT 及修補／組態模型皆已通過直譯器一致性測試；即時 gRPC/HTTP 控制平面串流與原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/zh-tw/docs/stdlib/mesh"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 }
 ```
 
-### 快速入門：連線、訂閱與探索迴圈 {#quick-start-connect-subscribe-and-discovery-loop}
+### 快速入門：連線、訂閱與探索迴圈 {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;

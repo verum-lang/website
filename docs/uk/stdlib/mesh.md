@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для всіх 9 підмодулів у core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client та k8s.tlsroute) для чистих типів даних, конструкторів, АТД помилок і моделей патчів/конфігурації; живі потоки gRPC/HTTP із площиною керування та паритет нативного AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "d82cb55e84de44ee"
+canonicalSha256: "7182337866434788"
 slug: "/uk/docs/stdlib/mesh"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 }
 ```
 
-### Швидкий старт: підключення, підписка та цикл виявлення {#quick-start-connect-subscribe-and-discovery-loop}
+### Швидкий старт: підключення, підписка та цикл виявлення {#quick-start}
 
 ```verum
 mount core.mesh.xds.*;
