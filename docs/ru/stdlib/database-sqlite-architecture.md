@@ -2,11 +2,11 @@
 title: Loom — углублённый разбор движка SQLite
 description: Поуровневая архитектура core.database.sqlite.native — от VFS до публичного API, с разбором по модулям, потоком данных и инвариантами уровней.
 status: partial
-status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, а также подсистемам alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} и vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
+status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, а также подсистемам alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, config/{db_op, engine, global_op, value}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, dbstat/{foreign_key_info, index_info, page_stat, series, table_info}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, incrblob/{engine, error, flags, handle}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, load_extension/{engine, entry_point, policy, request}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, rbu/{handle, outcome, progress, stage}, recover/{config, handle, outcome, stats}, replication/{frame, lag, protocol, role, stream}, rtree/{bbox, node, query, split, tree}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}, vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} и wal_index/{hash, header, reader, state}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "662170b9727a03c1"
+canonicalSha256: "a53fec10d8f6bf5e"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1208,6 +1208,48 @@ json_each, pragma_table, rtree}`) реализуют синхронный про
   `sqlite_autoindex_<table>_<n>`; а `status/{kind, counter, database, process, stmt}`
   реализует API статуса максимумов (high-water) SQLite на уровне процесса,
   соединения и оператора.
+
+### Конфигурация, пространственная индексация, инкрементальный ввод-вывод, восстановление и WAL-индекс {#spatial-blob-recovery-and-config-subsystems}
+
+Ещё девять подсистем моделируют виртуальные таблицы интроспекции,
+пространственную индексацию, шлюзы конфигурации, инкрементальный ввод-вывод
+BLOB, загрузку расширений, массовое восстановление и учёт WAL-индекса в
+разделяемой памяти:
+
+- **Интроспекция схемы и помощники виртуальных таблиц (`dbstat`, `vtab_helpers`)** —
+  `dbstat/{page_stat, table_info, index_info, foreign_key_info, series}` моделирует
+  коэффициенты заполнения страниц и накладные расходы (`DbStatTable`),
+  `pragma_table_info`, `pragma_index_list`/`pragma_index_info`, составные группы
+  внешних ключей `pragma_foreign_key_list` и потоковые курсоры `generate_series` с
+  оценкой числа строк; `vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}`
+  предоставляет `DistinctHint`, итераторы `sqlite3_vtab_in_first`/`_in_next`,
+  `NoChangeSignal`, `OnConflictAction` и объявления точных/вариативных скалярных
+  перегрузок `OverloadRegistry`.
+- **Автономная геометрия R-дерева и конфигурация движка (`rtree`, `config`)** —
+  `rtree/{bbox, node, split, tree, query}` предоставляет N-мерные предикаты
+  `BoundingBox`, охватывающие MBB листовых/внутренних узлов `RNode`, квадратичное
+  расщепление Гуттмана `quadratic_split`, вставку/поиск/удаление в `RTree` в памяти
+  и запросы диапазона `QmIntersect`/`QmCovers`/`QmContainedIn`;
+  `config/{global_op, db_op, value, engine}` кодирует опкоды `SQLITE_CONFIG_*` и
+  `SQLITE_DBCONFIG_*`, типизированные приведения `ConfigValue` и фазовые шлюзы
+  `ConfigEngine` (до инициализации / работа / завершение).
+- **Инкрементальные BLOB и загрузка расширений (`incrblob`, `load_extension`)** —
+  `incrblob/{flags, error, handle, engine}` управляет дескрипторами `ro`/`rw`,
+  проверками границ `(offset, length)`, `reopen` и отображением ошибок SQLite;
+  `load_extension/{entry_point, policy, request, engine}` выводит символы
+  `sqlite3_<stem>_init` по умолчанию, разделяет переключатели `LoadExtPolicy`
+  уровня C и SQL, отслеживает `AutoExtensionRegistry` и пропускает запросы через
+  шлюз `LoadEngine`.
+- **RBU, восстановление баз данных и состояние WAL-индекса (`rbu`, `recover`, `wal_index`)** —
+  `rbu/{stage, progress, outcome, handle}` отслеживает этапы возобновляемого
+  массового обновления (`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`) и
+  монотонные счётчики `BpProgress`; `recover/{config, stats, outcome, handle}`
+  моделирует параметры `SQLITE_RECOVER_*`, `RecoveryStats` и дескрипторы
+  восстановления через URI/SQL-обратные вызовы; а
+  `wal_index/{header, hash, reader, state}` реализует 48-байтовую сериализацию
+  двойной копии `WalIndexHeader`, таблицы отображения страниц в кадры `HashGroup`
+  на 8192 слота, пятислотовые нижние отметки контрольных точек `ReaderMarks` и
+  обратный поиск в многогрупповом `WalIndexState`.
 
 ## Как проходит INSERT (снизу вверх) {#how-an-insert-flows-bottom-up}
 

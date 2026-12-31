@@ -2,11 +2,11 @@
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
 description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
-status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, serta vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, config/{db_op, engine, global_op, value}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, dbstat/{foreign_key_info, index_info, page_stat, series, table_info}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, incrblob/{engine, error, flags, handle}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, load_extension/{engine, entry_point, policy, request}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, rbu/{handle, outcome, progress, stage}, recover/{config, handle, outcome, stats}, replication/{frame, lag, protocol, role, stream}, rtree/{bbox, node, query, split, tree}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}, vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}, serta wal_index/{hash, header, reader, state}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "662170b9727a03c1"
+canonicalSha256: "a53fec10d8f6bf5e"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1197,6 +1197,44 @@ jurnal/kunci, primitif konkurensi, katalog bayangan, dan telemetri:
   `status/{kind, counter, database, process, stmt}` mengimplementasikan API
   status batas-tinggi (high-water) tingkat proses, per koneksi, dan per
   pernyataan milik SQLite.
+
+### Konfigurasi, pengindeksan spasial, I/O inkremental, pemulihan, dan indeks WAL {#spatial-blob-recovery-and-config-subsystems}
+
+Sembilan subsistem tambahan memodelkan tabel virtual introspeksi, pengindeksan
+spasial, gerbang konfigurasi, I/O BLOB inkremental, pemuatan ekstensi,
+pemulihan massal, serta pencatatan indeks WAL memori-bersama:
+
+- **Introspeksi skema dan pembantu tabel virtual (`dbstat`, `vtab_helpers`)** —
+  `dbstat/{page_stat, table_info, index_info, foreign_key_info, series}` memodelkan
+  rasio pengisian dan overhead per halaman (`DbStatTable`), `pragma_table_info`,
+  `pragma_index_list`/`pragma_index_info`, grup FK majemuk `pragma_foreign_key_list`,
+  serta kursor `generate_series` mengalir dengan estimasi jumlah baris;
+  `vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}` menyediakan
+  `DistinctHint`, iterator `sqlite3_vtab_in_first`/`_in_next`, `NoChangeSignal`,
+  `OnConflictAction`, serta deklarasi `OverloadRegistry` skalar eksak/variadik.
+- **Geometri R-tree mandiri dan konfigurasi mesin (`rtree`, `config`)** —
+  `rtree/{bbox, node, split, tree, query}` menyediakan predikat `BoundingBox`
+  N-dimensi, MBB penutup `RNode` daun/interior, `quadratic_split` Guttman,
+  penyisipan/pencarian/penghapusan `RTree` dalam memori, serta kueri rentang
+  `QmIntersect`/`QmCovers`/`QmContainedIn`; `config/{global_op, db_op, value, engine}`
+  mengodekan opcode `SQLITE_CONFIG_*` dan `SQLITE_DBCONFIG_*`, koersi `ConfigValue`
+  bertipe, serta gerbang fase pra-inisialisasi/berjalan/penghentian `ConfigEngine`.
+- **BLOB inkremental dan pemuatan ekstensi (`incrblob`, `load_extension`)** —
+  `incrblob/{flags, error, handle, engine}` mengelola handle `ro`/`rw`, pemeriksaan
+  batas `(offset, length)`, `reopen`, serta pemetaan galat SQLite;
+  `load_extension/{entry_point, policy, request, engine}` menurunkan simbol bawaan
+  `sqlite3_<stem>_init`, memisahkan sakelar `LoadExtPolicy` tingkat-C dan
+  tingkat-SQL, melacak `AutoExtensionRegistry`, serta menyaring permintaan melalui
+  `LoadEngine`.
+- **RBU, pemulihan basis data, dan status indeks WAL (`rbu`, `recover`, `wal_index`)** —
+  `rbu/{stage, progress, outcome, handle}` melacak tahap Pembaruan Massal Dapat
+  Dilanjutkan (`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`) dan penghitung
+  `BpProgress` monotonik; `recover/{config, stats, outcome, handle}` memodelkan
+  opsi `SQLITE_RECOVER_*`, `RecoveryStats`, serta handle pemulihan URI/callback-SQL;
+  dan `wal_index/{header, hash, reader, state}` mengimplementasikan serialisasi
+  `WalIndexHeader` salinan-ganda 48-byte, tabel halaman-ke-bingkai `HashGroup`
+  8192-slot, marka batas-rendah (low-water) checkpoint `ReaderMarks` lima-slot,
+  serta pencarian balik multi-grup `WalIndexState`.
 
 ## Bagaimana INSERT mengalir (dari bawah ke atas) {#how-an-insert-flows-bottom-up}
 

@@ -6,13 +6,15 @@ status: partial
 status_detail: "Les assistants CSPRNG du SE (core.random.secure) ainsi que les PRNG déterministes, lois de probabilité, permutations et mélanges (core.random.deterministic) sont couverts sous l’interpréteur dans core-tests/random/{secure,deterministic} et core-tests/math/random ; la parité AOT native multiplateforme reste suivie."
 locale: "fr"
 canonicalId: "stdlib/random"
-canonicalSha256: "5911923fb9c492d3"
+canonicalSha256: "d6d69da4984687ba"
 slug: "/fr/docs/stdlib/random"
 ---
 
 # `core.random` — Aléatoire cryptographique et déterministe {#core-random-cryptographic-and-deterministic-randomness}
 
 `core.random` siège dans l’**Anneau 1.5 (`byte-primitive`)** et scinde délibérément l’aléatoire en deux sous-modules **sans réexportation à la racine**, obligeant chaque appelant à déclarer sa garantie de sécurité dès la ligne `mount` :
+
+## Choisir un module d’aléatoire {#choosing-a-randomness-module}
 
 | Module | Garantie | Initialisable par graine / reproductible | Mode de défaillance | À utiliser pour |
 | --- | --- | --- | --- | --- |
@@ -22,6 +24,33 @@ slug: "/fr/docs/stdlib/random"
 :::warning{title="La règle de choix"}
 Si un adversaire ne doit pas prédire la sortie, utilisez `core.random.secure`. Si une exécution doit être reproductible à partir d’une graine, utilisez `core.random.deterministic`. Observer ne serait-ce qu’une poignée de sorties de `XorShift128` ou `PCG` expose leur état interne — n’utilisez jamais `core.random.deterministic` pour des clés, nonces, sels ou jetons.
 :::
+
+## Démarrage rapide {#quick-start}
+
+Tirez des entiers imprévisibles depuis le CSPRNG du SE via `core.random.secure`, et construisez des flux reproductibles initialisés par graine ou des sous-flux PCG indépendants via `core.random.deterministic` :
+
+```verum
+mount core.random.secure.secure_range;
+mount core.random.deterministic.{RandomKey, Rng, PCG};
+
+fn main() {
+    // Unpredictable draw from the OS CSPRNG (for tokens, nonces, salts)
+    let token_slot = secure_range(1000_u64);
+    assert(token_slot < 1000_u64);
+
+    // Reproducible seeded stream via Rng (splits an internal RandomKey)
+    let mut r1 = Rng.new(42_u64);
+    let mut r2 = Rng.new(42_u64);
+    assert_eq(r1.uniform_int(1000_u64), r2.uniform_int(1000_u64));
+
+    // Splittable functional keys + independent PCG streams from one seed
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let mut s1 = PCG.new(7_u64, 1_u64);
+    let mut s2 = PCG.new(7_u64, 2_u64);
+    assert(s1.next_u64() != s2.next_u64());
+    let _ = (k1, k2);
+}
+```
 
 ## `core.random.secure` — CSPRNG du système d’exploitation {#core-random-secure-operating-system-csprng}
 

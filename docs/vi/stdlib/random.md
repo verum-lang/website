@@ -6,13 +6,15 @@ status: partial
 status_detail: "Các hàm trợ giúp CSPRNG hệ điều hành (core.random.secure) cùng các PRNG tất định, phân phối, hoán vị và xáo trộn (core.random.deterministic) được bao phủ dưới trình thông dịch trên core-tests/random/{secure,deterministic} và core-tests/math/random; tính tương đương AOT gốc đa nền tảng vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/random"
-canonicalSha256: "5911923fb9c492d3"
+canonicalSha256: "d6d69da4984687ba"
 slug: "/vi/docs/stdlib/random"
 ---
 
 # `core.random` — Tính ngẫu nhiên mật mã và tất định {#core-random-cryptographic-and-deterministic-randomness}
 
 `core.random` nằm ở **Ring 1.5 (byte-primitive)** và chủ ý chia tính ngẫu nhiên thành hai mô-đun con mà **không xuất lại tại gốc**, buộc mọi bên gọi phải khai báo rõ bảo đảm bảo mật ngay tại dòng `mount`:
+
+## Lựa chọn mô-đun ngẫu nhiên {#choosing-a-randomness-module}
 
 | Mô-đun | Bảo đảm | Gieo hạt / tái lập | Chế độ lỗi | Dùng cho |
 | --- | --- | --- | --- | --- |
@@ -22,6 +24,33 @@ slug: "/vi/docs/stdlib/random"
 :::warning{title="Quy tắc lựa chọn"}
 Nếu kẻ địch không được phép dự đoán đầu ra, hãy dùng `core.random.secure`. Nếu một lượt chạy phải tái lập được từ một hạt giống, hãy dùng `core.random.deterministic`. Chỉ cần quan sát một vài đầu ra từ `XorShift128` hoặc `PCG` là có thể lộ trạng thái nội bộ của chúng — tuyệt đối không dùng `core.random.deterministic` cho khóa, nonce, salt hay token.
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Lấy các số nguyên không thể đoán trước từ CSPRNG của hệ điều hành thông qua `core.random.secure`, và xây dựng các luồng gieo hạt có thể tái lập hoặc các luồng con PCG độc lập thông qua `core.random.deterministic`:
+
+```verum
+mount core.random.secure.secure_range;
+mount core.random.deterministic.{RandomKey, Rng, PCG};
+
+fn main() {
+    // Unpredictable draw from the OS CSPRNG (for tokens, nonces, salts)
+    let token_slot = secure_range(1000_u64);
+    assert(token_slot < 1000_u64);
+
+    // Reproducible seeded stream via Rng (splits an internal RandomKey)
+    let mut r1 = Rng.new(42_u64);
+    let mut r2 = Rng.new(42_u64);
+    assert_eq(r1.uniform_int(1000_u64), r2.uniform_int(1000_u64));
+
+    // Splittable functional keys + independent PCG streams from one seed
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let mut s1 = PCG.new(7_u64, 1_u64);
+    let mut s2 = PCG.new(7_u64, 2_u64);
+    assert(s1.next_u64() != s2.next_u64());
+    let _ = (k1, k2);
+}
+```
 
 ## `core.random.secure` — CSPRNG của hệ điều hành {#core-random-secure-operating-system-csprng}
 

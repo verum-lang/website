@@ -6,13 +6,15 @@ status: partial
 status_detail: "Помощники системного CSPRNG (core.random.secure) и детерминированные ГПСЧ, распределения, перестановки и перемешивание (core.random.deterministic) покрыты под интерпретатором в наборах core-tests/random/{secure,deterministic} и core-tests/math/random; кросс-платформенный нативный паритет AOT продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/random"
-canonicalSha256: "5911923fb9c492d3"
+canonicalSha256: "d6d69da4984687ba"
 slug: "/ru/docs/stdlib/random"
 ---
 
 # `core.random` — криптографическая и детерминированная случайность {#core-random-cryptographic-and-deterministic-randomness}
 
 `core.random` располагается на уровне **Ring 1.5 (byte-primitive)** и намеренно разделяет случайность на два подмодуля **без корневых реэкспортов**, заставляя каждого вызывающего явно указывать требуемую гарантию безопасности в строке `mount`:
+
+## Выбор модуля случайности {#choosing-a-randomness-module}
 
 | Модуль | Гарантия | Воспроизводимость по seed | Режим отказа | Для чего использовать |
 | --- | --- | --- | --- | --- |
@@ -22,6 +24,33 @@ slug: "/ru/docs/stdlib/random"
 :::warning{title="Правило выбора"}
 Если злоумышленник не должен предсказать вывод, используйте `core.random.secure`. Если прогон должен воспроизводиться по seed, используйте `core.random.deterministic`. Наблюдение даже за несколькими выводами `XorShift128` или `PCG` раскрывает их внутреннее состояние — никогда не используйте `core.random.deterministic` для ключей, nonce, солей или токенов.
 :::
+
+## Быстрый старт {#quick-start}
+
+Извлекайте непредсказуемые целые числа из системного CSPRNG через `core.random.secure` и создавайте воспроизводимые потоки по seed или независимые подпотоки PCG через `core.random.deterministic`:
+
+```verum
+mount core.random.secure.secure_range;
+mount core.random.deterministic.{RandomKey, Rng, PCG};
+
+fn main() {
+    // Unpredictable draw from the OS CSPRNG (for tokens, nonces, salts)
+    let token_slot = secure_range(1000_u64);
+    assert(token_slot < 1000_u64);
+
+    // Reproducible seeded stream via Rng (splits an internal RandomKey)
+    let mut r1 = Rng.new(42_u64);
+    let mut r2 = Rng.new(42_u64);
+    assert_eq(r1.uniform_int(1000_u64), r2.uniform_int(1000_u64));
+
+    // Splittable functional keys + independent PCG streams from one seed
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let mut s1 = PCG.new(7_u64, 1_u64);
+    let mut s2 = PCG.new(7_u64, 2_u64);
+    assert(s1.next_u64() != s2.next_u64());
+    let _ = (k1, k2);
+}
+```
 
 ## `core.random.secure` — системный CSPRNG {#core-random-secure-operating-system-csprng}
 

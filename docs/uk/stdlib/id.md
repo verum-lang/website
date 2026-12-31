@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори розбору, розмітки, реалізацій протоколів (Eq/Ord/Clone/Display/Debug) та генераторів UUID, ULID, NanoID і Snowflake мають часткове покриття в інтерпретаторі в межах core-tests/base/{uuid,ulid,nanoid,snowflake} та всіх наборів core-tests/id/{protocols,nanoid,snowflake,ulid,uuid}; нативний паритет AOT залишається на відстеженні."
 locale: "uk"
 canonicalId: "stdlib/id"
-canonicalSha256: "ba7306cc70b04193"
+canonicalSha256: "318608bda4b7e641"
 slug: "/uk/docs/stdlib/id"
 ---
 
@@ -25,6 +25,32 @@ slug: "/uk/docs/stdlib/id"
 | `core.id.ulid` | 128 бітів | 26 символів (Crockford Base32) | Так (48-бітні мс) | CSPRNG ОС (80 бітів) | Немає | Компактних, URL-безпечних, зручних для копіювання ключів із сортуванням за часом. |
 | `core.id.nanoid` | Налаштовуваний (~126 бітів типово) | 21 символ (`A-Za-z0-9_-` типово) | Ні | CSPRNG ОС (відхилювальна вибірка) | Немає | Коротких фрагментів URL, публічних токенів ресурсів, власних алфавітів. |
 | `core.id.snowflake` | 64 біти | Беззнакове 64-бітне ціле | Так (41-бітні мс + 12-бітна послідовність) | **Немає** (годинник + воркер + послідовність) | Унікальний `worker_id` (`0..=1023`) на вузол | Компактних 8-байтових цілочисельних первинних ключів і ключів партиціювання в шардованих кластерах. |
+
+## Швидкий старт {#quick-start}
+
+Генеруйте монотонні ідентифікатори UUIDv7 стандарту RFC 9562 з оборотним перетворенням їхнього канонічного текстового подання поряд із детермінованими ULID у кодуванні Crockford Base32:
+
+```verum
+mount core.id.uuid.{v7, parse};
+mount core.id.ulid.{Ulid, from_parts};
+
+fn main() {
+    // Time-ordered, intra-millisecond monotonic RFC 9562 UUIDv7
+    let a = v7();
+    let b = v7();
+    assert_eq(a.version(), 7);
+    assert(a < b);
+
+    let wire = a.to_text();
+    assert_eq(parse(&wire).unwrap(), a);
+
+    // Deterministic 26-char Crockford Base32 ULID fixture & parse round-trip
+    let u = from_parts(1_700_000_000_000, 42);
+    let decoded = Ulid.parse(&u.to_text()).unwrap();
+    assert_eq(decoded.timestamp_ms(), 1_700_000_000_000_u64);
+    assert_eq(decoded, u);
+}
+```
 
 ## `core.id.uuid` — UUID стандарту RFC 9562 {#core-id-uuid-rfc-9562-uuids}
 

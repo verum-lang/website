@@ -6,7 +6,7 @@ status: partial
 status_detail: "UUID、ULID、NanoID、および Snowflake のパース、レイアウト、プロトコル実装（Eq/Ord/Clone/Display/Debug）、およびジェネレータスイートは core-tests/base/{uuid,ulid,nanoid,snowflake} とすべての core-tests/id/{protocols,nanoid,snowflake,ulid,uuid} スイートにわたって部分的なインタプリタカバレッジを持ちます。ネイティブ AOT パリティは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/id"
-canonicalSha256: "ba7306cc70b04193"
+canonicalSha256: "318608bda4b7e641"
 slug: "/ja/docs/stdlib/id"
 ---
 
@@ -25,6 +25,32 @@ slug: "/ja/docs/stdlib/id"
 | `core.id.ulid` | 128 ビット | 26 文字（Crockford Base32） | はい（48 ビット ms） | OS CSPRNG（80 ビット） | 不要 | コンパクトで URL セーフ、コピー＆ペーストしやすい時間順ソート可能キー。 |
 | `core.id.nanoid` | 設定可能（既定 ~126 ビット） | 21 文字（既定 `A-Za-z0-9_-`） | いいえ | OS CSPRNG（棄却サンプリング） | 不要 | 短縮 URL スラッグ、公開リソースのトークン、カスタムアルファベット。 |
 | `core.id.snowflake` | 64 ビット | 符号なし 64 ビット整数 | はい（41 ビット ms + 12 ビットシーケンス） | **なし**（クロック + ワーカー + シーケンス） | ノードごとに一意な `worker_id`（`0..=1023`） | シャーディングされたフリートにおけるコンパクトな 8 バイト整数主キーおよびパーティションキー。 |
+
+## クイックスタート {#quick-start}
+
+単調増加する RFC 9562 UUIDv7 識別子を生成して正規テキスト表現との往復変換を行い、決定論的な Crockford Base32 ULID と併せて利用します。
+
+```verum
+mount core.id.uuid.{v7, parse};
+mount core.id.ulid.{Ulid, from_parts};
+
+fn main() {
+    // Time-ordered, intra-millisecond monotonic RFC 9562 UUIDv7
+    let a = v7();
+    let b = v7();
+    assert_eq(a.version(), 7);
+    assert(a < b);
+
+    let wire = a.to_text();
+    assert_eq(parse(&wire).unwrap(), a);
+
+    // Deterministic 26-char Crockford Base32 ULID fixture & parse round-trip
+    let u = from_parts(1_700_000_000_000, 42);
+    let decoded = Ulid.parse(&u.to_text()).unwrap();
+    assert_eq(decoded.timestamp_ms(), 1_700_000_000_000_u64);
+    assert_eq(decoded, u);
+}
+```
 
 ## `core.id.uuid` — RFC 9562 UUID {#core-id-uuid-rfc-9562-uuids}
 

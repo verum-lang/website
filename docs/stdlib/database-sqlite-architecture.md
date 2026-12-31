@@ -2,7 +2,7 @@
 title: Loom — SQLite engine deep-dive
 description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, and layer invariants.
 status: partial
-status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, and subsystems alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, and vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
+status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 carry interpreter conformance coverage across l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, and subsystems alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, config/{db_op, engine, global_op, value}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, dbstat/{foreign_key_info, index_info, page_stat, series, table_info}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, incrblob/{engine, error, flags, handle}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, load_extension/{engine, entry_point, policy, request}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, rbu/{handle, outcome, progress, stage}, recover/{config, handle, outcome, stats}, replication/{frame, lag, protocol, role, stream}, rtree/{bbox, node, query, split, tree}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}, vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}, and wal_index/{hash, header, reader, state}; full multi-page pager persistence, live disk recovery, and cross-engine SQL differential validation remain partial."
 sidebar_position: 2
 ---
 
@@ -1111,6 +1111,43 @@ concurrency primitives, shadow catalogues, and telemetry:
   `sqlite_temp_master`, `sqlite_sequence`, and `sqlite_autoindex_<table>_<n>`
   generation; and `status/{kind, counter, database, process, stmt}` implements
   SQLite's process, per-connection, and per-statement high-water status APIs.
+
+### Configuration, spatial indexing, incremental I/O, recovery, and WAL index {#spatial-blob-recovery-and-config-subsystems}
+
+Nine additional subsystems model introspection virtual tables, spatial indexing,
+configuration gates, incremental BLOB I/O, extension loading, bulk recovery, and
+shared-memory WAL index bookkeeping:
+
+- **Schema introspection and virtual-table helpers (`dbstat`, `vtab_helpers`)** —
+  `dbstat/{page_stat, table_info, index_info, foreign_key_info, series}` models
+  per-page fill ratios and overhead (`DbStatTable`), `pragma_table_info`,
+  `pragma_index_list`/`pragma_index_info`, `pragma_foreign_key_list` composite
+  FK groups, and streaming `generate_series` cursors with row-count estimation;
+  `vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}` supplies
+  `DistinctHint`, `sqlite3_vtab_in_first`/`_in_next` iterators, `NoChangeSignal`,
+  `OnConflictAction`, and exact/variadic scalar `OverloadRegistry` declarations.
+- **Standalone R-tree geometry and engine configuration (`rtree`, `config`)** —
+  `rtree/{bbox, node, split, tree, query}` provides N-dimensional `BoundingBox`
+  predicates, leaf/interior `RNode` cover MBBs, Guttman `quadratic_split`,
+  in-memory `RTree` insert/search/delete, and `QmIntersect`/`QmCovers`/`QmContainedIn`
+  range queries; `config/{global_op, db_op, value, engine}` encodes
+  `SQLITE_CONFIG_*` and `SQLITE_DBCONFIG_*` opcodes, typed `ConfigValue`
+  coercions, and `ConfigEngine` pre-init/running/shutdown phase gates.
+- **Incremental BLOBs and extension loading (`incrblob`, `load_extension`)** —
+  `incrblob/{flags, error, handle, engine}` manages `ro`/`rw` handles,
+  `(offset, length)` bounds checks, `reopen`, and SQLite error mapping;
+  `load_extension/{entry_point, policy, request, engine}` derives default
+  `sqlite3_<stem>_init` symbols, separates C-level and SQL-level `LoadExtPolicy`
+  toggles, tracks `AutoExtensionRegistry`, and gates requests through `LoadEngine`.
+- **RBU, database recovery, and WAL-index state (`rbu`, `recover`, `wal_index`)** —
+  `rbu/{stage, progress, outcome, handle}` tracks Resumable Bulk Update stages
+  (`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`) and monotonic `BpProgress`
+  counters; `recover/{config, stats, outcome, handle}` models `SQLITE_RECOVER_*`
+  options, `RecoveryStats`, and URI/SQL-callback recovery handles; and
+  `wal_index/{header, hash, reader, state}` implements 48-byte dual-copy
+  `WalIndexHeader` serialization, 8192-slot `HashGroup` page-to-frame tables,
+  five-slot `ReaderMarks` checkpoint low-water marks, and multi-group
+  `WalIndexState` reverse lookup.
 
 ## How an INSERT flows (bottom-up)
 

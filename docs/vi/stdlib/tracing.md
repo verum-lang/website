@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên tất cả 12 mô-đun con trong core-tests/tracing (stable đối với id, attribute, context, resource, span, sampler, exporter, processor và pipeline; partial đối với propagation, provider và tracer). Các giai đoạn đối tượng giao thức tùy chỉnh, đường dẫn runtime của batch-worker và tương đương AOT mã gốc đầy đủ vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "9ad6e005b486b25f"
+canonicalSha256: "6c81e21e38509933"
 slug: "/vi/docs/stdlib/tracing"
 ---
 
@@ -45,6 +45,57 @@ Mô-đun tách biệt **API** (các kiểu mà mã đo lường chạm tới: `S
 | `core.tracing.propagation` | Giao thức `TextMapPropagator`, `W3CTraceContext`, `inject_traceparent`, `extract_traceparent` |
 
 Không gian tên bao quát `core.tracing.*` tái xuất bề mặt chính này, bao gồm cả `FileExporter` và `TracingTracer`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Xây dựng một `TracerProvider` cục bộ, bắt đầu một `Span` được lấy mẫu kèm các thuộc tính, truyền khứ hồi header `traceparent` chuẩn W3C của nó, đánh dấu trạng thái và tắt đường ống gọn gàng:
+
+```verum
+mount core.collections.List;
+mount core.time.duration.Duration;
+mount core.tracing.attribute.{AttributeSet, AttributeValue};
+mount core.tracing.context.SpanContext;
+mount core.tracing.data.{SpanKind, SpanLink, SpanStatus};
+mount core.tracing.exporter.ExporterHandle;
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.propagation.{extract_traceparent, inject_traceparent};
+mount core.tracing.resource.Resource;
+mount core.tracing.sampler.always_on;
+mount core.tracing.tracer.TracerProvider;
+
+fn main() {
+    let provider = TracerProvider.builder()
+        .with_resource(Resource.service(&"billing".to_text(), &"1.0".to_text()))
+        .with_sampler(always_on())
+        .with_processor(ProcessorHandle.simple(ExporterHandle.noop()))
+        .build();
+
+    let tracer = provider.tracer(&"billing.api".to_text(), &"1.0".to_text());
+    let mut attrs = AttributeSet.new();
+    let _ = attrs.set("http.method", AttributeValue.Text("POST"));
+    let links: List<SpanLink> = List.new();
+
+    let span = tracer.start_span(
+        &"charge_card".to_text(),
+        SpanKind.KindServer,
+        attrs,
+        links,
+        &SpanContext.invalid(),
+    );
+    assert(span.is_recording());
+
+    // W3C traceparent propagation round-trip
+    let header = inject_traceparent(&span.context());
+    let extracted = extract_traceparent(&header);
+    assert(extracted.is_valid());
+    assert_eq(extracted.trace_id(), span.context().trace_id());
+
+    span.set_status(SpanStatus.ok());
+    span.end();
+    assert(!span.is_recording());
+    assert(provider.shutdown(Duration.from_secs(1)).is_success());
+}
+```
 
 ## Đường ống {#pipeline}
 

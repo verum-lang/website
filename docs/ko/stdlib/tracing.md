@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/tracing의 12개 하위 모듈 전체에서 인터프리터 적합성 스위트가 통과합니다(id, attribute, context, resource, span, sampler, exporter, processor 및 pipeline은 stable, propagation, provider 및 tracer는 partial). 사용자 정의 프로토콜 객체 단계, 배치 워커 런타임 경로 및 전체 네이티브 AOT 동등성은 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "9ad6e005b486b25f"
+canonicalSha256: "6c81e21e38509933"
 slug: "/ko/docs/stdlib/tracing"
 ---
 
@@ -45,6 +45,57 @@ slug: "/ko/docs/stdlib/tracing"
 | `core.tracing.propagation` | `TextMapPropagator` 프로토콜, `W3CTraceContext`, `inject_traceparent`, `extract_traceparent` |
 
 엄브렐러 `core.tracing.*` 네임스페이스는 `FileExporter`와 `TracingTracer`를 포함한 이 주요 표면을 재내보냅니다.
+
+## 빠른 시작 {#quick-start}
+
+로컬 `TracerProvider`를 구성하고 속성이 포함된 샘플링된 `Span`을 시작한 뒤, W3C `traceparent` 헤더를 왕복 변환하고 상태를 표시한 다음 파이프라인을 깔끔하게 종료합니다:
+
+```verum
+mount core.collections.List;
+mount core.time.duration.Duration;
+mount core.tracing.attribute.{AttributeSet, AttributeValue};
+mount core.tracing.context.SpanContext;
+mount core.tracing.data.{SpanKind, SpanLink, SpanStatus};
+mount core.tracing.exporter.ExporterHandle;
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.propagation.{extract_traceparent, inject_traceparent};
+mount core.tracing.resource.Resource;
+mount core.tracing.sampler.always_on;
+mount core.tracing.tracer.TracerProvider;
+
+fn main() {
+    let provider = TracerProvider.builder()
+        .with_resource(Resource.service(&"billing".to_text(), &"1.0".to_text()))
+        .with_sampler(always_on())
+        .with_processor(ProcessorHandle.simple(ExporterHandle.noop()))
+        .build();
+
+    let tracer = provider.tracer(&"billing.api".to_text(), &"1.0".to_text());
+    let mut attrs = AttributeSet.new();
+    let _ = attrs.set("http.method", AttributeValue.Text("POST"));
+    let links: List<SpanLink> = List.new();
+
+    let span = tracer.start_span(
+        &"charge_card".to_text(),
+        SpanKind.KindServer,
+        attrs,
+        links,
+        &SpanContext.invalid(),
+    );
+    assert(span.is_recording());
+
+    // W3C traceparent propagation round-trip
+    let header = inject_traceparent(&span.context());
+    let extracted = extract_traceparent(&header);
+    assert(extracted.is_valid());
+    assert_eq(extracted.trace_id(), span.context().trace_id());
+
+    span.set_status(SpanStatus.ok());
+    span.end();
+    assert(!span.is_recording());
+    assert(provider.shutdown(Duration.from_secs(1)).is_success());
+}
+```
 
 ## 파이프라인 {#pipeline}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "As suítes de conformidade no interpretador passam em todos os 12 submódulos em core-tests/tracing (stable em id, attribute, context, resource, span, sampler, exporter, processor e pipeline; partial em propagation, provider e tracer). Estágios personalizados de objeto de protocolo, caminhos de runtime do worker em lote e paridade completa em AOT nativo permanecem parciais."
 locale: "pt-br"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "9ad6e005b486b25f"
+canonicalSha256: "6c81e21e38509933"
 slug: "/pt-br/docs/stdlib/tracing"
 ---
 
@@ -59,6 +59,57 @@ de protocolo do usuário (veja [Limitações](#current-limitations)), enquanto
 
 O namespace agregador `core.tracing.*` reexporta esta superfície primária,
 incluindo `FileExporter` e `TracingTracer`.
+
+## Início rápido {#quick-start}
+
+Construa um `TracerProvider` local, inicie um `Span` amostrado com atributos, faça a ida e volta do seu cabeçalho W3C `traceparent`, marque seu status e encerre o pipeline de forma limpa:
+
+```verum
+mount core.collections.List;
+mount core.time.duration.Duration;
+mount core.tracing.attribute.{AttributeSet, AttributeValue};
+mount core.tracing.context.SpanContext;
+mount core.tracing.data.{SpanKind, SpanLink, SpanStatus};
+mount core.tracing.exporter.ExporterHandle;
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.propagation.{extract_traceparent, inject_traceparent};
+mount core.tracing.resource.Resource;
+mount core.tracing.sampler.always_on;
+mount core.tracing.tracer.TracerProvider;
+
+fn main() {
+    let provider = TracerProvider.builder()
+        .with_resource(Resource.service(&"billing".to_text(), &"1.0".to_text()))
+        .with_sampler(always_on())
+        .with_processor(ProcessorHandle.simple(ExporterHandle.noop()))
+        .build();
+
+    let tracer = provider.tracer(&"billing.api".to_text(), &"1.0".to_text());
+    let mut attrs = AttributeSet.new();
+    let _ = attrs.set("http.method", AttributeValue.Text("POST"));
+    let links: List<SpanLink> = List.new();
+
+    let span = tracer.start_span(
+        &"charge_card".to_text(),
+        SpanKind.KindServer,
+        attrs,
+        links,
+        &SpanContext.invalid(),
+    );
+    assert(span.is_recording());
+
+    // W3C traceparent propagation round-trip
+    let header = inject_traceparent(&span.context());
+    let extracted = extract_traceparent(&header);
+    assert(extracted.is_valid());
+    assert_eq(extracted.trace_id(), span.context().trace_id());
+
+    span.set_status(SpanStatus.ok());
+    span.end();
+    assert(!span.is_recording());
+    assert(provider.shutdown(Duration.from_secs(1)).is_success());
+}
+```
 
 ## Pipeline {#pipeline}
 

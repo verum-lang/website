@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/tracing 中全部 12 個子模組的直譯器一致性測試套件均已通過（id、attribute、context、resource、span、sampler、exporter、processor 與 pipeline 為 stable；propagation、provider 與 tracer 為 partial）。自訂協定物件階段、批次背景工作執行期路徑與完整原生 AOT 對等性仍為部分涵蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "9ad6e005b486b25f"
+canonicalSha256: "6c81e21e38509933"
 slug: "/zh-tw/docs/stdlib/tracing"
 ---
 
@@ -45,6 +45,57 @@ slug: "/zh-tw/docs/stdlib/tracing"
 | `core.tracing.propagation` | `TextMapPropagator` 協定、`W3CTraceContext`、`inject_traceparent`、`extract_traceparent` |
 
 傘狀命名空間 `core.tracing.*` 會重新匯出這套主要介面，包括 `FileExporter` 與 `TracingTracer`。
+
+## 快速入門 {#quick-start}
+
+建構本機 `TracerProvider`，啟動一個帶有屬性的已取樣 `Span`，往返轉換其 W3C `traceparent` 標頭，標記其狀態，並乾淨地關閉管線：
+
+```verum
+mount core.collections.List;
+mount core.time.duration.Duration;
+mount core.tracing.attribute.{AttributeSet, AttributeValue};
+mount core.tracing.context.SpanContext;
+mount core.tracing.data.{SpanKind, SpanLink, SpanStatus};
+mount core.tracing.exporter.ExporterHandle;
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.propagation.{extract_traceparent, inject_traceparent};
+mount core.tracing.resource.Resource;
+mount core.tracing.sampler.always_on;
+mount core.tracing.tracer.TracerProvider;
+
+fn main() {
+    let provider = TracerProvider.builder()
+        .with_resource(Resource.service(&"billing".to_text(), &"1.0".to_text()))
+        .with_sampler(always_on())
+        .with_processor(ProcessorHandle.simple(ExporterHandle.noop()))
+        .build();
+
+    let tracer = provider.tracer(&"billing.api".to_text(), &"1.0".to_text());
+    let mut attrs = AttributeSet.new();
+    let _ = attrs.set("http.method", AttributeValue.Text("POST"));
+    let links: List<SpanLink> = List.new();
+
+    let span = tracer.start_span(
+        &"charge_card".to_text(),
+        SpanKind.KindServer,
+        attrs,
+        links,
+        &SpanContext.invalid(),
+    );
+    assert(span.is_recording());
+
+    // W3C traceparent propagation round-trip
+    let header = inject_traceparent(&span.context());
+    let extracted = extract_traceparent(&header);
+    assert(extracted.is_valid());
+    assert_eq(extracted.trace_id(), span.context().trace_id());
+
+    span.set_status(SpanStatus.ok());
+    span.end();
+    assert(!span.is_recording());
+    assert(provider.shutdown(Duration.from_secs(1)).is_success());
+}
+```
 
 ## 管線 {#pipeline}
 

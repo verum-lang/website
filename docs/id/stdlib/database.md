@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, auth, backup, bind, builtins, column, complete, concurrency, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, journal_mode, limits, lockfile, log, observability, planner_cost, pragmas, profiler, replication, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, auth, backup, bind, builtins, column, complete, concurrency, config, constraints, datetime, dbstat, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, incrblob, integrity, journal_mode, limits, load_extension, lockfile, log, observability, planner_cost, pragmas, profiler, rbu, recover, replication, rtree, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtab_helpers, vtabs, wal_index), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "dd9b898f53a754ad"
+canonicalSha256: "0bb6e607c8d5764b"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -1027,6 +1027,15 @@ Subsistem murni-Verum mandiri tambahan di bawah `core.database.sqlite.native` me
 | **`profiler`** | `nodestat`, `opstat`, `session`, `report` | `NodeStatTable` per simpul rencana, `OpStatTable` per opcode, tumpukan eksekusi `ProfileSession`, serta perender teks `EXPLAIN ANALYZE` |
 | **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | Generator `sqlite_autoindex_<table>_<n>`, `MasterTable` (`sqlite_master`), `SequenceTable` (`sqlite_sequence` `AUTOINCREMENT`), serta `TempMasterTable` (`sqlite_temp_master`) |
 | **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | `StatusCounter`/`CounterPair` batas-tinggi (high-water) dan telemetri C-API SQLite (`DbStatus`, `ProcessStatus`, `StmtStatus`) dengan `read_and_reset` terisolasi |
+| **`dbstat`** | `page_stat`, `table_info`, `index_info`, `foreign_key_info`, `series` | Baris pemanfaatan halaman B-tree (`DbStatTable`), himpunan skema `pragma_table_info`/`pragma_index_list`/`pragma_foreign_key_list`, serta `generate_series` mengalir (`SeriesCursor`) |
+| **`rtree`** | `bbox`, `node`, `split`, `tree`, `query` | Geometri `BoundingBox` N-dimensi, MBB penutup `RNode` daun/interior, `quadratic_split` Guttman, penyisipan/pencarian/penghapusan `RTree`, serta mode `RangeQuery` |
+| **`vtab_helpers`** | `distinct`, `in_iter`, `nochange`, `on_conflict`, `overload` | Kode `DistinctHint` tabel virtual, iterator `sqlite3_vtab_in_first`/`_in_next`, `NoChangeSignal`, `OnConflictAction`, serta `OverloadRegistry` |
+| **`config`** | `global_op`, `db_op`, `value`, `engine` | Taksonomi opcode `SQLITE_CONFIG_*` dan `SQLITE_DBCONFIG_*`, koersi `ConfigValue` bertipe, serta gerbang fase pra-inisialisasi/berjalan/penghentian pada `ConfigEngine` |
+| **`incrblob`** | `flags`, `error`, `handle`, `engine` | `BlobOpenMode` (`ro`/`rw`), kode `BlobError`, pelacakan batas/pembukaan ulang `BlobHandle`, serta validasi baca/tulis `BlobEngine` |
+| **`load_extension`** | `entry_point`, `policy`, `request`, `engine` | Derivasi simbol bawaan `sqlite3_<stem>_init`, sakelar `LoadExtPolicy` tingkat-C/tingkat-SQL yang independen, `AutoExtensionRegistry`, serta `LoadEngine.gate` |
+| **`rbu`** | `stage`, `progress`, `outcome`, `handle` | Tahap `RbuStage` Pembaruan Massal Dapat Dilanjutkan (`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`), penghitung `BpProgress` monotonik, hasil, serta handle `Rbu` |
+| **`recover`** | `config`, `stats`, `outcome`, `handle` | Opsi `SQLITE_RECOVER_*` (`LOST_AND_FOUND`, `FREELIST_CORRUPT`, `ROWIDS`, `SLOWINDEXES`), penghitung `RecoveryStats`, hasil, serta handle `Recover` URI/callback |
+| **`wal_index`** | `header`, `hash`, `reader`, `state` | Serialisasi `WalIndexHeader` salinan-ganda 48-byte, tabel halaman-ke-bingkai `HashGroup` 8192-slot, pelacakan batas-rendah (low-water) `ReaderMarks` 5-slot, serta `WalIndexState` |
 
 ## Observabilitas {#observability}
 

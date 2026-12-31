@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
-status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、auth、backup、bind、builtins、column、complete、concurrency、constraints、datetime、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、integrity、journal_mode、limits、lockfile、log、observability、planner_cost、pragmas、profiler、replication、session、shadow_tables、sql_render、statistics、status、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtabs）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
+status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、auth、backup、bind、builtins、column、complete、concurrency、config、constraints、datetime、dbstat、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、observability、planner_cost、pragmas、profiler、rbu、recover、replication、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "dd9b898f53a754ad"
+canonicalSha256: "0bb6e607c8d5764b"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -658,6 +658,15 @@ public type StepResult is
 | **`profiler`** | `nodestat`、`opstat`、`session`、`report` | 按计划节点的 `NodeStatTable`、按操作码的 `OpStatTable`、`ProfileSession` 执行栈，以及 `EXPLAIN ANALYZE` 文本渲染器 |
 | **`shadow_tables`** | `autoindex`、`master`、`sequence`、`temp` | `sqlite_autoindex_<table>_<n>` 生成器、`MasterTable`（`sqlite_master`）、`SequenceTable`（`sqlite_sequence` `AUTOINCREMENT`），以及 `TempMasterTable`（`sqlite_temp_master`） |
 | **`status`** | `kind`、`counter`、`database`、`process`、`stmt` | 高水位 `StatusCounter`/`CounterPair` 与 SQLite C-API 遥测（`DbStatus`、`ProcessStatus`、`StmtStatus`），支持隔离的 `read_and_reset` |
+| **`dbstat`** | `page_stat`、`table_info`、`index_info`、`foreign_key_info`、`series` | B-tree 页面利用率行（`DbStatTable`）、`pragma_table_info`/`pragma_index_list`/`pragma_foreign_key_list` 模式集合，以及流式 `generate_series`（`SeriesCursor`） |
+| **`rtree`** | `bbox`、`node`、`split`、`tree`、`query` | N 维 `BoundingBox` 几何体、叶/内部 `RNode` 覆盖最小包围盒（MBB）、Guttman `quadratic_split`、`RTree` 插入/查找/删除，以及 `RangeQuery` 模式 |
+| **`vtab_helpers`** | `distinct`、`in_iter`、`nochange`、`on_conflict`、`overload` | 虚拟表 `DistinctHint` 编码、`sqlite3_vtab_in_first`/`_in_next` 迭代器、`NoChangeSignal`、`OnConflictAction`，以及 `OverloadRegistry` |
+| **`config`** | `global_op`、`db_op`、`value`、`engine` | `SQLITE_CONFIG_*` 与 `SQLITE_DBCONFIG_*` 操作码分类体系、类型化 `ConfigValue` 强制转换，以及初始化前/运行中/关闭阶段 `ConfigEngine` 门控 |
+| **`incrblob`** | `flags`、`error`、`handle`、`engine` | `BlobOpenMode`（`ro`/`rw`）、`BlobError` 错误码、`BlobHandle` 边界/重开追踪，以及 `BlobEngine` 读写校验 |
+| **`load_extension`** | `entry_point`、`policy`、`request`、`engine` | 默认 `sqlite3_<stem>_init` 符号推导、独立的 C 级/SQL 级 `LoadExtPolicy` 开关、`AutoExtensionRegistry`，以及 `LoadEngine.gate` |
+| **`rbu`** | `stage`、`progress`、`outcome`、`handle` | 可恢复批量更新（RBU）`RbuStage`（`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`）、单调 `BpProgress` 计数器、执行结果以及 `Rbu` 句柄 |
+| **`recover`** | `config`、`stats`、`outcome`、`handle` | `SQLITE_RECOVER_*` 选项（`LOST_AND_FOUND`、`FREELIST_CORRUPT`、`ROWIDS`、`SLOWINDEXES`）、`RecoveryStats` 计数器、恢复结果以及 URI/回调 `Recover` 句柄 |
+| **`wal_index`** | `header`、`hash`、`reader`、`state` | 48 字节双副本 `WalIndexHeader` 序列化、8192 槽 `HashGroup` 页到帧映射表、5 槽 `ReaderMarks` 低水位追踪，以及 `WalIndexState` |
 
 ## 可观测性 {#observability}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/tracing の全 12 サブモジュールでインタプリタ適合性スイートがパスしています（id、attribute、context、resource、span、sampler、exporter、processor、および pipeline は stable、propagation、provider、および tracer は partial）。カスタムプロトコルオブジェクトステージ、バッチワーカー実行時パス、および完全なネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "9ad6e005b486b25f"
+canonicalSha256: "6c81e21e38509933"
 slug: "/ja/docs/stdlib/tracing"
 ---
 
@@ -45,6 +45,57 @@ slug: "/ja/docs/stdlib/tracing"
 | `core.tracing.propagation` | `TextMapPropagator` プロトコル, `W3CTraceContext`, `inject_traceparent`, `extract_traceparent` |
 
 アンブレラ名前空間 `core.tracing.*` は、`FileExporter` や `TracingTracer` を含むこの主要サーフェスを再エクスポートします。
+
+## クイックスタート {#quick-start}
+
+ローカルの `TracerProvider` を構築し、属性付きのサンプリング済み `Span` を開始して、W3C `traceparent` ヘッダの往復伝播を行い、ステータスを設定したうえでパイプラインをクリーンにシャットダウンします：
+
+```verum
+mount core.collections.List;
+mount core.time.duration.Duration;
+mount core.tracing.attribute.{AttributeSet, AttributeValue};
+mount core.tracing.context.SpanContext;
+mount core.tracing.data.{SpanKind, SpanLink, SpanStatus};
+mount core.tracing.exporter.ExporterHandle;
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.propagation.{extract_traceparent, inject_traceparent};
+mount core.tracing.resource.Resource;
+mount core.tracing.sampler.always_on;
+mount core.tracing.tracer.TracerProvider;
+
+fn main() {
+    let provider = TracerProvider.builder()
+        .with_resource(Resource.service(&"billing".to_text(), &"1.0".to_text()))
+        .with_sampler(always_on())
+        .with_processor(ProcessorHandle.simple(ExporterHandle.noop()))
+        .build();
+
+    let tracer = provider.tracer(&"billing.api".to_text(), &"1.0".to_text());
+    let mut attrs = AttributeSet.new();
+    let _ = attrs.set("http.method", AttributeValue.Text("POST"));
+    let links: List<SpanLink> = List.new();
+
+    let span = tracer.start_span(
+        &"charge_card".to_text(),
+        SpanKind.KindServer,
+        attrs,
+        links,
+        &SpanContext.invalid(),
+    );
+    assert(span.is_recording());
+
+    // W3C traceparent propagation round-trip
+    let header = inject_traceparent(&span.context());
+    let extracted = extract_traceparent(&header);
+    assert(extracted.is_valid());
+    assert_eq(extracted.trace_id(), span.context().trace_id());
+
+    span.set_status(SpanStatus.ok());
+    span.end();
+    assert(!span.is_recording());
+    assert(provider.shutdown(Duration.from_secs(1)).is_success());
+}
+```
 
 ## パイプライン {#pipeline}
 

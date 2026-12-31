@@ -6,7 +6,7 @@ status: partial
 status_detail: "OS CSPRNG 헬퍼(core.random.secure)와 결정적 PRNG, 분포, 순열 및 셔플링(core.random.deterministic)은 core-tests/random/{secure,deterministic}와 core-tests/math/random 전반에서 인터프리터 커버리지를 갖추고 있으며, 크로스 플랫폼 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/random"
-canonicalSha256: "5911923fb9c492d3"
+canonicalSha256: "d6d69da4984687ba"
 slug: "/ko/docs/stdlib/random"
 ---
 
@@ -16,6 +16,8 @@ slug: "/ko/docs/stdlib/random"
 난수를 두 개의 하위 모듈로 의도적으로 분리하여, 모든 호출자가 `mount` 줄에서
 보안 보증 수준을 명시적으로 선언하도록 강제합니다:
 
+## 난수 모듈 선택하기 {#choosing-a-randomness-module}
+
 | 모듈 | 보증 | 시드 지정 / 재현 가능성 | 실패 모드 | 용도 |
 | --- | --- | --- | --- | --- |
 | `core.random.secure` | 임의의 많은 이전 출력을 관측한 공격자도 예측 불가 (OS CSPRNG). | 아니오 | Fail-closed: OS 엔트로피 획득 실패 시 프로세스 종료 (절대 PRNG로 폴백하지 않음). | 키, 논스(nonce), IV, 솔트(salt), 세션 토큰, 키 공유 블라인딩, 비밀번호 재설정 토큰. |
@@ -24,6 +26,33 @@ slug: "/ko/docs/stdlib/random"
 :::warning{title="선택 규칙"}
 공격자가 출력을 예측해서는 안 된다면 `core.random.secure`를 사용하십시오. 시드로부터 실행을 재현해야 한다면 `core.random.deterministic`을 사용하십시오. `XorShift128`이나 `PCG`는 출력 몇 개만 관측해도 내부 상태가 노출되므로, 키, 논스, 솔트 또는 토큰에는 절대 `core.random.deterministic`을 사용하지 마십시오.
 :::
+
+## 빠른 시작 {#quick-start}
+
+`core.random.secure`를 통해 OS CSPRNG에서 예측 불가능한 정수를 추출하고, `core.random.deterministic`을 통해 재현 가능한 시드 기반 스트림이나 독립적인 PCG 하위 스트림을 구성합니다:
+
+```verum
+mount core.random.secure.secure_range;
+mount core.random.deterministic.{RandomKey, Rng, PCG};
+
+fn main() {
+    // Unpredictable draw from the OS CSPRNG (for tokens, nonces, salts)
+    let token_slot = secure_range(1000_u64);
+    assert(token_slot < 1000_u64);
+
+    // Reproducible seeded stream via Rng (splits an internal RandomKey)
+    let mut r1 = Rng.new(42_u64);
+    let mut r2 = Rng.new(42_u64);
+    assert_eq(r1.uniform_int(1000_u64), r2.uniform_int(1000_u64));
+
+    // Splittable functional keys + independent PCG streams from one seed
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let mut s1 = PCG.new(7_u64, 1_u64);
+    let mut s2 = PCG.new(7_u64, 2_u64);
+    assert(s1.next_u64() != s2.next_u64());
+    let _ = (k1, k2);
+}
+```
 
 ## `core.random.secure` — 운영체제 CSPRNG {#core-random-secure-operating-system-csprng}
 

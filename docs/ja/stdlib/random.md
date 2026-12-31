@@ -6,13 +6,15 @@ status: partial
 status_detail: "OS CSPRNG ヘルパー（core.random.secure）および決定論的 PRNG、確率分布、順列、シャッフル（core.random.deterministic）は core-tests/random/{secure,deterministic} および core-tests/math/random にわたりインタプリタ上でカバーされています。ネイティブ AOT のクロスプラットフォームパリティは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/random"
-canonicalSha256: "5911923fb9c492d3"
+canonicalSha256: "d6d69da4984687ba"
 slug: "/ja/docs/stdlib/random"
 ---
 
 # `core.random` — 暗号学的乱数と決定論的乱数 {#core-random-cryptographic-and-deterministic-randomness}
 
 `core.random` は **Ring 1.5（byte-primitive）** に位置し、意図的に**ルート再エクスポートを持たない** 2 つのサブモジュールへ乱数機能を分割しています。これにより、すべての呼び出し元が `mount` 行で安全性保証を明示的に宣言することが強制されます。
+
+## 乱数モジュールの選択 {#choosing-a-randomness-module}
 
 | モジュール | 保証 | シード指定 / 再現性 | 失敗モード | 用途 |
 | --- | --- | --- | --- | --- |
@@ -22,6 +24,33 @@ slug: "/ja/docs/stdlib/random"
 :::warning{title="選択のルール"}
 攻撃者に予測されてはならない出力には `core.random.secure` を使用してください。シードから実行を再現できなければならない場合は `core.random.deterministic` を使用してください。`XorShift128` や `PCG` の出力を数個観測するだけで内部状態が露出するため、鍵、ナンス、ソルト、またはトークンに `core.random.deterministic` を決して使用しないでください。
 :::
+
+## クイックスタート {#quick-start}
+
+`core.random.secure` を介して OS CSPRNG から予測不可能な整数を抽出し、`core.random.deterministic` を介して再現可能なシード付きストリームや独立した PCG サブストリームを構築します。
+
+```verum
+mount core.random.secure.secure_range;
+mount core.random.deterministic.{RandomKey, Rng, PCG};
+
+fn main() {
+    // Unpredictable draw from the OS CSPRNG (for tokens, nonces, salts)
+    let token_slot = secure_range(1000_u64);
+    assert(token_slot < 1000_u64);
+
+    // Reproducible seeded stream via Rng (splits an internal RandomKey)
+    let mut r1 = Rng.new(42_u64);
+    let mut r2 = Rng.new(42_u64);
+    assert_eq(r1.uniform_int(1000_u64), r2.uniform_int(1000_u64));
+
+    // Splittable functional keys + independent PCG streams from one seed
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let mut s1 = PCG.new(7_u64, 1_u64);
+    let mut s2 = PCG.new(7_u64, 2_u64);
+    assert(s1.next_u64() != s2.next_u64());
+    let _ = (k1, k2);
+}
+```
 
 ## `core.random.secure` — OS CSPRNG {#core-random-secure-operating-system-csprng}
 

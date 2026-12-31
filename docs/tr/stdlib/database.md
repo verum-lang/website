@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, auth, backup, bind, builtins, column, complete, concurrency, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, journal_mode, limits, lockfile, log, observability, planner_cost, pragmas, profiler, replication, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, auth, backup, bind, builtins, column, complete, concurrency, config, constraints, datetime, dbstat, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, incrblob, integrity, journal_mode, limits, load_extension, lockfile, log, observability, planner_cost, pragmas, profiler, rbu, recover, replication, rtree, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtab_helpers, vtabs, wal_index) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "dd9b898f53a754ad"
+canonicalSha256: "0bb6e607c8d5764b"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -1072,6 +1072,15 @@ sorgu değerlendirmesi, silme işareti (tombstone) DML geri kazanımı ile
 | **`profiler`** | `nodestat`, `opstat`, `session`, `report` | Plan düğümü başına `NodeStatTable`, işlem kodu başına `OpStatTable`, `ProfileSession` yürütme yığını ve `EXPLAIN ANALYZE` metin oluşturucusu |
 | **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | `sqlite_autoindex_<table>_<n>` üreticisi, `MasterTable` (`sqlite_master`), `SequenceTable` (`sqlite_sequence` `AUTOINCREMENT`) ve `TempMasterTable` (`sqlite_temp_master`) |
 | **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | Yüksek eşik (high-water) `StatusCounter`/`CounterPair` ve yalıtılmış `read_and_reset` özellikli SQLite C-API telemetrisi (`DbStatus`, `ProcessStatus`, `StmtStatus`) |
+| **`dbstat`** | `page_stat`, `table_info`, `index_info`, `foreign_key_info`, `series` | B-ağacı sayfa kullanım satırları (`DbStatTable`), `pragma_table_info`/`pragma_index_list`/`pragma_foreign_key_list` şema kümeleri ve akışlı `generate_series` (`SeriesCursor`) |
+| **`rtree`** | `bbox`, `node`, `split`, `tree`, `query` | N-boyutlu `BoundingBox` geometrisi, yaprak/iç `RNode` kapsayan MBB'leri, Guttman `quadratic_split`, `RTree` ekleme/arama/silme ve `RangeQuery` kipleri |
+| **`vtab_helpers`** | `distinct`, `in_iter`, `nochange`, `on_conflict`, `overload` | Sanal tablo `DistinctHint` kodları, `sqlite3_vtab_in_first`/`_in_next` yineleyicileri, `NoChangeSignal`, `OnConflictAction` ve `OverloadRegistry` |
+| **`config`** | `global_op`, `db_op`, `value`, `engine` | `SQLITE_CONFIG_*` ve `SQLITE_DBCONFIG_*` işlem kodu sınıflandırmaları, türlendirilmiş `ConfigValue` zorlamaları ve ön-ilklendirme/çalışma/kapanma `ConfigEngine` aşama kapıları |
+| **`incrblob`** | `flags`, `error`, `handle`, `engine` | `BlobOpenMode` (`ro`/`rw`), `BlobError` kodları, `BlobHandle` sınır/yeniden açma takibi ve `BlobEngine` okuma/yazma doğrulaması |
+| **`load_extension`** | `entry_point`, `policy`, `request`, `engine` | Varsayılan `sqlite3_<stem>_init` sembol türetimi, bağımsız C düzeyi/SQL düzeyi `LoadExtPolicy` anahtarları, `AutoExtensionRegistry` ve `LoadEngine.gate` |
+| **`rbu`** | `stage`, `progress`, `outcome`, `handle` | Sürdürülebilir Toplu Güncelleme (Resumable Bulk Update) `RbuStage` (`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`), monotonik `BpProgress` sayaçları, sonuçlar ve `Rbu` tutamaçları |
+| **`recover`** | `config`, `stats`, `outcome`, `handle` | `SQLITE_RECOVER_*` seçenekleri (`LOST_AND_FOUND`, `FREELIST_CORRUPT`, `ROWIDS`, `SLOWINDEXES`), `RecoveryStats` sayaçları, sonuçlar ve URI/geri çağırım `Recover` tutamaçları |
+| **`wal_index`** | `header`, `hash`, `reader`, `state` | 48 baytlık çift kopyalı `WalIndexHeader` serileştirmesi, 8192 yuvalı `HashGroup` sayfadan-çerçeveye tabloları, 5 yuvalı `ReaderMarks` alt eşik takibi ve `WalIndexState` |
 
 ## Gözlemlenebilirlik {#observability}
 

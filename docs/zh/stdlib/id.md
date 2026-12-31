@@ -6,7 +6,7 @@ status: partial
 status_detail: "UUID、ULID、NanoID 与 Snowflake 的解析、布局、协议实现（Eq/Ord/Clone/Display/Debug）及生成器测试套件在 core-tests/base/{uuid,ulid,nanoid,snowflake} 与全部 core-tests/id/{protocols,nanoid,snowflake,ulid,uuid} 套件中具备 partial 解释器覆盖；原生 AOT 一致性仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/id"
-canonicalSha256: "ba7306cc70b04193"
+canonicalSha256: "318608bda4b7e641"
 slug: "/zh/docs/stdlib/id"
 ---
 
@@ -25,6 +25,32 @@ slug: "/zh/docs/stdlib/id"
 | `core.id.ulid` | 128 位 | 26 个字符（Crockford Base32） | 是（48 位毫秒） | 操作系统 CSPRNG（80 位） | 无 | 紧凑、URL 安全、便于复制粘贴的时间有序键。 |
 | `core.id.nanoid` | 可配置（默认约 126 位） | 21 个字符（默认 `A-Za-z0-9_-`） | 否 | 操作系统 CSPRNG（拒绝采样） | 无 | 短 URL 别名、公共资源令牌、自定义字母表。 |
 | `core.id.snowflake` | 64 位 | 无符号 64 位整数 | 是（41 位毫秒 + 12 位序列号） | **无**（时钟 + worker + 序列号） | 每个节点唯一的 `worker_id`（`0..=1023`） | 分片集群中紧凑的 8 字节整数主键与分区键。 |
+
+## 快速开始 {#quick-start}
+
+生成单调递增的 RFC 9562 UUIDv7 标识符并往返转换规范文本表示，同时使用确定性 Crockford Base32 ULID：
+
+```verum
+mount core.id.uuid.{v7, parse};
+mount core.id.ulid.{Ulid, from_parts};
+
+fn main() {
+    // Time-ordered, intra-millisecond monotonic RFC 9562 UUIDv7
+    let a = v7();
+    let b = v7();
+    assert_eq(a.version(), 7);
+    assert(a < b);
+
+    let wire = a.to_text();
+    assert_eq(parse(&wire).unwrap(), a);
+
+    // Deterministic 26-char Crockford Base32 ULID fixture & parse round-trip
+    let u = from_parts(1_700_000_000_000, 42);
+    let decoded = Ulid.parse(&u.to_text()).unwrap();
+    assert_eq(decoded.timestamp_ms(), 1_700_000_000_000_u64);
+    assert_eq(decoded, u);
+}
+```
 
 ## `core.id.uuid` — RFC 9562 UUID {#core-id-uuid-rfc-9562-uuids}
 

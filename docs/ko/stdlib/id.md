@@ -6,7 +6,7 @@ status: partial
 status_detail: "UUID, ULID, NanoID 및 Snowflake 파싱, 레이아웃, 프로토콜 구현(Eq/Ord/Clone/Display/Debug) 및 생성기 스위트는 core-tests/base/{uuid,ulid,nanoid,snowflake}와 모든 core-tests/id/{protocols,nanoid,snowflake,ulid,uuid} 스위트 전반에서 부분적인 인터프리터 커버리지를 갖추고 있으며, 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/id"
-canonicalSha256: "ba7306cc70b04193"
+canonicalSha256: "318608bda4b7e641"
 slug: "/ko/docs/stdlib/id"
 ---
 
@@ -25,6 +25,32 @@ slug: "/ko/docs/stdlib/id"
 | `core.id.ulid` | 128비트 | 26자 (Crockford Base32) | 예 (48비트 ms) | OS CSPRNG (80비트) | 없음 | 콤팩트하고 URL에 안전하며 복사/붙여넣기에 친화적인 시간 정렬 키. |
 | `core.id.nanoid` | 설정 가능 (기본 ~126비트) | 21자 (`A-Za-z0-9_-` 기본값) | 아니오 | OS CSPRNG (기각 샘플링) | 없음 | 짧은 URL 슬러그, 공개 리소스 토큰, 사용자 정의 알파벳. |
 | `core.id.snowflake` | 64비트 | 부호 없는 64비트 정수 | 예 (41비트 ms + 12비트 시퀀스) | **없음** (시계 + 워커 + 시퀀스) | 노드별 고유 `worker_id` (`0..=1023`) | 샤딩된 플릿에서의 콤팩트한 8바이트 정수 기본 키 및 파티션 키. |
+
+## 빠른 시작 {#quick-start}
+
+단조 증가하는 RFC 9562 UUIDv7 식별자를 생성하고 정식 텍스트 표현을 왕복 변환하는 한편, 결정론적 Crockford Base32 ULID를 함께 사용합니다:
+
+```verum
+mount core.id.uuid.{v7, parse};
+mount core.id.ulid.{Ulid, from_parts};
+
+fn main() {
+    // Time-ordered, intra-millisecond monotonic RFC 9562 UUIDv7
+    let a = v7();
+    let b = v7();
+    assert_eq(a.version(), 7);
+    assert(a < b);
+
+    let wire = a.to_text();
+    assert_eq(parse(&wire).unwrap(), a);
+
+    // Deterministic 26-char Crockford Base32 ULID fixture & parse round-trip
+    let u = from_parts(1_700_000_000_000, 42);
+    let decoded = Ulid.parse(&u.to_text()).unwrap();
+    assert_eq(decoded.timestamp_ms(), 1_700_000_000_000_u64);
+    assert_eq(decoded, u);
+}
+```
 
 ## `core.id.uuid` — RFC 9562 UUID {#core-id-uuid-rfc-9562-uuids}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian kesesuaian interpreter lulus di seluruh 12 submodul dalam core-tests/tracing (stable pada id, attribute, context, resource, span, sampler, exporter, processor, dan pipeline; partial pada propagation, provider, dan tracer). Tahap objek-protokol kustom, jalur runtime pekerja-batch, dan paritas AOT natif penuh masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "9ad6e005b486b25f"
+canonicalSha256: "6c81e21e38509933"
 slug: "/id/docs/stdlib/tracing"
 ---
 
@@ -45,6 +45,57 @@ Modul ini memisahkan **API** (tipe yang disentuh instrumentasi: `Span`, `SpanCon
 | `core.tracing.propagation` | Protokol `TextMapPropagator`, `W3CTraceContext`, `inject_traceparent`, `extract_traceparent` |
 
 Namespace payung `core.tracing.*` mengekspor ulang permukaan utama ini, termasuk `FileExporter` dan `TracingTracer`.
+
+## Mulai cepat {#quick-start}
+
+Bangun `TracerProvider` lokal, mulai `Span` yang disampel beserta atribut, lakukan round-trip header `traceparent` W3C-nya, tandai statusnya, lalu matikan jalur pipa secara bersih:
+
+```verum
+mount core.collections.List;
+mount core.time.duration.Duration;
+mount core.tracing.attribute.{AttributeSet, AttributeValue};
+mount core.tracing.context.SpanContext;
+mount core.tracing.data.{SpanKind, SpanLink, SpanStatus};
+mount core.tracing.exporter.ExporterHandle;
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.propagation.{extract_traceparent, inject_traceparent};
+mount core.tracing.resource.Resource;
+mount core.tracing.sampler.always_on;
+mount core.tracing.tracer.TracerProvider;
+
+fn main() {
+    let provider = TracerProvider.builder()
+        .with_resource(Resource.service(&"billing".to_text(), &"1.0".to_text()))
+        .with_sampler(always_on())
+        .with_processor(ProcessorHandle.simple(ExporterHandle.noop()))
+        .build();
+
+    let tracer = provider.tracer(&"billing.api".to_text(), &"1.0".to_text());
+    let mut attrs = AttributeSet.new();
+    let _ = attrs.set("http.method", AttributeValue.Text("POST"));
+    let links: List<SpanLink> = List.new();
+
+    let span = tracer.start_span(
+        &"charge_card".to_text(),
+        SpanKind.KindServer,
+        attrs,
+        links,
+        &SpanContext.invalid(),
+    );
+    assert(span.is_recording());
+
+    // W3C traceparent propagation round-trip
+    let header = inject_traceparent(&span.context());
+    let extracted = extract_traceparent(&header);
+    assert(extracted.is_valid());
+    assert_eq(extracted.trace_id(), span.context().trace_id());
+
+    span.set_status(SpanStatus.ok());
+    span.end();
+    assert(!span.is_recording());
+    assert(provider.shutdown(Duration.from_secs(1)).is_success());
+}
+```
 
 ## Jalur pipa {#pipeline}
 

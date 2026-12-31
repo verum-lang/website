@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy zgodności w interpreterze przechodzą we wszystkich 12 podmodułach w core-tests/tracing (stable dla id, attribute, context, resource, span, sampler, exporter, processor i pipeline; partial dla propagation, provider i tracer). Niestandardowe etapy oparte na obiektach protokołów, ścieżki uruchomieniowe zadań wsadowych oraz pełna natywna równoważność AOT pozostają częściowe."
 locale: "pl"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "9ad6e005b486b25f"
+canonicalSha256: "6c81e21e38509933"
 slug: "/pl/docs/stdlib/tracing"
 ---
 
@@ -59,6 +59,57 @@ dyspozycję między `ThSdk(Shared<SdkTracer>)` a `ThNoop(NoopTracer)`.
 
 Parasolowa przestrzeń nazw `core.tracing.*` reeksportuje tę podstawową powierzchnię,
 w tym `FileExporter` oraz `TracingTracer`.
+
+## Szybki start {#quick-start}
+
+Zbuduj lokalny `TracerProvider`, uruchom próbkowany `Span` z atrybutami, wykonaj konwersję w obie strony jego nagłówka W3C `traceparent`, ustaw jego status i czysto zamknij potok:
+
+```verum
+mount core.collections.List;
+mount core.time.duration.Duration;
+mount core.tracing.attribute.{AttributeSet, AttributeValue};
+mount core.tracing.context.SpanContext;
+mount core.tracing.data.{SpanKind, SpanLink, SpanStatus};
+mount core.tracing.exporter.ExporterHandle;
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.propagation.{extract_traceparent, inject_traceparent};
+mount core.tracing.resource.Resource;
+mount core.tracing.sampler.always_on;
+mount core.tracing.tracer.TracerProvider;
+
+fn main() {
+    let provider = TracerProvider.builder()
+        .with_resource(Resource.service(&"billing".to_text(), &"1.0".to_text()))
+        .with_sampler(always_on())
+        .with_processor(ProcessorHandle.simple(ExporterHandle.noop()))
+        .build();
+
+    let tracer = provider.tracer(&"billing.api".to_text(), &"1.0".to_text());
+    let mut attrs = AttributeSet.new();
+    let _ = attrs.set("http.method", AttributeValue.Text("POST"));
+    let links: List<SpanLink> = List.new();
+
+    let span = tracer.start_span(
+        &"charge_card".to_text(),
+        SpanKind.KindServer,
+        attrs,
+        links,
+        &SpanContext.invalid(),
+    );
+    assert(span.is_recording());
+
+    // W3C traceparent propagation round-trip
+    let header = inject_traceparent(&span.context());
+    let extracted = extract_traceparent(&header);
+    assert(extracted.is_valid());
+    assert_eq(extracted.trace_id(), span.context().trace_id());
+
+    span.set_status(SpanStatus.ok());
+    span.end();
+    assert(!span.is_recording());
+    assert(provider.shutdown(Duration.from_secs(1)).is_success());
+}
+```
 
 ## Potok {#pipeline}
 

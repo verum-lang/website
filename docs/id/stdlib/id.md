@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian penguraian, tata letak, implementasi protokol (Eq/Ord/Clone/Display/Debug), dan generator UUID, ULID, NanoID, dan Snowflake memiliki cakupan interpreter parsial di seluruh core-tests/base/{uuid,ulid,nanoid,snowflake} dan seluruh rangkaian core-tests/id/{protocols,nanoid,snowflake,ulid,uuid}; paritas AOT native masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/id"
-canonicalSha256: "ba7306cc70b04193"
+canonicalSha256: "318608bda4b7e641"
 slug: "/id/docs/stdlib/id"
 ---
 
@@ -25,6 +25,32 @@ slug: "/id/docs/stdlib/id"
 | `core.id.ulid` | 128 bit | 26 karakter (Crockford Base32) | Ya (48-bit ms) | CSPRNG OS (80 bit) | Tidak ada | Kunci terurut-waktu yang ringkas, aman-URL, dan mudah disalin-tempel. |
 | `core.id.nanoid` | Dapat dikonfigurasi (bawaan ~126 bit) | 21 karakter (bawaan `A-Za-z0-9_-`) | Tidak | CSPRNG OS (rejection-sampled) | Tidak ada | Slug URL pendek, token sumber daya publik, alfabet kustom. |
 | `core.id.snowflake` | 64 bit | Bilangan bulat 64-bit tak bertanda | Ya (41-bit ms + urutan 12-bit) | **Tidak ada** (jam + pekerja + urutan) | `worker_id` unik (`0..=1023`) per simpul | Kunci utama bilangan bulat 8-byte yang ringkas dan kunci partisi di armada ter-shard. |
+
+## Mulai cepat {#quick-start}
+
+Buat pengidentifikasi RFC 9562 UUIDv7 monotonik dan lakukan round-trip representasi teks kanonisnya bersama ULID Base32 Crockford deterministik:
+
+```verum
+mount core.id.uuid.{v7, parse};
+mount core.id.ulid.{Ulid, from_parts};
+
+fn main() {
+    // Time-ordered, intra-millisecond monotonic RFC 9562 UUIDv7
+    let a = v7();
+    let b = v7();
+    assert_eq(a.version(), 7);
+    assert(a < b);
+
+    let wire = a.to_text();
+    assert_eq(parse(&wire).unwrap(), a);
+
+    // Deterministic 26-char Crockford Base32 ULID fixture & parse round-trip
+    let u = from_parts(1_700_000_000_000, 42);
+    let decoded = Ulid.parse(&u.to_text()).unwrap();
+    assert_eq(decoded.timestamp_ms(), 1_700_000_000_000_u64);
+    assert_eq(decoded, u);
+}
+```
 
 ## `core.id.uuid` — UUID RFC 9562 {#core-id-uuid-rfc-9562-uuids}
 

@@ -12,7 +12,7 @@ status_detail: "UUID, ULID, NanoID, and Snowflake parsing, layout, protocol impl
 
 `core.id` has **no root re-exports** — always mount from the specific submodule (`core.id.uuid`, `core.id.ulid`, `core.id.nanoid`, or `core.id.snowflake`).
 
-## Choosing an identifier format
+## Choosing an identifier format {#choosing-an-identifier-format}
 
 | Module | Size | Canonical text | Time-ordered | Entropy source | Coordination | Best for |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -21,6 +21,32 @@ status_detail: "UUID, ULID, NanoID, and Snowflake parsing, layout, protocol impl
 | `core.id.ulid` | 128 bits | 26 chars (Crockford Base32) | Yes (48-bit ms) | OS CSPRNG (80 bits) | None | Compact, URL-safe, copy-paste-friendly time-sorted keys. |
 | `core.id.nanoid` | Configurable (~126 bits default) | 21 chars (`A-Za-z0-9_-` default) | No | OS CSPRNG (rejection-sampled) | None | Short URL slugs, public resource tokens, custom alphabets. |
 | `core.id.snowflake` | 64 bits | Unsigned 64-bit integer | Yes (41-bit ms + 12-bit sequence) | **None** (clock + worker + sequence) | Unique `worker_id` (`0..=1023`) per node | Compact 8-byte integer primary keys and partition keys in sharded fleets. |
+
+## Quick start {#quick-start}
+
+Generate monotonic RFC 9562 UUIDv7 identifiers and round-trip canonical text representations alongside deterministic Crockford Base32 ULIDs:
+
+```verum
+mount core.id.uuid.{v7, parse};
+mount core.id.ulid.{Ulid, from_parts};
+
+fn main() {
+    // Time-ordered, intra-millisecond monotonic RFC 9562 UUIDv7
+    let a = v7();
+    let b = v7();
+    assert_eq(a.version(), 7);
+    assert(a < b);
+
+    let wire = a.to_text();
+    assert_eq(parse(&wire).unwrap(), a);
+
+    // Deterministic 26-char Crockford Base32 ULID fixture & parse round-trip
+    let u = from_parts(1_700_000_000_000, 42);
+    let decoded = Ulid.parse(&u.to_text()).unwrap();
+    assert_eq(decoded.timestamp_ms(), 1_700_000_000_000_u64);
+    assert_eq(decoded, u);
+}
+```
 
 ## `core.id.uuid` — RFC 9562 UUIDs
 

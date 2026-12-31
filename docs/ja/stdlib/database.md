@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、backup、bind、builtins、column、complete、concurrency、constraints、datetime、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、integrity、journal_mode、limits、lockfile、log、observability、planner_cost、pragmas、profiler、replication、session、shadow_tables、sql_render、statistics、status、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtabs）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、backup、bind、builtins、column、complete、concurrency、config、constraints、datetime、dbstat、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、observability、planner_cost、pragmas、profiler、rbu、recover、replication、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "dd9b898f53a754ad"
+canonicalSha256: "0bb6e607c8d5764b"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -657,6 +657,15 @@ public type StepResult is
 | **`profiler`** | `nodestat`, `opstat`, `session`, `report` | プランノード単位の `NodeStatTable`、オペコード単位の `OpStatTable`、`ProfileSession` 実行スタック、および `EXPLAIN ANALYZE` テキストレンダラ |
 | **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | `sqlite_autoindex_<table>_<n>` 生成器、`MasterTable`（`sqlite_master`）、`SequenceTable`（`sqlite_sequence` `AUTOINCREMENT`）、および `TempMasterTable`（`sqlite_temp_master`） |
 | **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | ハイウォーターマーク `StatusCounter`/`CounterPair` および分離された `read_and_reset` を備える SQLite C-API テレメトリ（`DbStatus`、`ProcessStatus`、`StmtStatus`） |
+| **`dbstat`** | `page_stat`, `table_info`, `index_info`, `foreign_key_info`, `series` | B-tree ページ使用率行（`DbStatTable`）、`pragma_table_info`/`pragma_index_list`/`pragma_foreign_key_list` スキーマ集合、およびストリーミング `generate_series`（`SeriesCursor`） |
+| **`rtree`** | `bbox`, `node`, `split`, `tree`, `query` | N 次元 `BoundingBox` ジオメトリ、リーフ／内部 `RNode` の被覆 MBB、Guttman `quadratic_split`、`RTree` の挿入／検索／削除、および `RangeQuery` モード |
+| **`vtab_helpers`** | `distinct`, `in_iter`, `nochange`, `on_conflict`, `overload` | 仮想テーブルの `DistinctHint` コード、`sqlite3_vtab_in_first`/`_in_next` イテレータ、`NoChangeSignal`、`OnConflictAction`、および `OverloadRegistry` |
+| **`config`** | `global_op`, `db_op`, `value`, `engine` | `SQLITE_CONFIG_*` および `SQLITE_DBCONFIG_*` オペコード分類体系、型付き `ConfigValue` 型変換、および初期化前／実行中／シャットダウンの `ConfigEngine` フェーズゲート |
+| **`incrblob`** | `flags`, `error`, `handle`, `engine` | `BlobOpenMode`（`ro`/`rw`）、`BlobError` コード、`BlobHandle` の境界／再オープン追跡、および `BlobEngine` の読み取り／書き込み検証 |
+| **`load_extension`** | `entry_point`, `policy`, `request`, `engine` | 既定の `sqlite3_<stem>_init` シンボル導出、独立した C レベル／SQL レベルの `LoadExtPolicy` トグル、`AutoExtensionRegistry`、および `LoadEngine.gate` |
+| **`rbu`** | `stage`, `progress`, `outcome`, `handle` | Resumable Bulk Update の `RbuStage`（`OAL` → `MOVE` → `CHECKPOINT` → `DONE`/`ERROR`）、単調増加の `BpProgress` カウンタ、結果、および `Rbu` ハンドル |
+| **`recover`** | `config`, `stats`, `outcome`, `handle` | `SQLITE_RECOVER_*` オプション（`LOST_AND_FOUND`、`FREELIST_CORRUPT`、`ROWIDS`、`SLOWINDEXES`）、`RecoveryStats` カウンタ、結果、および URI／コールバック `Recover` ハンドル |
+| **`wal_index`** | `header`, `hash`, `reader`, `state` | 48 バイト二重コピー `WalIndexHeader` シリアライズ、8192 スロットの `HashGroup` ページ対フレームテーブル、5 スロットの `ReaderMarks` ローウォーターマーク追跡、および `WalIndexState` |
 
 ## 可観測性 {#observability}
 

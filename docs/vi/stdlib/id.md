@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử phân tích cú pháp, bố cục, triển khai giao thức (Eq/Ord/Clone/Display/Debug) và trình sinh UUID, ULID, NanoID và Snowflake có độ bao phủ trình thông dịch một phần trên core-tests/base/{uuid,ulid,nanoid,snowflake} và toàn bộ các bộ kiểm thử core-tests/id/{protocols,nanoid,snowflake,ulid,uuid}; tính tương đương AOT gốc vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/id"
-canonicalSha256: "ba7306cc70b04193"
+canonicalSha256: "318608bda4b7e641"
 slug: "/vi/docs/stdlib/id"
 ---
 
@@ -25,6 +25,32 @@ slug: "/vi/docs/stdlib/id"
 | `core.id.ulid` | 128 bit | 26 ký tự (Crockford Base32) | Có (48-bit ms) | CSPRNG của HĐH (80 bit) | Không | Khóa sắp xếp theo thời gian gọn nhẹ, an toàn URL, dễ sao chép/dán. |
 | `core.id.nanoid` | Cấu hình được (~126 bit mặc định) | 21 ký tự (`A-Za-z0-9_-` mặc định) | Không | CSPRNG của HĐH (lấy mẫu loại bỏ) | Không | Slug URL ngắn, token tài nguyên công khai, bảng chữ cái tùy chỉnh. |
 | `core.id.snowflake` | 64 bit | Số nguyên không dấu 64-bit | Có (41-bit ms + 12-bit sequence) | **Không có** (đồng hồ + worker + sequence) | `worker_id` duy nhất (`0..=1023`) trên mỗi nút | Khóa chính số nguyên 8-byte gọn nhẹ và khóa phân vùng trong cụm phân mảnh. |
+
+## Bắt đầu nhanh {#quick-start}
+
+Sinh các định danh RFC 9562 UUIDv7 đơn điệu và chuyển đổi khứ hồi các biểu diễn văn bản chuẩn cùng với các ULID Crockford Base32 tất định:
+
+```verum
+mount core.id.uuid.{v7, parse};
+mount core.id.ulid.{Ulid, from_parts};
+
+fn main() {
+    // Time-ordered, intra-millisecond monotonic RFC 9562 UUIDv7
+    let a = v7();
+    let b = v7();
+    assert_eq(a.version(), 7);
+    assert(a < b);
+
+    let wire = a.to_text();
+    assert_eq(parse(&wire).unwrap(), a);
+
+    // Deterministic 26-char Crockford Base32 ULID fixture & parse round-trip
+    let u = from_parts(1_700_000_000_000, 42);
+    let decoded = Ulid.parse(&u.to_text()).unwrap();
+    assert_eq(decoded.timestamp_ms(), 1_700_000_000_000_u64);
+    assert_eq(decoded, u);
+}
+```
 
 ## `core.id.uuid` — UUID theo RFC 9562 {#core-id-uuid-rfc-9562-uuids}
 

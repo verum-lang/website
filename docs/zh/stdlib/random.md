@@ -6,13 +6,15 @@ status: partial
 status_detail: "OS CSPRNG 辅助函数（core.random.secure）以及确定性 PRNG、概率分布、排列与洗牌（core.random.deterministic）已在解释器下通过 core-tests/random/{secure,deterministic} 与 core-tests/math/random 覆盖；跨平台原生 AOT 一致性仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/random"
-canonicalSha256: "5911923fb9c492d3"
+canonicalSha256: "d6d69da4984687ba"
 slug: "/zh/docs/stdlib/random"
 ---
 
 # `core.random` — 密码学安全与确定性随机数 {#core-random-cryptographic-and-deterministic-randomness}
 
 `core.random` 位于 **Ring 1.5（byte-primitive）**，刻意将随机数拆分为两个子模块且**不提供根模块重导出**，迫使每次调用都在 `mount` 行显式声明其安全性保证：
+
+## 选择随机数模块 {#choosing-a-randomness-module}
 
 | 模块 | 保证 | 可种子化 / 可复现 | 失效模式 | 适用场景 |
 | --- | --- | --- | --- | --- |
@@ -22,6 +24,33 @@ slug: "/zh/docs/stdlib/random"
 :::warning{title="选择原则"}
 如果攻击者绝不能预测输出，请使用 `core.random.secure`。如果一次运行必须能从种子精确复现，请使用 `core.random.deterministic`。仅观察 `XorShift128` 或 `PCG` 的少量输出即可暴露其内部状态——切勿将 `core.random.deterministic` 用于密钥、nonce、盐值或令牌。
 :::
+
+## 快速开始 {#quick-start}
+
+通过 `core.random.secure` 从 OS CSPRNG 抽取不可预测的整数，并通过 `core.random.deterministic` 构建可复现的带种子流或独立的 PCG 子流：
+
+```verum
+mount core.random.secure.secure_range;
+mount core.random.deterministic.{RandomKey, Rng, PCG};
+
+fn main() {
+    // Unpredictable draw from the OS CSPRNG (for tokens, nonces, salts)
+    let token_slot = secure_range(1000_u64);
+    assert(token_slot < 1000_u64);
+
+    // Reproducible seeded stream via Rng (splits an internal RandomKey)
+    let mut r1 = Rng.new(42_u64);
+    let mut r2 = Rng.new(42_u64);
+    assert_eq(r1.uniform_int(1000_u64), r2.uniform_int(1000_u64));
+
+    // Splittable functional keys + independent PCG streams from one seed
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let mut s1 = PCG.new(7_u64, 1_u64);
+    let mut s2 = PCG.new(7_u64, 2_u64);
+    assert(s1.next_u64() != s2.next_u64());
+    let _ = (k1, k2);
+}
+```
 
 ## `core.random.secure` — 操作系统 CSPRNG {#core-random-secure-operating-system-csprng}
 

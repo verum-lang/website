@@ -10,6 +10,8 @@ status_detail: "OS CSPRNG helpers (core.random.secure) and deterministic PRNGs, 
 
 `core.random` sits at **Ring 1.5 (byte-primitive)** and deliberately splits randomness into two submodules with **no root re-exports**, forcing every caller to declare its security guarantee at the `mount` line:
 
+## Choosing a randomness module {#choosing-a-randomness-module}
+
 | Module | Guarantee | Seedable / reproducible | Failure mode | Use for |
 | --- | --- | --- | --- | --- |
 | `core.random.secure` | Unpredictable to an adversary who observes arbitrarily many prior outputs (OS CSPRNG). | No | Fail-closed: process terminates if OS entropy fails (never falls back to a PRNG). | Keys, nonces, IVs, salts, session tokens, key-share blinding, password-reset tokens. |
@@ -18,6 +20,33 @@ status_detail: "OS CSPRNG helpers (core.random.secure) and deterministic PRNGs, 
 :::warning{title="The choice rule"}
 If an adversary must not predict the output, use `core.random.secure`. If a run must reproduce from a seed, use `core.random.deterministic`. Observing only a handful of outputs from `XorShift128` or `PCG` exposes their internal state — never use `core.random.deterministic` for keys, nonces, salts, or tokens.
 :::
+
+## Quick start {#quick-start}
+
+Draw unpredictable integers from the OS CSPRNG via `core.random.secure`, and build reproducible seeded streams or independent PCG substreams via `core.random.deterministic`:
+
+```verum
+mount core.random.secure.secure_range;
+mount core.random.deterministic.{RandomKey, Rng, PCG};
+
+fn main() {
+    // Unpredictable draw from the OS CSPRNG (for tokens, nonces, salts)
+    let token_slot = secure_range(1000_u64);
+    assert(token_slot < 1000_u64);
+
+    // Reproducible seeded stream via Rng (splits an internal RandomKey)
+    let mut r1 = Rng.new(42_u64);
+    let mut r2 = Rng.new(42_u64);
+    assert_eq(r1.uniform_int(1000_u64), r2.uniform_int(1000_u64));
+
+    // Splittable functional keys + independent PCG streams from one seed
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let mut s1 = PCG.new(7_u64, 1_u64);
+    let mut s2 = PCG.new(7_u64, 2_u64);
+    assert(s1.next_u64() != s2.next_u64());
+    let _ = (k1, k2);
+}
+```
 
 ## `core.random.secure` — Operating-system CSPRNG
 
