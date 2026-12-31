@@ -6,7 +6,7 @@ status: partial
 status_detail: "Reine Verum-Implementierungen in den Submodulen checksum, fast, crypto und legacy sind unter dem Interpreter über core-tests/hash/{checksum,fast,legacy,crypto} mit Known-Answer-Vektoren für IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE und BLAKE3 abgedeckt; native AOT-Parität bei Konsumenten fester Arrays bleibt nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/de/docs/stdlib/hash"
 ---
 
@@ -21,14 +21,15 @@ bereits die `mount`-Zeile am Aufrufort angibt, worauf sich der Aufrufer stützt,
 und eine unsichere Ersetzung im Code-Review auffällt, ohne die Implementierung
 öffnen zu müssen.
 
+## Eine Hash-Familie wählen {#choosing-a-hash-family}
+
 | Submodul | Garantie | Verwenden für | Niemals verwenden für |
 |---|---|---|---|
 | `core.hash.checksum` | Erkennt zufällige Verfälschung | Leitungs- und Speicherintegrität gegen Rauschen | Alles, was ein Angreifer berührt |
 | `core.hash.fast` | Schnell, gut verteilt, nicht-kryptografisch | Hash-Tabellen, Skizzen, Sharding, Cache-Schlüssel | Inhaltsadressierung, Deduplizierung, Signaturen |
 | `core.hash.crypto` | Kollisions- und urbildresistent | Commitments, Signaturen, Key-Schedules, Inhaltsadressierung | — |
 | `core.hash.legacy` | Konzeptionell kryptografisch, in der Praxis gebrochen | Nur dort, wo ein Wire-Protokoll genau diesen Digest vorschreibt | Jegliche Sicherheitseigenschaft |
-
-Schlüsselbasierte Authentifizierung ist kein Hash — verwenden Sie [`core.mac`](/de/docs/stdlib/mac).
+| [`core.mac`](/de/docs/stdlib/mac) | Schlüsselbasierte Nachrichtenauthentifizierung | Echtheit und Integrität mit einem geheimen Schlüssel prüfen (HMAC, Poly1305, SipHash) | Schlüssellose Inhaltsadressierung oder Prüfsummen |
 
 ## Schnellstart {#quick-start}
 

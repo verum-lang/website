@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/money/currency i core-tests/money/money mają częściowe pokrycie w interpreterze dla deskryptorów walut ISO 4217 Currency oraz typu ADT MoneyError; arytmetyka Money oparta na BigDecimal pozostaje zablokowana przez text/numeric."
 locale: "pl"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 slug: "/pl/docs/stdlib/money"
 ---
 
@@ -22,13 +22,15 @@ Importuj typy oraz predefiniowane konstruktory walut bezpośrednio z korzenia
 modułu (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) lub z
 definiujących podmodułów `core.money.currency` i `core.money.money`.
 
-**Kiedy wybrać `core.money`, a kiedy `core.text.numeric`:**
+## Wybór API pieniężnego lub liczbowego {#choosing-a-monetary-or-numeric-api}
 
-- Użyj `core.money` dla kwot księgowych, cen, faktur, sald i wypłat, gdzie
-  mieszanie walut lub odejście od skali jednostki zdawkowej musi jawnie zawieść.
-- Użyj `core.text.numeric.{Decimal, BigDecimal, Rational}` dla wartości
-  bezwymiarowych, takich jak kursy walut, stawki podatkowe, punkty bazowe
-  oraz pośrednie wzory finansowe przed zaokrągleniem do wartości `Money`.
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Dokładne kwoty księgowe, ceny, faktury i salda z wymuszoną walutą i skalą jednostki zdawkowej | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (reeksportowane w `core.money`) |
+| Metadane walut ISO 4217 oraz 25 predefiniowanych fabryk z zerową/dwu-/trzycyfrową precyzją dziesiętną | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()` itd. | `core.money.currency` (reeksportowane w `core.money`) |
+| Skalowanie podatków/stawek z jawnym zaokrąglaniem i podział rachunków zachowujący resztę | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Bezwymiarowe kursy, procenty, punkty bazowe oraz pośrednie wzory o dowolnej precyzji | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Niefinansowe obliczenia naukowe lub geometryczne zmiennoprzecinkowe | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Szybki start {#quick-start}
 

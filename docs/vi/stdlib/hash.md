@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các triển khai thuần Verum trên các mô-đun con checksum, fast, crypto và legacy được bao phủ dưới trình thông dịch trong core-tests/hash/{checksum,fast,legacy,crypto} với các vector đáp án đã biết cho IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE và BLAKE3; tính tương đương AOT gốc trên các bên tiêu thụ mảng cố định vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/vi/docs/stdlib/hash"
 ---
 
@@ -20,14 +20,15 @@ Một hàm băm được chọn dựa trên tính chất bạn cần, và bốn 
 tự nói lên bên gọi đang dựa vào điều gì, và một sự thay thế không an toàn
 có thể nhìn thấy ngay khi duyệt mã mà không cần mở phần cài đặt.
 
+## Chọn họ hàm băm {#choosing-a-hash-family}
+
 | Mô-đun con | Bảo đảm | Dùng cho | Không bao giờ dùng cho |
 |---|---|---|---|
 | `core.hash.checksum` | Phát hiện hỏng hóc ngẫu nhiên | Tính toàn vẹn trên dây truyền và lưu trữ trước nhiễu | Bất cứ thứ gì kẻ tấn công có thể chạm tới |
 | `core.hash.fast` | Nhanh, phân bố đều, phi mật mã | Bảng băm, phác thảo (sketches), phân mảnh (sharding), khóa bộ đệm | Định địa chỉ theo nội dung, khử trùng lặp, chữ ký |
 | `core.hash.crypto` | Kháng va chạm và kháng tiền ảnh | Cam kết, chữ ký, lịch trình khóa, định địa chỉ theo nội dung | — |
 | `core.hash.legacy` | Thiết kế mật mã, nhưng đã bị phá vỡ trên thực tế | Chỉ ở nơi giao thức dây truyền bắt buộc chính xác giá trị băm đó | Bất kỳ tính chất bảo mật nào |
-
-Xác thực có khóa không phải là hàm băm — hãy dùng [`core.mac`](/vi/docs/stdlib/mac).
+| [`core.mac`](/vi/docs/stdlib/mac) | Xác thực thông điệp có khóa | Xác minh tính xác thực và toàn vẹn bằng khóa bí mật (HMAC, Poly1305, SipHash) | Định địa chỉ theo nội dung không khóa hoặc tổng kiểm |
 
 ## Khởi động nhanh {#quick-start}
 

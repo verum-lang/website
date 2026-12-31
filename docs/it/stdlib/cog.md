@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete superano core.cog.{manifest,sign,resolve} (parsing dei manifest e round-trip TOML, firma/verifica Ed25519 e metodi di accesso di CogSignature, e algebra PubGrub VersionRange/Term/PartialSolution con Dependency). La decodifica completa di .vbca read_header e il ciclo asincrono resolve() sull'interprete restano tracciati separatamente, e queste API di libreria restano separate dalle implementazioni Rust della CLI host."
 locale: "it"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/it/docs/stdlib/cog"
 ---
 
@@ -17,6 +17,16 @@ slug: "/it/docs/stdlib/cog"
 `core.cog` fornisce API della libreria in puro Verum per analizzare e formattare i manifest dei cog, ispezionare gli archivi di bytecode `.vbca` compilati, creare e verificare buste di firma Ed25519 su manifest e archivi sorgente ed eseguire un risolutore di dipendenze in stile PubGrub.
 
 La CLI dei pacchetti host utilizza implementazioni Rust in [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) e pubblica tarball sorgente tramite il [flusso di lavoro dei pacchetti](../tooling/cog-packages.md). Queste API di libreria hanno schemi e confini di integrazione indipendenti; la loro presenza non implica che un comando CLI o un servizio di registro le invochi direttamente.
+
+## Scegliere un'API cog {#choosing-a-cog-api}
+
+| Esigenza | Usa | Modulo |
+| --- | --- | --- |
+| Analizzare, validare e formattare manifest `verum.toml` `[cog]` in puro Verum | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| Ispezionare intestazioni di archivi `.vbca` compilati, tabelle dei moduli e grafi delle dipendenze | `ArchiveHeader`, `ModuleEntry`, lettori `.vbca` | `core.cog.archive` |
+| Firmare o verificare buste Ed25519 sui digest SHA-256 del manifest e dell'archivio sorgente | `CogSignature`, helper di firma e verifica | `core.cog.sign` |
+| Risolvere vincoli di versione con l'algebra degli intervalli PubGrub e spiegazioni dei conflitti | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| Compilare, testare e pubblicare pacchetti da riga di comando | CLI `verum` host ([flusso di lavoro dei pacchetti](../tooling/cog-packages.md)) | Toolchain host (`verum_cli`) |
 
 ## Avvio rapido {#quick-start}
 

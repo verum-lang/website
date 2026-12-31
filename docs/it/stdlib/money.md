@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency e core-tests/money/money offrono una c
 slug: "/it/docs/stdlib/money"
 locale: "it"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — Valori monetari consapevoli della valuta {#core-money-currency-aware-monetary-values}
@@ -22,14 +22,15 @@ Importa i tipi e i costruttori predefiniti delle valute direttamente dalla
 radice del modulo (`mount core.money.{Money, MoneyError, Currency, usd, eur};`)
 oppure dai sottomoduli definitori `core.money.currency` e `core.money.money`.
 
-**Quando scegliere `core.money` rispetto a `core.text.numeric`:**
+## Scegliere un'API monetaria o numerica {#choosing-a-monetary-or-numeric-api}
 
-- Usa `core.money` per importi contabili, prezzi, fatture, saldi e pagamenti in
-  cui mescolare valute o discostarsi dalla scala dell'unità minore deve fallire
-  esplicitamente.
-- Usa `core.text.numeric.{Decimal, BigDecimal, Rational}` per valori
-  adimensionali quali tassi di cambio, percentuali fiscali, punti base e
-  formule finanziarie intermedie prima di arrotondare in un importo `Money`.
+| Esigenza | Usa | Modulo |
+| --- | --- | --- |
+| Importi contabili esatti, prezzi, fatture e saldi con valuta e scala dell'unità minore imposte | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (riesportato in `core.money`) |
+| Metadati delle valute ISO 4217 e 25 factory predefinite a zero/due/tre cifre decimali | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()`, ecc. | `core.money.currency` (riesportato in `core.money`) |
+| Scalatura di imposte/tassi con arrotondamento esplicito e suddivisione dei conti con conservazione del resto | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Tassi adimensionali, percentuali, punti base e formule intermedie a precisione arbitraria | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Calcolo in virgola mobile scientifico o geometrico non finanziario | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Avvio rapido {#quick-start}
 

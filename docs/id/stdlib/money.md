@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency dan core-tests/money/money memiliki ca
 slug: "/id/docs/stdlib/money"
 locale: "id"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — Nilai moneter sadar mata uang {#core-money-currency-aware-monetary-values}
@@ -16,10 +16,15 @@ canonicalSha256: "de0975fa4e380d4b"
 
 Pasang tipe dan konstruktor mata uang pra-definisi langsung dari akar modul (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) atau dari submodul pendefinisinya `core.money.currency` dan `core.money.money`.
 
-**Kapan memilih `core.money` vs `core.text.numeric`:**
+## Memilih API moneter atau numerik {#choosing-a-monetary-or-numeric-api}
 
-- Gunakan `core.money` untuk jumlah buku besar, harga, faktur, saldo, dan pencairan dana di mana pencampuran mata uang atau penyimpangan dari skala unit minor harus gagal secara eksplisit.
-- Gunakan `core.text.numeric.{Decimal, BigDecimal, Rational}` untuk nilai nir-dimensi seperti kurs valuta asing, persentase pajak, basis poin, dan rumus finansial perantara sebelum dibulatkan ke dalam nilai `Money`.
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Jumlah buku besar, harga, faktur, dan saldo eksak dengan penegakan mata uang & skala unit minor | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (diekspor ulang di `core.money`) |
+| Metadata mata uang ISO 4217 dan 25 pabrik pra-definisi nol/dua/tiga desimal | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()`, dll. | `core.money.currency` (diekspor ulang di `core.money`) |
+| Penskalaan pajak/tarif dengan pembulatan eksplisit dan pembagian tagihan yang mempertahankan sisa | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Tarif nir-dimensi, persentase, basis poin, dan rumus perantara presisi arbitrer | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Matematika titik mengambang ilmiah atau geometris non-finansial | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Mulai cepat {#quick-start}
 

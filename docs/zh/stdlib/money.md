@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency 与 core-tests/money/money 针对 ISO 
 slug: "/zh/docs/stdlib/money"
 locale: "zh"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — 具备货币感知的货币金额类型 {#core-money-currency-aware-monetary-values}
@@ -16,10 +16,15 @@ canonicalSha256: "de0975fa4e380d4b"
 
 直接从模块根部挂载类型和预定义货币构造器（`mount core.money.{Money, MoneyError, Currency, usd, eur};`），或从定义子模块 `core.money.currency` 与 `core.money.money` 导入。
 
-**何时选用 `core.money` 与 `core.text.numeric`：**
+## 选择货币或数值 API {#choosing-a-monetary-or-numeric-api}
 
-- 当混合不同货币或偏离最小货币单位标度必须显式报错时，请对账本金额、价格、发票、余额及付款使用 `core.money`。
-- 对于汇率、税率百分比、基点等无量纲数值，以及舍入为 `Money` 金额之前的中间金融公式，请使用 `core.text.numeric.{Decimal, BigDecimal, Rational}`。
+| 需求 | 使用 | 模块 |
+| --- | --- | --- |
+| 强制校验货币与最小单位标度的精确账本金额、价格、发票与余额 | `Money`（`from_minor_units`、`from_amount`、`add`、`sub`） | `core.money.money`（在 `core.money` 重导出） |
+| ISO 4217 货币元数据与 25 个预定义零/二/三位小数工厂函数 | `Currency`、`usd()`、`eur()`、`jpy()`、`bhd()` 等 | `core.money.currency`（在 `core.money` 重导出） |
+| 带显式舍入的税率/汇率缩放与保留余数的账单拆分 | `mul_scalar`、`div_scalar`、`split`、`RoundingMode` | `core.money` + `core.text.numeric` |
+| 无量纲汇率、百分比、基点与任意精度中间公式 | `Decimal`、`BigDecimal`、`Rational`（[`core.text`](./text)） | `core.text.numeric` |
+| 非金融领域的科学或几何浮点数学计算 | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## 快速开始 {#quick-start}
 

@@ -14,7 +14,17 @@ status_detail: "Interpreter conformance tests pass across core.cog.{manifest,sig
 
 The host package CLI uses Rust implementations in [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) and publishes source tarballs through the [package workflow](../tooling/cog-packages.md). These library APIs have independent schemas and integration boundaries; their presence does not imply that a CLI command or registry service invokes them directly.
 
-## Quick start
+## Choosing a cog API {#choosing-a-cog-api}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Parse, validate, and format `verum.toml` `[cog]` manifests in pure Verum | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| Inspect compiled `.vbca` archive headers, module tables, and dependency graphs | `ArchiveHeader`, `ModuleEntry`, `.vbca` readers | `core.cog.archive` |
+| Sign or verify Ed25519 envelopes over manifest and source-archive SHA-256 digests | `CogSignature`, signing & verification helpers | `core.cog.sign` |
+| Solve version constraints with PubGrub range algebra and conflict explanations | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| Build, test, and publish packages from the command line | Host `verum` CLI ([package workflow](../tooling/cog-packages.md)) | Host toolchain (`verum_cli`) |
+
+## Quick start {#quick-start}
 
 ```verum
 mount core.cog.manifest.{parse_text, format_text, is_valid_cog_name};

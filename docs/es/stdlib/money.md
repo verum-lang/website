@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency y core-tests/money/money cuentan con c
 slug: "/es/docs/stdlib/money"
 locale: "es"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — Valores monetarios conscientes de divisa {#core-money-currency-aware-monetary-values}
@@ -22,10 +22,15 @@ Importe los tipos y constructores de divisas predefinidas directamente desde la
 raíz del módulo (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) o
 desde los submódulos definitorios `core.money.currency` y `core.money.money`.
 
-**Cuándo elegir `core.money` frente a `core.text.numeric`:**
+## Cómo elegir una API monetaria o numérica {#choosing-a-monetary-or-numeric-api}
 
-- Use `core.money` para importes contables, precios, facturas, saldos y desembolsos donde mezclar divisas o desviarse de la escala en unidades menores deba fallar explícitamente.
-- Use `core.text.numeric.{Decimal, BigDecimal, Rational}` para valores adimensionales como tipos de cambio, porcentajes impositivos, puntos básicos y fórmulas financieras intermedias antes de redondear a un importe `Money`.
+| Necesidad | Usar | Módulo |
+| --- | --- | --- |
+| Importes contables exactos, precios, facturas y saldos con control estricto de divisa y escala en unidades menores | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (reexportado en `core.money`) |
+| Metadatos de divisas ISO 4217 y 25 factorías predefinidas de cero, dos y tres decimales | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()`, etc. | `core.money.currency` (reexportado en `core.money`) |
+| Escalado por impuestos o tasas con redondeo explícito y reparto de importes con preservación del resto | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Tasas adimensionales, porcentajes, puntos básicos y fórmulas intermedias de precisión arbitraria | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Cálculo científico o geométrico no financiero en coma flotante | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Inicio rápido {#quick-start}
 

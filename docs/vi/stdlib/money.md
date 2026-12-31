@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency và core-tests/money/money có độ b
 slug: "/vi/docs/stdlib/money"
 locale: "vi"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — Giá trị tiền tệ nhận biết đơn vị tiền tệ {#core-money-currency-aware-monetary-values}
@@ -16,10 +16,15 @@ canonicalSha256: "de0975fa4e380d4b"
 
 Gắn kết trực tiếp các kiểu và hàm tạo tiền tệ định sẵn từ gốc mô-đun (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) hoặc từ các mô-đun con định nghĩa `core.money.currency` và `core.money.money`.
 
-**Khi nào chọn `core.money` so với `core.text.numeric`:**
+## Chọn API tiền tệ hoặc số học {#choosing-a-monetary-or-numeric-api}
 
-- Dùng `core.money` cho số tiền sổ cái, giá cả, hóa đơn, số dư và khoản chi trả nơi việc trộn lẫn đơn vị tiền tệ hoặc trôi lệch khỏi thang đơn vị phụ phải thất bại tường minh.
-- Dùng `core.text.numeric.{Decimal, BigDecimal, Rational}` cho các giá trị không thứ nguyên như tỉ giá hối đoái, phần trăm thuế, điểm cơ sở (basis points) và các công thức tài chính trung gian trước khi làm tròn thành một giá trị `Money`.
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Số tiền sổ cái, giá cả, hóa đơn và số dư chính xác với cưỡng chế đơn vị tiền tệ và thang đơn vị phụ | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (tái xuất tại `core.money`) |
+| Siêu dữ liệu tiền tệ ISO 4217 và 25 hàm tạo định sẵn có 0/2/3 chữ số thập phân | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()`, v.v. | `core.money.currency` (tái xuất tại `core.money`) |
+| Nhân/chia theo thuế/tỉ lệ có làm tròn tường minh và chia hóa đơn bảo toàn số dư | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Tỉ lệ không thứ nguyên, phần trăm, điểm cơ sở (basis points) và công thức trung gian độ chính xác tùy ý | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Toán học dấu phẩy động khoa học hoặc hình học phi tài chính | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Bắt đầu nhanh {#quick-start}
 

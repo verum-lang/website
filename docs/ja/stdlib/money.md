@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency および core-tests/money/money は�
 slug: "/ja/docs/stdlib/money"
 locale: "ja"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — 通貨対応の金額値 {#core-money-currency-aware-monetary-values}
@@ -16,10 +16,15 @@ canonicalSha256: "de0975fa4e380d4b"
 
 型および定義済み通貨コンストラクタはモジュールルートから直接マウントするか（`mount core.money.{Money, MoneyError, Currency, usd, eur};`）、定義サブモジュール `core.money.currency` および `core.money.money` からマウントしてください。
 
-**`core.money` と `core.text.numeric` の使い分け：**
+## 通貨または数値 API の選択 {#choosing-a-monetary-or-numeric-api}
 
-- 元帳の金額、価格、請求書、残高、および支払額など、通貨の混在や最小単位スケールからの逸脱を明示的に失敗させる必要がある場合は `core.money` を使用してください。
-- 為替レート、税率、ベーシスポイント、および `Money` 金額へ丸める前の中間金融計算式など、無次元の値には `core.text.numeric.{Decimal, BigDecimal, Rational}` を使用してください。
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| 通貨と最小単位スケールを強制する厳密な元帳金額、価格、請求書、および残高 | `Money`（`from_minor_units`、`from_amount`、`add`、`sub`） | `core.money.money`（`core.money` で再エクスポート） |
+| ISO 4217 通貨メタデータおよび 0 桁／2 桁／3 桁小数対応の 25 個の定義済みファクトリ | `Currency`、`usd()`、`eur()`、`jpy()`、`bhd()` など | `core.money.currency`（`core.money` で再エクスポート） |
+| 明示的な丸めを伴う税率・レート乗除および端数保持の割り勘分割 | `mul_scalar`、`div_scalar`、`split`、`RoundingMode` | `core.money` + `core.text.numeric` |
+| 無次元のレート、パーセンテージ、ベーシスポイント、および任意精度の中間計算式 | `Decimal`、`BigDecimal`、`Rational`（[`core.text`](./text)） | `core.text.numeric` |
+| 非金融の科学技術計算または幾何学的な浮動小数点演算 | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## クイックスタート {#quick-start}
 

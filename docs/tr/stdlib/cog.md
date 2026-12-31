@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core.cog.{manifest,sign,resolve} genelinde geçmektedir (bildirim ayrıştırma ve TOML gidiş-dönüşleri, Ed25519 imzalama/doğrulama ve CogSignature erişicileri ile Dependency içeren PubGrub VersionRange/Term/PartialSolution cebiri). Yorumlayıcıda tam .vbca read_header çözümü ve eşzamansız resolve() döngüsü ayrıca izlenmeye devam etmektedir ve bu kütüphane API'leri konak CLI'ın Rust uygulamalarından ayrı kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/tr/docs/stdlib/cog"
 ---
 
@@ -17,6 +17,16 @@ slug: "/tr/docs/stdlib/cog"
 `core.cog`; cog bildirimlerini ayrıştırmak ve biçimlendirmek, derlenmiş `.vbca` bayt kodu arşivlerini incelemek, bildirimler ve kaynak arşivleri üzerinde Ed25519 imza zarfları oluşturup doğrulamak ve PubGrub tarzı bir bağımlılık çözücüsü çalıştırmak için saf Verum kütüphane API'leri sunar.
 
 Konak paket CLI'ı [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) içindeki Rust uygulamalarını kullanır ve kaynak tarball'larını [paket iş akışı](../tooling/cog-packages.md) üzerinden yayımlar. Bu kütüphane API'lerinin bağımsız şemaları ve entegrasyon sınırları vardır; varlıkları, bir CLI komutunun veya kayıt defteri hizmetinin bunları doğrudan çağırdığı anlamına gelmez.
+
+## Bir cog API'si seçme {#choosing-a-cog-api}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| Saf Verum içinde `verum.toml` `[cog]` bildirimlerini ayrıştırma, doğrulama ve biçimlendirme | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| Derlenmiş `.vbca` arşiv başlıklarını, modül tablolarını ve bağımlılık çizgelerini inceleme | `ArchiveHeader`, `ModuleEntry`, `.vbca` okuyucuları | `core.cog.archive` |
+| Bildirim ve kaynak arşivi SHA-256 özetleri üzerinde Ed25519 zarflarını imzalama veya doğrulama | `CogSignature`, imzalama ve doğrulama yardımcıları | `core.cog.sign` |
+| PubGrub aralık cebiri ve çakışma açıklamalarıyla sürüm kısıtlarını çözme | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| Komut satırından paketleri derleme, test etme ve yayımlama | Konak `verum` CLI ([paket iş akışı](../tooling/cog-packages.md)) | Konak araç zinciri (`verum_cli`) |
 
 ## Hızlı başlangıç {#quick-start}
 

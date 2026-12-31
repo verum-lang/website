@@ -16,16 +16,17 @@ guarantee — not by algorithm family or era — so the `mount` line at a
 call site states what the caller relies on, and an unsafe substitution
 is visible in code review without opening the implementation.
 
+## Choosing a hash family {#choosing-a-hash-family}
+
 | Submodule | Guarantee | Use for | Never use for |
 |---|---|---|---|
 | `core.hash.checksum` | Detects accidental corruption | Wire and storage integrity against noise | Anything an adversary touches |
 | `core.hash.fast` | Fast, well-distributed, non-cryptographic | Hash tables, sketches, sharding, cache keys | Content addressing, dedup, signatures |
 | `core.hash.crypto` | Collision- and preimage-resistant | Commitments, signatures, key schedules, content addressing | — |
 | `core.hash.legacy` | Cryptographic by design, broken in practice | Only where a wire protocol mandates the exact digest | Any security property |
+| [`core.mac`](/docs/stdlib/mac) | Keyed message authentication | Verifying authenticity and integrity with a secret key (HMAC, Poly1305, SipHash) | Unkeyed content addressing or checksums |
 
-Keyed authentication is not a hash — use [`core.mac`](/docs/stdlib/mac).
-
-## Quick start
+## Quick start {#quick-start}
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

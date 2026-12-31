@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency und core-tests/money/money verfügen �
 slug: "/de/docs/stdlib/money"
 locale: "de"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — Währungsbewusste Geldwerte {#core-money-currency-aware-monetary-values}
@@ -22,14 +22,15 @@ Importieren Sie Typen und vordefinierte Währungskonstruktoren direkt über die
 Modulwurzel (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) oder
 über die definierenden Submodule `core.money.currency` und `core.money.money`.
 
-**Wann `core.money` vs. `core.text.numeric` wählen:**
+## Eine Währungs- oder Numerik-API wählen {#choosing-a-monetary-or-numeric-api}
 
-- Verwenden Sie `core.money` für Buchungsbeträge, Preise, Rechnungen, Salden
-  und Auszahlungen, bei denen das Vermischen von Währungen oder das Abweichen
-  von der Untereinheiten-Skalierung explizit fehlschlagen muss.
-- Verwenden Sie `core.text.numeric.{Decimal, BigDecimal, Rational}` für
-  dimensionslose Größen wie Wechselkurse, Steuersätze, Basispunkte und
-  finanzielle Zwischenformeln vor der Rundung in einen `Money`-Betrag.
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| Exakte Buchungsbeträge, Preise, Rechnungen und Salden mit erzwungener Währung und Untereinheiten-Skalierung | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (re-exportiert unter `core.money`) |
+| ISO-4217-Währungsmetadaten und 25 vordefinierte Fabriken mit null, zwei oder drei Nachkommastellen | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()` usw. | `core.money.currency` (re-exportiert unter `core.money`) |
+| Steuer-/Kursskalierung mit expliziter Rundung und restbewahrender Betragsaufteilung | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Dimensionslose Kurse, Prozentsätze, Basispunkte und Zwischenformeln beliebiger Genauigkeit | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Nicht-finanzielle wissenschaftliche oder geometrische Gleitkomma-Mathematik | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Schnellstart {#quick-start}
 

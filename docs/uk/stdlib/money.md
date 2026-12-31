@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency та core-tests/money/money мають
 slug: "/uk/docs/stdlib/money"
 locale: "uk"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — грошові значення з урахуванням валюти {#core-money-currency-aware-monetary-values}
@@ -16,10 +16,15 @@ canonicalSha256: "de0975fa4e380d4b"
 
 Імпортуйте типи та попередньо визначені конструктори валют безпосередньо з кореня модуля (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) або з визначальних підмодулів `core.money.currency` і `core.money.money`.
 
-**Коли обирати `core.money` замість `core.text.numeric`:**
+## Вибір грошового або числового API {#choosing-a-monetary-or-numeric-api}
 
-- Використовуйте `core.money` для сум у бухгалтерських книгах, цін, рахунків, балансів і виплат, де змішування валют або відхилення від масштабу розмінних одиниць мусить явно завершуватися помилкою.
-- Використовуйте `core.text.numeric.{Decimal, BigDecimal, Rational}` для безрозмірних величин, як-от курсів обміну, податкових ставок, базисних пунктів і проміжних фінансових формул перед округленням у суму `Money`.
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Точні суми в бухгалтерських книгах, ціни, рахунки й баланси з обов'язковим контролем валюти та масштабу розмінних одиниць | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (реекспортовано в `core.money`) |
+| Метадані валют ISO 4217 і 25 попередньо визначених фабрик із нульовою, дво- та тризначною точністю | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()` тощо | `core.money.currency` (реекспортовано в `core.money`) |
+| Масштабування за податками й ставками з явним округленням та поділ рахунків зі збереженням залишку | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Безрозмірні курси, відсотки, базисні пункти й проміжні формули довільної точності | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Нефінансові наукові або геометричні обчислення з рухомою комою | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Швидкий старт {#quick-start}
 

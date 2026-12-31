@@ -6,7 +6,7 @@ status: partial
 status_detail: "checksum、fast、crypto、および legacy サブモジュール全体にわたる純粋 Verum 実装は、core-tests/hash/{checksum,fast,legacy,crypto} において IEEE CRC-32、RFC 3720 CRC-32C、FNV、MurmurHash3、XXH64、FIPS 180-4 SHA-1/SHA-2、FIPS 202 SHA-3/SHAKE、および BLAKE3 の既知解ベクトルを用いてインタプリタ上でカバーされています。固定長配列コンシューマにおけるネイティブ AOT パリティは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/ja/docs/stdlib/hash"
 ---
 
@@ -16,14 +16,15 @@ slug: "/ja/docs/stdlib/hash"
 
 ハッシュ関数は必要とする性質によって選ぶものであり、以下の 4 つの性質は**相互に代替可能ではありません**。`core.hash` はアルゴリズムの系統や時代ではなく**保証**によって分割されているため、呼び出し箇所の `mount` 行を見れば呼び出し側が何に依存しているかが明示され、安全でない置き換えは実装を開かなくてもコードレビューで判別できます。
 
+## ハッシュファミリーの選択 {#choosing-a-hash-family}
+
 | サブモジュール | 保証 | 用途 | 決して使ってはいけない用途 |
 |---|---|---|---|
 | `core.hash.checksum` | 偶発的な破損を検出する | ノイズに対する通信・ストレージの整合性検査 | 攻撃者が触れうるものすべて |
 | `core.hash.fast` | 高速で分布が良好だが非暗号学的 | ハッシュテーブル、スケッチ、シャーディング、キャッシュキー | コンテンツアドレッシング、重複排除、署名 |
 | `core.hash.crypto` | 耐衝突性および原像計算困難性 | コミットメント、署名、鍵スケジュール、コンテンツアドレッシング | — |
 | `core.hash.legacy` | 設計上は暗号学的だが実用上は破綻済み | ワイヤープロトコルがその厳密なダイジェストを強制する場合のみ | あらゆるセキュリティ特性 |
-
-鍵付き認証はハッシュではありません — [`core.mac`](/ja/docs/stdlib/mac) を使用してください。
+| [`core.mac`](/ja/docs/stdlib/mac) | 鍵付きメッセージ認証 | 秘密鍵を用いた真正性および整合性の検証（HMAC、Poly1305、SipHash） | 鍵なしのコンテンツアドレッシングまたはチェックサム |
 
 ## クイックスタート {#quick-start}
 

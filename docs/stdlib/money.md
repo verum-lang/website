@@ -13,12 +13,17 @@ slug: /docs/stdlib/money
 
 Mount types and predefined currency constructors directly from the module root (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) or from the defining submodules `core.money.currency` and `core.money.money`.
 
-**When to choose `core.money` vs `core.text.numeric`:**
+## Choosing a monetary or numeric API {#choosing-a-monetary-or-numeric-api}
 
-- Use `core.money` for ledger amounts, prices, invoices, balances, and disbursements where mixing currencies or drifting off minor-unit scale must fail explicitly.
-- Use `core.text.numeric.{Decimal, BigDecimal, Rational}` for dimensionless values such as exchange rates, tax percentages, basis points, and intermediate financial formulas before rounding into a `Money` amount.
+| Need | Use | Module |
+| --- | --- | --- |
+| Exact ledger amounts, prices, invoices, and balances with enforced currency & minor-unit scale | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (re-exported at `core.money`) |
+| ISO 4217 currency metadata and 25 predefined zero/two/three-decimal factories | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()`, etc. | `core.money.currency` (re-exported at `core.money`) |
+| Tax/rate scaling with explicit rounding and remainder-preserving bill splitting | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Dimensionless rates, percentages, basis points, and arbitrary-precision intermediate formulas | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Non-financial scientific or geometric floating-point math | `Float` / `Float32` | `core.base` / `core.math` |
 
-## Quick start
+## Quick start {#quick-start}
 
 This example computes an invoice subtotal, applies an 8.25% sales tax with banker's rounding (`RoundingMode.HalfEven`), and splits the final total across three payers without losing or fabricating a cent:
 

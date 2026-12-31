@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uji kesesuaian interpreter lulus di seluruh core.cog.{manifest,sign,resolve} (penguraian manifes dan round-trip TOML, penandatanganan/verifikasi Ed25519 dan pengakses CogSignature, serta aljabar PubGrub VersionRange/Term/PartialSolution dengan Dependency). Pendekodean penuh .vbca read_header dan perulangan asinkron resolve() pada interpreter tetap dilacak secara terpisah, dan API pustaka ini tetap terpisah dari implementasi Rust milik CLI host."
 locale: "id"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/id/docs/stdlib/cog"
 ---
 
@@ -25,6 +25,16 @@ dan menerbitkan tarball sumber melalui
 [alur kerja paket](../tooling/cog-packages.md). API pustaka ini memiliki
 skema dan batas integrasi independen; keberadaannya tidak menyiratkan bahwa
 perintah CLI atau layanan registri memanggilnya secara langsung.
+
+## Memilih API cog {#choosing-a-cog-api}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Mengurai, memvalidasi, dan memformat manifes `[cog]` `verum.toml` dalam pure-Verum | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| Memeriksa header arsip `.vbca` terkompilasi, tabel modul, dan graf dependensi | `ArchiveHeader`, `ModuleEntry`, pembaca `.vbca` | `core.cog.archive` |
+| Menandatangani atau memverifikasi amplop Ed25519 atas digest SHA-256 manifes dan arsip sumber | `CogSignature`, pembantu penandatanganan & verifikasi | `core.cog.sign` |
+| Memecahkan kendala versi dengan aljabar rentang PubGrub dan penjelasan konflik | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| Membangun, menguji, dan menerbitkan paket dari baris perintah | CLI `verum` host ([alur kerja paket](../tooling/cog-packages.md)) | Toolchain host (`verum_cli`) |
 
 ## Mulai cepat {#quick-start}
 

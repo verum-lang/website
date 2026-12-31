@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency와 core-tests/money/money는 ISO 4217 
 slug: "/ko/docs/stdlib/money"
 locale: "ko"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — 통화 인식 화폐 값 {#core-money-currency-aware-monetary-values}
@@ -16,10 +16,15 @@ canonicalSha256: "de0975fa4e380d4b"
 
 모듈 루트(`mount core.money.{Money, MoneyError, Currency, usd, eur};`) 또는 정의 하위 모듈인 `core.money.currency`와 `core.money.money`에서 타입과 미리 정의된 통화 생성자를 직접 마운트하십시오.
 
-**`core.money`와 `core.text.numeric` 선택 기준:**
+## 화폐 또는 수치 API 선택하기 {#choosing-a-monetary-or-numeric-api}
 
-- 통화 혼합이나 보조 단위 스케일 이탈이 명시적으로 실패해야 하는 원장 금액, 가격, 청구서, 잔액, 지급액에는 `core.money`를 사용하십시오.
-- 환율, 세율, 베이시스 포인트, 그리고 `Money` 금액으로 반올림하기 전의 중간 금융 계산식과 같은 무차원 값에는 `core.text.numeric.{Decimal, BigDecimal, Rational}`을 사용하십시오.
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| 통화 및 보조 단위 스케일이 강제되는 정확한 원장 금액, 가격, 청구서 및 잔액 | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (`core.money`에서 재내보내기) |
+| ISO 4217 통화 메타데이터 및 미리 정의된 25개의 0/2/3자리 소수 팩토리 | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()` 등 | `core.money.currency` (`core.money`에서 재내보내기) |
+| 명시적 반올림을 적용한 세율/비율 스케일링 및 잔여액 보존 청구서 분할 | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| 무차원 비율, 백분율, 베이시스 포인트 및 임의 정밀도 중간 계산식 | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| 비금융 과학 또는 기하 부동소수점 수학 | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## 빠른 시작 {#quick-start}
 

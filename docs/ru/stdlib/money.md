@@ -7,7 +7,7 @@ status_detail: "Наборы core-tests/money/currency и core-tests/money/money
 slug: "/ru/docs/stdlib/money"
 locale: "ru"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — денежные значения с учётом валюты {#core-money-currency-aware-monetary-values}
@@ -23,14 +23,15 @@ canonicalSha256: "de0975fa4e380d4b"
 модуля (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) либо из
 определяющих подмодулей `core.money.currency` и `core.money.money`.
 
-**Когда выбирать `core.money`, а когда `core.text.numeric`:**
+## Выбор денежного или числового API {#choosing-a-monetary-or-numeric-api}
 
-- Используйте `core.money` для сумм в главной книге, цен, счетов, балансов и
-  выплат, где смешение валют или расхождение с масштабом минорных единиц должно
-  завершаться явной ошибкой.
-- Используйте `core.text.numeric.{Decimal, BigDecimal, Rational}` для
-  безразмерных величин, таких как валютные курсы, налоговые ставки, базисные
-  пункты и промежуточные финансовые формулы до округления в значение `Money`.
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Точные суммы в главной книге, цены, счета и балансы с проверкой валюты и масштаба минорных единиц | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (реэкспортирован в `core.money`) |
+| Метаданные валют ISO 4217 и 25 предопределённых фабрик с нулевой, двух- и трёхзначной точностью | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()` и др. | `core.money.currency` (реэкспортирован в `core.money`) |
+| Масштабирование по налогам и ставкам с явным округлением и разделение счетов с сохранением остатка | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Безразмерные курсы, проценты, базисные пункты и промежуточные формулы произвольной точности | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Нефинансовые научные или геометрические вычисления с плавающей точкой | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Быстрый старт {#quick-start}
 

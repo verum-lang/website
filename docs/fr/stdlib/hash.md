@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les implémentations en pur Verum des sous-modules checksum, fast, crypto et legacy sont couvertes sous l’interpréteur dans core-tests/hash/{checksum,fast,legacy,crypto} par des vecteurs à réponse connue pour IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE et BLAKE3 ; la parité AOT native pour les consommateurs de tableaux fixes reste suivie."
 locale: "fr"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/fr/docs/stdlib/hash"
 ---
 
@@ -21,14 +21,15 @@ afin que la ligne `mount` sur un site d’appel énonce ce sur quoi l’appelant
 s’appuie, et qu’une substitution non sûre soit visible en revue de code sans
 ouvrir l’implémentation.
 
+## Choisir une famille de hachage {#choosing-a-hash-family}
+
 | Sous-module | Garantie | Utiliser pour | Ne jamais utiliser pour |
 |---|---|---|---|
 | `core.hash.checksum` | Détecte la corruption accidentelle | Intégrité réseau et de stockage face au bruit | Tout ce qu’un attaquant touche |
 | `core.hash.fast` | Rapide, bien distribué, non cryptographique | Tables de hachage, esquisses, partitionnement, clés de cache | Adressage par le contenu, déduplication, signatures |
 | `core.hash.crypto` | Résistant aux collisions et aux préimages | Engagements, signatures, calendriers de clés, adressage par le contenu | — |
 | `core.hash.legacy` | Cryptographique par conception, cassé en pratique | Uniquement lorsqu’un protocole réseau impose le condensat exact | Toute propriété de sécurité |
-
-L’authentification à clé n’est pas un hachage — utilisez [`core.mac`](/fr/docs/stdlib/mac).
+| [`core.mac`](/fr/docs/stdlib/mac) | Authentification de message à clé | Vérifier l’authenticité et l’intégrité avec une clé secrète (HMAC, Poly1305, SipHash) | Adressage par le contenu sans clé ou sommes de contrôle |
 
 ## Démarrage rapide {#quick-start}
 

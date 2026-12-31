@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für core.cog.{manifest,sign,resolve} (Manifest-Parsing und TOML-Roundtrips, Ed25519-Signierung/-Verifikation und CogSignature-Accessoren sowie die PubGrub-Algebra VersionRange/Term/PartialSolution mit Dependency). Vollständige .vbca-Dekodierung in read_header und die asynchrone resolve()-Schleife im Interpreter werden gesondert verfolgt, und diese Bibliotheks-APIs bleiben von den Rust-Implementierungen der Host-CLI getrennt."
 locale: "de"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/de/docs/stdlib/cog"
 ---
 
@@ -26,6 +26,16 @@ und veröffentlicht Quell-Tarballs über den
 [Paket-Workflow](../tooling/cog-packages.md). Diese Bibliotheks-APIs besitzen
 eigenständige Schemata und Integrationsgrenzen; ihr Vorhandensein impliziert
 nicht, dass ein CLI-Befehl oder Registry-Dienst sie direkt aufruft.
+
+## Eine Cog-API wählen {#choosing-a-cog-api}
+
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| `verum.toml`-`[cog]`-Manifeste in reinem Verum parsen, validieren und formatieren | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| Header kompilierter `.vbca`-Archive, Modultabellen und Abhängigkeitsgraphen inspizieren | `ArchiveHeader`, `ModuleEntry`, `.vbca`-Reader | `core.cog.archive` |
+| Ed25519-Signaturumschläge über SHA-256-Digests von Manifest und Quellarchiv signieren oder prüfen | `CogSignature`, Signier- und Verifikationshilfen | `core.cog.sign` |
+| Versionsbedingungen mit PubGrub-Bereichsalgebra und Konflikterklärungen lösen | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| Pakete über die Kommandozeile bauen, testen und veröffentlichen | Host-`verum`-CLI ([Paket-Workflow](../tooling/cog-packages.md)) | Host-Toolchain (`verum_cli`) |
 
 ## Schnellstart {#quick-start}
 

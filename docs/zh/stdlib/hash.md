@@ -6,7 +6,7 @@ status: partial
 status_detail: "checksum、fast、crypto 与 legacy 子模块的纯 Verum 实现已在解释器下通过 core-tests/hash/{checksum,fast,legacy,crypto} 覆盖 IEEE CRC-32、RFC 3720 CRC-32C、FNV、MurmurHash3、XXH64、FIPS 180-4 SHA-1/SHA-2、FIPS 202 SHA-3/SHAKE 与 BLAKE3 已知答案向量；定长数组调用方的原生 AOT 一致性仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/zh/docs/stdlib/hash"
 ---
 
@@ -16,14 +16,15 @@ slug: "/zh/docs/stdlib/hash"
 
 哈希函数应根据你所需要的性质来选择，下面列出的四种性质**不可**互换。`core.hash` 按保证级别划分——而非按算法家族或年代划分——从而使调用点处的 `mount` 语句直接表明调用方所依赖的保证，在代码审查时无需打开具体实现即可发现不安全的替换。
 
+## 选择哈希家族 {#choosing-a-hash-family}
+
 | 子模块 | 保证 | 适用场景 | 切勿用于 |
 |---|---|---|---|
 | `core.hash.checksum` | 检测偶然损坏 | 抵御噪声的传输与存储完整性校验 | 任何攻击者可接触的场景 |
 | `core.hash.fast` | 快速、分布均匀、非密码学级 | 哈希表、草图、分片、缓存键 | 内容寻址、去重、签名 |
 | `core.hash.crypto` | 抗碰撞与抗原像 | 承诺、签名、密钥编排、内容寻址 | — |
 | `core.hash.legacy` | 设计上为密码学级，但在实践中已被攻破 | 仅限传输协议强制要求相应字节输出的场合 | 任何安全性质 |
-
-带密钥的身份认证不属于哈希——请使用 [`core.mac`](/zh/docs/stdlib/mac)。
+| [`core.mac`](/zh/docs/stdlib/mac) | 带密钥的消息认证 | 使用密钥校验真实性与完整性（HMAC、Poly1305、SipHash） | 无密钥内容寻址或校验和 |
 
 ## 快速开始 {#quick-start}
 

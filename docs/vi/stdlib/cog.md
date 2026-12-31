@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bài kiểm thử tuân thủ trên trình thông dịch đã đạt trên toàn bộ core.cog.{manifest,sign,resolve} (phân tích tệp kê khai và khứ hồi TOML, ký/xác minh Ed25519 cùng các bộ truy xuất CogSignature, và đại số PubGrub VersionRange/Term/PartialSolution với Dependency). Việc giải mã đầy đủ .vbca read_header và vòng lặp bất đồng bộ resolve() trên trình thông dịch vẫn được theo dõi riêng, và các API thư viện này vẫn tách biệt với phần cài đặt Rust của CLI máy chủ."
 locale: "vi"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/vi/docs/stdlib/cog"
 ---
 
@@ -17,6 +17,16 @@ slug: "/vi/docs/stdlib/cog"
 `core.cog` cung cấp các API thư viện thuần Verum để phân tích cú pháp và định dạng tệp kê khai cog, kiểm tra các kho lưu trữ mã byte `.vbca` đã biên dịch, tạo và xác minh phong bì chữ ký Ed25519 trên tệp kê khai và kho lưu trữ mã nguồn, cũng như chạy bộ giải phụ thuộc theo phong cách PubGrub.
 
 CLI quản lý gói máy chủ sử dụng các bản cài đặt Rust trong [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) và xuất bản tarball mã nguồn thông qua [quy trình làm việc với gói](../tooling/cog-packages.md). Các API thư viện này có lược đồ và ranh giới tích hợp độc lập; sự hiện diện của chúng không đồng nghĩa rằng một lệnh CLI hay dịch vụ sổ đăng ký nào đó gọi trực tiếp tới chúng.
+
+## Chọn API cog {#choosing-a-cog-api}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Phân tích cú pháp, xác thực và định dạng tệp kê khai `[cog]` của `verum.toml` bằng thuần Verum | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| Kiểm tra phần đầu kho lưu trữ `.vbca` đã biên dịch, bảng mô-đun và đồ thị phụ thuộc | `ArchiveHeader`, `ModuleEntry`, các trình đọc `.vbca` | `core.cog.archive` |
+| Ký hoặc xác minh phong bì Ed25519 trên các mã băm SHA-256 của tệp kê khai và kho lưu trữ mã nguồn | `CogSignature`, các hàm trợ giúp ký và xác minh | `core.cog.sign` |
+| Giải các ràng buộc phiên bản với đại số khoảng PubGrub và giải thích xung đột | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| Biên dịch, kiểm thử và xuất bản gói từ dòng lệnh | CLI `verum` máy chủ ([quy trình làm việc với gói](../tooling/cog-packages.md)) | Chuỗi công cụ máy chủ (`verum_cli`) |
 
 ## Bắt đầu nhanh {#quick-start}
 

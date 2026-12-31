@@ -6,7 +6,7 @@ status: partial
 status_detail: "Implementasi murni-Verum di submodul checksum, fast, crypto, dan legacy tercakup di bawah interpreter di core-tests/hash/{checksum,fast,legacy,crypto} dengan vektor known-answer untuk IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE, dan BLAKE3; paritas AOT native di seluruh konsumen array tetap masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/id/docs/stdlib/hash"
 ---
 
@@ -21,14 +21,15 @@ baris `mount` di lokasi pemanggilan sudah menyatakan apa yang diandalkan
 pemanggil, dan substitusi yang tidak aman terlihat dalam peninjauan kode tanpa
 harus membuka implementasinya.
 
+## Memilih keluarga hash {#choosing-a-hash-family}
+
 | Submodul | Jaminan | Gunakan untuk | Jangan pernah gunakan untuk |
 |---|---|---|---|
 | `core.hash.checksum` | Mendeteksi kerusakan tak disengaja | Integritas jaringan dan penyimpanan terhadap derau | Apa pun yang disentuh oleh penyerang |
 | `core.hash.fast` | Cepat, terdistribusi merata, non-kriptografis | Tabel hash, sketsa, sharding, kunci cache | Pengalamatan konten, deduplikasi, tanda tangan |
 | `core.hash.crypto` | Tahan tabrakan dan tahan prapeta | Komitmen, tanda tangan, jadwal kunci, pengalamatan konten | — |
 | `core.hash.legacy` | Kriptografis secara desain, rusak dalam praktik | Hanya jika protokol kawat mewajibkan digest persis tersebut | Properti keamanan apa pun |
-
-Autentikasi berkunci bukanlah hash — gunakan [`core.mac`](/id/docs/stdlib/mac).
+| [`core.mac`](/id/docs/stdlib/mac) | Autentikasi pesan berkunci | Memverifikasi keaslian dan integritas dengan kunci rahasia (HMAC, Poly1305, SipHash) | Pengalamatan konten tanpa kunci atau checksum |
 
 ## Mulai cepat {#quick-start}
 

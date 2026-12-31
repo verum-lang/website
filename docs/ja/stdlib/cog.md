@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.cog.{manifest,sign,resolve} 全体でインタプリタ適合性テストがパスしています（マニフェストのパースと TOML ラウンドトリップ、Ed25519 の署名／検証と CogSignature アクセサ、および Dependency を用いた PubGrub の VersionRange/Term/PartialSolution 代数）。インタプリタ上での完全な .vbca read_header デコードおよび非同期 resolve() ループは別途追跡されており、これらのライブラリ API はホスト CLI の Rust 実装とは独立したままです。"
 locale: "ja"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/ja/docs/stdlib/cog"
 ---
 
@@ -17,6 +17,16 @@ slug: "/ja/docs/stdlib/cog"
 `core.cog` は、Cog マニフェストの解析と整形、コンパイル済み `.vbca` バイトコードアーカイブの検査、マニフェストおよびソースアーカイブに対する Ed25519 署名エンベロープの作成と検証、および PubGrub スタイルの依存関係リゾルバの実行を行うための純粋 Verum ライブラリ API を提供します。
 
 ホストパッケージ CLI は [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) 内の Rust 実装を使用しており、[パッケージワークフロー](../tooling/cog-packages.md) を通じてソース tarball を公開します。これらのライブラリ API は独立したスキーマと統合境界を持っており、これらが存在することは CLI コマンドやレジストリサービスが直接呼び出していることを意味するものではありません。
+
+## Cog API の選択 {#choosing-a-cog-api}
+
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| 純粋 Verum で `verum.toml` の `[cog]` マニフェストを解析・検証・整形する | `CogManifest`、`parse_text`、`format_text`、`is_valid_cog_name` | `core.cog.manifest` |
+| コンパイル済み `.vbca` アーカイブのヘッダ、モジュールテーブル、および依存関係グラフを検査する | `ArchiveHeader`、`ModuleEntry`、`.vbca` リーダー | `core.cog.archive` |
+| マニフェストおよびソースアーカイブの SHA-256 ダイジェストに対する Ed25519 エンベロープを署名・検証する | `CogSignature`、署名・検証ヘルパー | `core.cog.sign` |
+| PubGrub の範囲代数と競合説明を用いてバージョン制約を解決する | `VersionRange`、`Term`、`PartialSolution`、`Dependency` | `core.cog.resolve` |
+| コマンドラインからパッケージをビルド・テスト・公開する | ホスト `verum` CLI（[パッケージワークフロー](../tooling/cog-packages.md)） | ホストツールチェーン（`verum_cli`） |
 
 ## クイックスタート {#quick-start}
 

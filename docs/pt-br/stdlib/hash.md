@@ -6,7 +6,7 @@ status: partial
 status_detail: "Implementações em Verum puro nos submódulos checksum, fast, crypto e legacy são cobertas sob o interpretador em core-tests/hash/{checksum,fast,legacy,crypto} com vetores de respostas conhecidas de IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE e BLAKE3; a paridade AOT nativa em consumidores de arrays fixos permanece acompanhada."
 locale: "pt-br"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/pt-br/docs/stdlib/hash"
 ---
 
@@ -20,14 +20,15 @@ garantia — não por família de algoritmo ou época — para que a linha `moun
 no ponto de chamada declare aquilo em que o chamador confia, e uma substituição
 insegura fique visível na revisão de código sem abrir a implementação.
 
+## Escolhendo uma família de hash {#choosing-a-hash-family}
+
 | Submódulo | Garantia | Usar para | Nunca usar para |
 |---|---|---|---|
 | `core.hash.checksum` | Detecta corrupção acidental | Integridade na transmissão e armazenamento contra ruído | Qualquer coisa que um adversário possa manipular |
 | `core.hash.fast` | Rápido, bem distribuído, não criptográfico | Tabelas hash, esboços, sharding, chaves de cache | Endereçamento por conteúdo, deduplicação, assinaturas |
 | `core.hash.crypto` | Resistente a colisões e pré-imagem | Compromissos, assinaturas, derivação de chaves, endereçamento por conteúdo | — |
 | `core.hash.legacy` | Criptográfico por projeto, quebrado na prática | Apenas onde um protocolo de rede exigir exatamente esse resumo | Qualquer propriedade de segurança |
-
-Autenticação com chave não é um hash — use [`core.mac`](/pt-br/docs/stdlib/mac).
+| [`core.mac`](/pt-br/docs/stdlib/mac) | Autenticação de mensagens com chave | Verificar autenticidade e integridade com uma chave secreta (HMAC, Poly1305, SipHash) | Endereçamento por conteúdo sem chave ou somas de verificação |
 
 ## Início rápido {#quick-start}
 

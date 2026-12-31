@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan en core.cog.{manifest,sign,resolve} (análisis de manifiestos e ida y vuelta TOML, firma/verificación Ed25519 y descriptores de acceso de CogSignature, y álgebra PubGrub de VersionRange/Term/PartialSolution con Dependency). La decodificación completa de .vbca con read_header y el bucle asíncrono resolve() en el intérprete se siguen por separado, y estas APIs de biblioteca permanecen separadas de las implementaciones en Rust de la CLI del anfitrión."
 locale: "es"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/es/docs/stdlib/cog"
 ---
 
@@ -26,6 +26,16 @@ y publica archivos tar de código fuente mediante el
 biblioteca tienen esquemas y límites de integración independientes; su presencia
 no implica que un comando de la CLI o servicio de registro las invoque
 directamente.
+
+## Cómo elegir una API de cog {#choosing-a-cog-api}
+
+| Necesidad | Usar | Módulo |
+| --- | --- | --- |
+| Analizar, validar y formatear manifiestos `verum.toml` `[cog]` en Verum puro | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| Inspeccionar cabeceras de archivos compilados `.vbca`, tablas de módulos y grafos de dependencias | `ArchiveHeader`, `ModuleEntry`, lectores de `.vbca` | `core.cog.archive` |
+| Firmar o verificar envolturas Ed25519 sobre resúmenes SHA-256 de manifiestos y archivos de código fuente | `CogSignature`, auxiliares de firma y verificación | `core.cog.sign` |
+| Resolver restricciones de versiones con álgebra de rangos PubGrub y explicaciones de conflictos | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| Compilar, probar y publicar paquetes desde la línea de comandos | CLI `verum` del anfitrión ([flujo de trabajo de paquetes](../tooling/cog-packages.md)) | Cadena de herramientas del anfitrión (`verum_cli`) |
 
 ## Inicio rápido {#quick-start}
 

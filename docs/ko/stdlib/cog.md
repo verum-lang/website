@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트가 core.cog.{manifest,sign,resolve} 전반에서 통과합니다(매니페스트 파싱 및 TOML 왕복, Ed25519 서명/검증 및 CogSignature 접근자, Dependency와 함께하는 PubGrub VersionRange/Term/PartialSolution 대수). 인터프리터에서의 완전한 .vbca read_header 디코딩과 비동기 resolve() 루프는 별도로 추적되며, 이 라이브러리 API들은 호스트 CLI의 Rust 구현과는 별개로 유지됩니다."
 locale: "ko"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/ko/docs/stdlib/cog"
 ---
 
@@ -17,6 +17,16 @@ slug: "/ko/docs/stdlib/cog"
 `core.cog`는 코그 매니페스트 파싱 및 포매팅, 컴파일된 `.vbca` 바이트코드 아카이브 검사, 매니페스트와 소스 아카이브에 대한 Ed25519 서명 봉투 생성 및 검증, 그리고 PubGrub 스타일 의존성 해결기(resolver) 실행을 위한 순수 Verum 라이브러리 API를 제공합니다.
 
 호스트 패키지 CLI는 [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli)에 있는 Rust 구현을 사용하며 [패키지 워크플로](../tooling/cog-packages.md)를 통해 소스 타르볼(tarball)을 게시합니다. 이러한 라이브러리 API들은 독립적인 스키마와 통합 경계를 가지며, 이들의 존재가 CLI 명령이나 레지스트리 서비스가 이를 직접 호출함을 의미하지는 않습니다.
+
+## Cog API 선택하기 {#choosing-a-cog-api}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| 순수 Verum으로 `verum.toml` `[cog]` 매니페스트 파싱, 검증 및 포매팅 | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| 컴파일된 `.vbca` 아카이브 헤더, 모듈 테이블 및 의존성 그래프 검사 | `ArchiveHeader`, `ModuleEntry`, `.vbca` 리더 | `core.cog.archive` |
+| 매니페스트 및 소스 아카이브의 SHA-256 다이제스트에 대한 Ed25519 봉투 서명 또는 검증 | `CogSignature`, 서명 및 검증 헬퍼 | `core.cog.sign` |
+| PubGrub 범위 대수 및 충돌 설명을 이용한 버전 제약 해결 | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| 명령줄에서 패키지 빌드, 테스트 및 게시 | 호스트 `verum` CLI ([패키지 워크플로](../tooling/cog-packages.md)) | 호스트 툴체인 (`verum_cli`) |
 
 ## 빠른 시작 {#quick-start}
 

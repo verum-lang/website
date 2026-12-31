@@ -6,7 +6,7 @@ status: partial
 status_detail: "跨 checksum、fast、crypto 與 legacy 子模組的純 Verum 實作已在直譯器下透過 core-tests/hash/{checksum,fast,legacy,crypto} 涵蓋 IEEE CRC-32、RFC 3720 CRC-32C、FNV、MurmurHash3、XXH64、FIPS 180-4 SHA-1/SHA-2、FIPS 202 SHA-3/SHAKE 與 BLAKE3 已知答案向量；固定陣列消費者的原生 AOT 對等性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/zh-tw/docs/stdlib/hash"
 ---
 
@@ -16,14 +16,15 @@ slug: "/zh-tw/docs/stdlib/hash"
 
 雜湊函式的選擇取決於您所需的性質，而下方四種性質**不可**互換。`core.hash` 依保證分組——而非依演算法家族或年代——因此呼叫點的 `mount` 行本身就說明了呼叫端所依賴的保證，不安全的替換在程式碼審查時無須開啟實作檔案即可察覺。
 
+## 選擇雜湊家族 {#choosing-a-hash-family}
+
 | 子模組 | 保證 | 適用於 | 絕不可用於 |
 |---|---|---|---|
 | `core.hash.checksum` | 偵測意外損毀 | 針對雜訊的傳輸／儲存完整性 | 任何攻擊者能接觸到的情境 |
 | `core.hash.fast` | 快速、分佈均勻、非密碼學 | 雜湊表、草圖（sketches）、分片、快取鍵 | 內容定址、去重、簽章 |
 | `core.hash.crypto` | 具抗碰撞性與抗前像性 | 承諾（commitments）、簽章、金鑰排程、內容定址 | — |
 | `core.hash.legacy` | 設計上屬密碼學性質，實務上已遭破解 | 僅限於傳輸協定強制要求該確切摘要之處 | 任何安全性質 |
-
-含金鑰的驗證（Keyed authentication）並非雜湊——請使用 [`core.mac`](/zh-tw/docs/stdlib/mac)。
+| [`core.mac`](/zh-tw/docs/stdlib/mac) | 含金鑰訊息驗證 | 使用秘密金鑰驗證真實性與完整性（HMAC、Poly1305、SipHash） | 無金鑰內容定址或檢查碼 |
 
 ## 快速開始 {#quick-start}
 

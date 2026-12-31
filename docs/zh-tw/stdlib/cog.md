@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試已於 core.cog.{manifest,sign,resolve} 通過（涵蓋資訊清單剖析與 TOML 往返、Ed25519 簽署／驗證與 CogSignature 存取子，以及配合 Dependency 的 PubGrub VersionRange/Term/PartialSolution 代數）。直譯器上完整的 .vbca read_header 解碼與非同步 resolve() 迴圈仍另行追蹤，且這些程式庫 API 與宿主 CLI 的 Rust 實作維持獨立。"
 locale: "zh-tw"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/zh-tw/docs/stdlib/cog"
 ---
 
@@ -17,6 +17,16 @@ slug: "/zh-tw/docs/stdlib/cog"
 `core.cog` 提供純 Verum 程式庫 API，用於剖析與格式化 cog 資訊清單、檢視已編譯 `.vbca` 位元組碼封存檔、對資訊清單與原始碼封存檔建立並驗證 Ed25519 簽章信封，以及執行 PubGrub 風格的相依性解析器。
 
 宿主套件 CLI 使用位於 [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) 的 Rust 實作，並透過[套件工作流程](../tooling/cog-packages.md)發布原始碼 tarball。這些程式庫 API 擁有獨立的架構（schema）與整合邊界；它們的存在並不代表 CLI 命令或登錄服務必定直接調用它們。
+
+## 選擇 Cog API {#choosing-a-cog-api}
+
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 以純 Verum 剖析、驗證並格式化 `verum.toml` `[cog]` 資訊清單 | `CogManifest`、`parse_text`、`format_text`、`is_valid_cog_name` | `core.cog.manifest` |
+| 檢視已編譯 `.vbca` 封存檔標頭、模組表與相依圖 | `ArchiveHeader`、`ModuleEntry`、`.vbca` 讀取器 | `core.cog.archive` |
+| 對資訊清單與原始碼封存檔之 SHA-256 摘要進行 Ed25519 簽章信封的簽署或驗證 | `CogSignature`、簽署與驗證輔助函式 | `core.cog.sign` |
+| 使用 PubGrub 範圍代數與衝突說明求解版本限制 | `VersionRange`、`Term`、`PartialSolution`、`Dependency` | `core.cog.resolve` |
+| 從命令列建置、測試並發布套件 | 宿主 `verum` CLI（[套件工作流程](../tooling/cog-packages.md)） | 宿主工具鏈（`verum_cli`） |
 
 ## 快速入門 {#quick-start}
 

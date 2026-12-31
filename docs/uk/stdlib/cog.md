@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора проходять для core.cog.{manifest,sign,resolve} (розбір маніфестів і кругові перетворення TOML, підписання/перевірка Ed25519 та аксесори CogSignature, а також алгебра PubGrub VersionRange/Term/PartialSolution із Dependency). Повне декодування .vbca функцією read_header і асинхронний цикл resolve() в інтерпретаторі відстежуються окремо, а ці бібліотечні API залишаються відокремленими від Rust-реалізацій хостового CLI."
 locale: "uk"
 canonicalId: "stdlib/cog"
-canonicalSha256: "e7b45d41b4380fff"
+canonicalSha256: "16c2b8abc68fe341"
 slug: "/uk/docs/stdlib/cog"
 ---
 
@@ -17,6 +17,16 @@ slug: "/uk/docs/stdlib/cog"
 `core.cog` надає бібліотечні API чистою мовою Verum для розбору й форматування маніфестів когів, інспектування скомпільованих архівів байткоду `.vbca`, створення й перевірки конвертів підписів Ed25519 над маніфестами й архівами вихідного коду та запуску розв’язувача залежностей у стилі PubGrub.
 
 Хостовий пакетний CLI використовує реалізації на Rust у [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) і публікує тарболи вихідного коду через [пакетний робочий процес](/uk/docs/tooling/cog-packages). Ці бібліотечні API мають незалежні схеми та межі інтеграції; їхня наявність не означає, що команда CLI чи сервіс реєстру викликає їх безпосередньо.
+
+## Вибір API cog {#choosing-a-cog-api}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Розбір, валідація та форматування маніфестів `verum.toml` із секцією `[cog]` чистою мовою Verum | `CogManifest`, `parse_text`, `format_text`, `is_valid_cog_name` | `core.cog.manifest` |
+| Інспектування заголовків скомпільованих архівів `.vbca`, таблиць модулів і графів залежностей | `ArchiveHeader`, `ModuleEntry`, засоби читання `.vbca` | `core.cog.archive` |
+| Підписання або перевірка конвертів Ed25519 над дайджестами SHA-256 маніфесту й архіву вихідного коду | `CogSignature`, допоміжні функції підписання та перевірки | `core.cog.sign` |
+| Розв’язання обмежень версій за допомогою алгебри діапазонів PubGrub і пояснень конфліктів | `VersionRange`, `Term`, `PartialSolution`, `Dependency` | `core.cog.resolve` |
+| Збирання, тестування та публікація пакетів із командного рядка | Хостовий CLI `verum` ([пакетний робочий процес](/uk/docs/tooling/cog-packages)) | Хостовий інструментарій (`verum_cli`) |
 
 ## Швидкий старт {#quick-start}
 

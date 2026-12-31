@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency et core-tests/money/money disposent d'
 slug: "/fr/docs/stdlib/money"
 locale: "fr"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — Valeurs monétaires sensibles à la devise {#core-money-currency-aware-monetary-values}
@@ -24,15 +24,15 @@ racine du module (`mount core.money.{Money, MoneyError, Currency, usd, eur};`)
 ou depuis les sous-modules de définition `core.money.currency` et
 `core.money.money`.
 
-**Quand choisir `core.money` plutôt que `core.text.numeric` :**
+## Choisir une API monétaire ou numérique {#choosing-a-monetary-or-numeric-api}
 
-- Utilisez `core.money` pour les montants comptables, prix, factures, soldes et
-  décaissements où le mélange de devises ou la dérive hors de l’échelle des
-  unités divisionnaires doit échouer explicitement.
-- Utilisez `core.text.numeric.{Decimal, BigDecimal, Rational}` pour les valeurs
-  sans dimension telles que les taux de change, pourcentages de taxes, points de
-  base et formules financières intermédiaires avant l’arrondi vers un montant
-  `Money`.
+| Besoin | Utiliser | Module |
+| --- | --- | --- |
+| Montants comptables exacts, prix, factures et soldes avec devise et échelle d’unités divisionnaires imposées | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (réexporté depuis `core.money`) |
+| Métadonnées de devises ISO 4217 et 25 fabriques prédéfinies à zéro, deux ou trois décimales | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()`, etc. | `core.money.currency` (réexporté depuis `core.money`) |
+| Application de taxes/taux avec arrondi explicite et partage de montants préservant le reste | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Taux sans dimension, pourcentages, points de base et formules intermédiaires à précision arbitraire | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Calculs scientifiques ou géométriques en virgule flottante non financiers | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Démarrage rapide {#quick-start}
 

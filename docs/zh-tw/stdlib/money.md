@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency 與 core-tests/money/money 在 ISO 421
 slug: "/zh-tw/docs/stdlib/money"
 locale: "zh-tw"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — 具幣別意識的貨幣值 {#core-money-currency-aware-monetary-values}
@@ -16,10 +16,15 @@ canonicalSha256: "de0975fa4e380d4b"
 
 可直接從模組根層級掛載型別與預定義幣別建構子（`mount core.money.{Money, MoneyError, Currency, usd, eur};`），或從定義子模組 `core.money.currency` 與 `core.money.money` 掛載。
 
-**何時選擇 `core.money` 與 `core.text.numeric`：**
+## 選擇貨幣或數值 API {#choosing-a-monetary-or-numeric-api}
 
-- 針對分類帳金額、價格、發票、餘額與撥款等任何混用幣別或偏離最小單位小數位數必須明確失敗的情境，請使用 `core.money`。
-- 針對匯率、稅率百分比、基點（basis points）以及在捨入為 `Money` 金額之前的無因次中間金融公式，請使用 `core.text.numeric.{Decimal, BigDecimal, Rational}`。
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 強制執行幣別與最小單位小數位數的精確分類帳金額、價格、發票與餘額 | `Money`（`from_minor_units`、`from_amount`、`add`、`sub`） | `core.money.money`（於 `core.money` 重新匯出） |
+| ISO 4217 幣別中繼資料與 25 個預定義零／二／三位小數工廠函式 | `Currency`、`usd()`、`eur()`、`jpy()`、`bhd()` 等 | `core.money.currency`（於 `core.money` 重新匯出） |
+| 具明確捨入的稅率／匯率縮放與保留餘數的帳單拆分 | `mul_scalar`、`div_scalar`、`split`、`RoundingMode` | `core.money` + `core.text.numeric` |
+| 無因次匯率、百分比、基點與任意精確度中間公式 | `Decimal`、`BigDecimal`、`Rational`（[`core.text`](./text)） | `core.text.numeric` |
+| 非金融領域的科學或幾何浮點數學運算 | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## 快速入門 {#quick-start}
 

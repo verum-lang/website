@@ -6,7 +6,7 @@ status: partial
 status_detail: "checksum, fast, crypto, legacy 하위 모듈 전반에 걸친 순수 Verum 구현은 core-tests/hash/{checksum,fast,legacy,crypto} 전반에서 IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE 및 BLAKE3 기지 답안 벡터로 인터프리터에서 다루어지며, 고정 배열 소비자에 대한 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/ko/docs/stdlib/hash"
 ---
 
@@ -19,14 +19,15 @@ slug: "/ko/docs/stdlib/hash"
 호출 지점의 `mount` 줄만 보아도 호출자가 무엇에 의존하는지 드러나며 안전하지 않은
 대체는 구현을 열지 않고도 코드 리뷰에서 바로 눈에 띕니다.
 
+## 해시 계열 선택하기 {#choosing-a-hash-family}
+
 | 하위 모듈 | 보장 | 적합한 용도 | 절대 사용하지 말아야 할 용도 |
 |---|---|---|---|
 | `core.hash.checksum` | 우발적 손상 탐지 | 노이즈에 대비한 전송/저장 무결성 | 공격자가 접촉할 수 있는 모든 대상 |
 | `core.hash.fast` | 빠르고 고르게 분포되는 비암호학적 해시 | 해시 테이블, 스케치, 샤딩, 캐시 키 | 콘텐츠 주소 지정, 중복 제거, 서명 |
 | `core.hash.crypto` | 충돌 저항성 및 역상 저항성 | 커밋먼트, 서명, 키 스케줄, 콘텐츠 주소 지정 | — |
 | `core.hash.legacy` | 설계상 암호학적이나 실제로는 깨진 해시 | 전송 프로토콜이 해당 다이제스트를 강제하는 경우에만 사용 | 모든 보안 속성 |
-
-키 기반 인증은 해시가 아닙니다 — [`core.mac`](/ko/docs/stdlib/mac)을 사용하십시오.
+| [`core.mac`](/ko/docs/stdlib/mac) | 키 기반 메시지 인증 | 비밀 키로 진위성 및 무결성 검증(HMAC, Poly1305, SipHash) | 키 없는 콘텐츠 주소 지정 또는 체크섬 |
 
 ## 빠른 시작 {#quick-start}
 

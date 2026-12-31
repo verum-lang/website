@@ -6,7 +6,7 @@ status: partial
 status_detail: "checksum, fast, crypto ve legacy alt modülleri genelindeki saf Verum uygulamaları, IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE ve BLAKE3 bilinen-yanıt vektörleriyle core-tests/hash/{checksum,fast,legacy,crypto} genelinde yorumlayıcı altında kapsanır; sabit dizi tüketicileri genelindeki yerel AOT denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/tr/docs/stdlib/hash"
 ---
 
@@ -20,14 +20,15 @@ ailesine veya dönemine göre değil, garantiye göre bölünmüştür; böylece
 bir çağrı noktasındaki `mount` satırı çağıranın neye güvendiğini belirtir ve
 güvensiz bir ikame dosya açılmadan kod incelemesinde görünür hale gelir.
 
+## Bir özet ailesi seçme {#choosing-a-hash-family}
+
 | Alt modül | Garanti | Kullanım alanı | Asla kullanılmaması gereken yer |
 |---|---|---|---|
 | `core.hash.checksum` | Kazara bozulmayı algılar | Gürültüye karşı aktarım ve depolama bütünlüğü | Bir saldırganın dokunduğu her yer |
 | `core.hash.fast` | Hızlı, iyi dağılımlı, kriptografik olmayan | Özet tabloları, taslaklar (sketches), bölümleme, önbellek anahtarları | İçerik adresleme, tekilleştirme (dedup), imzalar |
 | `core.hash.crypto` | Çakışma ve ön-görüntü dirençli | Taahhütler, imzalar, anahtar çizelgeleri, içerik adresleme | — |
 | `core.hash.legacy` | Tasarımı gereği kriptografik, pratikte kırılmış | Yalnızca bir aktarım protokolü tam özeti zorunlu kıldığında | Herhangi bir güvenlik özelliği |
-
-Anahtarlı kimlik doğrulama bir özet değildir — [`core.mac`](/tr/docs/stdlib/mac) kullanın.
+| [`core.mac`](/tr/docs/stdlib/mac) | Anahtarlı ileti kimlik doğrulaması | Gizli bir anahtarla özgünlük ve bütünlük doğrulama (HMAC, Poly1305, SipHash) | Anahtarsız içerik adresleme veya sağlama toplamları |
 
 ## Hızlı başlangıç {#quick-start}
 

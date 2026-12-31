@@ -6,7 +6,7 @@ status: partial
 status_detail: "Implementacje w czystym Verum w podmodułach checksum, fast, crypto i legacy są pokryte w interpreterze w core-tests/hash/{checksum,fast,legacy,crypto} za pomocą wektorów znanych odpowiedzi dla IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE oraz BLAKE3; parytet natywnego AOT u odbiorców tablic o stałym rozmiarze pozostaje śledzony."
 locale: "pl"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5302014c1193eb70"
+canonicalSha256: "82a226db0549d769"
 slug: "/pl/docs/stdlib/hash"
 ---
 
@@ -20,14 +20,15 @@ gwarancji — nie według rodziny algorytmów ani epoki — dzięki czemu wiersz
 `mount` w miejscu wywołania wskazuje, na czym polega wywołujący, a niebezpieczne
 zastąpienie jest widoczne podczas przeglądu kodu bez otwierania implementacji.
 
+## Wybór rodziny funkcji skrótu {#choosing-a-hash-family}
+
 | Podmoduł | Gwarancja | Używaj do | Nigdy nie używaj do |
 |---|---|---|---|
 | `core.hash.checksum` | Wykrywa przypadkowe uszkodzenia | Integralności w przesyle i składowaniu wobec szumu | Czegokolwiek, czego dotyka atakujący |
 | `core.hash.fast` | Szybki, dobrze rozłożony, niekryptograficzny | Tablic mieszających, szkiców, shardingu, kluczy pamięci podręcznej | Adresowania treścią, deduplikacji, podpisów |
 | `core.hash.crypto` | Odporny na kolizje i przeciwobrazy | Zobowiązań, podpisów, harmonogramów kluczy, adresowania treścią | — |
 | `core.hash.legacy` | Kryptograficzny z założenia, złamany w praktyce | Wyłącznie tam, gdzie protokół przewodowy wymaga dokładnie tego skrótu | Jakiejkolwiek własności bezpieczeństwa |
-
-Uwierzytelnianie z kluczem nie jest funkcją skrótu — użyj [`core.mac`](/pl/docs/stdlib/mac).
+| [`core.mac`](/pl/docs/stdlib/mac) | Uwierzytelnianie wiadomości z kluczem | Weryfikacji autentyczności i integralności za pomocą tajnego klucza (HMAC, Poly1305, SipHash) | Adresowania treścią bez klucza lub sum kontrolnych |
 
 ## Szybki start {#quick-start}
 

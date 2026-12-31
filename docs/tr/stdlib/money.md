@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency ve core-tests/money/money, ISO 4217 Cu
 slug: "/tr/docs/stdlib/money"
 locale: "tr"
 canonicalId: "stdlib/money"
-canonicalSha256: "de0975fa4e380d4b"
+canonicalSha256: "0460d14be8ec2107"
 ---
 
 # `core.money` — Para birimi farkındalıklı parasal değerler {#core-money-currency-aware-monetary-values}
@@ -22,14 +22,15 @@ Türleri ve önceden tanımlanmış para birimi kurucularını doğrudan modül 
 (`mount core.money.{Money, MoneyError, Currency, usd, eur};`) veya tanımlayıcı
 alt modüller olan `core.money.currency` ve `core.money.money` üzerinden bağlayın.
 
-**`core.money` ne zaman, `core.text.numeric` ne zaman seçilmeli:**
+## Parasal veya sayısal bir API seçme {#choosing-a-monetary-or-numeric-api}
 
-- Para birimlerini karıştırmanın veya alt birim ölçeğinden sapmanın açıkça
-  hata vermesi gereken defter tutarları, fiyatlar, faturalar, bakiyeler ve
-  ödemeler için `core.money` kullanın.
-- Döviz kurları, vergi yüzdeleri, baz puanlar ve bir `Money` tutarına
-  yuvarlamadan önceki ara finansal formüller gibi boyutsuzdur değerler için
-  `core.text.numeric.{Decimal, BigDecimal, Rational}` kullanın.
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| Zorunlu para birimi ve alt birim ölçeğiyle kesin defter tutarları, fiyatlar, faturalar ve bakiyeler | `Money` (`from_minor_units`, `from_amount`, `add`, `sub`) | `core.money.money` (`core.money` içinde yeniden dışa aktarılır) |
+| ISO 4217 para birimi üstverisi ve önceden tanımlanmış 25 adet sıfır/iki/üç ondalıklı üretici | `Currency`, `usd()`, `eur()`, `jpy()`, `bhd()`, vb. | `core.money.currency` (`core.money` içinde yeniden dışa aktarılır) |
+| Açık yuvarlamalı vergi/oran ölçeklendirme ve kalan koruyucu hesap bölme | `mul_scalar`, `div_scalar`, `split`, `RoundingMode` | `core.money` + `core.text.numeric` |
+| Boyutsuz oranlar, yüzdeler, baz puanlar ve keyfi duyarlıklı ara formüller | `Decimal`, `BigDecimal`, `Rational` ([`core.text`](./text)) | `core.text.numeric` |
+| Finansal olmayan bilimsel veya geometrik kayan noktalı matematik | `Float` / `Float32` | `core.base` / `core.math` |
 
 ## Hızlı başlangıç {#quick-start}
 
