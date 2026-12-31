@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、fts5、fuzz、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、filename_api、finalize、free_api、freelist_api、fts5、fts5_api、fts5_ranking_api、full_outer_join_api、fuzz、generated_col_api、get_table_api、having_clause_api、hooks_api、hot_journal_detector、identifier_quote_api、incrblob、index_key_sort_api、index_variants、initialize、integer_overflow_api、integrity、integrity_walker_api、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "931980cffd03a9fd"
+canonicalSha256: "bd47dc172bcb1fb8"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -689,6 +689,23 @@ public type StepResult is
 | **`cte_api`** | `materialization`, `definition`, `clause` | `MaterializeHint`（`MATERIALIZED`/`NOT MATERIALIZED`）、`CteDefinition` の列／再帰メタデータ、および `WithClause` のルックアップ／重複検査 |
 | **`exec`** | `callback`, `row`, `engine` | `CallbackDecision`（`CdContinue`/`CdAbort`）、型付き `ExecRow`/`ExecColumn` レコード、および `ExecOutcome`（`EoOk`/`EoAborted`/`EoError`） |
 | **`file_control`** | `opcode`, `request`, `result` | `FileCtrlOp`（`SQLITE_FCNTL_*`）コード／書き込み可否、`FileCtrlRequest`、および `FileCtrlResult` の VFS チェーンカスケード（`should_cascade`） |
+| **`filename_api`** | `filename`, `uri`, `engine` | `FilenameHandle` のサイドカー導出（`-journal`、`-wal`、`-mj`）、順序付き `UriParameters`、および `sqlite3_uri_{parameter,boolean,int64,key}` アクセサ |
+| **`finalize`** | `action`, `outcome` | `FinalizeAction`（`FaFinalize`/`FaReset`/`FaClearBindings`）のバインディング保持規則および `FinalizeOutcome` の最終ステップ継続エラー集約 |
+| **`free_api`** | `ptr`, `engine` | `OpaqueHandle` NULL センチネルおよびハード上限 OOM 時ハンドル保持付きの `FreeEngine`（`sqlite3_malloc`/`malloc64`/`realloc`/`free`/`msize`） |
+| **`freelist_api`** | `kind`, `trunk` | `FreePageKind`（`FkTrunk`/`FkLeaf`）、8 バイトヘッダ／4 バイトスロットのトランク容量（`max_leaves_in_trunk`）、および `TrunkHeader` ジオメトリ |
+| **`fts5_api`** | `api`, `registration` | `Fts5Api` 仮想テーブルのバージョンゲート（v2 トークナイザ向け `iVersion >= 3`）および重複検査付き `Fts5Registry` トークナイザ／補助関数テーブル |
+| **`fts5_ranking_api`** | `params`, `score` | `Bm25Params`（`k1=1.2`、`b=0.75`）検証、ならびに `idf_rank`、`term_score`、`accumulate`、および反転極性 `sqlite_polarity` による BM25 スコアリング |
+| **`full_outer_join_api`** | `join_kind`, `pair`, `plan` | `JoinKind` の保持／並替ゲート、`JoinAliasPair` の ON／NATURAL ビルダー、および `JoinStrategy`（FULL OUTER JOIN 向け `JsLeftThenRightFillup`） |
+| **`generated_col_api`** | `storage`, `spec` | `GenStorage`（既定の `VIRTUAL` 対ディスク消費型の `STORED`）および `GeneratedColSpec` の制約適用可否（`allowed_in_constraint`） |
+| **`get_table_api`** | `matrix`, `engine` | `ResultMatrix` のヘッダ／行ストレージ（`(nRow + 1) * nColumn` 平坦化セル）および `sqlite3_get_table` / `sqlite3_free_table` 引数数検証 |
+| **`having_clause_api`** | `reference`, `rule` | `ExprRefKind` 分類、ならびに裸の列や GROUP BY なしの非集約 HAVING 句を拒否する `HavingClauseVerdict`（`classify`） |
+| **`hot_journal_detector`** | `signal`, `verdict` | `HotJournalSignal` プローブおよび 5 状態の `HotJournalVerdict`（`VdNoJournal`/`VdStaleEmpty`/`VdOwnedByWriter`/`VdMalformed`/`VdHot`）リプレイ判定 |
+| **`identifier_quote_api`** | `style`, `classify` | `QuoteStyle`（SQL-92 `"..."`、MSSQL `[...]`、MySQL `` `...` ``）エスケープ規則、区切り記号 `classify`、および `bare_is_valid` 識別子文法 |
+| **`index_key_sort_api`** | `nulls_policy`, `key_column` | `NullsPolicy`（`NULLS FIRST`/`LAST`/`DEFAULT`）の ASC／DESC 解決、`compare_null_vs_val`、および `KeyColumn` ソート／照合順序ビルダー |
+| **`index_variants`** | `kind`, `descriptor`, `estimator` | `IndexKind`（`PLAIN`/`UNIQUE`/`PARTIAL`/`EXPRESSION`/`COVERING`）、`IndexDescriptor` のカバレッジ／フォーマット、および `CostAdjustment` プランナー順位付け |
+| **`initialize`** | `phase`, `engine` | `InitPhase`（`IpFresh`/`IpBringing`/`IpRunning`/`IpFailed`）および冪等な `InitEngine` / `drive_full` サブシステム立ち上げ |
+| **`integer_overflow_api`** | `policy`, `arithmetic` | `OverflowPolicy`（`OpPromoteReal`/`OpWrap`/`OpError`）既定値、および `INT64_MIN` を含む厳密な `Int64` `add`/`sub`/`mul`/`div`/`neg` オーバーフロー検証 |
+| **`integrity_walker_api`** | `finding`, `walker` | 8 バリアントの `FindingKind` 構造的／論理的重要度ランクおよび `WalkerIntegrityReport` による `PRAGMA integrity_check` 行集計 |
 
 ## 可観測性 {#observability}
 

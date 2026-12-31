@@ -6,7 +6,7 @@ status: partial
 status_detail: "USTAR/GNU/PAX tar 書き込み、厳密有界読み取り、汎用 Archive/TarFormat 往復処理、および gzip パイプライン合成は core-tests/archive/{tar,mod} にわたりインタプリタ下でカバーされています。ネイティブ AOT パリティおよび zip/ar/cpio フォーマットは引き続き追跡中です。"
 locale: "ja"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/ja/docs/stdlib/archive"
 ---
 
@@ -23,7 +23,17 @@ slug: "/ja/docs/stdlib/archive"
 | `core.archive` | `public module tar`、`Archive` プロトコル、`ArchiveEntry`（およびゲッター）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、汎用コンストラクタ（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、プレフィックスなしの `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` 再エクスポート、および `core.archive.tar` からの `tar_` プレフィックス付き関数再エクスポート（`tar_read_archive`、`tar_read_archive_strict`、`tar_write_archive`、およびエントリビルダー）。 |
 | `core.archive.tar` | `TarEntry`（およびゲッター）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
 
-## クイックスタート：tar アーカイブの作成と厳密検証 {#quick-start-create-and-strictly-verify-a-tar-archive}
+## アーカイブ API の選択 {#choosing-an-archive-api}
+
+| 用途 | API | 安全性／境界に関する注意 |
+| --- | --- | --- |
+| 信頼できない、または外部から供給された tar アーカイブの読み取り | `read_archive_strict(bytes, &limits)` | いかなるエントリも返す前に明示的な `TarReadLimits`（入力バイト数、エントリ数、内容量、PAX 拡張、末尾パディング）を強制 |
+| 信頼できる内部 tar バッファの読み取り | `read_archive(bytes)` | カスタムのリソースバジェット調整を伴わない簡易デコーダ |
+| 可搬な tar アーカイブの書き込み（長いパスを含む） | `write_archive(&entries)` | 2 つの終端ゼロブロック付きで USTAR ヘッダを出力。パスが 155 + 100 バイトを超える場合は PAX ヘッダを自動的に前置 |
+| `.tar.gz` / `.tar.zst` バンドルの生成または展開 | `core.archive.tar` + [`core.compress`](/ja/docs/stdlib/compress)（`Gzip` / `Zstd`） | 必ず最初に展開出力サイズを制限し（`Gzip.decode_single` / `Zstd.decode`）、その後展開済みバイト列を `read_archive_strict` へ渡すこと |
+| フォーマット非依存のアーカイブパイプライン記述 | `Archive` プロトコル + `TarFormat` / `adapter_for` | 汎用的な `ArchiveEntry`、`ArchiveEntryKind`、および `ArchiveAlgorithm` 抽象化を使用 |
+
+## クイックスタート：tar アーカイブの作成と厳密検証 {#quick-start}
 
 この完全なプログラムは、1 つのバイナリエントリを含む tar アーカイブを構築し、明示的な `TarReadLimits` で検証します（`verum run --tier interpret` で実行できます）。
 

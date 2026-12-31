@@ -2,11 +2,11 @@
 title: Loom — углублённый разбор движка SQLite
 description: Поуровневая архитектура core.database.sqlite.native — от VFS до публичного API, с разбором по модулям, потоком данных и инвариантами уровней.
 status: partial
-status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, а также подсистемам alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, autovacuum_pages_api/{decision, engine, request}, backup/{policy, progress, state}, backup_api/{handle, outcome, request}, bind/{bindset, error, index, param}, bind_pointer/{engine, handle, tag}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, busy_timeout/{engine, handler, timeout}, changegroup/{group, ingest, outcome}, changes/{counter, engine, snapshot}, changeset_iter/{apply, iter_state, op}, checkpoint_api/{autoconfig, progress, request}, close_api/{engine, mode, state}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, config/{db_op, engine, global_op, value}, constraints/{conflict, enforce, spec}, context_api/{auxdata, context, result}, create_collation/{needed, outcome, spec}, create_function/{kind, outcome, spec}, cte_api/{clause, definition, materialization}, datetime/{format, instant, iso, julian, modifier}, dbstat/{foreign_key_info, index_info, page_stat, series, table_info}, deserialize/{engine, flags, image}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, errors/{code, engine, message}, exec/{callback, engine, row}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, file_control/{opcode, request, result}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, fuzz/{corpus, crash, format, grammar, mutation, wal}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, incrblob/{engine, error, flags, handle}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, load_extension/{engine, entry_point, policy, request}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, memory_stats/{counter, engine, release}, observability/{exporter, metric, registry, span}, opcode_catalog/{effects, error_codes, metadata, operand_shape}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, rbu/{handle, outcome, progress, stage}, recover/{config, handle, outcome, stats}, replication/{frame, lag, protocol, role, stream}, result_codes/{changeset, checkpoint, function, vtab}, rtree/{bbox, node, query, split, tree}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, test_vectors/{btree_cell, record_encoding, varint, wal_checksum}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}, vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}, wal_index/{hash, header, reader, state} и window_frame_api/{exclude_clause, frame_bound, frame_spec, frame_unit}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
+status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 имеют покрытие тестами соответствия в интерпретаторе по модулям l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, а также подсистемам alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, autovacuum_pages_api/{decision, engine, request}, backup/{policy, progress, state}, backup_api/{handle, outcome, request}, bind/{bindset, error, index, param}, bind_pointer/{engine, handle, tag}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, busy_timeout/{engine, handler, timeout}, changegroup/{group, ingest, outcome}, changes/{counter, engine, snapshot}, changeset_iter/{apply, iter_state, op}, checkpoint_api/{autoconfig, progress, request}, close_api/{engine, mode, state}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, config/{db_op, engine, global_op, value}, constraints/{conflict, enforce, spec}, context_api/{auxdata, context, result}, create_collation/{needed, outcome, spec}, create_function/{kind, outcome, spec}, cte_api/{clause, definition, materialization}, datetime/{format, instant, iso, julian, modifier}, dbstat/{foreign_key_info, index_info, page_stat, series, table_info}, deserialize/{engine, flags, image}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, errors/{code, engine, message}, exec/{callback, engine, row}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, file_control/{opcode, request, result}, filename_api/{engine, filename, uri}, finalize/{action, outcome}, free_api/{engine, ptr}, freelist_api/{kind, trunk}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, fts5_api/{api, registration}, fts5_ranking_api/{params, score}, full_outer_join_api/{join_kind, pair, plan}, fuzz/{corpus, crash, format, grammar, mutation, wal}, generated_col_api/{spec, storage}, get_table_api/{engine, matrix}, having_clause_api/{reference, rule}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, hot_journal_detector/{signal, verdict}, identifier_quote_api/{classify, style}, incrblob/{engine, error, flags, handle}, index_key_sort_api/{key_column, nulls_policy}, index_variants/{descriptor, estimator, kind}, initialize/{engine, phase}, integer_overflow_api/{arithmetic, policy}, integrity/{engine, error, mode, report}, integrity_walker_api/{finding, walker}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, load_extension/{engine, entry_point, policy, request}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, memory_stats/{counter, engine, release}, observability/{exporter, metric, registry, span}, opcode_catalog/{effects, error_codes, metadata, operand_shape}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, rbu/{handle, outcome, progress, stage}, recover/{config, handle, outcome, stats}, replication/{frame, lag, protocol, role, stream}, result_codes/{changeset, checkpoint, function, vtab}, rtree/{bbox, node, query, split, tree}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, test_vectors/{btree_cell, record_encoding, varint, wal_checksum}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, vtab_helpers/{distinct, in_iter, nochange, on_conflict, overload}, vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}, wal_index/{hash, header, reader, state} и window_frame_api/{exclude_clause, frame_bound, frame_spec, frame_unit}; полная многостраничная персистентность пейджера, восстановление с реального диска и междвижковая дифференциальная валидация SQL остаются частичными."
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "26e85a1f63a7dbfd"
+canonicalSha256: "32362c20bc390ef1"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1328,6 +1328,60 @@ BLOB, загрузку расширений, массовое восстанов
   `ExecOutcome`; а `file_control/{opcode, request, result}` отображает коды
   `SQLITE_FCNTL_*`, признак доступности для записи и каскадирование
   `SQLITE_NOTFOUND` по цепочке VFS.
+
+### Подсистемы жизненного цикла C-API, FTS5, планирования запросов, арифметики и целостности {#capi-lifecycle-fts5-planning-and-integrity-subsystems}
+
+Ещё семнадцать подсистем на чистом Verum охватывают имена файлов и жизненный
+цикл C-API, проверки списка свободных страниц и горячих журналов хранилища,
+поверхности расширений и ранжирования FTS5, модели планировщика/индексов/DDL
+SQL, а также проверяемую целочисленную арифметику с контролем переполнения и
+обход целостности:
+
+- **Имена файлов, жизненный цикл операторов/аллокатора и инициализация среды
+  выполнения (`filename_api`, `finalize`, `free_api`, `get_table_api`,
+  `initialize`)** — `filename_api/{filename, uri, engine}` выводит сопутствующие
+  файлы `-journal`/`-wal`/`-mj` и реализует
+  `sqlite3_uri_{parameter,boolean,int64,key}`; `finalize/{action, outcome}`
+  моделирует `finalize`/`reset`/`clear_bindings` и свёртку «липких» ошибок
+  последнего шага; `free_api/{ptr, engine}` обеспечивает учёт
+  `sqlite3_malloc`/`malloc64`/`realloc`/`free`/`msize` с сохранением
+  дескриптора при OOM; `get_table_api/{matrix, engine}` строит таблицы
+  `ResultMatrix` размером `(nRow + 1) * nColumn`; а `initialize/{phase, engine}`
+  управляет идемпотентным запуском подсистем `sqlite3_initialize`.
+- **Регистрация виртуальных таблиц FTS5 и ранжирование BM25 (`fts5_api`,
+  `fts5_ranking_api`)** — `fts5_api/{api, registration}` кодирует проверку
+  версии `iVersion` в `Fts5Api` (`>= 3` для токенизаторов v2) и реестры
+  токенизаторов и вспомогательных функций с проверкой дубликатов;
+  `fts5_ranking_api/{params, score}` моделирует `Bm25Params` (`k1=1.2`,
+  `b=0.75`), монотонный `idf_rank`, нормализованный по длине `term_score` и
+  инвертированную полярность SQLite `bm25()`.
+- **Планирование запросов, соединения, DDL и метаданные индексов
+  (`full_outer_join_api`, `generated_col_api`, `having_clause_api`,
+  `identifier_quote_api`, `index_key_sort_api`, `index_variants`)** —
+  `full_outer_join_api/{join_kind, pair, plan}` выбирает
+  `JsLeftThenRightFillup` для `FULL OUTER JOIN` и закрепляет барьеры
+  переупорядочивания для внешних и `CROSS`-соединений;
+  `generated_col_api/{storage, spec}` разделяет `VIRTUAL` и занимающие место на
+  диске `STORED` вычисляемые столбцы; `having_clause_api/{reference, rule}`
+  обеспечивает допустимость `GROUP BY` и агрегатов;
+  `identifier_quote_api/{style, classify}` классифицирует разделители
+  идентификаторов SQL-92, MSSQL и MySQL; а
+  `index_key_sort_api/{nulls_policy, key_column}` вместе с
+  `index_variants/{kind, descriptor, estimator}` моделируют разрешение
+  `NULLS FIRST`/`LAST`, покрытие столбцов индекса и корректировки стоимости по
+  типу индекса.
+- **Геометрия списка свободных страниц, обнаружение горячих журналов,
+  арифметика переполнения и обход целостности (`freelist_api`,
+  `hot_journal_detector`, `integer_overflow_api`, `integrity_walker_api`)** —
+  `freelist_api/{kind, trunk}` вычисляет вместимость магистральной страницы с
+  8-байтовым заголовком и 4-байтовыми слотами листьев;
+  `hot_journal_detector/{signal, verdict}` классифицирует пять состояний
+  журнала до чтения или воспроизведения;
+  `integer_overflow_api/{policy, arithmetic}` сочетает политики по умолчанию
+  `OpPromoteReal`/`OpWrap`/`OpError` с точными проверками переполнения `Int64`,
+  включая `INT64_MIN`; а `integrity_walker_api/{finding, walker}` ранжирует
+  структурные и логические нарушения и формирует счётчики отчёта
+  `PRAGMA integrity_check`.
 
 ## Как проходит INSERT (снизу вверх) {#how-an-insert-flows-bottom-up}
 

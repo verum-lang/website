@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan en los 8 submódulos: core.metrics.ewma es estable, mientras que instrument, prometheus, histogram, value, label, registry y exporter cuentan con cobertura parcial; la paridad nativa AOT requiere validación por separado."
 locale: "es"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/es/docs/stdlib/metrics"
 ---
 
@@ -51,6 +51,17 @@ Salida codificada:
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## Cómo elegir un instrumento de métricas {#choosing-a-metric-instrument}
+
+| Necesidad | Primitiva | Semántica |
+| --- | --- | --- |
+| Totales monótonos (peticiones atendidas, bytes enviados, errores) | `Counter` | `AtomicF64` no decreciente (`inc`, `add`); entra en pánico con incrementos negativos |
+| Valores ajustados por incrementos y decrementos relativos (peticiones en curso, conexiones activas) | `UpDownCounter` | `AtomicF64` bidireccional (`inc`, `dec`, `add`, `sub`); se exporta en Prometheus como `gauge` |
+| Mediciones instantáneas en un punto del tiempo (profundidad de cola, bytes de memoria, temperatura) | `Gauge` | Asignación arbitraria `set` más ajustes relativos (`inc`, `dec`, `add`, `sub`) |
+| Distribuciones de latencia, tamaño de carga útil y cuantiles | `Histogram` | `HistogramBuckets` acumulativos sin bloqueos (`DEFAULT_BUCKETS`), conteo total y suma |
+| Medias móviles ponderadas exponencialmente y tasas de rendimiento | `Ewma` / `TimeDecayingEwma` / `RateMeter` (`core.metrics.ewma`) | Estimadores de carga y tasa de llegada de 1/5/15 minutos al estilo Dropwizard |
+| Intervalos distribuidos por petición y propagación de W3C Trace Context | [`core.tracing`](/es/docs/stdlib/tracing) | Árboles causales de intervalos e inyección/extracción del encabezado `traceparent` |
 
 ## Estructura de módulos {#module-layout}
 

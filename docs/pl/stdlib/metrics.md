@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 8 podmodułach: core.metrics.ewma ma status stable, natomiast instrument, prometheus, histogram, value, label, registry i exporter mają pokrycie partial; parytet natywnego AOT wymaga osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/pl/docs/stdlib/metrics"
 ---
 
@@ -60,6 +60,17 @@ Zakodowane wyjście:
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## Wybór instrumentu metryk {#choosing-a-metric-instrument}
+
+| Potrzeba | Prymityw | Semantyka |
+| --- | --- | --- |
+| Sumy monotoniczne (obsłużone żądania, wysłane bajty, błędy) | `Counter` | Niemalejące `AtomicF64` (`inc`, `add`); panikuje przy ujemnych przyrostach |
+| Wartości korygowane względnymi przyrostami i ubytkami (żądania w toku, aktywne połączenia) | `UpDownCounter` | Dwukierunkowe `AtomicF64` (`inc`, `dec`, `add`, `sub`); eksportowane jako `gauge` w Prometheus |
+| Chwilowe pomiary punktowe (głębokość kolejki, bajty pamięci, temperatura) | `Gauge` | Dowolne `set` oraz korekty względne (`inc`, `dec`, `add`, `sub`) |
+| Rozkłady opóźnień, rozmiarów ładunku i kwantyli | `Histogram` | Nieblokujące, skumulowane `HistogramBuckets` (`DEFAULT_BUCKETS`), łączna liczba i suma |
+| Wykładniczo ważone średnie kroczące i tempa przepustowości | `Ewma` / `TimeDecayingEwma` / `RateMeter` (`core.metrics.ewma`) | Estymatory obciążenia i tempa napływu 1/5/15-minutowe w stylu Dropwizard |
+| Rozproszone odcinki (spans) na poziomie pojedynczego żądania oraz propagacja W3C Trace Context | [`core.tracing`](./tracing.md) | Przyczynowe drzewa odcinków oraz wstrzykiwanie/ekstrakcja nagłówka `traceparent` |
 
 ## Układ modułów {#module-layout}
 

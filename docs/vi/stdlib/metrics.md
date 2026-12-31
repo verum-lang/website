@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ dưới trình thông dịch vượt qua trên cả 8 mô-đun con: core.metrics.ewma ở trạng thái stable, trong khi instrument, prometheus, histogram, value, label, registry và exporter có độ bao phủ partial; tương đương AOT gốc đòi hỏi xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/vi/docs/stdlib/metrics"
 ---
 
@@ -51,6 +51,17 @@ fn main() {
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## Chọn công cụ đo chỉ số {#choosing-a-metric-instrument}
+
+| Nhu cầu | Nguyên thủy | Ngữ nghĩa |
+| --- | --- | --- |
+| Tổng tích lũy đơn điệu (yêu cầu đã phục vụ, byte đã gửi, lỗi) | `Counter` | `AtomicF64` không giảm (`inc`, `add`); panic khi độ lệch âm |
+| Giá trị điều chỉnh theo bước tăng giảm tương đối (yêu cầu đang xử lý, kết nối hoạt động) | `UpDownCounter` | `AtomicF64` hai chiều (`inc`, `dec`, `add`, `sub`); xuất ra dưới dạng `gauge` Prometheus |
+| Phép đo tức thời tại một thời điểm (độ sâu hàng đợi, byte bộ nhớ, nhiệt độ) | `Gauge` | Đặt giá trị tùy ý bằng `set` kèm các điều chỉnh tương đối (`inc`, `dec`, `add`, `sub`) |
+| Phân phối độ trễ, kích thước tải trọng và phân vị | `Histogram` | `HistogramBuckets` tích lũy không khóa (`DEFAULT_BUCKETS`), tổng số đếm và tổng giá trị |
+| Trung bình động lũy thừa có trọng số và tốc độ thông lượng | `Ewma` / `TimeDecayingEwma` / `RateMeter` (`core.metrics.ewma`) | Bộ ước lượng tải và tốc độ đến 1/5/15 phút kiểu Dropwizard |
+| Các span phân tán theo từng yêu cầu và lan truyền W3C Trace Context | [`core.tracing`](./tracing.md) | Cây span nhân quả cùng tiêm/trích xuất tiêu đề `traceparent` |
 
 ## Bố cục mô-đun {#module-layout}
 

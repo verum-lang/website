@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят во всех 8 подмодулях: core.metrics.ewma имеет статус stable, тогда как instrument, prometheus, histogram, value, label, registry и exporter имеют частичное покрытие (partial); паритет с нативным AOT требует отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/ru/docs/stdlib/metrics"
 ---
 
@@ -51,6 +51,17 @@ fn main() {
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## Выбор инструмента метрик {#choosing-a-metric-instrument}
+
+| Задача | Примитив | Семантика |
+| --- | --- | --- |
+| Монотонные итоги (обработанные запросы, отправленные байты, ошибки) | `Counter` | Неубывающий `AtomicF64` (`inc`, `add`); паникует при отрицательных приращениях |
+| Величины, изменяемые относительными увеличениями и уменьшениями (активные запросы, открытые соединения) | `UpDownCounter` | Двунаправленный `AtomicF64` (`inc`, `dec`, `add`, `sub`); экспортируется в Prometheus как `gauge` |
+| Мгновенные измерения в конкретный момент времени (глубина очереди, объём памяти в байтах, температура) | `Gauge` | Произвольная установка `set` плюс относительные корректировки (`inc`, `dec`, `add`, `sub`) |
+| Распределения задержек, размеров полезной нагрузки и квантилей | `Histogram` | Неблокирующие кумулятивные `HistogramBuckets` (`DEFAULT_BUCKETS`), общее количество и сумма |
+| Экспоненциально взвешенные скользящие средние и показатели пропускной способности | `Ewma` / `TimeDecayingEwma` / `RateMeter` (`core.metrics.ewma`) | Оценщики нагрузки и интенсивности поступления за 1/5/15 минут в стиле Dropwizard |
+| Распределённые спаны на каждый запрос и распространение W3C Trace Context | [`core.tracing`](/ru/docs/stdlib/tracing) | Причинные деревья спанов и внедрение/извлечение заголовка `traceparent` |
 
 ## Структура модулей {#module-layout}
 

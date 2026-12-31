@@ -6,7 +6,7 @@ status: partial
 status_detail: "純粋 Verum による HMAC および Poly1305 実装。core-tests/mac/hmac および core-tests/mac/poly1305 のインタプリタ適合性スイートが RFC 4231（SHA-256/384/512）、RFC 2202（SHA-1）、RFC 8439 §2.5.2（Poly1305）、ストリーミングチャンク同等性、長鍵の事前ハッシュ化、および定数時間検証の正負チェックを検証しています。ネイティブ AOT との同等性には個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/ja/docs/stdlib/mac"
 ---
 
@@ -26,6 +26,17 @@ slug: "/ja/docs/stdlib/mac"
 
 - **[HMAC](#hmac)**（`core.mac.hmac`）— SHA-256、SHA-384、SHA-512、およびレガシー SHA-1 上の汎用鍵付きハッシュ。任意の鍵長で動作し、複数メッセージにわたって再利用可能です。デフォルトでは **HMAC-SHA-256** を選択してください。
 - **[Poly1305](#poly1305)**（`core.mac.poly1305`）— `ChaCha20Poly1305` 内部で使用される高速な 16 バイトの**ワンタイム**認証子。1 つの Poly1305 鍵で 2 つ以上のメッセージを認証してはなりません。
+
+## MAC プリミティブの選択 {#choosing-a-mac-primitive}
+
+| 用途 | API | タグサイズ | 鍵の運用規律 |
+|---|---|---|---|
+| 汎用メッセージ認証（Cookie、Webhook、API トークン、HKDF） | `hmac_sha256` / `verify_hmac_sha256`（`HmacSha256`） | `32` バイト | 任意の長さの再利用可能な共有鍵（デフォルト選択） |
+| 単一の長期鍵での高頻度な署名／検証 | `PreparedHmacSha256` | `32` バイト | inner／outer パッドブロックを一度だけ事前吸収。値は秘密鍵マテリアルとして扱うこと |
+| 広幅出力の MAC または TLS 1.3 / JWT HS384 & HS512 との相互運用 | `hmac_sha384` / `hmac_sha512`（`HmacSha384` / `HmacSha512`） | `48` / `64` バイト | 再利用可能な共有鍵。SHA-512 のブロックサイズは `128` バイト |
+| レガシープロトコル互換性（RFC 4226 HOTP / RFC 6238 TOTP） | `hmac_sha1` / `verify_hmac_sha1`（`HmacSha1`） | `20` バイト | レガシーワイヤ相互運用専用。新規プロトコルでは `hmac_sha256` を優先 |
+| カスタム AEAD または単一使用が保証された認証子 | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` バイト | **厳密にワンタイム**の 32 バイト鍵 — 鍵の再利用は真正性を破壊 |
+| 機密性と完全性の同時保証（認証付き暗号） | [`core.security.aead`](/ja/docs/stdlib/security/aead)（`ChaCha20Poly1305`、`AesGcm`） | `16` バイト | メッセージごとのナンスとタグ導出を自動的に管理 |
 
 ---
 
@@ -64,7 +75,7 @@ mount core.mac.hmac.{
 
 多数のメッセージが同じ鍵を共有する場合、`PreparedHmacSha256.new(key)` は鍵付き inner パッドと outer パッドを一度だけ吸収し、各 `mac(data)` 呼び出しでそれらの状態をフォークすることで、繰り返しの鍵パディングと初期ブロック圧縮を回避します。`PreparedHmacSha256` 値は秘密鍵マテリアルとして扱ってください。配列を返す暗号呼び出しのネイティブ AOT 実行には、[ネイティブ配列ストレージ制限](/ja/docs/architecture/codegen#storage-of-array-call-results)に従った個別の検証が必要です。
 
-### クイックスタート — Cookie の署名と検証 {#quick-start-signing-and-verifying-a-cookie}
+### クイックスタート — Cookie の署名と検証 {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

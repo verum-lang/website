@@ -6,7 +6,7 @@ status: partial
 status_detail: "纯 Verum 实现的 HMAC 与 Poly1305。core-tests/mac/hmac 与 core-tests/mac/poly1305 中的解释器一致性套件已验证 RFC 4231（SHA-256/384/512）、RFC 2202（SHA-1）、RFC 8439 §2.5.2（Poly1305）、流式分块一致性、长密钥预哈希以及恒定时间 verify 的正/负例检查；原生 AOT 一致性仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/zh/docs/stdlib/mac"
 ---
 
@@ -26,6 +26,17 @@ slug: "/zh/docs/stdlib/mac"
 
 - **[HMAC](#hmac)**（`core.mac.hmac`）—— 基于 SHA-256、SHA-384、SHA-512 与遗留 SHA-1 的通用带密钥哈希。支持任意密钥长度且可跨消息复用。默认选择 **HMAC-SHA-256**。
 - **[Poly1305](#poly1305)**（`core.mac.poly1305`）—— 用于 `ChaCha20Poly1305` 内部的快速 16 字节**一次性**认证器。一个 Poly1305 密钥绝不可用于认证超过一条消息。
+
+## 选择 MAC 原语 {#choosing-a-mac-primitive}
+
+| 需求 | API | 标签大小 | 密钥纪律 |
+|---|---|---|---|
+| 通用消息认证（Cookie、Webhook、API 令牌、HKDF） | `hmac_sha256` / `verify_hmac_sha256`（`HmacSha256`） | `32` 字节 | 任意长度的可复用共享密钥（默认选择） |
+| 在单一长期密钥下的高频签名/验证 | `PreparedHmacSha256` | `32` 字节 | 一次性预吸收内/外层填充块；请将该值视同秘密材料保护 |
+| 宽输出 MAC 或 TLS 1.3 / JWT HS384 与 HS512 互操作 | `hmac_sha384` / `hmac_sha512`（`HmacSha384` / `HmacSha512`） | `48` / `64` 字节 | 可复用共享密钥；SHA-512 分组大小为 `128` 字节 |
+| 遗留协议兼容性（RFC 4226 HOTP / RFC 6238 TOTP） | `hmac_sha1` / `verify_hmac_sha1`（`HmacSha1`） | `20` 字节 | 仅用于遗留线协议互操作；新协议请优先使用 `hmac_sha256` |
+| 自定义 AEAD 或确保单次使用的认证器 | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` 字节 | **严格一次性** 32 字节密钥 —— 复用密钥会破坏认证性 |
+| 同时需要机密性与完整性（认证加密） | [`core.security.aead`](/zh/docs/stdlib/security/aead)（`ChaCha20Poly1305`、`AesGcm`） | `16` 字节 | 自动管理每条消息的随机数（nonce）与标签派生 |
 
 ---
 
@@ -64,7 +75,7 @@ mount core.mac.hmac.{
 
 当大量消息共享同一密钥时，`PreparedHmacSha256.new(key)` 会一次性吸收带密钥的内层与外层填充，并在每次 `mac(data)` 调用时分叉（fork）这些状态，从而避免重复的密钥填充与初始分组压缩。请将 `PreparedHmacSha256` 值视同秘密密钥材料保护。在原生 AOT 下执行返回数组的密码学调用需遵循[原生数组存储限制](/zh/docs/architecture/codegen#storage-of-array-call-results)单独验证。
 
-### 快速开始 —— 签名与验证 Cookie {#quick-start-signing-and-verifying-a-cookie}
+### 快速开始 —— 签名与验证 Cookie {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

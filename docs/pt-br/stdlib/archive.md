@@ -6,7 +6,7 @@ status: partial
 status_detail: "Escrita tar USTAR/GNU/PAX, leitura estrita limitada, viagens de ida e volta universais Archive/TarFormat e composição de pipeline gzip são cobertas no interpretador em core-tests/archive/{tar,mod}; paridade AOT nativa e formatos zip/ar/cpio continuam sendo acompanhados."
 locale: "pt-br"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/pt-br/docs/stdlib/archive"
 ---
 
@@ -23,7 +23,17 @@ Use `core.archive.tar.read_archive_strict` com `TarReadLimits` explícitos sempr
 | `core.archive` | `public module tar`, protocolo `Archive`, `ArchiveEntry` (e getters), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, construtores universais (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), reexportações sem prefixo `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` e reexportações de funções com prefixo `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` e construtores de entradas) de `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (e getters), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
-## Início rápido: criar e verificar estritamente um arquivo tar {#quick-start-create-and-strictly-verify-a-tar-archive}
+## Escolhendo uma API de arquivamento {#choosing-an-archive-api}
+
+| Necessidade | API | Observações de segurança / limites |
+| --- | --- | --- |
+| Ler arquivos tar não confiáveis ou fornecidos externamente | `read_archive_strict(bytes, &limits)` | Impõe `TarReadLimits` explícitos (bytes de entrada, entradas, conteúdo, extensões PAX, preenchimento final) antes de retornar qualquer entrada |
+| Ler buffers tar internos confiáveis | `read_archive(bytes)` | Decodificador de conveniência sem ajuste personalizado de orçamento de recursos |
+| Escrever arquivos tar portáteis (incluindo caminhos longos) | `write_archive(&entries)` | Emite cabeçalhos USTAR com dois blocos finais de zeros; antepõe automaticamente cabeçalhos PAX quando os caminhos excedem 155 + 100 bytes |
+| Produzir ou desempacotar pacotes `.tar.gz` / `.tar.zst` | `core.archive.tar` + [`core.compress`](/pt-br/docs/stdlib/compress) (`Gzip` / `Zstd`) | Sempre limite a saída da descompressão primeiro (`Gzip.decode_single` / `Zstd.decode`) e depois passe os bytes descomprimidos para `read_archive_strict` |
+| Escrever pipelines de arquivamento independentes de formato | Protocolo `Archive` + `TarFormat` / `adapter_for` | Usa abstrações universais `ArchiveEntry`, `ArchiveEntryKind` e `ArchiveAlgorithm` |
+
+## Início rápido: criar e verificar estritamente um arquivo tar {#quick-start}
 
 Este programa completo constrói um arquivo tar contendo uma entrada binária e o valida com `TarReadLimits` explícitos (execute com `verum run --tier interpret`):
 

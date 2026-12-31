@@ -6,7 +6,7 @@ status: partial
 status_detail: "Saf Verum HMAC ve Poly1305 uygulamaları. core-tests/mac/hmac ve core-tests/mac/poly1305 içindeki yorumlayıcı uyumluluk paketleri RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), akışlı parça eşliğini, uzun anahtar ön-özetlemeyi ve sabit zamanlı verify pozitif/negatif denetimlerini doğrular; yerel AOT eşliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/tr/docs/stdlib/mac"
 ---
 
@@ -33,6 +33,17 @@ değiştirilmediğini) kanıtlar.
 - **[Poly1305](#poly1305)** (`core.mac.poly1305`) — `ChaCha20Poly1305` içinde
   kullanılan hızlı 16 baytlık **tek kullanımlık** doğrulayıcı. Bir Poly1305
   anahtarı asla birden fazla iletiyi doğrulamamalıdır.
+
+## Bir MAC ilkeli seçme {#choosing-a-mac-primitive}
+
+| Gereksinim | API | Etiket boyutu | Anahtar disiplini |
+|---|---|---|---|
+| Genel amaçlı ileti doğrulama (çerezler, web kancaları, API belirteçleri, HKDF) | `hmac_sha256` / `verify_hmac_sha256` (`HmacSha256`) | `32` bayt | Herhangi bir uzunlukta yeniden kullanılabilir paylaşılan anahtar (varsayılan seçim) |
+| Tek bir uzun ömürlü anahtar altında yüksek sıklıkta imzalama/doğrulama | `PreparedHmacSha256` | `32` bayt | İç/dış dolgu bloklarını bir kez önceden emer; değeri gizli materyal olarak değerlendirin |
+| Geniş çıktılı MAC veya TLS 1.3 / JWT HS384 ve HS512 birlikte çalışabilirliği | `hmac_sha384` / `hmac_sha512` (`HmacSha384` / `HmacSha512`) | `48` / `64` bayt | Yeniden kullanılabilir paylaşılan anahtar; SHA-512 blok boyutu `128` bayttır |
+| Eski protokol uyumluluğu (RFC 4226 HOTP / RFC 6238 TOTP) | `hmac_sha1` / `verify_hmac_sha1` (`HmacSha1`) | `20` bayt | Yalnızca eski tel biçimi birlikte çalışabilirliği içindir; yeni protokoller için `hmac_sha256` tercih edin |
+| Özel AEAD veya garantili tek kullanımlık doğrulayıcı | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` bayt | **Kesinlikle tek kullanımlık** 32 baytlık anahtar — bir anahtarı yeniden kullanmak özgünlüğü bozar |
+| Birlikte gizlilik ve bütünlük (doğrulanmış şifreleme) | [`core.security.aead`](/tr/docs/stdlib/security/aead) (`ChaCha20Poly1305`, `AesGcm`) | `16` bayt | İleti başına nonce + etiket türetimini otomatik olarak yönetir |
 
 ---
 
@@ -79,7 +90,7 @@ materyali olarak değerlendirin. Dizi döndüren kripto çağrılarının yerel 
 yürütmesi, [yerel dizi depolama sınırları](/tr/docs/architecture/codegen#storage-of-array-call-results)
 uyarınca ayrı doğrulama gerektirir.
 
-### Hızlı başlangıç — bir çerezi imzalama ve doğrulama {#quick-start-signing-and-verifying-a-cookie}
+### Hızlı başlangıç — bir çerezi imzalama ve doğrulama {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

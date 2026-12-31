@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri 8 alt modülün tamamında geçer: core.metrics.ewma stable durumundadır; instrument, prometheus, histogram, value, label, registry ve exporter ise partial kapsama sahiptir; yerel AOT eşliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/tr/docs/stdlib/metrics"
 ---
 
@@ -51,6 +51,17 @@ Kodlanmış çıktı:
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## Bir metrik aracı seçme {#choosing-a-metric-instrument}
+
+| Gereksinim | İlkel | Anlambilim |
+| --- | --- | --- |
+| Monotonik toplamlar (karşılanan istekler, gönderilen baytlar, hatalar) | `Counter` | Azalmayan `AtomicF64` (`inc`, `add`); negatif farklarda panik verir |
+| Göreli artırmalar ve azaltmalarla ayarlanan değerler (işlenmekte olan istekler, etkin bağlantılar) | `UpDownCounter` | Çift yönlü `AtomicF64` (`inc`, `dec`, `add`, `sub`); Prometheus `gauge` olarak dışa aktarılır |
+| Anlık zaman noktası ölçümleri (kuyruk derinliği, bellek baytları, sıcaklık) | `Gauge` | Keyfi `set` ile birlikte göreli ayarlamalar (`inc`, `dec`, `add`, `sub`) |
+| Gecikme, yük boyutu ve kantil dağılımları | `Histogram` | Kilitsiz kümülatif `HistogramBuckets` (`DEFAULT_BUCKETS`), toplam sayı ve toplam değer |
+| Üstel ağırlıklı hareketli ortalamalar ve aktarım hızları | `Ewma` / `TimeDecayingEwma` / `RateMeter` (`core.metrics.ewma`) | Dropwizard tarzı 1/5/15 dakikalık yük ve varış hızı tahminleyicileri |
+| İstek başına dağıtık dilimler (span) ve W3C Trace Context yayılımı | [`core.tracing`](./tracing.md) | Nedensel dilim ağaçları ve `traceparent` başlığı enjeksiyonu/çıkarımı |
 
 ## Modül yerleşimi {#module-layout}
 

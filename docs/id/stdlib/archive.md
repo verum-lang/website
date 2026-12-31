@@ -6,7 +6,7 @@ status: partial
 status_detail: "Penulisan tar USTAR/GNU/PAX, pembacaan ketat terbatas, round-trip Archive/TarFormat universal, dan komposisi alur pipa gzip tercakup di bawah interpreter di core-tests/archive/{tar,mod}; paritas AOT native dan format zip/ar/cpio tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/id/docs/stdlib/archive"
 ---
 
@@ -23,7 +23,17 @@ Gunakan `core.archive.tar.read_archive_strict` dengan `TarReadLimits` eksplisit 
 | `core.archive` | `public module tar`, protokol `Archive`, `ArchiveEntry` (dan getter-nya), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, konstruktor universal (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), ekspor ulang `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` tanpa awalan, serta ekspor ulang fungsi berawalan `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive`, dan pembangun entri) dari `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (dan getter-nya), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
-## Mulai cepat: membuat dan memverifikasi arsip tar secara ketat {#quick-start-create-and-strictly-verify-a-tar-archive}
+## Memilih API arsip {#choosing-an-archive-api}
+
+| Kebutuhan | API | Catatan keamanan / batasan |
+| --- | --- | --- |
+| Membaca arsip tar yang tidak tepercaya atau dipasok dari luar | `read_archive_strict(bytes, &limits)` | Menegakkan `TarReadLimits` eksplisit (bita masukan, entri, konten, ekstensi PAX, padding akhir) sebelum mengembalikan entri apa pun |
+| Membaca buffer tar internal yang tepercaya | `read_archive(bytes)` | Dekoder praktis tanpa penyetelan anggaran sumber daya kustom |
+| Menulis arsip tar portabel (termasuk jalur panjang) | `write_archive(&entries)` | Memancarkan header USTAR dengan dua blok nol pengakhir; secara otomatis menambahkan header PAX di depan saat jalur melebihi 155 + 100 bita |
+| Menghasilkan atau membongkar bundel `.tar.gz` / `.tar.zst` | `core.archive.tar` + [`core.compress`](/id/docs/stdlib/compress) (`Gzip` / `Zstd`) | Selalu batasi keluaran dekompresi terlebih dahulu (`Gzip.decode_single` / `Zstd.decode`), lalu teruskan bita hasil dekompresi ke `read_archive_strict` |
+| Menulis alur pipa pengarsipan yang agnostik terhadap format | Protokol `Archive` + `TarFormat` / `adapter_for` | Menggunakan abstraksi universal `ArchiveEntry`, `ArchiveEntryKind`, dan `ArchiveAlgorithm` |
+
+## Mulai cepat: membuat dan memverifikasi arsip tar secara ketat {#quick-start}
 
 Program lengkap ini membangun arsip tar yang berisi satu entri biner dan memvalidasinya dengan `TarReadLimits` eksplisit (jalankan dengan `verum run --tier interpret`):
 

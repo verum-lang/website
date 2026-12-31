@@ -6,7 +6,7 @@ status: partial
 status_detail: "HMAC- und Poly1305-Implementierungen in reinem Verum. Interpreter-Konformitätssuiten in core-tests/mac/hmac und core-tests/mac/poly1305 verifizieren RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), Streaming-Chunk-Parität, Vorab-Hashing langer Schlüssel sowie Positiv-/Negativprüfungen der laufzeitkonstanten Verifikation; native AOT-Parität erfordert eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/de/docs/stdlib/mac"
 ---
 
@@ -34,6 +34,17 @@ Zwei MAC-Familien werden in `core.mac` mitgeliefert:
 - **[Poly1305](#poly1305)** (`core.mac.poly1305`) — schneller 16-Byte-**Einmal**-Authentifikator,
   der innerhalb von `ChaCha20Poly1305` verwendet wird. Ein Poly1305-Schlüssel
   darf niemals mehr als eine Nachricht authentifizieren.
+
+## Ein MAC-Primitiv wählen {#choosing-a-mac-primitive}
+
+| Bedarf | API | Tag-Größe | Schlüsseldisziplin |
+|---|---|---|---|
+| Allgemeine Nachrichtenauthentifizierung (Cookies, Webhooks, API-Tokens, HKDF) | `hmac_sha256` / `verify_hmac_sha256` (`HmacSha256`) | `32` Bytes | Wiederverwendbarer gemeinsamer Schlüssel beliebiger Länge (Standardwahl) |
+| Hochfrequentes Signieren/Verifizieren unter einem langlebigen Schlüssel | `PreparedHmacSha256` | `32` Bytes | Absorbiert innere/äußere Pad-Blöcke einmalig vorab; Wert als geheimes Material behandeln |
+| MAC mit breiter Ausgabe oder Interoperabilität mit TLS 1.3 / JWT HS384 & HS512 | `hmac_sha384` / `hmac_sha512` (`HmacSha384` / `HmacSha512`) | `48` / `64` Bytes | Wiederverwendbarer gemeinsamer Schlüssel; die Blockgröße von SHA-512 beträgt `128` Bytes |
+| Kompatibilität mit Altprotokollen (RFC 4226 HOTP / RFC 6238 TOTP) | `hmac_sha1` / `verify_hmac_sha1` (`HmacSha1`) | `20` Bytes | Nur für Legacy-Wire-Interoperabilität; für neue Protokolle `hmac_sha256` bevorzugen |
+| Eigenes AEAD oder garantiert einmaliger Authentifikator | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` Bytes | **Strikt einmaliger** 32-Byte-Schlüssel — Wiederverwendung bricht die Authentizität |
+| Vertraulichkeit und Integrität gemeinsam (authentifizierte Verschlüsselung) | [`core.security.aead`](/de/docs/stdlib/security/aead) (`ChaCha20Poly1305`, `AesGcm`) | `16` Bytes | Verwaltet Nonce- und Tag-Ableitung pro Nachricht automatisch |
 
 ---
 
@@ -84,7 +95,7 @@ Schlüsselmaterial. Die native AOT-Ausführung Array-zurückgebender
 Krypto-Aufrufe erfordert eine gesonderte Validierung gemäß den
 [nativen Array-Speichergrenzen](/de/docs/architecture/codegen#storage-of-array-call-results).
 
-### Schnellstart — ein Cookie signieren und verifizieren {#quick-start-signing-and-verifying-a-cookie}
+### Schnellstart — ein Cookie signieren und verifizieren {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

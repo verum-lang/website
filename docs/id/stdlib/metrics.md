@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 8 submodul: core.metrics.ewma berstatus stable, sementara instrument, prometheus, histogram, value, label, registry, dan exporter memiliki cakupan partial; kesetaraan AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/id/docs/stdlib/metrics"
 ---
 
@@ -59,6 +59,17 @@ Keluaran tersandi:
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## Memilih instrumen metrik {#choosing-a-metric-instrument}
+
+| Kebutuhan | Primitif | Semantik |
+| --- | --- | --- |
+| Total monotonik (permintaan terlayani, byte terkirim, galat) | `Counter` | `AtomicF64` tak-menurun (`inc`, `add`); mengalami panic pada delta negatif |
+| Nilai yang disesuaikan dengan penambahan dan pengurangan relatif (permintaan sedang berjalan, koneksi aktif) | `UpDownCounter` | `AtomicF64` dua arah (`inc`, `dec`, `add`, `sub`); diekspor sebagai `gauge` Prometheus |
+| Pengukuran sesaat pada titik waktu tertentu (kedalaman antrean, byte memori, suhu) | `Gauge` | Penetapan `set` sembarang ditambah penyesuaian relatif (`inc`, `dec`, `add`, `sub`) |
+| Distribusi latensi, ukuran payload, dan kuantil | `Histogram` | `HistogramBuckets` kumulatif bebas-kunci (`DEFAULT_BUCKETS`), total hitungan, dan jumlah |
+| Rata-rata bergerak tertimbang eksponensial dan laju throughput | `Ewma` / `TimeDecayingEwma` / `RateMeter` (`core.metrics.ewma`) | Estimator beban dan laju kedatangan 1/5/15 menit bergaya Dropwizard |
+| Span terdistribusi per-permintaan dan propagasi W3C Trace Context | [`core.tracing`](./tracing.md) | Pohon span kausal serta injeksi/ekstraksi header `traceparent` |
 
 ## Tata letak modul {#module-layout}
 

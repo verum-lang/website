@@ -6,7 +6,7 @@ status: partial
 status_detail: "USTAR/GNU/PAX tar 写入、严格有界读取、通用 Archive/TarFormat 往返以及 gzip 流水线组合已在 core-tests/archive/{tar,mod} 下获得解释器覆盖；原生 AOT 一致性与 zip/ar/cpio 格式仍在跟踪中。"
 locale: "zh"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/zh/docs/stdlib/archive"
 ---
 
@@ -23,7 +23,17 @@ slug: "/zh/docs/stdlib/archive"
 | `core.archive` | `public module tar`、`Archive` 协议、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用构造函数（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、无前缀的 `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` 重导出，以及来自 `core.archive.tar` 的 `tar_` 前缀函数重导出（`tar_read_archive`、`tar_read_archive_strict`、`tar_write_archive` 及条目构建器）。 |
 | `core.archive.tar` | `TarEntry`（及其 getter）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
 
-## 快速开始：创建并严格校验 tar 归档 {#quick-start-create-and-strictly-verify-a-tar-archive}
+## 选择归档 API {#choosing-an-archive-api}
+
+| 需求 | API | 安全 / 边界说明 |
+| --- | --- | --- |
+| 读取不受信任或外部提供的 tar 归档 | `read_archive_strict(bytes, &limits)` | 在返回任何条目之前强制执行显式 `TarReadLimits`（输入字节、条目数、内容、PAX 扩展、尾部填充） |
+| 读取受信任的内部 tar 缓冲区 | `read_archive(bytes)` | 便捷解码器，不包含自定义资源预算调优 |
+| 写入可移植的 tar 归档（含长路径） | `write_archive(&entries)` | 输出带有两个终止零块的 USTAR 头部；当路径超过 155 + 100 字节时自动前置 PAX 头部 |
+| 生成或解包 `.tar.gz` / `.tar.zst` 包 | `core.archive.tar` + [`core.compress`](/zh/docs/stdlib/compress)（`Gzip` / `Zstd`） | 务必先限制解压输出大小（`Gzip.decode_single` / `Zstd.decode`），再将解压后的字节传入 `read_archive_strict` |
+| 编写格式无关的归档流水线 | `Archive` 协议 + `TarFormat` / `adapter_for` | 使用通用的 `ArchiveEntry`、`ArchiveEntryKind` 与 `ArchiveAlgorithm` 抽象 |
+
+## 快速开始：创建并严格校验 tar 归档 {#quick-start}
 
 下面这个完整程序构建包含一个二进制条目的 tar 归档，并使用显式 `TarReadLimits` 对其进行校验（通过 `verum run --tier interpret` 运行）：
 

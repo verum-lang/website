@@ -6,7 +6,7 @@ status: partial
 status_detail: "Implementaciones de HMAC y Poly1305 en Verum puro. Las suites de conformidad en el intérprete en core-tests/mac/hmac y core-tests/mac/poly1305 verifican RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), paridad de fragmentos en flujo, pre-hash de claves largas y comprobaciones positivas/negativas de verify en tiempo constante; la paridad nativa AOT requiere validación por separado."
 locale: "es"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/es/docs/stdlib/mac"
 ---
 
@@ -32,6 +32,17 @@ Dos familias de MAC se incluyen en `core.mac`:
 - **[Poly1305](#poly1305)** (`core.mac.poly1305`) — autenticador rápido de 16 bytes
   **de un solo uso** utilizado dentro de `ChaCha20Poly1305`. Una clave Poly1305
   nunca debe autenticar más de un mensaje.
+
+## Cómo elegir una primitiva MAC {#choosing-a-mac-primitive}
+
+| Necesidad | API | Tamaño de etiqueta | Disciplina de clave |
+|---|---|---|---|
+| Autenticación de mensajes de propósito general (cookies, webhooks, tokens de API, HKDF) | `hmac_sha256` / `verify_hmac_sha256` (`HmacSha256`) | `32` bytes | Clave compartida reutilizable de cualquier longitud (opción predeterminada) |
+| Firma y verificación de alta frecuencia bajo una misma clave de larga duración | `PreparedHmacSha256` | `32` bytes | Preabsorbe una sola vez los bloques de relleno interno y externo; trate el valor como material secreto |
+| MAC de salida ancha o interoperabilidad con TLS 1.3 / JWT HS384 y HS512 | `hmac_sha384` / `hmac_sha512` (`HmacSha384` / `HmacSha512`) | `48` / `64` bytes | Clave compartida reutilizable; el tamaño de bloque de SHA-512 es de `128` bytes |
+| Compatibilidad con protocolos heredados (RFC 4226 HOTP / RFC 6238 TOTP) | `hmac_sha1` / `verify_hmac_sha1` (`HmacSha1`) | `20` bytes | Solo para interoperabilidad heredada; prefiera `hmac_sha256` en protocolos nuevos |
+| AEAD personalizado o autenticador garantizado de un solo uso | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` bytes | Clave de 32 bytes **estrictamente de un solo uso**: reutilizar una clave rompe la autenticidad |
+| Confidencialidad e integridad juntas (cifrado autenticado) | [`core.security.aead`](/es/docs/stdlib/security/aead) (`ChaCha20Poly1305`, `AesGcm`) | `16` bytes | Gestiona automáticamente la derivación de nonce y etiqueta por mensaje |
 
 ---
 
@@ -78,7 +89,7 @@ material de clave secreto. La ejecución nativa AOT de llamadas criptográficas 
 devuelven arreglos requiere validación por separado según los
 [límites de almacenamiento de arreglos nativos](/es/docs/architecture/codegen#storage-of-array-call-results).
 
-### Inicio rápido — firmar y verificar una cookie {#quick-start-signing-and-verifying-a-cookie}
+### Inicio rápido — firmar y verificar una cookie {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

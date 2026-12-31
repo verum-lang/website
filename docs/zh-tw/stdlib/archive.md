@@ -6,7 +6,7 @@ status: partial
 status_detail: "USTAR/GNU/PAX tar 寫入、嚴格有界讀取、通用 Archive/TarFormat 往返以及 gzip 管線組合已在 core-tests/archive/{tar,mod} 下具備直譯器涵蓋；原生 AOT 一致性與 zip/ar/cpio 格式仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/zh-tw/docs/stdlib/archive"
 ---
 
@@ -23,7 +23,17 @@ slug: "/zh-tw/docs/stdlib/archive"
 | `core.archive` | `public module tar`、`Archive` 協定、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用建構子（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、無前綴的 `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` 重新匯出，以及來自 `core.archive.tar` 帶有 `tar_` 前綴的函式重新匯出（`tar_read_archive`、`tar_read_archive_strict`、`tar_write_archive` 及項目建構器）。 |
 | `core.archive.tar` | `TarEntry`（及其 getter）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
 
-## 快速入門：建立並嚴格驗證 tar 封存檔 {#quick-start-create-and-strictly-verify-a-tar-archive}
+## 選擇封存 API {#choosing-an-archive-api}
+
+| 需求 | API | 安全／邊界備註 |
+| --- | --- | --- |
+| 讀取不受信任或外部提供的 tar 封存檔 | `read_archive_strict(bytes, &limits)` | 在回傳任何項目之前，強制執行明確的 `TarReadLimits`（輸入位元組、項目數、內容、PAX 擴充標頭、尾部填補） |
+| 讀取受信任的內部 tar 緩衝區 | `read_archive(bytes)` | 便利解碼器，不含自訂資源預算微調 |
+| 寫入可攜式 tar 封存檔（含長路徑） | `write_archive(&entries)` | 輸出附帶兩個終止零區塊的 USTAR 標頭；當路徑超過 155 + 100 位元組時自動前置 PAX 標頭 |
+| 產生或解開 `.tar.gz`／`.tar.zst` 套件 | `core.archive.tar` + [`core.compress`](/zh-tw/docs/stdlib/compress)（`Gzip` / `Zstd`） | 務必先限制解壓縮輸出大小（`Gzip.decode_single` / `Zstd.decode`），再將解壓縮後的位元組傳遞給 `read_archive_strict` |
+| 撰寫格式無關的封存管線 | `Archive` 協定 + `TarFormat` / `adapter_for` | 使用通用的 `ArchiveEntry`、`ArchiveEntryKind` 與 `ArchiveAlgorithm` 抽象 |
+
+## 快速入門：建立並嚴格驗證 tar 封存檔 {#quick-start}
 
 這個完整程式會建構包含一個二進位項目的 tar 封存檔，並使用明確的 `TarReadLimits` 加以驗證（以 `verum run --tier interpret` 執行）：
 

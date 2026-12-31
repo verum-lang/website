@@ -29,6 +29,17 @@ Two MAC families ship in `core.mac`:
   **one-time** authenticator used inside `ChaCha20Poly1305`. A Poly1305
   key must never authenticate more than one message.
 
+## Choosing a MAC primitive {#choosing-a-mac-primitive}
+
+| Need | API | Tag size | Key discipline |
+|---|---|---|---|
+| General-purpose message authentication (cookies, webhooks, API tokens, HKDF) | `hmac_sha256` / `verify_hmac_sha256` (`HmacSha256`) | `32` bytes | Reusable shared key of any length (default choice) |
+| High-frequency signing/verification under one long-lived key | `PreparedHmacSha256` | `32` bytes | Pre-absorbs inner/outer pad blocks once; treat value as secret material |
+| Wide-output MAC or TLS 1.3 / JWT HS384 & HS512 interop | `hmac_sha384` / `hmac_sha512` (`HmacSha384` / `HmacSha512`) | `48` / `64` bytes | Reusable shared key; SHA-512 block size is `128` bytes |
+| Legacy protocol compatibility (RFC 4226 HOTP / RFC 6238 TOTP) | `hmac_sha1` / `verify_hmac_sha1` (`HmacSha1`) | `20` bytes | Legacy wire interop only; prefer `hmac_sha256` for new protocols |
+| Custom AEAD or guaranteed single-use authenticator | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` bytes | **Strictly one-time** 32-byte key — reusing a key breaks authenticity |
+| Confidentiality and integrity together (authenticated encryption) | [`core.security.aead`](/docs/stdlib/security/aead) (`ChaCha20Poly1305`, `AesGcm`) | `16` bytes | Manages per-message nonce + tag derivation automatically |
+
 ---
 
 ## HMAC {#hmac}
@@ -73,7 +84,7 @@ compression. Treat a `PreparedHmacSha256` value as secret key material.
 Native AOT execution of array-returning crypto calls requires separate
 validation per [native array storage limits](/docs/architecture/codegen#storage-of-array-call-results).
 
-### Quick start — signing and verifying a cookie
+### Quick start — signing and verifying a cookie {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

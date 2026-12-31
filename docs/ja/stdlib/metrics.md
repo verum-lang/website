@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性テストは全 8 サブモジュールでパスしています。core.metrics.ewma は stable であり、instrument、prometheus、histogram、value、label、registry、および exporter は部分的なカバレッジを持ちます。ネイティブ AOT との同等性には個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/ja/docs/stdlib/metrics"
 ---
 
@@ -51,6 +51,17 @@ fn main() {
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## メトリクスインストルメントの選択 {#choosing-a-metric-instrument}
+
+| 用途 | プリミティブ | セマンティクス |
+| --- | --- | --- |
+| 単調増加する累計値（処理リクエスト数、送信バイト数、エラー数） | `Counter` | 非減少の `AtomicF64`（`inc`、`add`）。負の増分でパニック |
+| 相対的な増減で調整される値（処理中リクエスト数、アクティブ接続数） | `UpDownCounter` | 双方向の `AtomicF64`（`inc`、`dec`、`add`、`sub`）。Prometheus では `gauge` としてエクスポート |
+| 特定時点の瞬間的な計測値（キュー長、メモリ使用バイト数、温度） | `Gauge` | 任意の `set` に加え相対的な増減調整（`inc`、`dec`、`add`、`sub`） |
+| レイテンシ、ペイロードサイズ、および分位点分布 | `Histogram` | ロックフリーな累積 `HistogramBuckets`（`DEFAULT_BUCKETS`）、総カウント、および合計 |
+| 指数加重移動平均およびスループットレート | `Ewma` / `TimeDecayingEwma` / `RateMeter`（`core.metrics.ewma`） | Dropwizard 形式の 1/5/15 分負荷および到着レート推定器 |
+| リクエスト単位の分散スパンおよび W3C Trace Context 伝播 | [`core.tracing`](./tracing.md) | 因果スパンツリーおよび `traceparent` ヘッダの注入／抽出 |
 
 ## モジュール構成 {#module-layout}
 

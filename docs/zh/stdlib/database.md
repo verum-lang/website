@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
-status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、fts5、fuzz、hooks_api、incrblob、integrity、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
+status_detail: "Ring 5 (domain)。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 与 types 套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 层套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系统（alter、auth、autovacuum_pages_api、backup、backup_api、bind、bind_pointer、builtins、busy_timeout、changegroup、changes、changeset_iter、checkpoint_api、close_api、column、complete、concurrency、config、constraints、context_api、create_collation、create_function、cte_api、datetime、dbstat、deserialize、differential、distribution、dst、encryption、errors、exec、explain、export、ext、file_control、filename_api、finalize、free_api、freelist_api、fts5、fts5_api、fts5_ranking_api、full_outer_join_api、fuzz、generated_col_api、get_table_api、having_clause_api、hooks_api、hot_journal_detector、identifier_quote_api、incrblob、index_key_sort_api、index_variants、initialize、integer_overflow_api、integrity、integrity_walker_api、journal_mode、limits、load_extension、lockfile、log、memory_stats、observability、opcode_catalog、planner_cost、pragmas、profiler、rbu、recover、replication、result_codes、rtree、session、shadow_tables、sql_render、statistics、status、stmt_cache、test_vectors、text_encoding、triggers、txn、uri、vacuum、views、vtab_helpers、vtabs、wal_index、window_frame_api）与 MySQL/PostgreSQL 线协议、认证、编解码器、连接池、typed_database、row、notify、会话、异步连接/COPY/类型化数据库以及逻辑复制套件在 core-tests/database 中具备解释器测试覆盖；实时多后端网络路径与原生 AOT 对等性仍处于部分覆盖状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "931980cffd03a9fd"
+canonicalSha256: "bd47dc172bcb1fb8"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -690,6 +690,23 @@ public type StepResult is
 | **`cte_api`** | `materialization`、`definition`、`clause` | `MaterializeHint`（`MATERIALIZED`/`NOT MATERIALIZED`）、`CteDefinition` 列/递归元数据，以及 `WithClause` 查找/重复检查 |
 | **`exec`** | `callback`、`row`、`engine` | `CallbackDecision`（`CdContinue`/`CdAbort`）、类型化 `ExecRow`/`ExecColumn` 记录，以及 `ExecOutcome`（`EoOk`/`EoAborted`/`EoError`） |
 | **`file_control`** | `opcode`、`request`、`result` | `FileCtrlOp`（`SQLITE_FCNTL_*`）操作码/可写性、`FileCtrlRequest`，以及 `FileCtrlResult` VFS 链级联（`should_cascade`） |
+| **`filename_api`** | `filename`、`uri`、`engine` | `FilenameHandle` 附属文件派生（`-journal`、`-wal`、`-mj`）、有序 `UriParameters`，以及 `sqlite3_uri_{parameter,boolean,int64,key}` 访问器 |
+| **`finalize`** | `action`、`outcome` | `FinalizeAction`（`FaFinalize`/`FaReset`/`FaClearBindings`）绑定保留规则，以及 `FinalizeOutcome` 粘性末步错误折叠 |
+| **`free_api`** | `ptr`、`engine` | `OpaqueHandle` NULL 哨兵值，以及带硬上限 OOM 保护的 `FreeEngine`（`sqlite3_malloc`/`malloc64`/`realloc`/`free`/`msize`） |
+| **`freelist_api`** | `kind`、`trunk` | `FreePageKind`（`FkTrunk`/`FkLeaf`）、8 字节头部 / 4 字节槽位主干页容量（`max_leaves_in_trunk`），以及 `TrunkHeader` 几何结构 |
+| **`fts5_api`** | `api`、`registration` | `Fts5Api` 虚表版本门控（v2 分词器要求 `iVersion >= 3`）以及带重复检查的 `Fts5Registry` 分词器/辅助函数注册表 |
+| **`fts5_ranking_api`** | `params`、`score` | `Bm25Params`（`k1=1.2`、`b=0.75`）校验以及 `idf_rank`、`term_score`、`accumulate` 和反向 `sqlite_polarity` BM25 评分 |
+| **`full_outer_join_api`** | `join_kind`、`pair`、`plan` | `JoinKind` 保留/重排门控、`JoinAliasPair` ON/NATURAL 构建器，以及 `JoinStrategy`（FULL OUTER JOIN 使用 `JsLeftThenRightFillup`） |
+| **`generated_col_api`** | `storage`、`spec` | `GenStorage`（默认 `VIRTUAL` 对比占用磁盘的 `STORED`）与 `GeneratedColSpec` 约束资格（`allowed_in_constraint`） |
+| **`get_table_api`** | `matrix`、`engine` | `ResultMatrix` 表头/行存储（`(nRow + 1) * nColumn` 扁平化单元格）以及 `sqlite3_get_table` / `sqlite3_free_table` 元数校验 |
+| **`having_clause_api`** | `reference`、`rule` | `ExprRefKind` 分类以及拒绝裸列与无 GROUP BY 非聚合 HAVING 子句的 `HavingClauseVerdict`（`classify`） |
+| **`hot_journal_detector`** | `signal`、`verdict` | `HotJournalSignal` 探测以及五态 `HotJournalVerdict`（`VdNoJournal`/`VdStaleEmpty`/`VdOwnedByWriter`/`VdMalformed`/`VdHot`）重放决策 |
+| **`identifier_quote_api`** | `style`、`classify` | `QuoteStyle`（SQL-92 `"..."`、MSSQL `[...]`、MySQL `` `...` ``）转义规则、分隔符 `classify`，以及 `bare_is_valid` 标识符语法 |
+| **`index_key_sort_api`** | `nulls_policy`、`key_column` | `NullsPolicy`（`NULLS FIRST`/`LAST`/`DEFAULT`）ASC/DESC 解析、`compare_null_vs_val`，以及 `KeyColumn` 排序/排序规则构建器 |
+| **`index_variants`** | `kind`、`descriptor`、`estimator` | `IndexKind`（`PLAIN`/`UNIQUE`/`PARTIAL`/`EXPRESSION`/`COVERING`）、`IndexDescriptor` 覆盖度/格式化，以及 `CostAdjustment` 规划器排序 |
+| **`initialize`** | `phase`、`engine` | `InitPhase`（`IpFresh`/`IpBringing`/`IpRunning`/`IpFailed`）以及幂等 `InitEngine` / `drive_full` 子系统启动 |
+| **`integer_overflow_api`** | `policy`、`arithmetic` | `OverflowPolicy`（`OpPromoteReal`/`OpWrap`/`OpError`）默认策略与精确 `Int64` `add`/`sub`/`mul`/`div`/`neg` 溢出探测（含 `INT64_MIN`） |
+| **`integrity_walker_api`** | `finding`、`walker` | 八变体 `FindingKind` 结构/逻辑严重级别排序以及 `WalkerIntegrityReport` `PRAGMA integrity_check` 结果行累积 |
 
 ## 可观测性 {#observability}
 

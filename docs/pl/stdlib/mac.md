@@ -6,7 +6,7 @@ status: partial
 status_detail: "Implementacje HMAC i Poly1305 w czystym Verum. Zestawy testów zgodności w interpreterze w core-tests/mac/hmac i core-tests/mac/poly1305 weryfikują RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), zgodność strumieniowania fragmentami, wstępne haszowanie długich kluczy oraz pozytywne/negatywne sprawdzenia stałoczasowej weryfikacji verify; parytet natywnego AOT wymaga osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/pl/docs/stdlib/mac"
 ---
 
@@ -34,6 +34,17 @@ W `core.mac` dostarczane są dwie rodziny MAC:
 - **[Poly1305](#poly1305)** (`core.mac.poly1305`) — szybki 16-bajtowy
   **jednorazowy** uwierzytelniacz stosowany wewnątrz `ChaCha20Poly1305`.
   Klucz Poly1305 nigdy nie może uwierzytelnić więcej niż jednej wiadomości.
+
+## Wybór prymitywu MAC {#choosing-a-mac-primitive}
+
+| Potrzeba | API | Rozmiar znacznika | Dyscyplina klucza |
+|---|---|---|---|
+| Uwierzytelnianie wiadomości ogólnego przeznaczenia (ciasteczka, webhooki, tokeny API, HKDF) | `hmac_sha256` / `verify_hmac_sha256` (`HmacSha256`) | `32` bajty | Wielokrotnego użytku klucz współdzielony dowolnej długości (wybór domyślny) |
+| Podpisywanie/weryfikacja o wysokiej częstotliwości pod jednym długowiecznym kluczem | `PreparedHmacSha256` | `32` bajty | Jednokrotnie wstępnie wchłania bloki dopełnienia inner/outer; traktuj wartość jako materiał tajny |
+| MAC o szerokim wyjściu lub interoperacyjność z TLS 1.3 / JWT HS384 i HS512 | `hmac_sha384` / `hmac_sha512` (`HmacSha384` / `HmacSha512`) | `48` / `64` bajty | Wielokrotnego użytku klucz współdzielony; rozmiar bloku SHA-512 to `128` bajtów |
+| Zgodność ze starszymi protokołami (RFC 4226 HOTP / RFC 6238 TOTP) | `hmac_sha1` / `verify_hmac_sha1` (`HmacSha1`) | `20` bajtów | Wyłącznie do współpracy ze starszymi protokołami sieciowymi; dla nowych protokołów preferuj `hmac_sha256` |
+| Niestandardowe AEAD lub gwarantowany jednorazowy uwierzytelniacz | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` bajtów | **Ściśle jednorazowy** 32-bajtowy klucz — ponowne użycie klucza łamie autentyczność |
+| Poufność i integralność razem (szyfrowanie uwierzytelnione) | [`core.security.aead`](/pl/docs/stdlib/security/aead) (`ChaCha20Poly1305`, `AesGcm`) | `16` bajtów | Automatycznie zarządza unikalnym nonce dla każdej wiadomości oraz wyprowadzaniem znacznika |
 
 ---
 
@@ -80,7 +91,7 @@ tajny materiał klucza. Natywne wykonanie AOT wywołań kryptograficznych
 zwracających tablice wymaga osobnej walidacji zgodnie z
 [natywnymi limitami przechowywania tablic](/pl/docs/architecture/codegen#storage-of-array-call-results).
 
-### Szybki start — podpisywanie i weryfikacja ciasteczka {#quick-start-signing-and-verifying-a-cookie}
+### Szybki start — podpisywanie i weryfikacja ciasteczka {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

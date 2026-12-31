@@ -6,7 +6,7 @@ status: partial
 status_detail: "USTAR/GNU/PAX tar yazımı, katı sınırlı okuma, evrensel Archive/TarFormat gidiş-dönüşleri ve gzip boru hattı bileşimi core-tests/archive/{tar,mod} genelinde yorumlayıcı altında kapsanır; yerel AOT denkliği ve zip/ar/cpio biçimleri izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/tr/docs/stdlib/archive"
 ---
 
@@ -23,7 +23,17 @@ Güvenilmeyen arşivleri okurken her zaman açık `TarReadLimits` ile `core.arch
 | `core.archive` | `public module tar`, `Archive` protokolü, `ArchiveEntry` (ve alıcıları), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, evrensel yapıcılar (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), ön eksiz `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` yeniden dışa aktarımları ve `core.archive.tar` modülünden `tar_` ön ekli işlev yeniden dışa aktarımları (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` ve girdi oluşturucuları). |
 | `core.archive.tar` | `TarEntry` (ve alıcıları), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
-## Hızlı başlangıç: bir tar arşivi oluşturma ve katı biçimde doğrulama {#quick-start-create-and-strictly-verify-a-tar-archive}
+## Bir arşiv API'si seçme {#choosing-an-archive-api}
+
+| Gereksinim | API | Güvenlik / sınır notları |
+| --- | --- | --- |
+| Güvenilmeyen veya dışarıdan sağlanan tar arşivlerini okuma | `read_archive_strict(bytes, &limits)` | Herhangi bir girdiyi döndürmeden önce açık `TarReadLimits` sınırlarını (girdi baytları, girdiler, içerik, PAX uzantıları, sondaki dolgu) zorunlu kılar |
+| Güvenilir dahili tar tamponlarını okuma | `read_archive(bytes)` | Özel kaynak bütçesi ayarı olmadan kolaylık çözücüsü |
+| Taşınabilir tar arşivleri yazma (uzun yollar dahil) | `write_archive(&entries)` | İki sonlandırıcı sıfır bloğuyla USTAR başlıkları yayar; yollar 155 + 100 baytı aştığında otomatik olarak PAX başlıklarını başa ekler |
+| `.tar.gz` / `.tar.zst` paketleri üretme veya açma | `core.archive.tar` + [`core.compress`](/tr/docs/stdlib/compress) (`Gzip` / `Zstd`) | Önce her zaman sıkıştırma açma çıktısını sınırlayın (`Gzip.decode_single` / `Zstd.decode`), ardından açılmış baytları `read_archive_strict` işlevine geçirin |
+| Biçimden bağımsız arşivleme boru hatları yazma | `Archive` protokolü + `TarFormat` / `adapter_for` | Evrensel `ArchiveEntry`, `ArchiveEntryKind` ve `ArchiveAlgorithm` soyutlamalarını kullanır |
+
+## Hızlı başlangıç: bir tar arşivi oluşturma ve katı biçimde doğrulama {#quick-start}
 
 Bu eksiksiz program tek bir ikili girdi içeren bir tar arşivi oluşturur ve onu açık `TarReadLimits` ile doğrular (`verum run --tier interpret` ile çalıştırın):
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트는 8개 하위 모듈 전체에서 통과하며, core.metrics.ewma는 stable이고 instrument, prometheus, histogram, value, label, registry 및 exporter는 partial 커버리지를 가집니다. 네이티브 AOT 동등성은 별도 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/ko/docs/stdlib/metrics"
 ---
 
@@ -58,6 +58,17 @@ fn main() {
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## 메트릭 계측기 선택하기 {#choosing-a-metric-instrument}
+
+| 요구 사항 | 프리미티브 | 의미론 |
+| --- | --- | --- |
+| 단조 증가 합계(처리된 요청 수, 전송 바이트, 오류 수) | `Counter` | 비감소 `AtomicF64`(`inc`, `add`); 음수 델타 입력 시 패닉 |
+| 상대적 증가 및 감소로 조정되는 값(진행 중인 요청, 활성 연결) | `UpDownCounter` | 양방향 `AtomicF64`(`inc`, `dec`, `add`, `sub`); Prometheus `gauge`로 내보냄 |
+| 특정 시점의 순간 측정값(대기열 깊이, 메모리 바이트, 온도) | `Gauge` | 임의 `set` 및 상대적 조정(`inc`, `dec`, `add`, `sub`) |
+| 지연 시간, 페이로드 크기 및 분위수 분포 | `Histogram` | 잠금 없는 누적 `HistogramBuckets`(`DEFAULT_BUCKETS`), 총 횟수 및 합계 |
+| 지수 가중 이동 평균 및 처리량 비율 | `Ewma` / `TimeDecayingEwma` / `RateMeter` (`core.metrics.ewma`) | Dropwizard 스타일 1/5/15분 부하 및 도착률 추정기 |
+| 요청별 분산 스팬 및 W3C Trace Context 전파 | [`core.tracing`](./tracing.md) | 인과 스팬 트리 및 `traceparent` 헤더 주입/추출 |
 
 ## 모듈 구조 {#module-layout}
 

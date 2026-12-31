@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
-status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, auth, autovacuum_pages_api, backup, backup_api, bind, bind_pointer, builtins, busy_timeout, changegroup, changes, changeset_iter, checkpoint_api, close_api, column, complete, concurrency, config, constraints, context_api, create_collation, create_function, cte_api, datetime, dbstat, deserialize, differential, distribution, dst, encryption, errors, exec, explain, export, ext, file_control, fts5, fuzz, hooks_api, incrblob, integrity, journal_mode, limits, load_extension, lockfile, log, memory_stats, observability, opcode_catalog, planner_cost, pragmas, profiler, rbu, recover, replication, result_codes, rtree, session, shadow_tables, sql_render, statistics, status, stmt_cache, test_vectors, text_encoding, triggers, txn, uri, vacuum, views, vtab_helpers, vtabs, wal_index, window_frame_api), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
+status_detail: "Ring 5 (도메인). 공통 arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff 및 types 스위트와 sqlite/{error, pool, typed_database}, 네이티브 SQLite L0–L7 계층 스위트(l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) 및 서브시스템(alter, auth, autovacuum_pages_api, backup, backup_api, bind, bind_pointer, builtins, busy_timeout, changegroup, changes, changeset_iter, checkpoint_api, close_api, column, complete, concurrency, config, constraints, context_api, create_collation, create_function, cte_api, datetime, dbstat, deserialize, differential, distribution, dst, encryption, errors, exec, explain, export, ext, file_control, filename_api, finalize, free_api, freelist_api, fts5, fts5_api, fts5_ranking_api, full_outer_join_api, fuzz, generated_col_api, get_table_api, having_clause_api, hooks_api, hot_journal_detector, identifier_quote_api, incrblob, index_key_sort_api, index_variants, initialize, integer_overflow_api, integrity, integrity_walker_api, journal_mode, limits, load_extension, lockfile, log, memory_stats, observability, opcode_catalog, planner_cost, pragmas, profiler, rbu, recover, replication, result_codes, rtree, session, shadow_tables, sql_render, statistics, status, stmt_cache, test_vectors, text_encoding, triggers, txn, uri, vacuum, views, vtab_helpers, vtabs, wal_index, window_frame_api), 그리고 MySQL/PostgreSQL 와이어, 인증, 코덱, 풀, typed_database, row, notify, 세션, 비동기 연결/COPY/타입화 데이터베이스 및 논리 복제 스위트는 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 라이브 다중 백엔드 네트워크 경로와 네이티브 AOT 동등성은 여전히 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "931980cffd03a9fd"
+canonicalSha256: "bd47dc172bcb1fb8"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -690,6 +690,23 @@ public type StepResult is
 | **`cte_api`** | `materialization`, `definition`, `clause` | `MaterializeHint`(`MATERIALIZED`/`NOT MATERIALIZED`), `CteDefinition` 컬럼/재귀 메타데이터, `WithClause` 조회/중복 검사 |
 | **`exec`** | `callback`, `row`, `engine` | `CallbackDecision`(`CdContinue`/`CdAbort`), 타입 지정 `ExecRow`/`ExecColumn` 레코드, `ExecOutcome`(`EoOk`/`EoAborted`/`EoError`) |
 | **`file_control`** | `opcode`, `request`, `result` | `FileCtrlOp`(`SQLITE_FCNTL_*`) 코드/쓰기 가능 여부, `FileCtrlRequest`, `FileCtrlResult` VFS 체인 연쇄 전달(`should_cascade`) |
+| **`filename_api`** | `filename`, `uri`, `engine` | `FilenameHandle` 사이드카 파생(`-journal`, `-wal`, `-mj`), 순서 있는 `UriParameters` 및 `sqlite3_uri_{parameter,boolean,int64,key}` 접근자 |
+| **`finalize`** | `action`, `outcome` | `FinalizeAction`(`FaFinalize`/`FaReset`/`FaClearBindings`) 바인딩 보존 규칙 및 `FinalizeOutcome` 고정(sticky) 최종 스텝 오류 축약 |
+| **`free_api`** | `ptr`, `engine` | `OpaqueHandle` NULL 센티널 및 하드 제한 OOM 보존을 갖춘 `FreeEngine`(`sqlite3_malloc`/`malloc64`/`realloc`/`free`/`msize`) |
+| **`freelist_api`** | `kind`, `trunk` | `FreePageKind`(`FkTrunk`/`FkLeaf`), 8바이트 헤더 / 4바이트 슬롯 트렁크 용량(`max_leaves_in_trunk`) 및 `TrunkHeader` 기하 구조 |
+| **`fts5_api`** | `api`, `registration` | `Fts5Api` 가상 테이블 버전 게이팅(v2 토크나이저는 `iVersion >= 3`) 및 중복 검사 기반 `Fts5Registry` 토크나이저/보조 함수 테이블 |
+| **`fts5_ranking_api`** | `params`, `score` | `Bm25Params`(`k1=1.2`, `b=0.75`) 검증과 `idf_rank`, `term_score`, `accumulate` 및 반전된 `sqlite_polarity` BM25 점수 계산 |
+| **`full_outer_join_api`** | `join_kind`, `pair`, `plan` | `JoinKind` 보존/재정렬 게이트, `JoinAliasPair` ON/NATURAL 빌더 및 `JoinStrategy`(FULL OUTER JOIN용 `JsLeftThenRightFillup`) |
+| **`generated_col_api`** | `storage`, `spec` | `GenStorage`(기본 `VIRTUAL` 대 디스크 점유 `STORED`) 및 `GeneratedColSpec` 제약 조건 적격성(`allowed_in_constraint`) |
+| **`get_table_api`** | `matrix`, `engine` | `ResultMatrix` 헤더/행 저장(`(nRow + 1) * nColumn` 평탄화 셀) 및 `sqlite3_get_table` / `sqlite3_free_table` 항수 검증 |
+| **`having_clause_api`** | `reference`, `rule` | `ExprRefKind` 분류 및 단독 컬럼과 GROUP BY 없는 비집계 HAVING 절을 거부하는 `HavingClauseVerdict`(`classify`) |
+| **`hot_journal_detector`** | `signal`, `verdict` | `HotJournalSignal` 프로브 및 5상태 `HotJournalVerdict`(`VdNoJournal`/`VdStaleEmpty`/`VdOwnedByWriter`/`VdMalformed`/`VdHot`) 재생 결정 |
+| **`identifier_quote_api`** | `style`, `classify` | `QuoteStyle`(SQL-92 `"..."`, MSSQL `[...]`, MySQL `` `...` ``) 이스케이프 규칙, 구분자 `classify` 및 `bare_is_valid` 식별자 문법 |
+| **`index_key_sort_api`** | `nulls_policy`, `key_column` | `NullsPolicy`(`NULLS FIRST`/`LAST`/`DEFAULT`) ASC/DESC 해석, `compare_null_vs_val` 및 `KeyColumn` 정렬/콜레이션 빌더 |
+| **`index_variants`** | `kind`, `descriptor`, `estimator` | `IndexKind`(`PLAIN`/`UNIQUE`/`PARTIAL`/`EXPRESSION`/`COVERING`), `IndexDescriptor` 커버리지/포매팅 및 `CostAdjustment` 플래너 순위 |
+| **`initialize`** | `phase`, `engine` | `InitPhase`(`IpFresh`/`IpBringing`/`IpRunning`/`IpFailed`) 및 멱등 `InitEngine` / `drive_full` 서브시스템 기동 |
+| **`integer_overflow_api`** | `policy`, `arithmetic` | `OverflowPolicy`(`OpPromoteReal`/`OpWrap`/`OpError`) 기본값 및 정밀 `Int64` `add`/`sub`/`mul`/`div`/`neg` 오버플로 프로브(`INT64_MIN` 포함) |
+| **`integrity_walker_api`** | `finding`, `walker` | 8개 배리언트 `FindingKind` 구조적/논리적 심각도 등급 및 `WalkerIntegrityReport` `PRAGMA integrity_check` 결과 행 누적 |
 
 ## 관측 가능성 {#observability}
 

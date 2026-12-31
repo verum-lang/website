@@ -14,7 +14,7 @@ status_detail: "Interpreter conformance tests pass across all 8 submodules: core
 
 Choose `core.metrics` for aggregate counters, gauges, latency histograms, and exponentially weighted moving averages. Choose [`core.tracing`](./tracing.md) for per-request distributed spans and W3C Trace Context propagation.
 
-## Quick start
+## Quick start {#quick-start}
 
 ```verum
 mount core.metrics.{Registry, CounterConfig, encode};
@@ -47,6 +47,17 @@ Encoded output:
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## Choosing a metric instrument {#choosing-a-metric-instrument}
+
+| Need | Primitive | Semantics |
+| --- | --- | --- |
+| Monotonic totals (requests served, bytes sent, errors) | `Counter` | Non-decreasing `AtomicF64` (`inc`, `add`); panics on negative deltas |
+| Values adjusted by relative increments and decrements (in-flight requests, active connections) | `UpDownCounter` | Bi-directional `AtomicF64` (`inc`, `dec`, `add`, `sub`); exported as Prometheus `gauge` |
+| Point-in-time instantaneous measurements (queue depth, memory bytes, temperature) | `Gauge` | Arbitrary `set` plus relative adjustments (`inc`, `dec`, `add`, `sub`) |
+| Latency, payload-size, and quantile distributions | `Histogram` | Lock-free cumulative `HistogramBuckets` (`DEFAULT_BUCKETS`), total count, and sum |
+| Exponentially weighted moving averages and throughput rates | `Ewma` / `TimeDecayingEwma` / `RateMeter` (`core.metrics.ewma`) | Dropwizard-style 1/5/15-minute load and arrival-rate estimators |
+| Per-request distributed spans and W3C Trace Context propagation | [`core.tracing`](/docs/stdlib/tracing) | Causal span trees and `traceparent` header injection/extraction |
 
 ## Module layout
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Запис tar-архівів USTAR/GNU/PAX, суворе обмежене читання, повні цикли універсальних Archive/TarFormat та композиція конвеєра gzip покриті в інтерпретаторі у core-tests/archive/{tar,mod}; паритет нативного AOT та формати zip/ar/cpio залишаються у відстеженні."
 locale: "uk"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/uk/docs/stdlib/archive"
 ---
 
@@ -23,7 +23,17 @@ slug: "/uk/docs/stdlib/archive"
 | `core.archive` | `public module tar`, протокол `Archive`, `ArchiveEntry` (та геттери), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, універсальні конструктори (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), реекспорти без префікса `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` та реекспорти функцій із префіксом `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` і конструктори записів) із `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (та геттери), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
-## Швидкий старт: створення та сувора перевірка tar-архіву {#quick-start-create-and-strictly-verify-a-tar-archive}
+## Вибір API архівів {#choosing-an-archive-api}
+
+| Потреба | API | Нотатки щодо безпеки та меж |
+| --- | --- | --- |
+| Читання недовірених або зовнішньо отриманих tar-архівів | `read_archive_strict(bytes, &limits)` | Застосовує явні обмеження `TarReadLimits` (вхідні байти, записи, вміст, розширення PAX, кінцеве доповнення) перед поверненням будь-яких записів |
+| Читання довірених внутрішніх буферів tar | `read_archive(bytes)` | Зручний декодер без індивідуального налаштування ресурсних бюджетів |
+| Запис портативних tar-архівів (включно з довгими шляхами) | `write_archive(&entries)` | Формує заголовки USTAR із двома завершальними нульовими блоками; автоматично додає заголовки PAX, коли шляхи перевищують 155 + 100 байтів |
+| Створення або розпакування пакетів `.tar.gz` / `.tar.zst` | `core.archive.tar` + [`core.compress`](/uk/docs/stdlib/compress) (`Gzip` / `Zstd`) | Завжди спочатку обмежуйте обсяг розпакованого виводу (`Gzip.decode_single` / `Zstd.decode`), а потім передавайте розтиснуті байти до `read_archive_strict` |
+| Побудова незалежних від формату конвеєрів архівування | Протокол `Archive` + `TarFormat` / `adapter_for` | Використовує універсальні абстракції `ArchiveEntry`, `ArchiveEntryKind` та `ArchiveAlgorithm` |
+
+## Швидкий старт: створення та сувора перевірка tar-архіву {#quick-start}
 
 Ця повна програма будує tar-архів з одним бінарним записом і валідує його з явним `TarReadLimits` (запускайте через `verum run --tier interpret`):
 

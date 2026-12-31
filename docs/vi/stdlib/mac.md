@@ -6,7 +6,7 @@ status: partial
 status_detail: "Triển khai HMAC và Poly1305 thuần Verum. Các bộ kiểm thử tuân thủ trình thông dịch trong core-tests/mac/hmac và core-tests/mac/poly1305 xác minh RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), tương đương phân mảnh luồng, băm trước khóa dài và các kiểm tra xác minh thời gian hằng dương tính/âm tính; tương đương AOT gốc đòi hỏi xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/vi/docs/stdlib/mac"
 ---
 
@@ -33,6 +33,17 @@ Hai họ MAC được cung cấp trong `core.mac`:
 - **[Poly1305](#poly1305)** (`core.mac.poly1305`) — bộ xác thực **dùng một lần**
   16 byte tốc độ cao được sử dụng bên trong `ChaCha20Poly1305`. Một khóa
   Poly1305 không bao giờ được xác thực nhiều hơn một thông điệp.
+
+## Chọn nguyên thủy MAC {#choosing-a-mac-primitive}
+
+| Nhu cầu | API | Kích thước thẻ | Kỷ luật khóa |
+|---|---|---|---|
+| Xác thực thông điệp đa dụng (cookie, webhook, token API, HKDF) | `hmac_sha256` / `verify_hmac_sha256` (`HmacSha256`) | `32` byte | Khóa dùng chung tái sử dụng được với mọi độ dài (lựa chọn mặc định) |
+| Ký/xác minh tần suất cao dưới một khóa sống lâu | `PreparedHmacSha256` | `32` byte | Hấp thụ sẵn các khối đệm trong/ngoài một lần; xem giá trị như vật liệu bí mật |
+| MAC đầu ra rộng hoặc tương tác TLS 1.3 / JWT HS384 & HS512 | `hmac_sha384` / `hmac_sha512` (`HmacSha384` / `HmacSha512`) | `48` / `64` byte | Khóa dùng chung tái sử dụng được; kích thước khối SHA-512 là `128` byte |
+| Tương thích giao thức cũ (RFC 4226 HOTP / RFC 6238 TOTP) | `hmac_sha1` / `verify_hmac_sha1` (`HmacSha1`) | `20` byte | Chỉ dùng cho tương tác định dạng dây cũ; ưu tiên `hmac_sha256` cho giao thức mới |
+| AEAD tùy chỉnh hoặc bộ xác thực bảo đảm dùng một lần | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` byte | Khóa 32 byte **nghiêm ngặt dùng một lần** — tái sử dụng khóa sẽ phá vỡ tính xác thực |
+| Đồng thời bảo mật và toàn vẹn (mã hóa có xác thực) | [`core.security.aead`](/vi/docs/stdlib/security/aead) (`ChaCha20Poly1305`, `AesGcm`) | `16` byte | Tự động quản lý nonce theo từng thông điệp + dẫn xuất thẻ |
 
 ---
 
@@ -78,7 +89,7 @@ Hãy đối xử với giá trị `PreparedHmacSha256` như vật liệu khóa b
 Thực thi AOT gốc cho các lời gọi mật mã trả về mảng đòi hỏi xác thực riêng theo
 [các giới hạn lưu trữ mảng ở tầng gốc](/vi/docs/architecture/codegen#storage-of-array-call-results).
 
-### Khởi động nhanh — ký và xác minh một cookie {#quick-start-signing-and-verifying-a-cookie}
+### Khởi động nhanh — ký và xác minh một cookie {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

@@ -6,7 +6,7 @@ status: partial
 status_detail: "USTAR/GNU/PAX tar 쓰기, 엄격한 유계 읽기, 범용 Archive/TarFormat 왕복 및 gzip 파이프라인 조합은 core-tests/archive/{tar,mod} 전반에서 인터프리터 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성 및 zip/ar/cpio 형식은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/ko/docs/stdlib/archive"
 ---
 
@@ -29,7 +29,17 @@ slug: "/ko/docs/stdlib/archive"
 | `core.archive` | `public module tar`, `Archive` 프로토콜, `ArchiveEntry`(및 게터), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, 범용 생성자(`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), 접두사 없는 `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` 재내보내기, 및 `core.archive.tar`의 `tar_` 접두사 함수 재내보내기(`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` 및 엔트리 빌더). |
 | `core.archive.tar` | `TarEntry`(및 게터), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
-## 빠른 시작: tar 아카이브 생성 및 엄격 검증 {#quick-start-create-and-strictly-verify-a-tar-archive}
+## 아카이브 API 선택하기 {#choosing-an-archive-api}
+
+| 요구 사항 | API | 안전성 / 경계 참고 사항 |
+| --- | --- | --- |
+| 신뢰할 수 없거나 외부에서 제공된 tar 아카이브 읽기 | `read_archive_strict(bytes, &limits)` | 엔트리를 반환하기 전에 명시적 `TarReadLimits`(입력 바이트, 엔트리 수, 콘텐츠, PAX 확장, 후행 패딩)를 강제함 |
+| 신뢰할 수 있는 내부 tar 버퍼 읽기 | `read_archive(bytes)` | 사용자 지정 리소스 예산 조정 없이 사용하는 편의 디코더 |
+| 이식 가능한 tar 아카이브 쓰기(긴 경로 포함) | `write_archive(&entries)` | 종료용 0 블록 두 개를 포함한 USTAR 헤더 출력; 경로가 155 + 100바이트를 초과하면 PAX 헤더를 자동으로 앞에 추가 |
+| `.tar.gz` / `.tar.zst` 번들 생성 또는 풀기 | `core.archive.tar` + [`core.compress`](/ko/docs/stdlib/compress) (`Gzip` / `Zstd`) | 항상 압축 해제 출력을 먼저 제한한 뒤(`Gzip.decode_single` / `Zstd.decode`) 압축 해제된 바이트를 `read_archive_strict`로 전달 |
+| 형식에 독립적인 아카이브 파이프라인 작성 | `Archive` 프로토콜 + `TarFormat` / `adapter_for` | 범용 `ArchiveEntry`, `ArchiveEntryKind` 및 `ArchiveAlgorithm` 추상화 사용 |
+
+## 빠른 시작: tar 아카이브 생성 및 엄격 검증 {#quick-start}
 
 이 완전한 프로그램은 하나의 바이너리 엔트리를 포함하는 tar 아카이브를 생성하고
 명시적 `TarReadLimits`로 검증합니다(`verum run --tier interpret`로 실행):

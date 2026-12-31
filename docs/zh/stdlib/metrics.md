@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已通过全部 8 个子模块：core.metrics.ewma 为 stable，而 instrument、prometheus、histogram、value、label、registry 与 exporter 具有 partial 覆盖；原生 AOT 一致性仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "11ff8a3a9882b7fc"
+canonicalSha256: "763897461b2be2c8"
 slug: "/zh/docs/stdlib/metrics"
 ---
 
@@ -51,6 +51,17 @@ fn main() {
 # TYPE http_requests_total counter
 http_requests_total{method="GET"} 3
 ```
+
+## 选择指标仪表 {#choosing-a-metric-instrument}
+
+| 需求 | 原语 | 语义 |
+| --- | --- | --- |
+| 单调递增总量（已处理请求数、已发送字节数、错误数） | `Counter` | 非递减 `AtomicF64`（`inc`、`add`）；遇到负增量时 panic |
+| 按相对增量与减量调整的值（处理中请求数、活跃连接数） | `UpDownCounter` | 双向 `AtomicF64`（`inc`、`dec`、`add`、`sub`）；导出为 Prometheus `gauge` |
+| 瞬时点测量值（队列深度、内存字节数、温度） | `Gauge` | 任意 `set` 以及相对调整（`inc`、`dec`、`add`、`sub`） |
+| 延迟、载荷大小及分位数分布 | `Histogram` | 无锁累积 `HistogramBuckets`（`DEFAULT_BUCKETS`）、总计数与总和 |
+| 指数加权移动平均与吞吐率 | `Ewma` / `TimeDecayingEwma` / `RateMeter`（`core.metrics.ewma`） | Dropwizard 风格的 1/5/15 分钟负载与到达率估计器 |
+| 单请求分布式跨度与 W3C Trace Context 传播 | [`core.tracing`](/zh/docs/stdlib/tracing) | 因果跨度树与 `traceparent` 头部注入/提取 |
 
 ## 模块布局 {#module-layout}
 

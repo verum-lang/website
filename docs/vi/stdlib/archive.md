@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ghi tar USTAR/GNU/PAX, đọc nghiêm ngặt có giới hạn, các lượt khứ hồi phổ quát Archive/TarFormat và kết hợp đường ống gzip được bao phủ dưới trình thông dịch trên core-tests/archive/{tar,mod}; tính tương đương AOT gốc và các định dạng zip/ar/cpio vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d64438d1fb11c385"
+canonicalSha256: "8e784b7f56b96964"
 slug: "/vi/docs/stdlib/archive"
 ---
 
@@ -23,7 +23,17 @@ Hãy sử dụng `core.archive.tar.read_archive_strict` kèm theo `TarReadLimits
 | `core.archive` | `public module tar`, giao thức `Archive`, `ArchiveEntry` (và các getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, các hàm tạo phổ quát (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), các mục xuất lại không có tiền tố `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError`, và các hàm xuất lại có tiền tố `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive`, và các hàm dựng mục nhập) từ `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (và các getter), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
-## Bắt đầu nhanh: tạo và xác thực nghiêm ngặt một kho lưu trữ tar {#quick-start-create-and-strictly-verify-a-tar-archive}
+## Chọn API kho lưu trữ {#choosing-an-archive-api}
+
+| Nhu cầu | API | Ghi chú an toàn / giới hạn |
+| --- | --- | --- |
+| Đọc các kho lưu trữ tar không đáng tin cậy hoặc từ nguồn bên ngoài | `read_archive_strict(bytes, &limits)` | Cưỡng chế `TarReadLimits` tường minh (byte đầu vào, mục nhập, nội dung, phần mở rộng PAX, phần đệm cuối) trước khi trả về bất kỳ mục nhập nào |
+| Đọc các bộ đệm tar nội bộ đáng tin cậy | `read_archive(bytes)` | Bộ giải mã tiện lợi không cần tinh chỉnh hạn mức tài nguyên tùy biến |
+| Ghi các kho lưu trữ tar khả chuyển (kể cả đường dẫn dài) | `write_archive(&entries)` | Phát ra các phần đầu USTAR kèm hai khối toàn số không kết thúc; tự động thêm phần đầu PAX đứng trước khi đường dẫn vượt quá 155 + 100 byte |
+| Tạo hoặc giải nén các gói `.tar.gz` / `.tar.zst` | `core.archive.tar` + [`core.compress`](/vi/docs/stdlib/compress) (`Gzip` / `Zstd`) | Luôn giới hạn đầu ra giải nén trước (`Gzip.decode_single` / `Zstd.decode`), sau đó truyền các byte đã giải nén cho `read_archive_strict` |
+| Viết các đường ống lưu trữ độc lập định dạng | Giao thức `Archive` + `TarFormat` / `adapter_for` | Sử dụng các lớp trừu tượng phổ quát `ArchiveEntry`, `ArchiveEntryKind` và `ArchiveAlgorithm` |
+
+## Bắt đầu nhanh: tạo và xác thực nghiêm ngặt một kho lưu trữ tar {#quick-start}
 
 Chương trình hoàn chỉnh dưới đây tạo một kho lưu trữ tar chứa một mục nhập nhị phân và xác thực nó bằng `TarReadLimits` tường minh (chạy với `verum run --tier interpret`):
 

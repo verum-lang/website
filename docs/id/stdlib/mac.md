@@ -6,7 +6,7 @@ status: partial
 status_detail: "Implementasi HMAC dan Poly1305 murni-Verum. Rangkaian kesesuaian interpreter di core-tests/mac/hmac dan core-tests/mac/poly1305 memverifikasi RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), kesetaraan potongan streaming, pra-hash kunci panjang, serta pemeriksaan positif/negatif verify waktu-konstan; kesetaraan AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/id/docs/stdlib/mac"
 ---
 
@@ -33,6 +33,17 @@ Dua keluarga MAC tersedia di `core.mac`:
 - **[Poly1305](#poly1305)** (`core.mac.poly1305`) — pengautentikasi **satu kali**
   16-byte yang cepat yang digunakan di dalam `ChaCha20Poly1305`. Kunci Poly1305
   tidak boleh pernah mengautentikasi lebih dari satu pesan.
+
+## Memilih primitif MAC {#choosing-a-mac-primitive}
+
+| Kebutuhan | API | Ukuran tag | Disiplin kunci |
+|---|---|---|---|
+| Autentikasi pesan serba guna (cookie, webhook, token API, HKDF) | `hmac_sha256` / `verify_hmac_sha256` (`HmacSha256`) | `32` byte | Kunci bersama yang dapat digunakan ulang dengan panjang berapa pun (pilihan bawaan) |
+| Penandatanganan/verifikasi frekuensi tinggi di bawah satu kunci berumur panjang | `PreparedHmacSha256` | `32` byte | Menyerap blok pad dalam/luar satu kali di awal; perlakukan nilai sebagai material rahasia |
+| MAC keluaran-lebar atau interoperabilitas TLS 1.3 / JWT HS384 & HS512 | `hmac_sha384` / `hmac_sha512` (`HmacSha384` / `HmacSha512`) | `48` / `64` byte | Kunci bersama yang dapat digunakan ulang; ukuran blok SHA-512 adalah `128` byte |
+| Kompatibilitas protokol lama (RFC 4226 HOTP / RFC 6238 TOTP) | `hmac_sha1` / `verify_hmac_sha1` (`HmacSha1`) | `20` byte | Hanya untuk interoperabilitas wire lama; pilih `hmac_sha256` untuk protokol baru |
+| AEAD kustom atau pengautentikasi satu kali yang dijamin | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` byte | Kunci 32-byte **ketat satu kali** — penggunaan ulang kunci merusak keaslian |
+| Kerahasiaan dan integritas bersama-sama (enkripsi terautentikasi) | [`core.security.aead`](/id/docs/stdlib/security/aead) (`ChaCha20Poly1305`, `AesGcm`) | `16` byte | Mengelola nonce per-pesan + penurunan tag secara otomatis |
 
 ---
 
@@ -79,7 +90,7 @@ kunci rahasia. Eksekusi AOT native untuk pemanggilan kripto pengembali-array
 memerlukan validasi terpisah sesuai
 [batasan penyimpanan array native](/id/docs/architecture/codegen#storage-of-array-call-results).
 
-### Mulai cepat — menandatangani dan memverifikasi cookie {#quick-start-signing-and-verifying-a-cookie}
+### Mulai cepat — menandatangani dan memverifikasi cookie {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

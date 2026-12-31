@@ -6,7 +6,7 @@ status: partial
 status_detail: "순수 Verum HMAC 및 Poly1305 구현입니다. core-tests/mac/hmac 및 core-tests/mac/poly1305의 인터프리터 적합성 스위트가 RFC 4231(SHA-256/384/512), RFC 2202(SHA-1), RFC 8439 §2.5.2(Poly1305), 스트리밍 청크 동등성, 긴 키 사전 해싱 및 상수 시간 verify 긍정/부정 검사를 검증합니다. 네이티브 AOT 동등성은 별도 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/ko/docs/stdlib/mac"
 ---
 
@@ -28,6 +28,17 @@ slug: "/ko/docs/stdlib/mac"
 
 - **[HMAC](#hmac)** (`core.mac.hmac`) — SHA-256, SHA-384, SHA-512 및 레거시 SHA-1 기반 범용 키 해시입니다. 임의의 키 길이에서 동작하며 여러 메시지에 걸쳐 재사용할 수 있습니다. 기본적으로 **HMAC-SHA-256**을 선택하십시오.
 - **[Poly1305](#poly1305)** (`core.mac.poly1305`) — `ChaCha20Poly1305` 내부에서 사용되는 고속 16바이트 **일회용(one-time)** 인증자입니다. Poly1305 키는 절대로 두 개 이상의 메시지를 인증하는 데 사용해서는 안 됩니다.
+
+## MAC 프리미티브 선택하기 {#choosing-a-mac-primitive}
+
+| 요구 사항 | API | 태그 크기 | 키 규율 |
+|---|---|---|---|
+| 범용 메시지 인증(쿠키, 웹훅, API 토큰, HKDF) | `hmac_sha256` / `verify_hmac_sha256` (`HmacSha256`) | `32`바이트 | 임의 길이의 재사용 가능한 공유 키(기본 선택) |
+| 하나의 장기 키로 수행하는 고빈도 서명/검증 | `PreparedHmacSha256` | `32`바이트 | 내부/외부 패드 블록을 한 번만 사전 흡수; 값을 비밀 자료로 취급 |
+| 광폭 출력 MAC 또는 TLS 1.3 / JWT HS384 및 HS512 상호 운용 | `hmac_sha384` / `hmac_sha512` (`HmacSha384` / `HmacSha512`) | `48` / `64`바이트 | 재사용 가능한 공유 키; SHA-512 블록 크기는 `128`바이트 |
+| 레거시 프로토콜 호환성(RFC 4226 HOTP / RFC 6238 TOTP) | `hmac_sha1` / `verify_hmac_sha1` (`HmacSha1`) | `20`바이트 | 레거시 와이어 상호 운용 전용; 신규 프로토콜에는 `hmac_sha256` 권장 |
+| 사용자 지정 AEAD 또는 단회 사용이 보장되는 인증자 | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16`바이트 | **엄격한 일회용** 32바이트 키 — 키를 재사용하면 인증성이 깨짐 |
+| 기밀성과 무결성의 동시 보장(인증 암호화) | [`core.security.aead`](/ko/docs/stdlib/security/aead) (`ChaCha20Poly1305`, `AesGcm`) | `16`바이트 | 메시지별 논스(nonce) 및 태그 유도를 자동으로 관리 |
 
 ---
 
@@ -71,7 +82,7 @@ mount core.mac.hmac.{
 [네이티브 배열 저장소 제한](/ko/docs/architecture/codegen#storage-of-array-call-results)에
 따라 별도 검증이 필요합니다.
 
-### 빠른 시작 — 쿠키 서명 및 검증 {#quick-start-signing-and-verifying-a-cookie}
+### 빠른 시작 — 쿠키 서명 및 검증 {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

@@ -6,7 +6,7 @@ status: partial
 status_detail: "純 Verum 實作的 HMAC 與 Poly1305。core-tests/mac/hmac 與 core-tests/mac/poly1305 中的直譯器一致性測試套件已驗證 RFC 4231（SHA-256/384/512）、RFC 2202（SHA-1）、RFC 8439 §2.5.2（Poly1305）、串流分塊一致性、長金鑰預雜湊，以及固定時間 verify 的正／負向檢查；原生 AOT 一致性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/mac"
-canonicalSha256: "3b2eaed9c198545c"
+canonicalSha256: "c676fab582f2468c"
 slug: "/zh-tw/docs/stdlib/mac"
 ---
 
@@ -26,6 +26,17 @@ slug: "/zh-tw/docs/stdlib/mac"
 
 - **[HMAC](#hmac)**（`core.mac.hmac`）— 基於 SHA-256、SHA-384、SHA-512 與舊版 SHA-1 的通用含金鑰雜湊。適用於任意金鑰長度，且可跨多則訊息重複使用。預設請選擇 **HMAC-SHA-256**。
 - **[Poly1305](#poly1305)**（`core.mac.poly1305`）— `ChaCha20Poly1305` 內部使用的快速 16 位元組**一次性**驗證器。一把 Poly1305 金鑰絕不可驗證超過一則訊息。
+
+## 選擇 MAC 原語 {#choosing-a-mac-primitive}
+
+| 需求 | API | 標籤大小 | 金鑰紀律 |
+|---|---|---|---|
+| 通用訊息驗證（Cookie、Webhook、API 權杖、HKDF） | `hmac_sha256` / `verify_hmac_sha256`（`HmacSha256`） | `32` 位元組 | 任意長度的可重複使用共享金鑰（預設選擇） |
+| 在單一長期金鑰下的高頻簽章／驗證 | `PreparedHmacSha256` | `32` 位元組 | 一次性預先吸收內外填充區塊；請將該值視為秘密材料 |
+| 寬輸出 MAC 或 TLS 1.3 / JWT HS384 與 HS512 互通 | `hmac_sha384` / `hmac_sha512`（`HmacSha384` / `HmacSha512`） | `48` / `64` 位元組 | 可重複使用共享金鑰；SHA-512 區塊大小為 `128` 位元組 |
+| 舊版協定相容性（RFC 4226 HOTP / RFC 6238 TOTP） | `hmac_sha1` / `verify_hmac_sha1`（`HmacSha1`） | `20` 位元組 | 僅供舊版線路協定互通；新協定請優先選用 `hmac_sha256` |
+| 自訂 AEAD 或保證單次使用的驗證器 | `Poly1305` / `poly1305_mac` / `poly1305_verify` | `16` 位元組 | **嚴格一次性** 32 位元組金鑰 — 重複使用金鑰會破壞真實性 |
+| 同時具備機密性與完整性（驗證加密） | [`core.security.aead`](/zh-tw/docs/stdlib/security/aead)（`ChaCha20Poly1305`、`AesGcm`） | `16` 位元組 | 自動管理每則訊息的隨機數（nonce）與標籤衍生 |
 
 ---
 
@@ -64,7 +75,7 @@ mount core.mac.hmac.{
 
 當大量訊息共用同一把金鑰時，`PreparedHmacSha256.new(key)` 會一次性吸收含金鑰的內外填充，並在每次 `mac(data)` 呼叫時分叉（fork）這些狀態，避免重複進行金鑰填充與初始區塊壓縮。請將 `PreparedHmacSha256` 值視為秘密金鑰材料。根據[原生陣列儲存限制](/zh-tw/docs/architecture/codegen#storage-of-array-call-results)，回傳陣列之密碼學呼叫的原生 AOT 執行需另行驗證。
 
-### 快速開始 — 簽章與驗證 Cookie {#quick-start-signing-and-verifying-a-cookie}
+### 快速開始 — 簽章與驗證 Cookie {#quick-start}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};

@@ -19,7 +19,17 @@ Use `core.archive.tar.read_archive_strict` with explicit `TarReadLimits` wheneve
 | `core.archive` | `public module tar`, `Archive` protocol, `ArchiveEntry` (and getters), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, universal constructors (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), unprefixed `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` re-exports, and `tar_`-prefixed function re-exports (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive`, and entry builders) from `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (and getters), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
-## Quick start: create and strictly verify a tar archive
+## Choosing an archive API {#choosing-an-archive-api}
+
+| Need | API | Safety / boundary notes |
+| --- | --- | --- |
+| Read untrusted or externally supplied tar archives | `read_archive_strict(bytes, &limits)` | Enforces explicit `TarReadLimits` (input bytes, entries, content, PAX extensions, trailing padding) before returning any entries |
+| Read trusted internal tar buffers | `read_archive(bytes)` | Convenience decoder without custom resource-budget tuning |
+| Write portable tar archives (including long paths) | `write_archive(&entries)` | Emits USTAR headers with two terminating zero blocks; automatically prepends PAX headers when paths exceed 155 + 100 bytes |
+| Produce or unpack `.tar.gz` / `.tar.zst` bundles | `core.archive.tar` + [`core.compress`](/docs/stdlib/compress) (`Gzip` / `Zstd`) | Always bound decompression output first (`Gzip.decode_single` / `Zstd.decode`), then pass decompressed bytes to `read_archive_strict` |
+| Write format-agnostic archival pipelines | `Archive` protocol + `TarFormat` / `adapter_for` | Uses universal `ArchiveEntry`, `ArchiveEntryKind`, and `ArchiveAlgorithm` abstractions |
+
+## Quick start: create and strictly verify a tar archive {#quick-start}
 
 This complete program builds a tar archive containing one binary entry and validates it with explicit `TarReadLimits` (run with `verum run --tier interpret`):
 
