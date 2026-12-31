@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc стабільний, а core.proof.{reflection, contracts_old, kernel_bridge} мають часткове покриття в інтерпретаторі (рефлектованість уточнень, знімки передстану ContractsSnapshot та аналіз зобов’язань фрейму, а також псевдоніми носіїв K-Refine); core.proof.tactics залишається без аудиту. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/uk/docs/stdlib/proof"
 ---
 
@@ -32,6 +32,17 @@ Code, рефлексію уточнень, аналіз фреймів конт�
 перевіряльника і не повинна тлумачитися як верифікована реалізація чи доведення
 коректності виробничого ядра.
 :::
+
+## Вибір підмодуля доведень {#choosing-a-proof-submodule}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Пакувати й шукати адресовані за вмістом сертифікати SMT-доведень у модулях VBC | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Відображати чисті функції Verum в оголошення SMT-LIB та визначальні аксіоми | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Відстежувати знімки передстану контрактів `old(...)` й обчислювати зобов’язання фрейму | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Компонувати стандартні тактики доведень (арифметичні, логічні, структурні, переписування, мета) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Посилатися на псевдоніми передумов K-Refine та типи моста до ядра `@framework` | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, оголошення моста | `core.proof.kernel_bridge` |
+| Налаштовувати рівні/сертифікати поступової верифікації або модальні/лінійні логіки й логіку розділення | [`core.verify`](./verify) або [`core.logic`](./logic) | Суміжні модулі верифікації та логіки |
 
 ## Швидкий старт {#quick-start}
 

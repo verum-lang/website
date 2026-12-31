@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc est stable et core.proof.{reflection, contracts_old, kernel_bridge} disposent d'une couverture partielle sous l'interpréteur (réflectibilité de raffinement, instantané pré-état ContractsSnapshot et analyse des obligations de cadre, ainsi que les alias porteurs K-Refine) ; core.proof.tactics reste non audité. Les conteneurs de preuves à l'exécution conservent des artefacts et n'établissent pas eux-mêmes l'acceptation logique."
 locale: "fr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/fr/docs/stdlib/proof"
 ---
 
@@ -34,6 +34,17 @@ Le modèle `core.verify.kernel_v0` de la bibliothèque est également distinct d
 vérificateur natif et ne doit pas être interprété comme une implémentation
 vérifiée ni comme une preuve de sûreté du noyau de production.
 :::
+
+## Choisir un sous-module de preuve {#choosing-a-proof-submodule}
+
+| Besoin | Utiliser | Module |
+| --- | --- | --- |
+| Empaqueter et consulter des certificats de preuve SMT adressés par contenu dans des modules VBC | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Réfléchir des fonctions Verum pures en déclarations et axiomes de définition SMT-LIB | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Suivre les instantanés de contrats pré-état `old(...)` et calculer les obligations de cadre | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Composer des tactiques de preuve standard (arithmétique, logique, structurelle, réécriture, méta) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Référencer les alias de préconditions K-Refine et les types de pont `@framework` avec le noyau | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, déclarations de pont | `core.proof.kernel_bridge` |
+| Configurer les niveaux/certificats de vérification graduelle ou les logiques modale/linéaire/de séparation | [`core.verify`](./verify) ou [`core.logic`](./logic) | Modules voisins de vérification et de logique |
 
 ## Démarrage rapide {#quick-start}
 

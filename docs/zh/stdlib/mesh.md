@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/mesh 中全部 9 个子模块（xds.error、xds.types、xds.resources、xds.client、k8s.config、k8s.gateway、k8s.httproute、k8s.client 与 k8s.tlsroute）的纯数据类型、构建器、错误 ADT 及补丁/配置模型均已通过解释器一致性测试；实时 gRPC/HTTP 控制平面流与原生 AOT 对等性另行追踪。"
 locale: "zh"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/zh/docs/stdlib/mesh"
 ---
 
@@ -18,6 +18,16 @@ slug: "/zh/docs/stdlib/mesh"
 
 - **`core.mesh.xds`** — Envoy xDS v3 聚合发现服务（ADS）客户端，通过双向 gRPC/HTTP/2 同时支持世界状态（State-of-the-World，SotW，`StreamAggregatedResources`）与增量（Delta，`DeltaAggregatedResources`）两种模式，并提供 LDS、CDS、RDS 与 EDS 资源的类型化视图。
 - **`core.mesh.k8s`** — 通用资源的 Kubernetes API-server REST 客户端（`list`、`get`、`create`、`patch`、`delete`、`watch`），支持 kubeconfig 与集群内认证以及类型化的 Gateway API 模式（v1 上的 `Gateway`、`GatewayClass`、`HTTPRoute`，以及 `v1alpha2` 上的实验性 `TLSRoute`）。
+
+## 选择网格 API {#choosing-a-mesh-api}
+
+| 需求 | 使用 | 模块 |
+| --- | --- | --- |
+| 订阅 Envoy xDS v3 控制平面（SotW 或 Delta ADS）以获取 LDS/CDS/RDS/EDS | `AdsClient`、`AdsConfig`、`Node`、`DiscoveryEvent`、`ParsedResource` | `core.mesh.xds` |
+| 管理 Kubernetes API-server 资源（`list`、`get`、`create`、`patch`、`delete`、`watch`） | `K8sClient`、`K8sConfig`、kubeconfig / 集群内认证 | `core.mesh.k8s` |
+| 建模并调谐 Kubernetes Gateway API 路由 CRD | `Gateway`、`GatewayClass`、`HTTPRoute`、`TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| 进程内上游连接池、健康检查、负载均衡器、熔断器与限流器 | [`core.net.proxy`](./proxy) | 数据平面韧性工具包 |
+| xDS 之下的直接 HTTP/2 帧/HPACK 或 protobuf 线格式编码 | [`core.net.http2`](./http2) 或 [`core.protobuf`](./protobuf) | 底层线协议模块 |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

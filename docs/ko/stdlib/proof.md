@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터에서 core.proof.pcc는 안정적(stable)이며 core.proof.{reflection, contracts_old, kernel_bridge}는 부분(partial) 인터프리터 커버리지(정제 반영 가능성, 사전 상태 ContractsSnapshot 및 프레임 의무 분석, K-Refine 캐리어 별칭)를 갖추고 있습니다. core.proof.tactics는 감사 전(unaudited) 상태로 남아 있습니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/ko/docs/stdlib/proof"
 ---
 
@@ -31,6 +31,17 @@ Verum 표준 라이브러리의 증명 인프라(증명 수반 코드 번들, �
 라이브러리의 `core.verify.kernel_v0` 모델 역시 네이티브 검사기와는 별개이며,
 프로덕션 커널의 검증된 구현이나 건전성(soundness) 증명으로 해석해서는 안 됩니다.
 :::
+
+## 증명 하위 모듈 선택하기 {#choosing-a-proof-submodule}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| VBC 모듈에서 콘텐츠 주소 지정 SMT 증명 인증서 패키징 및 조회 | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| 순수 Verum 함수를 SMT-LIB 선언 및 정의 공리로 반영 | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| 사전 상태 `old(...)` 계약 스냅샷 추적 및 프레임 의무 계산 | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| 표준 증명 전술(산술, 논리, 구조적, 재작성, 메타) 조합 | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| K-Refine 사전 조건 별칭 및 `@framework` 커널 브리지 타입 참조 | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 브리지 선언 | `core.proof.kernel_bridge` |
+| 점진적 검증 수준/인증서 구성 또는 양상/선형/분리 논리 사용 | [`core.verify`](./verify) 또는 [`core.logic`](./logic) | 형제 검증 및 논리 모듈 |
 
 ## 빠른 시작 {#quick-start}
 

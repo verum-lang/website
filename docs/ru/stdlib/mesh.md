@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят по всем 9 подмодулям в core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client и k8s.tlsroute) для чистых типов данных, построителей, АТД ошибок и моделей патчей/конфигурации; живые потоки gRPC/HTTP с управляющей плоскостью и паритет нативного AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/ru/docs/stdlib/mesh"
 ---
 
@@ -20,6 +20,16 @@ slug: "/ru/docs/stdlib/mesh"
 
 - **`core.mesh.xds`** — клиент Envoy xDS v3 Aggregated Discovery Service (ADS), поддерживающий как режим State-of-the-World (`StreamAggregatedResources`), так и режим Delta (`DeltaAggregatedResources`) поверх двунаправленного gRPC/HTTP/2, с типизированными представлениями для ресурсов LDS, CDS, RDS и EDS.
 - **`core.mesh.k8s`** — обобщённый по ресурсам REST-клиент Kubernetes API-сервера (`list`, `get`, `create`, `patch`, `delete`, `watch`) с аутентификацией через kubeconfig и внутрикластерную учётную запись, а также типизированные схемы Gateway API (`Gateway`, `GatewayClass`, `HTTPRoute` для v1 и экспериментальная `TLSRoute` для `v1alpha2`).
+
+## Выбор API сервисной сетки {#choosing-a-mesh-api}
+
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Подписываться на управляющие плоскости Envoy xDS v3 (SotW или Delta ADS) для ресурсов LDS/CDS/RDS/EDS | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Управлять ресурсами Kubernetes API-сервера (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, аутентификация через kubeconfig / внутрикластерная | `core.mesh.k8s` |
+| Моделировать и согласовывать CRD маршрутизации Kubernetes Gateway API | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| Внутрипроцессные пулы upstream-соединений, проверки работоспособности, балансировщики нагрузки, предохранители и ограничители скорости | [`core.net.proxy`](./proxy) | Инструментарий отказоустойчивости плоскости данных |
+| Прямая работа с фреймами HTTP/2, HPACK или бинарным кодированием protobuf ниже уровня xDS | [`core.net.http2`](./http2) или [`core.protobuf`](./protobuf) | Низкоуровневые транспортно-протокольные модули |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

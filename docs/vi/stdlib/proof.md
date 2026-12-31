@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc ổn định và core.proof.{reflection, contracts_old, kernel_bridge} có độ bao phủ trình thông dịch một phần (khả năng phản chiếu tinh chỉnh, ảnh chụp tiền trạng thái ContractsSnapshot và phân tích nghĩa vụ khung, cùng các bí danh vật mang K-Refine); core.proof.tactics vẫn chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
 locale: "vi"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/vi/docs/stdlib/proof"
 ---
 
@@ -33,6 +33,17 @@ Mô hình `core.verify.kernel_v0` của thư viện cũng tách biệt tương t
 gốc và không được hiểu là một cài đặt đã kiểm chứng hay một chứng minh tính
 đúng đắn của nhân sản xuất.
 :::
+
+## Chọn mô-đun con chứng minh {#choosing-a-proof-submodule}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Đóng gói và tra cứu các chứng chỉ chứng minh SMT định địa chỉ theo nội dung trong các mô-đun VBC | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Phản chiếu các hàm Verum thuần sang khai báo SMT-LIB và các tiên đề định nghĩa | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Theo dõi ảnh chụp hợp đồng tiền trạng thái `old(...)` và tính toán nghĩa vụ khung | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Kết hợp các chiến thuật chứng minh chuẩn (số học, logic, cấu trúc, viết lại, siêu chiến thuật) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Tham chiếu các bí danh tiền điều kiện K-Refine và các kiểu cầu nối nhân `@framework` | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, các khai báo cầu nối | `core.proof.kernel_bridge` |
+| Cấu hình mức độ/chứng chỉ kiểm chứng tiệm tiến hoặc logic tình thái/tuyến tính/tách biệt | [`core.verify`](./verify) hoặc [`core.logic`](./logic) | Các mô-đun kiểm chứng & logic cùng cấp |
 
 ## Bắt đầu nhanh {#quick-start}
 

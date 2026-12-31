@@ -6,7 +6,7 @@ status: partial
 status_detail: "Unter dem Interpreter ist core.proof.pcc stabil und core.proof.{reflection, contracts_old, kernel_bridge} verfügen über eine partielle Abdeckung (Verfeinerungsreflektierbarkeit, Pre-State-ContractsSnapshot und Rahmenverpflichtungsanalyse sowie K-Refine-Trägeraliase); core.proof.tactics bleibt ungeprüft. Laufzeit-Beweiscontainer bewahren Artefakte auf und begründen selbst keine logische Akzeptanz."
 locale: "de"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/de/docs/stdlib/proof"
 ---
 
@@ -34,6 +34,17 @@ Das Modell `core.verify.kernel_v0` der Bibliothek unterscheidet sich ebenfalls
 vom nativen Prüfer und darf nicht als verifizierte Implementierung oder als
 Korrektheitsbeweis des Produktiv-Kernels interpretiert werden.
 :::
+
+## Ein Beweis-Untermodul wählen {#choosing-a-proof-submodule}
+
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| Inhaltsadressierte SMT-Beweiszertifikate in VBC-Modulen bündeln und nachschlagen | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Reine Verum-Funktionen in SMT-LIB-Deklarationen und definierende Axiome reflektieren | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Pre-State-Kontrakt-Schnappschüsse mit `old(...)` verfolgen und Rahmenverpflichtungen berechnen | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Standard-Beweistaktiken (Arithmetik, Logik, Struktur, Umschreibung, Meta) zusammensetzen | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| K-Refine-Vorbedingungsaliase und `@framework`-Kernel-Brückentypen referenzieren | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, Brückendeklarationen | `core.proof.kernel_bridge` |
+| Stufenweise Verifikationsstufen/-zertifikate oder Modal-/Linear-/Separationslogiken konfigurieren | [`core.verify`](./verify) oder [`core.logic`](./logic) | Geschwistermodule für Verifikation & Logik |
 
 ## Schnellstart {#quick-start}
 

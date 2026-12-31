@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian kesesuaian interpreter lulus di seluruh 12 submodul dalam core-tests/tracing (stable pada id, attribute, context, resource, span, sampler, exporter, processor, dan pipeline; partial pada propagation, provider, dan tracer). Tahap objek-protokol kustom, jalur runtime pekerja-batch, dan paritas AOT natif penuh masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/id/docs/stdlib/tracing"
 ---
 
@@ -17,6 +17,17 @@ slug: "/id/docs/stdlib/tracing"
 `core.tracing` menyediakan substrat pelacakan kompatibel OpenTelemetry milik Verum: pengenal 128-bit/64-bit, propagasi W3C Trace Context, handle `Span` aktif, sampler berbasis-head, pemroses sinkron dan terkelompok (batched), pengekspor bawaan (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`), serta penyedia produksi `TracingTracer` untuk `core.context.standard.Tracer`.
 
 Modul ini memisahkan **API** (tipe yang disentuh instrumentasi: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) dari **SDK** (jalur pipa `sampler → processor → exporter` yang dapat dikonfigurasi melalui `TracerProvider`). Tahap jalur pipa melakukan dispatch secara statis melalui enum handle tertutup (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, dan `TracerHandle`); keempat yang pertama membawa varian pelolosan `*Custom` untuk implementasi protokol pengguna (lihat [Keterbatasan](#current-limitations)), sementara `TracerHandle` melakukan dispatch antara `ThSdk(Shared<SdkTracer>)` dan `ThNoop(NoopTracer)`.
+
+## Memilih komponen pelacakan {#choosing-a-tracing-component}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Membuat span, melampirkan atribut/kejadian/tautan, dan merekam status pada kode terinstrumentasi | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Mengendalikan laju sampling berbasis-head atau pewarisan berbasis-induk | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Meneruskan span yang selesai secara sinkron, dalam batch, atau ke beberapa tujuan | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Memancarkan span ke stdout, penangkap pengujian dalam-memori, berkas, atau membuangnya | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Mempropagasi header W3C `traceparent`/`tracestate` atau menjembatani `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Mengumpulkan penghitung teragregasi, gauge, dan histogram latensi alih-alih pelacakan per-permintaan | [`core.metrics`](./metrics) | Modul telemetri saudara |
 
 ## Keselarasan spesifikasi {#spec-alignment}
 

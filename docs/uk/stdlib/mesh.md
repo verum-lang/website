@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для всіх 9 підмодулів у core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client та k8s.tlsroute) для чистих типів даних, конструкторів, АТД помилок і моделей патчів/конфігурації; живі потоки gRPC/HTTP із площиною керування та паритет нативного AOT відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/uk/docs/stdlib/mesh"
 ---
 
@@ -18,6 +18,16 @@ slug: "/uk/docs/stdlib/mesh"
 
 - **`core.mesh.xds`** — клієнт Envoy xDS v3 Aggregated Discovery Service (ADS), який підтримує як режим State-of-the-World (`StreamAggregatedResources`), так і режим Delta (`DeltaAggregatedResources`) поверх двонаправленого gRPC/HTTP/2, із типізованими представленнями для ресурсів LDS, CDS, RDS та EDS.
 - **`core.mesh.k8s`** — узагальнений за ресурсами REST-клієнт сервера API Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) з автентифікацією через kubeconfig і всередині кластера, а також типізованими схемами Gateway API (`Gateway`, `GatewayClass`, `HTTPRoute` у v1 та експериментальний `TLSRoute` у `v1alpha2`).
+
+## Вибір API сервісної сітки {#choosing-a-mesh-api}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Підписуватися на площини керування Envoy xDS v3 (SotW або Delta ADS) для LDS/CDS/RDS/EDS | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Керувати ресурсами сервера API Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, автентифікація через kubeconfig / усередині кластера | `core.mesh.k8s` |
+| Моделювати й узгоджувати CRD маршрутизації Kubernetes Gateway API | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| Внутрішньопроцесні пули upstream-з'єднань, перевірки стану, балансувальники навантаження, запобіжники та обмежувачі швидкості | [`core.net.proxy`](./proxy) | Інструментарій відмовостійкості площини даних |
+| Безпосереднє кадрування HTTP/2 / HPACK або дротове кодування protobuf нижче рівня xDS | [`core.net.http2`](./http2) або [`core.protobuf`](./protobuf) | Нижньорівневі дротові модулі |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri saf veri türleri, oluşturucular, hata ADT'leri ve yama/yapılandırma modelleri için core-tests/mesh içindeki 9 alt modülün tamamında (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client ve k8s.tlsroute) geçer; canlı gRPC/HTTP denetim düzlemi akışı ve yerel AOT denkliği ayrı olarak izlenir."
 locale: "tr"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/tr/docs/stdlib/mesh"
 ---
 
@@ -18,6 +18,16 @@ slug: "/tr/docs/stdlib/mesh"
 
 - **`core.mesh.xds`** — Çift yönlü gRPC/HTTP/2 üzerinden hem State-of-the-World (`StreamAggregatedResources`) hem de Delta (`DeltaAggregatedResources`) kiplerini destekleyen ve LDS, CDS, RDS ile EDS kaynakları için türlendirilmiş görünümler sunan Envoy xDS v3 Aggregated Discovery Service (ADS) istemcisi.
 - **`core.mesh.k8s`** — kubeconfig ve küme içi kimlik doğrulamaya sahip kaynağa-genel Kubernetes API sunucusu REST istemcisi (`list`, `get`, `create`, `patch`, `delete`, `watch`) artı türlendirilmiş Gateway API şemaları (v1 üzerinde `Gateway`, `GatewayClass`, `HTTPRoute` ve `v1alpha2` üzerinde deneysel `TLSRoute`).
+
+## Bir servis ağı API'si seçme {#choosing-a-mesh-api}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| LDS/CDS/RDS/EDS için Envoy xDS v3 denetim düzlemlerine (SotW veya Delta ADS) abone olmak | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Kubernetes API sunucusu kaynaklarını yönetmek (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, kubeconfig / küme içi kimlik doğrulama | `core.mesh.k8s` |
+| Kubernetes Gateway API yönlendirme CRD'lerini modellemek ve uzlaştırmak | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| Süreç içi üst akış havuzları, sağlık denetimleri, yük dengeleyiciler, devre kesiciler ve hız sınırlayıcılar | [`core.net.proxy`](./proxy) | Veri düzlemi dayanıklılık araç takımı |
+| xDS altında doğrudan HTTP/2 çerçeveleme/HPACK veya protobuf iletim kodlaması | [`core.net.http2`](./http2) veya [`core.protobuf`](./protobuf) | Alt düzey iletim modülleri |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

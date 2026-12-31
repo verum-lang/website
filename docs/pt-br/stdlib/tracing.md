@@ -6,7 +6,7 @@ status: partial
 status_detail: "As suítes de conformidade no interpretador passam em todos os 12 submódulos em core-tests/tracing (stable em id, attribute, context, resource, span, sampler, exporter, processor e pipeline; partial em propagation, provider e tracer). Estágios personalizados de objeto de protocolo, caminhos de runtime do worker em lote e paridade completa em AOT nativo permanecem parciais."
 locale: "pt-br"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/pt-br/docs/stdlib/tracing"
 ---
 
@@ -30,6 +30,17 @@ estaticamente através de enums de handle fechados (`SamplerHandle`,
 quatro primeiros carregam uma variante de escape `*Custom` para implementações
 de protocolo do usuário (veja [Limitações](#current-limitations)), enquanto
 `TracerHandle` despacha entre `ThSdk(Shared<SdkTracer>)` e `ThNoop(NoopTracer)`.
+
+## Escolhendo um componente de rastreamento {#choosing-a-tracing-component}
+
+| Necessidade | Use | Módulo |
+| --- | --- | --- |
+| Criar spans, anexar atributos/eventos/links e registrar status em código instrumentado | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Controlar taxas de amostragem baseadas em cabeça (head-based) ou herança baseada no pai | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Encaminhar spans concluídos de forma síncrona, em lote ou para múltiplos destinos | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Emitir spans para stdout, captura de testes em memória, arquivos ou descarte | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Propagar cabeçalhos W3C `traceparent`/`tracestate` ou conectar `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Coletar contadores agregados, medidores (gauges) e histogramas de latência em vez de rastros por requisição | [`core.metrics`](./metrics) | Módulo irmão de telemetria |
 
 ## Alinhamento com especificações {#spec-alignment}
 

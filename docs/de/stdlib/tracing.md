@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuites bestehen für alle 12 Submodule in core-tests/tracing (stabil für id, attribute, context, resource, span, sampler, exporter, processor und pipeline; partiell für propagation, provider und tracer). Benutzerdefinierte Protokollobjekt-Stufen, Laufzeitpfade des Batch-Workers und vollständige native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/de/docs/stdlib/tracing"
 ---
 
@@ -29,6 +29,17 @@ Exporter). Pipeline-Stufen verteilen statisch über geschlossene Handle-Enums
 für eigene Protokollimplementierungen (siehe [Einschränkungen](#current-limitations)),
 während `TracerHandle` zwischen `ThSdk(Shared<SdkTracer>)` und `ThNoop(NoopTracer)`
 unterscheidet.
+
+## Eine Tracing-Komponente wählen {#choosing-a-tracing-component}
+
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| Spans erstellen, Attribute/Events/Links anhängen und Status im instrumentierten Code aufzeichnen | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Head-basierte Sampling-Raten oder Parent-basierte Vererbung steuern | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Abgeschlossene Spans synchron, gebündelt oder an mehrere Senken weiterleiten | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Spans auf stdout, in eine In-Memory-Testerfassung oder in Dateien ausgeben bzw. verwerfen | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| W3C-Header `traceparent`/`tracestate` propagieren oder `core.context.standard.Tracer` anbinden | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Aggregierte Zähler, Gauges und Latenzhistogramme statt anfragebezogener Traces erfassen | [`core.metrics`](./metrics) | Geschwister-Telemetriemodul |
 
 ## Spezifikationsabgleich {#spec-alignment}
 

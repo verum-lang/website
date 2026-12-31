@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy zgodności w interpreterze przechodzą we wszystkich 12 podmodułach w core-tests/tracing (stable dla id, attribute, context, resource, span, sampler, exporter, processor i pipeline; partial dla propagation, provider i tracer). Niestandardowe etapy oparte na obiektach protokołów, ścieżki uruchomieniowe zadań wsadowych oraz pełna natywna równoważność AOT pozostają częściowe."
 locale: "pl"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/pl/docs/stdlib/tracing"
 ---
 
@@ -30,6 +30,17 @@ typy wyliczeniowe uchwytów (`SamplerHandle`, `ProcessorHandle`,
 zawierają wariant ratunkowy `*Custom` dla implementacji protokołów użytkownika
 (zobacz [Ograniczenia](#current-limitations)), natomiast `TracerHandle` wykonuje
 dyspozycję między `ThSdk(Shared<SdkTracer>)` a `ThNoop(NoopTracer)`.
+
+## Wybór komponentu śledzenia {#choosing-a-tracing-component}
+
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Tworzenie spanów, dołączanie atrybutów/zdarzeń/łączy i zapisywanie statusu w kodzie instrumentacji | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Sterowanie współczynnikami próbkowania head-based lub dziedziczeniem po rodzicu | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Przekazywanie zakończonych spanów synchronicznie, wsadowo lub do wielu odbiorników | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Emitowanie spanów na stdout, przechwytywanie testowe w pamięci, zapis do plików lub odrzucanie | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Propagacja nagłówków W3C `traceparent`/`tracestate` lub pomost do `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Zbieranie zagregowanych liczników, wskaźników (gauges) i histogramów opóźnień zamiast śladów pojedynczych żądań | [`core.metrics`](./metrics) | Pokrewny moduł telemetrii |
 
 ## Zgodność ze specyfikacjami {#spec-alignment}
 

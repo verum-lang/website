@@ -6,7 +6,7 @@ status: partial
 status_detail: "Наборы тестов соответствия в интерпретаторе проходят для всех 12 подмодулей в core-tests/tracing (stable для id, attribute, context, resource, span, sampler, exporter, processor и pipeline; partial для propagation, provider и tracer). Пользовательские этапы на объектах протоколов, пути среды выполнения для пакетного воркера и полный паритет с нативным AOT остаются частичными."
 locale: "ru"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/ru/docs/stdlib/tracing"
 ---
 
@@ -31,6 +31,17 @@ Context, живые дескрипторы `Span`, сэмплеры с реше�
 пользовательских реализаций протоколов (см. [Ограничения](#current-limitations)),
 тогда как `TracerHandle` выбирает между `ThSdk(Shared<SdkTracer>)` и
 `ThNoop(NoopTracer)`.
+
+## Выбор компонента трассировки {#choosing-a-tracing-component}
+
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Создавать спаны, прикреплять атрибуты/события/ссылки и записывать статус в инструментированном коде | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Управлять частотой сэмплирования в начале трассы или наследованием решения от родительского спана | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Передавать завершённые спаны синхронно, пакетами или сразу в несколько приёмников | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Выводить спаны в stdout, перехватывать их в памяти в тестах, записывать в файлы или отбрасывать | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Передавать W3C-заголовки `traceparent`/`tracestate` или связывать трассировку с `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Собирать агрегированные счётчики, датчики и гистограммы задержек вместо трасс по отдельным запросам | [`core.metrics`](./metrics) | Смежный модуль телеметрии |
 
 ## Соответствие спецификациям {#spec-alignment}
 

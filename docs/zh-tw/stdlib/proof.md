@@ -6,7 +6,7 @@ status: partial
 status_detail: "在直譯器下，core.proof.pcc 為 stable，且 core.proof.{reflection, contracts_old, kernel_bridge} 具備 partial 直譯器涵蓋（精化可反射性、前態 ContractsSnapshot 與框架義務分析，以及 K-Refine 載體別名）；core.proof.tactics 仍為 unaudited。執行期證明容器僅保留產物，本身並不構成邏輯上的採信。"
 locale: "zh-tw"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/zh-tw/docs/stdlib/proof"
 ---
 
@@ -21,6 +21,17 @@ slug: "/zh-tw/docs/stdlib/proof"
 
 程式庫中的 `core.verify.kernel_v0` 模型同樣與原生檢查器不同，絕不可將其解讀為正式環境核心的已驗證實作或健全性證明。
 :::
+
+## 選擇證明子模組 {#choosing-a-proof-submodule}
+
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 在 VBC 模組中封裝與查詢內容定址的 SMT 證明憑證 | `ProofBundle`、`ProofCertificate`、`GoalHash`、`empty_bundle`、`bundle_add` | `core.proof.pcc` |
+| 將純 Verum 函式反射為 SMT-LIB 宣告與定義公理 | `ReflectedFunction`、`is_reflectable`、`to_smtlib_decl`、`to_smtlib_axiom` | `core.proof.reflection` |
+| 追蹤前態 `old(...)` 契約快照並計算框架義務 | `ContractsSnapshot`、`OldExpr`、`Postcondition`、`compute_frame_obligations` | `core.proof.contracts_old` |
+| 組合標準證明策略（算術、邏輯、結構、重寫、後設策略） | `basic`、`arithmetic`、`logical`、`structural`、`rewrite`、`combinators`、`forward`、`meta` | `core.proof.tactics` |
+| 參照 K-Refine 前置條件別名與 `@framework` 核心橋接型別 | `StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`、橋接宣告 | `core.proof.kernel_bridge` |
+| 設定漸進式驗證層級／憑證，或模態／線性／分離邏輯 | [`core.verify`](./verify) 或 [`core.logic`](./logic) | 同級驗證與邏輯模組 |
 
 ## 快速開始 {#quick-start}
 

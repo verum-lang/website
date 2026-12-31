@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/tracing 中全部 12 个子模块均已通过解释器一致性测试套件（id、attribute、context、resource、span、sampler、exporter、processor 与 pipeline 为 stable；propagation、provider 与 tracer 为 partial）。自定义协议对象阶段、批量工作线程运行时路径以及完整的原生 AOT 对等性仍为部分支持。"
 locale: "zh"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/zh/docs/stdlib/tracing"
 ---
 
@@ -17,6 +17,17 @@ slug: "/zh/docs/stdlib/tracing"
 `core.tracing` 提供 Verum 与 OpenTelemetry 兼容的追踪底座：128 位/64 位标识符、W3C Trace Context 传播、活动 `Span` 句柄、头部采样器、同步与批量处理器、树内导出器（`NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter`）以及面向 `core.context.standard.Tracer` 的生产级 `TracingTracer` 提供程序。
 
 本模块将 **API**（埋点代码接触的类型：`Span`、`SpanContext`、`AttributeSet`、`AttributeValue`、`SpanKind`、`SpanStatus`）与 **SDK**（通过 `TracerProvider` 配置的可定制 `采样器 → 处理器 → 导出器` 流水线）分离。流水线各阶段通过封闭句柄枚举（`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle` 与 `TracerHandle`）进行静态分派；前四个枚举均携带一个用于用户协议实现的 `*Custom` 逃生变体（参见[限制](#current-limitations)），而 `TracerHandle` 则在 `ThSdk(Shared<SdkTracer>)` 与 `ThNoop(NoopTracer)` 之间分派。
+
+## 选择追踪组件 {#choosing-a-tracing-component}
+
+| 需求 | 使用 | 模块 |
+| --- | --- | --- |
+| 在埋点代码中创建 Span、附加属性/事件/链接并记录状态 | `Span`、`SpanContext`、`AttributeSet`、`SpanKind`、`SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| 控制头部采样率或基于父 Span 的采样继承 | `always_on`、`always_off`、`trace_id_ratio`、`parent_based`、`SamplerHandle` | `core.tracing.sampler` |
+| 以同步、批量或向多个接收端的方式转发已完成的 Span | `SimpleProcessor`、`BatchProcessor`、`CompositeProcessor`、`ProcessorHandle` | `core.tracing.processor` |
+| 将 Span 输出到标准输出、内存测试捕获、文件或直接丢弃 | `NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter`、`ExporterHandle` | `core.tracing.exporter` |
+| 传播 W3C `traceparent`/`tracestate` 请求头或桥接 `core.context.standard.Tracer` | `W3CTraceContext`、`inject_traceparent`、`extract_traceparent`、`TracingTracer` | `core.tracing.{propagation, provider}` |
+| 收集聚合计数器、仪表与延迟直方图而非逐请求追踪 | [`core.metrics`](./metrics) | 同级遥测模块 |
 
 ## 规范对齐 {#spec-alignment}
 

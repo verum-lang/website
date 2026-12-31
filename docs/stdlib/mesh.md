@@ -15,6 +15,16 @@ status_detail: "Interpreter conformance tests pass across all 9 submodules in co
 - **`core.mesh.xds`** — Envoy xDS v3 Aggregated Discovery Service (ADS) client supporting both State-of-the-World (`StreamAggregatedResources`) and Delta (`DeltaAggregatedResources`) modes over bidirectional gRPC/HTTP/2, with typed views for LDS, CDS, RDS, and EDS resources.
 - **`core.mesh.k8s`** — Resource-generic Kubernetes API-server REST client (`list`, `get`, `create`, `patch`, `delete`, `watch`) with kubeconfig and in-cluster authentication plus typed Gateway API schemas (`Gateway`, `GatewayClass`, `HTTPRoute` on v1, and experimental `TLSRoute` on `v1alpha2`).
 
+## Choosing a mesh API {#choosing-a-mesh-api}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Subscribe to Envoy xDS v3 control planes (SotW or Delta ADS) for LDS/CDS/RDS/EDS | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Manage Kubernetes API-server resources (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, kubeconfig / in-cluster auth | `core.mesh.k8s` |
+| Model and reconcile Kubernetes Gateway API routing CRDs | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| In-process upstream pools, health checks, load balancers, circuit breakers, and rate limiters | [`core.net.proxy`](./proxy) | Data-plane resilience toolkit |
+| Direct HTTP/2 framing/HPACK or protobuf wire encoding below xDS | [`core.net.http2`](./http2) or [`core.protobuf`](./protobuf) | Lower-level wire modules |
+
 ## `core.mesh.xds` — Envoy xDS v3 ADS
 
 `mount core.mesh.xds.*;` re-exports `XdsError`, `TypeUrl`, `ResourceName`, `Node` (`XdsNode`), `AdsAuth`, `AdsConfig`, `Listener` (`XdsListener`), `Cluster`, `RouteConfiguration`, `ClusterLoadAssignment`, `XdsResource`, `ParsedResource`, `AdsClient`, `Subscription` (`XdsSubscription`), `DiscoveryResponse`, `DiscoveryDelta`, and `DiscoveryEvent`.

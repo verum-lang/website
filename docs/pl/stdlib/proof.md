@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc jest stabilne, a core.proof.{reflection, contracts_old, kernel_bridge} mają częściowe pokrycie w interpreterze (refleksyjność typów uściślających, migawka stanu początkowego ContractsSnapshot oraz analiza zobowiązań ramowych, a także aliasy nośnikowe K-Refine); core.proof.tactics pozostaje niepoddane audytowi. Kontenery dowodowe czasu wykonania przechowują artefakty i same w sobie nie ustanawiają akceptacji logicznej."
 locale: "pl"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/pl/docs/stdlib/proof"
 ---
 
@@ -36,6 +36,17 @@ natywnego mechanizmu sprawdzającego i nie należy go interpretować jako
 zweryfikowanej implementacji ani dowodu poprawności (soundness) produkcyjnego
 jądra.
 :::
+
+## Wybór podmodułu dowodzenia {#choosing-a-proof-submodule}
+
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Pakowanie i wyszukiwanie adresowanych treścią certyfikatów dowodów SMT w modułach VBC | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Refleksja czystych funkcji Verum do deklaracji i aksjomatów definiujących SMT-LIB | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Śledzenie migawek stanu początkowego `old(...)` kontraktów i wyznaczanie zobowiązań ramowych | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Składanie standardowych taktyk dowodowych (arytmetycznych, logicznych, strukturalnych, przepisywania, meta) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Odwoływanie się do aliasów warunków wstępnych K-Refine i typów pomostu jądra `@framework` | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, deklaracje pomostu | `core.proof.kernel_bridge` |
+| Konfigurowanie poziomów/certyfikatów stopniowej weryfikacji lub logik modalnych/liniowych/separacji | [`core.verify`](./verify) lub [`core.logic`](./logic) | Pokrewne moduły weryfikacji i logiki |
 
 ## Szybki start {#quick-start}
 

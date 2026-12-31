@@ -29,6 +29,17 @@ checker and must not be interpreted as a verified implementation or soundness
 proof of the production kernel.
 :::
 
+## Choosing a proof submodule {#choosing-a-proof-submodule}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Package and look up content-addressed SMT proof certificates in VBC modules | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Reflect pure Verum functions into SMT-LIB declarations and defining axioms | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Track pre-state `old(...)` contract snapshots and compute frame obligations | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Compose standard proof tactics (arithmetic, logical, structural, rewrite, meta) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Reference K-Refine precondition aliases and `@framework` kernel bridge types | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, bridge declarations | `core.proof.kernel_bridge` |
+| Configure gradual verification levels/certificates or modal/linear/separation logics | [`core.verify`](./verify) or [`core.logic`](./logic) | Sibling verification & logic modules |
+
 ## Quick start {#quick-start}
 
 Assemble a content-addressed `ProofBundle` using `core.proof.pcc` (verified **stable** under the interpreter):

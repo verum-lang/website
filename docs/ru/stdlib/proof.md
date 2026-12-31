@@ -6,7 +6,7 @@ status: partial
 status_detail: "Модуль core.proof.pcc стабилен, а core.proof.{reflection, contracts_old, kernel_bridge} имеют частичное покрытие в интерпретаторе (отражаемость уточнений, предсостояния ContractsSnapshot и анализ обязательств фрейма, а также псевдонимы носителей K-Refine); core.proof.tactics остаётся без аудита. Контейнеры доказательств времени выполнения хранят артефакты и сами по себе не устанавливают логического принятия."
 locale: "ru"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/ru/docs/stdlib/proof"
 ---
 
@@ -33,6 +33,17 @@ slug: "/ru/docs/stdlib/proof"
 проверяющего и не должна трактоваться как верифицированная реализация или
 доказательство корректности промышленного ядра.
 :::
+
+## Выбор подмодуля доказательств {#choosing-a-proof-submodule}
+
+| Задача | Что использовать | Модуль |
+| --- | --- | --- |
+| Упаковывать и искать контентно-адресуемые сертификаты SMT-доказательств в модулях VBC | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Отражать чистые функции Verum в объявления SMT-LIB и определяющие аксиомы | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Отслеживать снимки предсостояния контрактов `old(...)` и вычислять обязательства фрейма | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Компоновать стандартные тактики доказательств (арифметические, логические, структурные, переписывания, мета) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Ссылаться на псевдонимы предусловий K-Refine и типы моста с ядром `@framework` | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, объявления моста | `core.proof.kernel_bridge` |
+| Настраивать уровни и сертификаты постепенной верификации либо модальные/линейные логики и логику разделения | [`core.verify`](./verify) или [`core.logic`](./logic) | Смежные модули верификации и логики |
 
 ## Быстрый старт {#quick-start}
 

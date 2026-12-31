@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc stabil dan core.proof.{reflection, contracts_old, kernel_bridge} memiliki cakupan interpreter parsial (keterrefleksian penyempurnaan, cuplikan pra-keadaan ContractsSnapshot dan analisis kewajiban bingkai, serta alias pembawa K-Refine); core.proof.tactics tetap belum diaudit. Kontainer bukti runtime menyimpan artefak dan tidak dengan sendirinya menetapkan penerimaan logis."
 locale: "id"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/id/docs/stdlib/proof"
 ---
 
@@ -32,6 +32,17 @@ Model `core.verify.kernel_v0` pada pustaka juga berbeda dari pemeriksa
 native dan tidak boleh ditafsirkan sebagai implementasi terverifikasi atau
 bukti keabsahan (*soundness*) dari kernel produksi.
 :::
+
+## Memilih submodul pembuktian {#choosing-a-proof-submodule}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Mengemas dan mencari sertifikat bukti SMT beralamat-konten di dalam modul VBC | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Merefleksikan fungsi Verum murni ke dalam deklarasi SMT-LIB dan aksioma definisi | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Melacak cuplikan kontrak pra-keadaan `old(...)` dan menghitung kewajiban bingkai | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Menyusun taktik pembuktian standar (aritmetika, logis, struktural, penulisan ulang, meta) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Merujuk alias prakondisi K-Refine dan tipe jembatan kernel `@framework` | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, deklarasi jembatan | `core.proof.kernel_bridge` |
+| Mengonfigurasi tingkat/sertifikat verifikasi bertahap atau logika modal/linear/separasi | [`core.verify`](./verify) atau [`core.logic`](./logic) | Modul verifikasi & logika saudara |
 
 ## Mulai cepat {#quick-start}
 

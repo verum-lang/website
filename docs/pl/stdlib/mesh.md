@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą we wszystkich 9 podmodułach w core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client i k8s.tlsroute) dla czystych typów danych, budowniczych, typów ADT błędów oraz modeli łat/konfiguracji; strumieniowanie płaszczyzny sterowania gRPC/HTTP na żywo oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/pl/docs/stdlib/mesh"
 ---
 
@@ -27,6 +27,16 @@ i `core.encoding.json` bez żadnych warstw pośrednich w C/C++:
   uwierzytelnianiem kubeconfig i wewnątrzklastrowym oraz typowanymi schematami
   Gateway API (`Gateway`, `GatewayClass`, `HTTPRoute` w wersji v1 oraz
   eksperymentalnym `TLSRoute` w wersji `v1alpha2`).
+
+## Wybór API sieci usług {#choosing-a-mesh-api}
+
+| Potrzeba | Użyj | Moduł |
+| --- | --- | --- |
+| Subskrypcja płaszczyzn sterowania Envoy xDS v3 (SotW lub Delta ADS) dla LDS/CDS/RDS/EDS | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Zarządzanie zasobami serwera API Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, uwierzytelnianie kubeconfig / wewnątrzklastrowe | `core.mesh.k8s` |
+| Modelowanie i uzgadnianie zasobów CRD trasowania Kubernetes Gateway API | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| Wewnątrzprocesowe pule upstream, testy kondycji, równoważenie obciążenia, wyłączniki i ograniczniki przepustowości | [`core.net.proxy`](./proxy) | Zestaw narzędzi odporności płaszczyzny danych |
+| Bezpośrednie ramkowanie HTTP/2 / HPACK lub kodowanie przewodowe protobuf poniżej warstwy xDS | [`core.net.http2`](./http2) lub [`core.protobuf`](./protobuf) | Niższopoziomowe moduły przewodowe |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

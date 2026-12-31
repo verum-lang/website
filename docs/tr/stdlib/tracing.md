@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri core-tests/tracing içindeki 12 alt modülün tamamında geçmektedir (id, attribute, context, resource, span, sampler, exporter, processor ve pipeline için stable; propagation, provider ve tracer için partial). Özel protokol nesnesi aşamaları, toplu iş çalışanı çalışma zamanı yolları ve tam yerel AOT eşdeğerliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/tr/docs/stdlib/tracing"
 ---
 
@@ -17,6 +17,17 @@ slug: "/tr/docs/stdlib/tracing"
 `core.tracing`, Verum'un OpenTelemetry uyumlu izleme alt katmanını sağlar: 128 bit/64 bit tanımlayıcılar, W3C Trace Context yayılımı, canlı `Span` tutamaçları, baş tabanlı örnekleyiciler, eşzamanlı ve toplu iş (batched) işlemciler, ağaç içi dışa aktarıcılar (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`) ve `core.context.standard.Tracer` için üretim `TracingTracer` sağlayıcısı.
 
 Modül, **API** (enstrümantasyonun dokunduğu türler: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) ile **SDK** (`TracerProvider` aracılığıyla yapılandırılan örnekleyici → işlemci → dışa aktarıcı iş hattı) ayrımını gözetir. İş hattı aşamaları kapalı tutamaç numaralandırmaları (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle` ve `TracerHandle`) üzerinden statik olarak dağıtılır; ilk dördü kullanıcı protokolü uygulamaları için bir `*Custom` kaçış varyantı taşırken (bkz. [Sınırlamalar](#current-limitations)), `TracerHandle` ise `ThSdk(Shared<SdkTracer>)` ve `ThNoop(NoopTracer)` arasında dağıtım yapar.
+
+## Bir izleme bileşeni seçme {#choosing-a-tracing-component}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| Enstrümante edilmiş kodda span oluşturmak, öznitelik/olay/bağlantı eklemek ve durum kaydetmek | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Baş tabanlı örnekleme oranlarını veya üst öğe tabanlı kalıtımı yönetmek | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Tamamlanan span'leri eşzamanlı olarak, toplu işler halinde veya birden çok hedefe iletmek | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Span'leri stdout'a, bellek içi test yakalamaya veya dosyalara yaymak ya da atmak | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| W3C `traceparent`/`tracestate` başlıklarını yaymak veya `core.context.standard.Tracer` arayüzünü köprülemek | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| İstek bazlı izler yerine toplulaştırılmış sayaçlar, göstergeler (gauge) ve gecikme histogramları toplamak | [`core.metrics`](./metrics) | Kardeş telemetri modülü |
 
 ## Belirtim uyumu {#spec-alignment}
 

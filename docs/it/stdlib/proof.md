@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc è stabile e core.proof.{reflection, contracts_old, kernel_bridge} dispongono di copertura parziale sotto l'interprete (riflettibilità dei raffinamenti, ContractsSnapshot pre-stato e analisi degli obblighi di frame, e alias portatori K-Refine); core.proof.tactics rimane non sottoposto ad audit. I contenitori di prova a runtime conservano artefatti e non stabiliscono di per sé l'accettazione logica."
 locale: "it"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/it/docs/stdlib/proof"
 ---
 
@@ -35,6 +35,17 @@ Allo stesso modo, il modello `core.verify.kernel_v0` della libreria è distinto
 dal checker nativo e non deve essere interpretato come un'implementazione
 verificata o una prova di correttezza del kernel di produzione.
 :::
+
+## Scegliere un sottomodulo di prova {#choosing-a-proof-submodule}
+
+| Esigenza | Usa | Modulo |
+| --- | --- | --- |
+| Impacchettare e ricercare certificati di prova SMT indirizzati per contenuto nei moduli VBC | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Riflettere funzioni pure Verum in dichiarazioni e assiomi definitori SMT-LIB | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Tracciare gli snapshot di contratto pre-stato `old(...)` e calcolare gli obblighi di frame | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Comporre tattiche di prova standard (aritmetiche, logiche, strutturali, riscrittura, meta) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Fare riferimento agli alias di precondizione K-Refine e ai tipi ponte `@framework` verso il kernel | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, dichiarazioni ponte | `core.proof.kernel_bridge` |
+| Configurare livelli/certificati di verifica graduale o logiche modali/lineari/di separazione | [`core.verify`](./verify) o [`core.logic`](./logic) | Moduli fratelli di verifica e logica |
 
 ## Avvio rapido {#quick-start}
 

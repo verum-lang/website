@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité sous l'interpréteur réussissent sur les 12 sous-modules de core-tests/tracing (stables pour id, attribute, context, resource, span, sampler, exporter, processor et pipeline ; partiels pour propagation, provider et tracer). Les étapes personnalisées par objets de protocole, les chemins d'exécution des travailleurs par lots et la parité AOT native complète restent partiels."
 locale: "fr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/fr/docs/stdlib/tracing"
 ---
 
@@ -30,6 +30,17 @@ statiquement via des énumérations fermées de poignées (`SamplerHandle`,
 les quatre premières portent une variante d’échappatoire `*Custom` pour les
 implémentations de protocoles utilisateur (voir [Limitations](#current-limitations)),
 tandis que `TracerHandle` répartit entre `ThSdk(Shared<SdkTracer>)` et `ThNoop(NoopTracer)`.
+
+## Choisir un composant de traçage {#choosing-a-tracing-component}
+
+| Besoin | Utiliser | Module |
+| --- | --- | --- |
+| Créer des spans, attacher des attributs/événements/liens et enregistrer le statut dans le code instrumenté | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Contrôler les taux d’échantillonnage en tête ou l’héritage basé sur le parent | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Transmettre les spans terminés de manière synchrone, par lots ou vers plusieurs puits | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Émettre les spans vers stdout, une capture en mémoire pour les tests, des fichiers ou les ignorer | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Propager les en-têtes W3C `traceparent`/`tracestate` ou relier `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Collecter des compteurs agrégés, des jauges et des histogrammes de latence plutôt que des traces par requête | [`core.metrics`](./metrics) | Module de télémétrie voisin |
 
 ## Alignement sur les spécifications {#spec-alignment}
 

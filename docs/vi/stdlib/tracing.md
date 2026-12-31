@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên tất cả 12 mô-đun con trong core-tests/tracing (stable đối với id, attribute, context, resource, span, sampler, exporter, processor và pipeline; partial đối với propagation, provider và tracer). Các giai đoạn đối tượng giao thức tùy chỉnh, đường dẫn runtime của batch-worker và tương đương AOT mã gốc đầy đủ vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/vi/docs/stdlib/tracing"
 ---
 
@@ -17,6 +17,17 @@ slug: "/vi/docs/stdlib/tracing"
 `core.tracing` cung cấp hạ tầng truy vết tương thích OpenTelemetry của Verum: định danh 128-bit/64-bit, truyền lan W3C Trace Context, tay cầm `Span` trực tiếp, bộ lấy mẫu theo đầu (head-based), bộ xử lý đồng bộ và theo lô, các bộ xuất tích hợp sẵn (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`), và nhà cung cấp sản xuất `TracingTracer` cho `core.context.standard.Tracer`.
 
 Mô-đun tách biệt **API** (các kiểu mà mã đo lường chạm tới: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) khỏi **SDK** (đường ống bộ lấy mẫu → bộ xử lý → bộ xuất có thể cấu hình qua `TracerProvider`). Các giai đoạn đường ống điều phối tĩnh thông qua các kiểu liệt kê handle đóng (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, và `TracerHandle`); bốn kiểu đầu mang một biến thể thoát `*Custom` cho phần triển khai giao thức của người dùng (xem [Giới hạn](#current-limitations)), trong khi `TracerHandle` điều phối giữa `ThSdk(Shared<SdkTracer>)` và `ThNoop(NoopTracer)`.
+
+## Chọn thành phần truy vết {#choosing-a-tracing-component}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Tạo span, gắn thuộc tính/sự kiện/liên kết và ghi lại trạng thái trong mã được đo lường | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Điều khiển tỷ lệ lấy mẫu theo đầu (head-based) hoặc kế thừa theo span cha | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Chuyển tiếp các span đã hoàn tất một cách đồng bộ, theo lô hoặc tới nhiều đích | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Xuất span ra stdout, bộ thu trong bộ nhớ phục vụ kiểm thử, tệp, hoặc loại bỏ | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Truyền lan các header W3C `traceparent`/`tracestate` hoặc bắc cầu `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Thu thập bộ đếm tổng hợp, đồng hồ đo (gauge) và biểu đồ tần suất độ trễ thay vì truy vết theo từng yêu cầu | [`core.metrics`](./metrics) | Mô-đun đo xa cùng cấp |
 
 ## Đối chiếu đặc tả {#spec-alignment}
 

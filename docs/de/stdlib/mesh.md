@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen über alle 9 Submodule in core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client und k8s.tlsroute) für reine Datentypen, Builder, Fehler-ADTs sowie Patch-/Konfigurationsmodelle; Live-gRPC-/HTTP-Control-Plane-Streaming und native AOT-Parität werden separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/de/docs/stdlib/mesh"
 ---
 
@@ -28,6 +28,16 @@ C-/C++-Client-Shims:
   In-Cluster-Authentifizierung sowie typisierten Gateway-API-Schemas
   (`Gateway`, `GatewayClass`, `HTTPRoute` in v1 sowie experimentell `TLSRoute`
   in `v1alpha2`).
+
+## Eine Mesh-API wählen {#choosing-a-mesh-api}
+
+| Bedarf | Verwenden | Modul |
+| --- | --- | --- |
+| Envoy-xDS-v3-Control-Planes (SotW- oder Delta-ADS) für LDS/CDS/RDS/EDS abonnieren | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Kubernetes-API-Server-Ressourcen verwalten (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, Kubeconfig- / In-Cluster-Authentifizierung | `core.mesh.k8s` |
+| Kubernetes-Gateway-API-Routing-CRDs modellieren und abgleichen | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| In-Process-Upstream-Pools, Health-Checks, Load-Balancer, Circuit-Breaker und Rate-Limiter | [`core.net.proxy`](./proxy) | Resilienz-Toolkit für die Datenebene |
+| Direktes HTTP/2-Framing/HPACK oder Protobuf-Wire-Kodierung unterhalb von xDS | [`core.net.http2`](./http2) oder [`core.protobuf`](./protobuf) | Tiefere Wire-Module |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

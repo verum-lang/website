@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las suites de conformidad en el intérprete pasan en los 12 submódulos de core-tests/tracing (stable en id, attribute, context, resource, span, sampler, exporter, processor y pipeline; partial en propagation, provider y tracer). Las etapas de objetos de protocolo personalizados, las rutas de ejecución con trabajador por lotes y la paridad nativa AOT completa siguen siendo parciales."
 locale: "es"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/es/docs/stdlib/tracing"
 ---
 
@@ -30,6 +30,17 @@ estáticamente mediante enumeraciones cerradas de manejadores (`SamplerHandle`,
 cuatro primeras incorporan una variante de escape `*Custom` para implementaciones de
 protocolos de usuario (véase [Limitaciones](#current-limitations)), mientras que
 `TracerHandle` despacha entre `ThSdk(Shared<SdkTracer>)` y `ThNoop(NoopTracer)`.
+
+## Cómo elegir un componente de rastreo {#choosing-a-tracing-component}
+
+| Necesidad | Usar | Módulo |
+| --- | --- | --- |
+| Crear spans, adjuntar atributos/eventos/enlaces y registrar el estado en código instrumentado | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Controlar las tasas de muestreo basado en cabecera o la herencia desde el span padre | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Reenviar spans finalizados de forma síncrona, por lotes o hacia múltiples destinos | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Emitir spans a stdout, captura en memoria para pruebas, archivos o descartarlos | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Propagar cabeceras W3C `traceparent`/`tracestate` o enlazar con `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Recopilar contadores agregados, indicadores e histogramas de latencia en lugar de trazas por solicitud | [`core.metrics`](./metrics) | Módulo hermano de telemetría |
 
 ## Alineación con especificaciones {#spec-alignment}
 

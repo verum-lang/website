@@ -6,7 +6,7 @@ status: partial
 status_detail: "在解释器下，core.proof.pcc 已稳定（stable），core.proof.{reflection, contracts_old, kernel_bridge} 具备部分解释器覆盖（精化可反射性、前状态 ContractsSnapshot 与框架义务分析，以及 K-Refine 载体别名）；core.proof.tactics 仍未经审计（unaudited）。运行时证明容器仅保存产物，其本身并不确立逻辑上的认可。"
 locale: "zh"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/zh/docs/stdlib/proof"
 ---
 
@@ -21,6 +21,17 @@ slug: "/zh/docs/stdlib/proof"
 
 标准库中的 `core.verify.kernel_v0` 模型同样独立于原生检查器，不得被解读为生产内核的已验证实现或可靠性证明。
 :::
+
+## 选择证明子模块 {#choosing-a-proof-submodule}
+
+| 需求 | 使用 | 模块 |
+| --- | --- | --- |
+| 在 VBC 模块中打包与查找内容寻址的 SMT 证明证书 | `ProofBundle`、`ProofCertificate`、`GoalHash`、`empty_bundle`、`bundle_add` | `core.proof.pcc` |
+| 将纯 Verum 函数反射为 SMT-LIB 声明与定义公理 | `ReflectedFunction`、`is_reflectable`、`to_smtlib_decl`、`to_smtlib_axiom` | `core.proof.reflection` |
+| 追踪前状态 `old(...)` 契约快照并计算框架义务 | `ContractsSnapshot`、`OldExpr`、`Postcondition`、`compute_frame_obligations` | `core.proof.contracts_old` |
+| 组合标准证明策略（算术、逻辑、结构、重写、元策略） | `basic`、`arithmetic`、`logical`、`structural`、`rewrite`、`combinators`、`forward`、`meta` | `core.proof.tactics` |
+| 引用 K-Refine 前置条件别名与 `@framework` 内核桥接类型 | `StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`、桥接声明 | `core.proof.kernel_bridge` |
+| 配置渐进式验证级别/证书或模态/线性/分离逻辑 | [`core.verify`](./verify) 或 [`core.logic`](./logic) | 同级验证与逻辑模块 |
 
 ## 快速开始 {#quick-start}
 

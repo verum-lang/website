@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/tracing 中全部 12 個子模組的直譯器一致性測試套件均已通過（id、attribute、context、resource、span、sampler、exporter、processor 與 pipeline 為 stable；propagation、provider 與 tracer 為 partial）。自訂協定物件階段、批次背景工作執行期路徑與完整原生 AOT 對等性仍為部分涵蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/zh-tw/docs/stdlib/tracing"
 ---
 
@@ -17,6 +17,17 @@ slug: "/zh-tw/docs/stdlib/tracing"
 `core.tracing` 提供 Verum 相容於 OpenTelemetry 的追蹤基礎設施：128 位元／64 位元識別碼、W3C Trace Context 傳播、作用中 `Span` 控制代碼、頭部取樣器（head-based samplers）、同步與批次處理器、內建匯出器（`NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter`），以及用於 `core.context.standard.Tracer` 的正式環境 `TracingTracer` 提供者。
 
 此模組將 **API**（儀表化程式碼接觸的型別：`Span`、`SpanContext`、`AttributeSet`、`AttributeValue`、`SpanKind`、`SpanStatus`）與 **SDK**（透過 `TracerProvider` 設定的可組態取樣器 → 處理器 → 匯出器管線）明確分離。管線各階段透過封閉式控制代碼列舉（`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle` 與 `TracerHandle`）進行靜態派送；前四者各自帶有一個 `*Custom` 跳脫變體以支援使用者協定實作（請參閱[限制說明](#current-limitations)），而 `TracerHandle` 則在 `ThSdk(Shared<SdkTracer>)` 與 `ThNoop(NoopTracer)` 之間派送。
+
+## 選擇追蹤元件 {#choosing-a-tracing-component}
+
+| 需求 | 使用項目 | 模組 |
+| --- | --- | --- |
+| 在儀表化程式碼中建立 Span、附加屬性／事件／連結並記錄狀態 | `Span`、`SpanContext`、`AttributeSet`、`SpanKind`、`SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| 控制頭部取樣率或基於父層的繼承規則 | `always_on`、`always_off`、`trace_id_ratio`、`parent_based`、`SamplerHandle` | `core.tracing.sampler` |
+| 以同步、批次或多重接收端方式轉發已完成的 Span | `SimpleProcessor`、`BatchProcessor`、`CompositeProcessor`、`ProcessorHandle` | `core.tracing.processor` |
+| 將 Span 輸出至標準輸出、記憶體內測試擷取、檔案或直接捨棄 | `NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter`、`ExporterHandle` | `core.tracing.exporter` |
+| 傳播 W3C `traceparent`/`tracestate` 標頭或橋接 `core.context.standard.Tracer` | `W3CTraceContext`、`inject_traceparent`、`extract_traceparent`、`TracingTracer` | `core.tracing.{propagation, provider}` |
+| 收集彙總計數器、量表與延遲直方圖，而非逐請求追蹤 | [`core.metrics`](./metrics) | 同級遙測模組 |
 
 ## 規格對齊 {#spec-alignment}
 

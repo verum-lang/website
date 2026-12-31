@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/mesh の全 9 個のサブモジュール（xds.error、xds.types、xds.resources、xds.client、k8s.config、k8s.gateway、k8s.httproute、k8s.client、および k8s.tlsroute）にわたって、純粋データ型、ビルダー、エラー ADT、およびパッチ／設定モデルに対するインタプリタ適合性テストが合格しています。ライブの gRPC/HTTP コントロールプレーンストリーミングおよびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/ja/docs/stdlib/mesh"
 ---
 
@@ -18,6 +18,16 @@ slug: "/ja/docs/stdlib/mesh"
 
 - **`core.mesh.xds`** — 双方向 gRPC/HTTP/2 上で State-of-the-World（`StreamAggregatedResources`）と Delta（`DeltaAggregatedResources`）の両モードをサポートする Envoy xDS v3 Aggregated Discovery Service（ADS）クライアント（LDS、CDS、RDS、および EDS リソース向けの型付きビューを備える）。
 - **`core.mesh.k8s`** — kubeconfig およびインクラスタ認証を備えたリソース汎用 Kubernetes API サーバー REST クライアント（`list`、`get`、`create`、`patch`、`delete`、`watch`）と、型付き Gateway API スキーマ（v1 の `Gateway`、`GatewayClass`、`HTTPRoute`、および `v1alpha2` の実験的な `TLSRoute`）。
+
+## メッシュ API の選択 {#choosing-a-mesh-api}
+
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| LDS/CDS/RDS/EDS 向けに Envoy xDS v3 コントロールプレーン（SotW または Delta ADS）を購読する | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Kubernetes API サーバーリソース（`list`、`get`、`create`、`patch`、`delete`、`watch`）を管理する | `K8sClient`, `K8sConfig`、kubeconfig / インクラスタ認証 | `core.mesh.k8s` |
+| Kubernetes Gateway API ルーティング CRD をモデル化および調整（reconcile）する | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| インプロセスのアップストリームプール、ヘルスチェック、ロードバランサ、サーキットブレーカ、およびレートリミッタ | [`core.net.proxy`](./proxy) | データプレーン耐障害性ツールキット |
+| xDS 下層の直接的な HTTP/2 フレーミング／HPACK または protobuf ワイヤエンコーディング | [`core.net.http2`](./http2) または [`core.protobuf`](./protobuf) | 下位ワイヤモジュール |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

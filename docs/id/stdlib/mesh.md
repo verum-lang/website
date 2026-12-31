@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus di seluruh 9 submodul dalam core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client, dan k8s.tlsroute) untuk tipe data murni, pembangun, ADT galat, dan model patch/konfigurasi; pengaliran control-plane gRPC/HTTP langsung dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/id/docs/stdlib/mesh"
 ---
 
@@ -18,6 +18,16 @@ slug: "/id/docs/stdlib/mesh"
 
 - **`core.mesh.xds`** — Klien Envoy xDS v3 Aggregated Discovery Service (ADS) yang mendukung mode State-of-the-World (`StreamAggregatedResources`) maupun Delta (`DeltaAggregatedResources`) melalui gRPC/HTTP/2 dua arah, dengan tampilan bertipe untuk sumber daya LDS, CDS, RDS, dan EDS.
 - **`core.mesh.k8s`** — Klien REST server API Kubernetes generik-sumber-daya (`list`, `get`, `create`, `patch`, `delete`, `watch`) dengan autentikasi kubeconfig dan dalam-klaster ditambah skema Gateway API bertipe (`Gateway`, `GatewayClass`, `HTTPRoute` di v1, dan `TLSRoute` eksperimental di `v1alpha2`).
+
+## Memilih API mesh {#choosing-a-mesh-api}
+
+| Kebutuhan | Gunakan | Modul |
+| --- | --- | --- |
+| Berlangganan control plane Envoy xDS v3 (SotW atau Delta ADS) untuk LDS/CDS/RDS/EDS | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Mengelola sumber daya server API Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, autentikasi kubeconfig / dalam-klaster | `core.mesh.k8s` |
+| Memodelkan dan merekonsiliasi CRD perutean Kubernetes Gateway API | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| Pool upstream dalam-proses, pemeriksaan kesehatan, penyeimbang beban, pemutus sirkuit, dan pembatas laju | [`core.net.proxy`](./proxy) | Perangkat ketahanan data-plane |
+| Pembingkaian HTTP/2 / HPACK langsung atau pengodean wire protobuf di bawah xDS | [`core.net.http2`](./http2) atau [`core.protobuf`](./protobuf) | Modul wire tingkat lebih rendah |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/tracing의 12개 하위 모듈 전체에서 인터프리터 적합성 스위트가 통과합니다(id, attribute, context, resource, span, sampler, exporter, processor 및 pipeline은 stable, propagation, provider 및 tracer는 partial). 사용자 정의 프로토콜 객체 단계, 배치 워커 런타임 경로 및 전체 네이티브 AOT 동등성은 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/ko/docs/stdlib/tracing"
 ---
 
@@ -17,6 +17,17 @@ slug: "/ko/docs/stdlib/tracing"
 `core.tracing`은 Verum의 OpenTelemetry 호환 추적 기반 계층을 제공합니다: 128비트/64비트 식별자, W3C Trace Context 전파, 라이브 `Span` 핸들, 헤드 기반 샘플러, 동기 및 배치 프로세서, 내장 익스포터(`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`), 그리고 `core.context.standard.Tracer`용 프로덕션 `TracingTracer` 프로바이더를 포함합니다.
 
 이 모듈은 계측 코드가 다루는 **API**(`Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`)와 `TracerProvider`로 구성되는 **SDK**(샘플러 → 프로세서 → 익스포터 파이프라인)를 분리합니다. 파이프라인 단계들은 닫힌 핸들 열거형(`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, 및 `TracerHandle`)을 통해 정적으로 디스패치되며, 앞의 네 가지는 사용자 프로토콜 구현을 위한 `*Custom` 탈출 배리언트를 가지고([제한 사항](#current-limitations) 참조), `TracerHandle`은 `ThSdk(Shared<SdkTracer>)`와 `ThNoop(NoopTracer)` 사이에서 디스패치됩니다.
+
+## 추적 컴포넌트 선택하기 {#choosing-a-tracing-component}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| 계측 코드에서 스팬 생성, 속성/이벤트/링크 부착 및 상태 기록 | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| 헤드 기반 샘플링 비율 또는 부모 기반 상속 제어 | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| 완료된 스팬을 동기, 배치 또는 다중 싱크로 전달 | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| 스팬을 표준 출력, 인메모리 테스트 캡처, 파일로 내보내거나 폐기 | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| W3C `traceparent`/`tracestate` 헤더 전파 또는 `core.context.standard.Tracer` 브리지 | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| 요청별 추적 대신 집계 카운터, 게이지 및 지연 시간 히스토그램 수집 | [`core.metrics`](./metrics) | 형제 텔레메트리 모듈 |
 
 ## 명세 준수 {#spec-alignment}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı altında core.proof.pcc kararlıdır ve core.proof.{reflection, contracts_old, kernel_bridge} kısmi yorumlayıcı kapsamına sahiptir (iyileştirme yansıtılabilirliği, ön-durum ContractsSnapshot ve çerçeve yükümlülüğü analizi, K-Refine taşıyıcı takma adları); core.proof.tactics denetlenmemiş durumdadır. Çalışma zamanı kanıt kapsayıcıları yapıtları tutar ve kendi başlarına mantıksal kabul sağlamaz."
 locale: "tr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/tr/docs/stdlib/proof"
 ---
 
@@ -33,6 +33,17 @@ Kütüphanenin `core.verify.kernel_v0` modeli de yerel denetleyiciden ayrıdır 
 üretim çekirdeğinin doğrulanmış bir uygulaması veya sağlamlık kanıtı olarak
 yorumlanmamalıdır.
 :::
+
+## Bir kanıt alt modülü seçme {#choosing-a-proof-submodule}
+
+| Gereksinim | Kullanılacak | Modül |
+| --- | --- | --- |
+| VBC modüllerinde içerik adreslemeli SMT kanıt sertifikalarını paketlemek ve aramak | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Saf Verum işlevlerini SMT-LIB bildirimlerine ve tanımlayıcı aksiyomlara yansıtmak | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Ön-durum `old(...)` sözleşme anlık görüntülerini izlemek ve çerçeve yükümlülüklerini hesaplamak | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Standart kanıt taktiklerini (aritmetik, mantıksal, yapısal, yeniden yazım, meta) birleştirmek | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| K-Refine ön koşul takma adlarına ve `@framework` çekirdek köprü türlerine başvurmak | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, köprü bildirimleri | `core.proof.kernel_bridge` |
+| Kademeli doğrulama düzeylerini/sertifikalarını ya da modal/doğrusal/ayırma mantıklarını yapılandırmak | [`core.verify`](./verify) veya [`core.logic`](./logic) | Kardeş doğrulama ve mantık modülleri |
 
 ## Hızlı başlangıç {#quick-start}
 

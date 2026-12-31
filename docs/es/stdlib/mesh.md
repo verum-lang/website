@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan en los 9 submódulos de core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client y k8s.tlsroute) para tipos de datos puros, constructores, ADTs de error y modelos de parche/configuración; la transmisión en vivo gRPC/HTTP con el plano de control y la paridad AOT nativa se rastrean por separado."
 locale: "es"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/es/docs/stdlib/mesh"
 ---
 
@@ -20,6 +20,16 @@ en Verum puro construidas directamente sobre `core.net`, `core.protobuf` y
 
 - **`core.mesh.xds`** — cliente Envoy xDS v3 Aggregated Discovery Service (ADS) compatible tanto con el modo State-of-the-World (`StreamAggregatedResources`) como con el modo Delta (`DeltaAggregatedResources`) sobre gRPC/HTTP/2 bidireccional, con vistas tipadas para recursos LDS, CDS, RDS y EDS.
 - **`core.mesh.k8s`** — cliente REST genérico de recursos para el servidor API de Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) con autenticación kubeconfig e *in-cluster*, además de esquemas tipados de Gateway API (`Gateway`, `GatewayClass`, `HTTPRoute` en v1 y `TLSRoute` experimental en `v1alpha2`).
+
+## Cómo elegir una API de malla de servicios {#choosing-a-mesh-api}
+
+| Necesidad | Usar | Módulo |
+| --- | --- | --- |
+| Suscribirse a planos de control Envoy xDS v3 (SotW o Delta ADS) para recursos LDS/CDS/RDS/EDS | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Administrar recursos del servidor API de Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, autenticación kubeconfig / *in-cluster* | `core.mesh.k8s` |
+| Modelar y reconciliar CRDs de enrutamiento de Kubernetes Gateway API | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| Pools de servidores *upstream* en proceso, comprobaciones de estado, balanceadores de carga, disyuntores y limitadores de tasa | [`core.net.proxy`](./proxy) | Conjunto de herramientas de resiliencia del plano de datos |
+| Entramado directo de HTTP/2 / HPACK o codificación de cable protobuf por debajo de xDS | [`core.net.http2`](./http2) o [`core.protobuf`](./protobuf) | Módulos de cable de nivel inferior |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

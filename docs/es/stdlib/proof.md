@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc es estable y core.proof.{reflection, contracts_old, kernel_bridge} cuentan con cobertura parcial bajo el intérprete (reflexibilidad de refinamientos, ContractsSnapshot previa al estado y análisis de obligaciones de marco, y alias portadores K-Refine); core.proof.tactics permanece sin auditar. Los contenedores de pruebas en tiempo de ejecución conservan artefactos y no establecen por sí mismos la aceptación lógica."
 locale: "es"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/es/docs/stdlib/proof"
 ---
 
@@ -34,6 +34,17 @@ El modelo `core.verify.kernel_v0` de la biblioteca es igualmente distinto del
 núcleo nativo y no debe interpretarse como una implementación verificada ni como
 una prueba de solidez del núcleo de producción.
 :::
+
+## Cómo elegir un submódulo de pruebas {#choosing-a-proof-submodule}
+
+| Necesidad | Usar | Módulo |
+| --- | --- | --- |
+| Empaquetar y consultar certificados de prueba SMT direccionados por contenido en módulos VBC | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| Reflejar funciones puras de Verum en declaraciones SMT-LIB y axiomas definitorios | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| Rastrear instantáneas de contrato previas al estado `old(...)` y calcular obligaciones de marco | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| Componer tácticas de prueba estándar (aritméticas, lógicas, estructurales, de reescritura y meta) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| Referenciar alias de precondición K-Refine y tipos de puente con el núcleo `@framework` | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, declaraciones de puente | `core.proof.kernel_bridge` |
+| Configurar niveles/certificados de verificación gradual o lógicas modales, lineales y de separación | [`core.verify`](./verify) o [`core.logic`](./logic) | Módulos hermanos de verificación y lógica |
 
 ## Inicio rápido {#quick-start}
 

@@ -14,6 +14,17 @@ status_detail: "Interpreter conformance suites pass across all 12 submodules in 
 
 The module separates the **API** (types instrumentation touches: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) from the **SDK** (the configurable sampler → processor → exporter pipeline configured via `TracerProvider`). Pipeline stages dispatch statically through closed handle enums (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, and `TracerHandle`); the first four carry a `*Custom` escape variant for user protocol implementations (see [Limitations](#current-limitations)), while `TracerHandle` dispatches between `ThSdk(Shared<SdkTracer>)` and `ThNoop(NoopTracer)`.
 
+## Choosing a tracing component {#choosing-a-tracing-component}
+
+| Need | Use | Module |
+| --- | --- | --- |
+| Create spans, attach attributes/events/links, and record status in instrumented code | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Control head-based sampling rates or parent-based inheritance | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Forward finished spans synchronously, in batches, or to multiple sinks | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Emit spans to stdout, in-memory test capture, files, or discard | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Propagate W3C `traceparent`/`tracestate` headers or bridge `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Collect aggregated counters, gauges, and latency histograms rather than per-request traces | [`core.metrics`](./metrics) | Sibling telemetry module |
+
 ## Spec alignment
 
 | Spec | Scope |

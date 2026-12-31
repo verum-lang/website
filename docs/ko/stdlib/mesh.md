@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/mesh의 전체 9개 하위 모듈(xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client 및 k8s.tlsroute) 전반에서 순수 데이터 타입, 빌더, 오류 ADT 및 패치/구성 모델에 대한 인터프리터 적합성 테스트가 통과합니다. 라이브 gRPC/HTTP 컨트롤 플레인 스트리밍과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/ko/docs/stdlib/mesh"
 ---
 
@@ -18,6 +18,16 @@ slug: "/ko/docs/stdlib/mesh"
 
 - **`core.mesh.xds`** — 양방향 gRPC/HTTP/2 위에서 State-of-the-World (`StreamAggregatedResources`)와 Delta (`DeltaAggregatedResources`) 모드를 모두 지원하며 LDS, CDS, RDS, EDS 리소스에 대한 타입 지정 뷰를 제공하는 Envoy xDS v3 Aggregated Discovery Service (ADS) 클라이언트.
 - **`core.mesh.k8s`** — kubeconfig 및 클러스터 내부 인증과 타입 지정 Gateway API 스키마(v1의 `Gateway`, `GatewayClass`, `HTTPRoute` 및 `v1alpha2`의 실험적 `TLSRoute`)를 지원하는 리소스 범용 Kubernetes API 서버 REST 클라이언트(`list`, `get`, `create`, `patch`, `delete`, `watch`).
+
+## 메시 API 선택하기 {#choosing-a-mesh-api}
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+| --- | --- | --- |
+| LDS/CDS/RDS/EDS용 Envoy xDS v3 컨트롤 플레인(SotW 또는 Delta ADS) 구독 | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Kubernetes API 서버 리소스 관리(`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, kubeconfig / 클러스터 내부 인증 | `core.mesh.k8s` |
+| Kubernetes Gateway API 라우팅 CRD 모델링 및 조정(reconcile) | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| 인프로세스 업스트림 풀, 헬스 체크, 로드 밸런서, 서킷 브레이커 및 속도 제한기 | [`core.net.proxy`](./proxy) | 데이터 플레인 복원력 툴킷 |
+| xDS 하위의 직접 HTTP/2 프레이밍/HPACK 또는 protobuf 와이어 인코딩 | [`core.net.http2`](./http2) 또는 [`core.protobuf`](./protobuf) | 저수준 와이어 모듈 |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

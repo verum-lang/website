@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі проходять для всіх 12 підмодулів у core-tests/tracing (stable для id, attribute, context, resource, span, sampler, exporter, processor і pipeline; partial для propagation, provider і tracer). Користувацькі етапи протокольних об’єктів, шляхи виконання пакетного робітника та повний нативний паритет AOT залишаються частковими."
 locale: "uk"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/uk/docs/stdlib/tracing"
 ---
 
@@ -30,6 +30,17 @@ slug: "/uk/docs/stdlib/tracing"
 варіант виходу `*Custom` для користувацьких реалізацій протоколів (див.
 [Обмеження](#current-limitations)), тоді як `TracerHandle` диспетчеризує
 між `ThSdk(Shared<SdkTracer>)` і `ThNoop(NoopTracer)`.
+
+## Вибір компонента трасування {#choosing-a-tracing-component}
+
+| Потреба | Використовуйте | Модуль |
+| --- | --- | --- |
+| Створювати спани, додавати атрибути/події/зв’язки та записувати статус в інструментованому коді | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| Керувати частотою головного семплювання (head-based) або спадкуванням рішення від батьківського спана | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| Передавати завершені спани синхронно, пакетами або одразу до кількох приймачів | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| Виводити спани в stdout, перехоплювати їх у пам’яті для тестів, записувати у файли або відкидати | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| Поширювати W3C-заголовки `traceparent`/`tracestate` або зв’язувати трасування з `core.context.standard.Tracer` | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| Збирати агреговані лічильники, показники та гістограми затримок замість трас окремих запитів | [`core.metrics`](./metrics) | Суміжний модуль телеметрії |
 
 ## Відповідність специфікаціям {#spec-alignment}
 

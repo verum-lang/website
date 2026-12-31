@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 9 mô-đun con trong core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client và k8s.tlsroute) đối với các kiểu dữ liệu thuần, bộ dựng, ADT lỗi và mô hình bản vá/cấu hình; luồng mặt phẳng điều khiển gRPC/HTTP trực tiếp và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "baa13cc3e2b19ff1"
+canonicalSha256: "d82cb55e84de44ee"
 slug: "/vi/docs/stdlib/mesh"
 ---
 
@@ -18,6 +18,16 @@ slug: "/vi/docs/stdlib/mesh"
 
 - **`core.mesh.xds`** — Máy khách Envoy xDS v3 Aggregated Discovery Service (ADS) hỗ trợ cả chế độ State-of-the-World (`StreamAggregatedResources`) lẫn Delta (`DeltaAggregatedResources`) qua gRPC/HTTP/2 hai chiều, với các khung nhìn định kiểu cho tài nguyên LDS, CDS, RDS và EDS.
 - **`core.mesh.k8s`** — Máy khách REST API-server Kubernetes tổng quát theo tài nguyên (`list`, `get`, `create`, `patch`, `delete`, `watch`) kèm xác thực kubeconfig và trong cụm, cùng các lược đồ Gateway API định kiểu (`Gateway`, `GatewayClass`, `HTTPRoute` trên v1, và `TLSRoute` thử nghiệm trên `v1alpha2`).
+
+## Chọn API lưới dịch vụ {#choosing-a-mesh-api}
+
+| Nhu cầu | Sử dụng | Mô-đun |
+| --- | --- | --- |
+| Đăng ký theo dõi mặt phẳng điều khiển Envoy xDS v3 (SotW hoặc Delta ADS) cho LDS/CDS/RDS/EDS | `AdsClient`, `AdsConfig`, `Node`, `DiscoveryEvent`, `ParsedResource` | `core.mesh.xds` |
+| Quản lý tài nguyên máy chủ API Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) | `K8sClient`, `K8sConfig`, xác thực kubeconfig / trong cụm | `core.mesh.k8s` |
+| Mô hình hóa và đối soát các CRD định tuyến Kubernetes Gateway API | `Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute` | `core.mesh.k8s.{gateway, httproute, tlsroute}` |
+| Các nhóm upstream trong tiến trình, kiểm tra sức khỏe, bộ cân bằng tải, bộ ngắt mạch và bộ giới hạn tốc độ | [`core.net.proxy`](./proxy) | Bộ công cụ khả năng chịu lỗi mặt phẳng dữ liệu |
+| Tạo khung HTTP/2 / HPACK trực tiếp hoặc mã hóa đường dây protobuf bên dưới xDS | [`core.net.http2`](./http2) hoặc [`core.protobuf`](./protobuf) | Các mô-đun đường dây tầng thấp hơn |
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/tracing の全 12 サブモジュールでインタプリタ適合性スイートがパスしています（id、attribute、context、resource、span、sampler、exporter、processor、および pipeline は stable、propagation、provider、および tracer は partial）。カスタムプロトコルオブジェクトステージ、バッチワーカー実行時パス、および完全なネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "6c81e21e38509933"
+canonicalSha256: "26ed967f85182120"
 slug: "/ja/docs/stdlib/tracing"
 ---
 
@@ -17,6 +17,17 @@ slug: "/ja/docs/stdlib/tracing"
 `core.tracing` は Verum の OpenTelemetry 互換トレーシング基盤を提供します。128 ビット／64 ビット識別子、W3C Trace Context 伝播、ライブ `Span` ハンドル、ヘッドベースサンプラー、同期／バッチプロセッサ、組み込みエクスポーター（`NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter`）、および `core.context.standard.Tracer` 向けの本番プロバイダ `TracingTracer` を含みます。
 
 このモジュールは、**API**（計装コードが触れる型：`Span`、`SpanContext`、`AttributeSet`、`AttributeValue`、`SpanKind`、`SpanStatus`）と **SDK**（`TracerProvider` を通じて構成されるサンプラー → プロセッサ → エクスポーターの構成可能パイプライン）を分離しています。パイプラインの各ステージは閉じたハンドル列挙型（`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle`、および `TracerHandle`）を通じて静的にディスパッチされます。最初の 4 つはユーザーのプロトコル実装向けの `*Custom` エスケープバリアントを備え（[制限事項](#current-limitations)を参照）、`TracerHandle` は `ThSdk(Shared<SdkTracer>)` と `ThNoop(NoopTracer)` の間でディスパッチします。
+
+## トレーシングコンポーネントの選択 {#choosing-a-tracing-component}
+
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| 計装コード内でスパンを作成し、属性／イベント／リンクの付与やステータス記録を行う | `Span`, `SpanContext`, `AttributeSet`, `SpanKind`, `SpanStatus` | `core.tracing.{span, context, attribute, data}` |
+| ヘッドベースのサンプリング率や親スパンに基づく継承を制御する | `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `SamplerHandle` | `core.tracing.sampler` |
+| 完了したスパンを同期、バッチ、または複数のシンクへ転送する | `SimpleProcessor`, `BatchProcessor`, `CompositeProcessor`, `ProcessorHandle` | `core.tracing.processor` |
+| スパンを標準出力、インメモリのテスト用キャプチャ、ファイルへ出力するか破棄する | `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`, `ExporterHandle` | `core.tracing.exporter` |
+| W3C `traceparent`/`tracestate` ヘッダを伝播する、または `core.context.standard.Tracer` と橋渡しする | `W3CTraceContext`, `inject_traceparent`, `extract_traceparent`, `TracingTracer` | `core.tracing.{propagation, provider}` |
+| リクエスト単位のトレースではなく、集約されたカウンタ、ゲージ、およびレイテンシヒストグラムを収集する | [`core.metrics`](./metrics) | 兄弟テレメトリモジュール |
 
 ## 仕様との整合性 {#spec-alignment}
 

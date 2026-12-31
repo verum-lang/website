@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタ下で core.proof.pcc は安定しており、core.proof.{reflection, contracts_old, kernel_bridge} は部分的なカバレッジを持ちます（篩リフレクション可能性、事前状態 ContractsSnapshot およびフレーム責務解析、ならびに K-Refine キャリアエイリアス）。core.proof.tactics は未監査のままです。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "f6afe067a13f6e0c"
+canonicalSha256: "c30f54548ef13f94"
 slug: "/ja/docs/stdlib/proof"
 ---
 
@@ -21,6 +21,17 @@ slug: "/ja/docs/stdlib/proof"
 
 ライブラリ内の `core.verify.kernel_v0` モデルも同様にネイティブチェッカーとは別物であり、本番カーネルの検証済み実装や健全性証明として解釈してはなりません。
 :::
+
+## 証明サブモジュールの選択 {#choosing-a-proof-submodule}
+
+| 用途 | 使用するもの | モジュール |
+| --- | --- | --- |
+| VBC モジュール内で内容アドレス指定型の SMT 証明証明書をパッケージ化および検索する | `ProofBundle`, `ProofCertificate`, `GoalHash`, `empty_bundle`, `bundle_add` | `core.proof.pcc` |
+| 純粋な Verum 関数を SMT-LIB 宣言および定義公理へリフレクションする | `ReflectedFunction`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` | `core.proof.reflection` |
+| 事前状態 `old(...)` 契約スナップショットを追跡し、フレーム責務を計算する | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `compute_frame_obligations` | `core.proof.contracts_old` |
+| 標準の証明タクティック（算術、論理、構造、書き換え、メタ）を組み合わせる | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` | `core.proof.tactics` |
+| K-Refine 事前条件エイリアスおよび `@framework` カーネルブリッジ型を参照する | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`、ブリッジ宣言 | `core.proof.kernel_bridge` |
+| 段階的検証レベル／証明書や様相・線形・分離論理を構成する | [`core.verify`](./verify) または [`core.logic`](./logic) | 兄弟の検証・論理モジュール |
 
 ## クイックスタート {#quick-start}
 
