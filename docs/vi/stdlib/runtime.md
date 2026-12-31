@@ -19,7 +19,7 @@ status_defects:
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "e78d61edeb4f4214"
+canonicalSha256: "899124d6f7685b80"
 slug: "/vi/docs/stdlib/runtime"
 ---
 
@@ -53,6 +53,24 @@ các kiểu cụ thể.
 | Đẩy công việc chặn sang các nhóm luồng worker có giới hạn | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
 | Khởi tạo hoặc kiểm tra trực tiếp luồng hệ điều hành | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
 | Vùng cấp phát bộ nhớ đệm cố định / không dùng heap | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm tra các hợp đồng tầng thực thi CBGR và định danh tác vụ gốc thông qua `core.runtime.env`:
+
+```verum
+mount core.runtime.env.{ExecutionTier, EnvTaskId};
+
+fn main() {
+    let full = ExecutionTier.Tier0_Full;
+    let unchecked = ExecutionTier.Tier3_Unchecked;
+    assert(full.requires_generation());
+    assert(!unchecked.requires_generation());
+
+    let root = EnvTaskId.main();
+    assert(root.parent_id is Maybe.None);
+}
+```
 
 ## Tổng quan trạng thái các mô-đun con {#submodule-status-overview}
 

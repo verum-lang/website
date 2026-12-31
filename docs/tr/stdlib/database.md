@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
-status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
+status_detail: "Halka 5 (alan). Ortak arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff ve types paketleri ile sqlite/{error, pool, typed_database}, yerel SQLite L0–L7 katman paketleri (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) ile alt sistemler (alter, auth, backup, bind, builtins, column, complete, concurrency, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, journal_mode, limits, lockfile, log, observability, planner_cost, pragmas, profiler, replication, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs) ve MySQL/PostgreSQL iletim, kimlik doğrulama, kodek, pool, typed_database, row, notify, oturum, asenkron bağlantı/kopyalama/tiplenmiş veritabanı ve mantıksal çoğaltma paketleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; canlı çoklu arka uç ağ yolları ve yerel AOT denkliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "f6852c1aab3188c3"
+canonicalSha256: "dd9b898f53a754ad"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -1063,6 +1063,15 @@ sorgu değerlendirmesi, silme işareti (tombstone) DML geri kazanımı ile
 | **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Yedi `LimitDimension` üst sınırı, `Permissive`/`SoftWarn`/`Strict` politikaları, `BreachJournal` ve `LimitTracker` kota denetimleri |
 | **`sql_render`** | `literal`, `expand`, `normalize` | SQL değişmez (literal) kaçışlama, konumsal/numaralı `?` yer tutucu genişletme (`sqlite3_expanded_sql`) ve plan önbelleği sorgu normalleştirmesi (`sqlite3_normalized_sql`) |
 | **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag` ve bağlı veritabanları genelinde şema başına `TxnEngine` takibi |
+| **`column`** | `spec`, `value`, `coerce`, `row` | `ColumnSpec`/`ColumnSpecList` üstverisi, beş sınıflı `ColumnValue`, SQLite `to_int64`/`to_double`/`to_text`/`to_blob` tür zorlamaları ve `ResultRow` erişimcileri |
+| **`journal_mode`** | `mode`, `semantics`, `transition` | Altı `JournalMode` varyantı (`delete`/`truncate`/`persist`/`memory`/`wal`/`off`), çökme güvenliği ve eşzamanlılık yüklemleri ile `TransitionPlan` adım sıralaması |
+| **`lockfile`** | `region`, `state`, `transition` | SQLite 1 GiB bayt aralığı kilit sabitleri (`PENDING_BYTE`, `RESERVED_BYTE`, `SHARED_FIRST`), beş durumlu `LockState` hiyerarşisi ve `LockTransitionPlan` geçerlilik/işlem türetimi |
+| **`log`** | `level`, `record`, `sink`, `engine` | `SqliteLogLevel` eşlemesi (`notice`/`warning`/`error`), `LogSink` eşik filtreleri ve `LogEngine` sınırlı halka tampon dağıtımı (`sqlite3_log`) |
+| **`complete`** | `state`, `scanner`, `engine` | Tırnak, yorum ve `CREATE TRIGGER ... BEGIN ... END;` derinliğine duyarlı `sqlite3_complete_bytes` SQL deyimi bütünlük tarayıcısı |
+| **`concurrency`** | `busy`, `deadlock`, `pool`, `snapshot`, `thread_safety` | `BusyPolicy` (`NoRetry`, `ConstantRetry`, `ExponentialRetry`), DST `WaitForGraph` döngü algılayıcı, ABA damgalı LIFO `DbConnectionPool`, WAL `SnapshotTable` ve `ThreadSafetyMode` işaretleyicileri |
+| **`profiler`** | `nodestat`, `opstat`, `session`, `report` | Plan düğümü başına `NodeStatTable`, işlem kodu başına `OpStatTable`, `ProfileSession` yürütme yığını ve `EXPLAIN ANALYZE` metin oluşturucusu |
+| **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | `sqlite_autoindex_<table>_<n>` üreticisi, `MasterTable` (`sqlite_master`), `SequenceTable` (`sqlite_sequence` `AUTOINCREMENT`) ve `TempMasterTable` (`sqlite_temp_master`) |
+| **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | Yüksek eşik (high-water) `StatusCounter`/`CounterPair` ve yalıtılmış `read_and_reset` özellikli SQLite C-API telemetrisi (`DbStatus`, `ProcessStatus`, `StmtStatus`) |
 
 ## Gözlemlenebilirlik {#observability}
 

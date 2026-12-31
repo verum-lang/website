@@ -50,6 +50,24 @@ types.
 | Spawn or inspect OS threads directly | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
 | Fixed-buffer / no-heap allocation arenas | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
+## Quick start {#quick-start}
+
+Inspect CBGR execution-tier contracts and root task identity through `core.runtime.env`:
+
+```verum
+mount core.runtime.env.{ExecutionTier, EnvTaskId};
+
+fn main() {
+    let full = ExecutionTier.Tier0_Full;
+    let unchecked = ExecutionTier.Tier3_Unchecked;
+    assert(full.requires_generation());
+    assert(!unchecked.requires_generation());
+
+    let root = EnvTaskId.main();
+    assert(root.parent_id is Maybe.None);
+}
+```
+
 ## Submodule status overview
 
 The table below summarizes per-submodule conformance status across

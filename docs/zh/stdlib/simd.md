@@ -6,13 +6,41 @@ status: partial
 status_detail: "core-tests/simd/bytes 在解释器下为 stable，core-tests/simd/gpu 对元数据类型具有 partial 解释器覆盖；硬件向量降级与原生数组返回存储证明仍在跟进中。"
 locale: "zh"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/zh/docs/stdlib/simd"
 ---
 
 # `core.simd` — 可移植 SIMD {#core-simd-portable-simd}
 
 带有平台调度的向量化数据类型、GPU 核函数元数据与内建原语，以及可移植字节扫描辅助函数。
+
+### 选择 SIMD 表层 {#choosing-a-simd-surface}
+
+| 需求 | 模块 | 原因 |
+|---|---|---|
+| 字节搜索、UTF-8 校验、CRC-32C、Base64/Hex | `core.simd.bytes` | 具备稳定解释器覆盖的可移植字节级例程 |
+| 可移植定宽向量通道与掩码 | `core.simd`（`Vec<T, N>`、`Mask<N>`） | 按通道算术运算、洗牌、比较与归约 |
+| GPU 设备/网格/缓冲区元数据与内建原语 | `core.simd.gpu` | 核函数启动几何结构（`Grid`、`GpuBlock`）与缓冲区描述符 |
+| 高层线性代数或张量 | [`core.math`](./math.md)（`linalg`、`tensor`） | 矩阵分解、步幅视图与自动微分 |
+
+## 快速开始 {#quick-start}
+
+使用 `core.simd.bytes` 快速上手可移植校验和与缓冲区编解码器：
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### 环分层 {#ring-layering}
 

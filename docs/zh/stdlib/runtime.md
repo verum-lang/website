@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "e78d61edeb4f4214"
+canonicalSha256: "899124d6f7685b80"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -42,6 +42,24 @@ slug: "/zh/docs/stdlib/runtime"
 | 将阻塞任务卸载到有界工作线程池 | `core.runtime.pool`、`core.runtime.task_queue` | `ThreadPool`、`PoolTaskHandle`、`WorkDeque`、`BoundedQueue` |
 | 直接派生或检查操作系统线程 | `core.runtime.thread` | `Thread`、`ThreadBuilder`、`ThreadId`、`StackTrace` |
 | 定长缓冲区 / 无堆分配区域 | `core.runtime.stack_alloc` | `StackAllocator`、`ArenaAllocator`、`PoolAllocator` |
+
+## 快速开始 {#quick-start}
+
+通过 `core.runtime.env` 检查 CBGR 执行层级契约与根任务标识：
+
+```verum
+mount core.runtime.env.{ExecutionTier, EnvTaskId};
+
+fn main() {
+    let full = ExecutionTier.Tier0_Full;
+    let unchecked = ExecutionTier.Tier3_Unchecked;
+    assert(full.requires_generation());
+    assert(!unchecked.requires_generation());
+
+    let root = EnvTaskId.main();
+    assert(root.parent_id is Maybe.None);
+}
+```
 
 ## 子模块状态概览 {#submodule-status-overview}
 

@@ -2,11 +2,11 @@
 title: Loom — Tiefenanalyse der SQLite-Engine
 description: "Schichtweise Architektur von core.database.sqlite.native — vom VFS bis zur öffentlichen API, mit Modulaufschlüsselung, Datenfluss und Schichtinvarianten."
 status: partial
-status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 verfügen über Interpreter-Konformitätsabdeckung für l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} sowie die Subsysteme alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, limits/{breach, dimension, policy, tracker}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} und vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; die vollständige Mehrseiten-Pager-Persistenz, Live-Datenträger-Wiederherstellung und engineübergreifende differenzielle SQL-Validierung bleiben partiell."
+status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 verfügen über Interpreter-Konformitätsabdeckung für l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} sowie die Subsysteme alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} und vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; die vollständige Mehrseiten-Pager-Persistenz, Live-Datenträger-Wiederherstellung und engineübergreifende differenzielle SQL-Validierung bleiben partiell."
 sidebar_position: 2
 locale: "de"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "32072f58c2868dec"
+canonicalSha256: "662170b9727a03c1"
 slug: "/de/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1127,6 +1127,43 @@ schemabezogene Transaktionen:
   `sql_render` implementiert Literal-Rendering, Platzhalter-Expansion und
   Plan-Cache-Normalisierung; und `txn.TxnEngine` verfolgt schemabezogene
   `TxNone`-/`TxRead`-/`TxWrite`-Zustände sowie `autocommit` auf oberster Ebene.
+
+### Nebenläufigkeit, Sperren, Protokollierung, Profiling, Schattentabellen und Status {#concurrency-logging-and-introspection-subsystems}
+
+Neun weitere Laufzeit-Subsysteme modellieren den Zeilenzugriff, Journal- und
+Sperrprotokolle, Nebenläufigkeitsprimitive, Schattenkataloge sowie Telemetrie:
+
+- **Spaltenzugriff, SQL-Vollständigkeit und Protokollierung (`column`,
+  `complete`, `log`)** — `column/{spec, value, coerce, row}` modelliert
+  `ColumnSpecList`, die fünf Speicherklassen von SQLite, Best-Effort-Koerzionen
+  `to_int64`/`to_double`/`to_text`/`to_blob` sowie `ResultRow`;
+  `complete/{state, scanner, engine}` implementiert `sqlite3_complete_bytes`
+  über Anführungszeichen, Kommentare und `CREATE TRIGGER ... BEGIN ... END;`-Verschachtelungen
+  hinweg; und `log/{level, record, sink, engine}` leitet `sqlite3_log`-Hinweise,
+  -Warnungen und -Fehler durch schwellenwertgefilterte, begrenzte Ringpuffer.
+- **Journal-Modi und Byte-Range-Lockfile-Protokoll (`journal_mode`,
+  `lockfile`)** — `journal_mode/{mode, semantics, transition}` klassifiziert
+  alle sechs SQLite-Journal-Modi (`delete`, `truncate`, `persist`, `memory`,
+  `wal`, `off`) und leitet `TransitionPlan`-Schritte mit Exklusivsperre für den
+  WAL-Ein- und -Austritt ab; `lockfile/{region, state, transition}` definiert
+  SQLites 1-GiB-Byte-Range-Lock-Offsets (`PENDING_BYTE`, `RESERVED_BYTE`,
+  `SHARED_FIRST`), den fünfstufigen Sperrrangverband sowie gültige
+  VFS-Byte-Range-Übergangspläne.
+- **Nebenläufigkeitskontrolle (`core.database.sqlite.native.concurrency`)** —
+  `busy` implementiert `BusyPolicy` (`NoRetry`, `ConstantRetry`,
+  `ExponentialRetry`); `deadlock.WaitForGraph` erkennt Wartezyklen iterativ für
+  DST-Läufe; `pool.DbConnectionPool` verwaltet LIFO-Leases mit
+  ABA-Sequenzzählern; `snapshot.SnapshotTable` verfolgt WAL-Wasserstände und
+  Schema-Cookie-Kompatibilität; und `thread_safety` kennzeichnet Verbindungen
+  als `SingleThread`, `MultiThread` oder `Serialized`.
+- **Profiler, Schattenkataloge und Statuszähler (`profiler`, `shadow_tables`,
+  `status`)** — `profiler/{nodestat, opstat, session, report}` erfasst Latenzen
+  pro Planknoten und pro Opcode für `EXPLAIN ANALYZE`-Berichte;
+  `shadow_tables/{autoindex, master, sequence, temp}` spiegelt `sqlite_master`,
+  `sqlite_temp_master`, `sqlite_sequence` sowie die Generierung von
+  `sqlite_autoindex_<table>_<n>` wider; und
+  `status/{kind, counter, database, process, stmt}` implementiert SQLites
+  Prozess-, Verbindungs- und Anweisungs-APIs für Höchststands-Statuszähler.
 
 ## Ablauf eines INSERT (Bottom-up) {#how-an-insert-flows-bottom-up}
 

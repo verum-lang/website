@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性テストは core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata}（complete）で通過しており、科学技術計算（advanced、autodiff、checked、complex、internal、tensor を含む）、ニューラル／SSM／エージェント、純粋数学および ∞-トポス（absolute_layer、algebra、analysis、category、cohesive、cubical、day_convolution、diakrisis_primitive、dual_absolute_layer、fibration、giry、graph、hott、infinity_category、infinity_topos、kan_extension、logic、model_category、operad、quantum_logic、sdg、simplicial、topology）、および基礎論フレームワーク（arnold_catastrophe、baez_dolan、connes_reconstruction、diakrisis、lurie_htt、msfs、owl2_fs、petz_classification、registry、schreiber_dcct）の各サブツリーは部分的なインタープリタカバレッジを持ちます。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -30,6 +30,21 @@ slug: "/ja/docs/stdlib/math"
 | テンソル、自動微分、ニューラルネットワーク、SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, フォワード／リバース自動微分, レイヤー |
 | 分散集合通信およびベクトル PRNG | `distributed`, `random_vec` | Ring 3 | 集合通信メタデータ, 分割可能ベクトル RNG |
 | 純粋数学、HoTT／キュービカル、∞-トポスおよびフレームワーク公理 | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | パス, ファイブレーション, 認識論理（epistemic theories）, OWL 2 FS |
+
+## クイックスタート {#quick-start}
+
+目的に特化したサブモジュールを直接マウントします。ここではユークリッド／フロア除算や数論演算のための `core.math.integers` を使用します。
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## モジュールのステータス {#module-status}
 

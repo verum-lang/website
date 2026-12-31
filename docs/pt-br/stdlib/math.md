@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testes de conformidade do interpretador passam para core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), enquanto subárvores de computação científica (incluindo advanced, autodiff, checked, complex, internal, tensor), neural/SSM/agente, matemática pura e ∞-topos (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) e frameworks fundacionais (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) possuem cobertura parcial no interpretador; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/pt-br/docs/stdlib/math"
 ---
 
@@ -45,6 +45,21 @@ intrínsecos de CPU.
 | Tensores, diferenciação automática, redes neurais, SSMs | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Anel 2 | `DynTensor`, autodiff direta/reversa, camadas |
 | Coletivas distribuídas e PRNG vetorial | `distributed`, `random_vec` | Anel 3 | Metadados de coletivas, RNG vetorial divisível |
 | Matemática pura, HoTT/cúbica, ∞-topos e axiomas de frameworks | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Anel 2 / Anel 5 | Caminhos, fibrações, teorias epistêmicas, OWL 2 FS |
+
+## Início rápido {#quick-start}
+
+Monte diretamente um submódulo específico — aqui `core.math.integers` para divisão euclidiana/piso e operações de teoria dos números:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Status dos módulos {#module-status}
 

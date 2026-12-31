@@ -42,6 +42,21 @@ top of CPU intrinsics.
 | Distributed collectives & vector PRNG | `distributed`, `random_vec` | Ring 3 | Collective metadata, splittable vector RNG |
 | Pure math, HoTT/cubical, ∞-topos & framework axioms | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Paths, fibrations, epistemic theories, OWL 2 FS |
 
+## Quick start {#quick-start}
+
+Mount a focused submodule directly—here `core.math.integers` for Euclidean/floor division and number-theoretic operations:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
+
 ## Module status {#module-status}
 
 Each audited `core.math.*` module tracks conformance in `core-tests/math/`

@@ -6,13 +6,41 @@ status: partial
 status_detail: "core-tests/simd/bytes es stable bajo el intérprete y core-tests/simd/gpu cuenta con cobertura parcial en el intérprete para tipos de metadatos; el descenso a vectores de hardware y las pruebas nativas de almacenamiento de retorno de arreglos siguen bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/es/docs/stdlib/simd"
 ---
 
 # `core.simd` — SIMD portable {#core-simd-portable-simd}
 
 Tipos de datos vectorizados con despacho por plataforma, metadatos e intrínsecos de núcleos de GPU y auxiliares portables de escaneo de bytes.
+
+### Elegir una superficie SIMD {#choosing-a-simd-surface}
+
+| Necesidad | Módulo | Por qué |
+|---|---|---|
+| Búsqueda de bytes, comprobaciones UTF-8, CRC-32C, Base64/Hex | `core.simd.bytes` | Rutinas portables a nivel de bytes con cobertura estable en el intérprete |
+| Carriles vectoriales portables de ancho fijo y máscaras | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Aritmética por carril, permutaciones (*shuffles*), comparaciones y reducciones |
+| Metadatos e intrínsecos de dispositivo/malla/búfer de GPU | `core.simd.gpu` | Geometría de lanzamiento de núcleos (`Grid`, `GpuBlock`) y descriptores de búfer |
+| Álgebra lineal de alto nivel o tensores | [`core.math`](./math.md) (`linalg`, `tensor`) | Descomposiciones matriciales, vistas con paso y diferenciación automática |
+
+## Inicio rápido {#quick-start}
+
+Comience con `core.simd.bytes` para sumas de verificación portables y códecs de búfer:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### Capas de anillos {#ring-layering}
 

@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir o tempo decorrido durante um sleep não é confiável no interpretador. Leia o relógio diretamente em ambos os lados em vez disso."
 locale: "pt-br"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "e78d61edeb4f4214"
+canonicalSha256: "899124d6f7685b80"
 slug: "/pt-br/docs/stdlib/runtime"
 ---
 
@@ -53,6 +53,24 @@ tipos concretos.
 | Descarregar trabalho bloqueante para threads trabalhadoras limitadas | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
 | Criar ou inspecionar threads do SO diretamente | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
 | Arenas de alocação com buffer fixo / sem heap | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
+
+## Início rápido {#quick-start}
+
+Inspecione os contratos de nível de execução CBGR e a identidade da tarefa raiz por meio de `core.runtime.env`:
+
+```verum
+mount core.runtime.env.{ExecutionTier, EnvTaskId};
+
+fn main() {
+    let full = ExecutionTier.Tier0_Full;
+    let unchecked = ExecutionTier.Tier3_Unchecked;
+    assert(full.requires_generation());
+    assert(!unchecked.requires_generation());
+
+    let root = EnvTaskId.main();
+    assert(root.parent_id is Maybe.None);
+}
+```
 
 ## Visão geral do status dos submódulos {#submodule-status-overview}
 

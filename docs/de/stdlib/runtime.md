@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "e78d61edeb4f4214"
+canonicalSha256: "899124d6f7685b80"
 slug: "/de/docs/stdlib/runtime"
 ---
 
@@ -52,6 +52,24 @@ Profilen implementiert werden; Einträge mit *(Record)* sind konkrete Typen.
 | Blockierende Arbeit an begrenzte Worker-Threads auslagern | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
 | OS-Threads direkt starten oder inspizieren | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
 | Festpuffer- / Heap-freie Allokationsarenen | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
+
+## Schnellstart {#quick-start}
+
+Prüfen Sie CBGR-Ausführungsstufen-Verträge und die Identität des Root-Tasks über `core.runtime.env`:
+
+```verum
+mount core.runtime.env.{ExecutionTier, EnvTaskId};
+
+fn main() {
+    let full = ExecutionTier.Tier0_Full;
+    let unchecked = ExecutionTier.Tier3_Unchecked;
+    assert(full.requires_generation());
+    assert(!unchecked.requires_generation());
+
+    let root = EnvTaskId.main();
+    assert(root.parent_id is Maybe.None);
+}
+```
 
 ## Submodul-Statusübersicht {#submodule-status-overview}
 

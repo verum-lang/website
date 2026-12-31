@@ -3,10 +3,10 @@ sidebar_position: 41
 title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
 description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
 status: partial
-status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Rangkaian umum arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff, dan types beserta sqlite/{error, pool, typed_database}, rangkaian lapisan L0–L7 SQLite natif (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) dan subsistem (alter, auth, backup, bind, builtins, column, complete, concurrency, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, journal_mode, limits, lockfile, log, observability, planner_cost, pragmas, profiler, replication, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), serta rangkaian wire, autentikasi, kodek, pool, typed_database, row, notify, sesi, koneksi/copy/basis data bertipe asinkron, dan replikasi logis MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; jalur jaringan multi-backend langsung dan paritas AOT native masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "f6852c1aab3188c3"
+canonicalSha256: "dd9b898f53a754ad"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -1018,6 +1018,15 @@ Subsistem murni-Verum mandiri tambahan di bawah `core.database.sqlite.native` me
 | **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Tujuh batas `LimitDimension`, kebijakan `Permissive`/`SoftWarn`/`Strict`, `BreachJournal`, serta pemeriksaan kuota `LimitTracker` |
 | **`sql_render`** | `literal`, `expand`, `normalize` | Pengelakan (escaping) literal SQL, ekspansi placeholder posisional/bernomor `?` (`sqlite3_expanded_sql`), serta normalisasi kueri tembolok rencana (`sqlite3_normalized_sql`) |
 | **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag`, serta pelacakan `TxnEngine` per skema di seluruh basis data yang dilampirkan |
+| **`column`** | `spec`, `value`, `coerce`, `row` | Metadata `ColumnSpec`/`ColumnSpecList`, `ColumnValue` lima kelas, koersi `to_int64`/`to_double`/`to_text`/`to_blob` SQLite, serta pengakses `ResultRow` |
+| **`journal_mode`** | `mode`, `semantics`, `transition` | Enam varian `JournalMode` (`delete`/`truncate`/`persist`/`memory`/`wal`/`off`), predikat keamanan-crash dan konkurensi, serta pengurutan langkah `TransitionPlan` |
+| **`lockfile`** | `region`, `state`, `transition` | Konstanta kunci rentang-byte 1 GiB SQLite (`PENDING_BYTE`, `RESERVED_BYTE`, `SHARED_FIRST`), hierarki `LockState` lima status, serta derivasi legalitas/operasi `LockTransitionPlan` |
+| **`log`** | `level`, `record`, `sink`, `engine` | Pemetaan `SqliteLogLevel` (`notice`/`warning`/`error`), filter ambang batas `LogSink`, serta penyaluran buffer cincin terbatas `LogEngine` (`sqlite3_log`) |
+| **`complete`** | `state`, `scanner`, `engine` | Pemindai kelengkapan pernyataan SQL `sqlite3_complete_bytes` yang sadar kutipan, komentar, dan kedalaman `CREATE TRIGGER ... BEGIN ... END;` |
+| **`concurrency`** | `busy`, `deadlock`, `pool`, `snapshot`, `thread_safety` | `BusyPolicy` (`NoRetry`, `ConstantRetry`, `ExponentialRetry`), pendeteksi siklus DST `WaitForGraph`, `DbConnectionPool` LIFO berstempel ABA, `SnapshotTable` WAL, serta penanda `ThreadSafetyMode` |
+| **`profiler`** | `nodestat`, `opstat`, `session`, `report` | `NodeStatTable` per simpul rencana, `OpStatTable` per opcode, tumpukan eksekusi `ProfileSession`, serta perender teks `EXPLAIN ANALYZE` |
+| **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | Generator `sqlite_autoindex_<table>_<n>`, `MasterTable` (`sqlite_master`), `SequenceTable` (`sqlite_sequence` `AUTOINCREMENT`), serta `TempMasterTable` (`sqlite_temp_master`) |
+| **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | `StatusCounter`/`CounterPair` batas-tinggi (high-water) dan telemetri C-API SQLite (`DbStatus`, `ProcessStatus`, `StmtStatus`) dengan `read_and_reset` terisolasi |
 
 ## Observabilitas {#observability}
 

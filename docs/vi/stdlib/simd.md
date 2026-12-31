@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes ở trạng thái stable dưới trình thông dịch và core-tests/simd/gpu có độ bao phủ trình thông dịch một phần cho các kiểu siêu dữ liệu; việc hạ bậc vector phần cứng và các chứng minh lưu trữ giá trị trả về mảng trên native vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/vi/docs/stdlib/simd"
 ---
 
@@ -14,6 +14,34 @@ slug: "/vi/docs/stdlib/simd"
 
 Các kiểu dữ liệu vector hóa với cơ chế điều phối theo nền tảng, siêu dữ liệu
 và intrinsic cho kernel GPU, cùng các hàm trợ giúp quét byte khả chuyển.
+
+### Chọn bề mặt SIMD {#choosing-a-simd-surface}
+
+| Nhu cầu | Mô-đun | Lý do |
+|---|---|---|
+| Tìm kiếm byte, kiểm tra UTF-8, CRC-32C, Base64/Hex | `core.simd.bytes` | Các thủ tục mức byte khả chuyển với độ bao phủ trình thông dịch ổn định |
+| Các làn vector và mặt nạ độ rộng cố định khả chuyển | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Số học theo từng làn, xáo trộn, so sánh và phép rút gọn |
+| Siêu dữ liệu và intrinsic thiết bị/lưới/bộ đệm GPU | `core.simd.gpu` | Hình học khởi chạy kernel (`Grid`, `GpuBlock`) và bộ mô tả bộ đệm |
+| Đại số tuyến tính cấp cao hoặc tensor | [`core.math`](./math.md) (`linalg`, `tensor`) | Phân rã ma trận, khung nhìn theo bước nhảy và đạo hàm tự động |
+
+## Bắt đầu nhanh {#quick-start}
+
+Bắt đầu với `core.simd.bytes` cho các tổng kiểm tra khả chuyển và bộ mã hóa/giải mã bộ đệm:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### Phân tầng vành {#ring-layering}
 

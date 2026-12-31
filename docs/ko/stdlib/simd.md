@@ -6,13 +6,41 @@ status: partial
 status_detail: "core-tests/simd/bytes는 인터프리터에서 stable 상태이며 core-tests/simd/gpu는 메타데이터 타입에 대한 partial 인터프리터 커버리지를 가집니다. 하드웨어 벡터 로어링 및 네이티브 배열 반환 저장소 증명은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/ko/docs/stdlib/simd"
 ---
 
 # `core.simd` — 이식 가능한 SIMD {#core-simd-portable-simd}
 
 플랫폼 디스패치를 지원하는 벡터화 데이터 타입, GPU 커널 메타데이터 및 인트린직, 그리고 이식 가능한 바이트 스캔 헬퍼를 제공합니다.
+
+### SIMD 표면 선택하기 {#choosing-a-simd-surface}
+
+| 요구 사항 | 모듈 | 이유 |
+|---|---|---|
+| 바이트 검색, UTF-8 검사, CRC-32C, Base64/Hex | `core.simd.bytes` | 안정적인 인터프리터 커버리지를 갖춘 이식 가능한 바이트 수준 루틴 |
+| 이식 가능한 고정 너비 벡터 레인 및 마스크 | `core.simd` (`Vec<T, N>`, `Mask<N>`) | 레인별 산술, 셔플, 비교 및 리덕션 |
+| GPU 디바이스/그리드/버퍼 메타데이터 및 인트린직 | `core.simd.gpu` | 커널 실행 기하 구조(`Grid`, `GpuBlock`) 및 버퍼 디스크립터 |
+| 고수준 선형대수 또는 텐서 | [`core.math`](./math.md) (`linalg`, `tensor`) | 행렬 분해, 스트라이드 뷰 및 자동 미분 |
+
+## 빠른 시작 {#quick-start}
+
+이식 가능한 체크섬과 버퍼 코덱을 사용하려면 `core.simd.bytes`부터 시작하십시오:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### 링 계층화 {#ring-layering}
 

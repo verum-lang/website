@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes має статус stable в інтерпретаторі, а core-tests/simd/gpu має часткове покриття в інтерпретаторі для типів метаданих; апаратне зниження векторів і доведення розміщення масивів, що повертаються у нативному виконанні, відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/uk/docs/stdlib/simd"
 ---
 
@@ -14,6 +14,34 @@ slug: "/uk/docs/stdlib/simd"
 
 Векторизовані типи даних із платформенною диспетчеризацією, метадані та
 інтринсики ядер GPU, а також портативні допоміжні функції сканування байтів.
+
+### Вибір поверхні SIMD {#choosing-a-simd-surface}
+
+| Потреба | Модуль | Чому |
+|---|---|---|
+| Пошук байтів, перевірки UTF-8, CRC-32C, Base64/Hex | `core.simd.bytes` | Переносні побайтові процедури зі стабільним покриттям в інтерпретаторі |
+| Переносні векторні доріжки фіксованої ширини та маски | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Подоріжкова арифметика, перестановки, порівняння та редукції |
+| Метадані й інтринсики пристрою/сітки/буферів GPU | `core.simd.gpu` | Геометрія запуску ядер (`Grid`, `GpuBlock`) і дескриптори буферів |
+| Високорівнева лінійна алгебра або тензори | [`core.math`](./math.md) (`linalg`, `tensor`) | Матричні розклади, представлення з кроком (strided) та автоматичне диференціювання |
+
+## Швидкий старт {#quick-start}
+
+Почніть із `core.simd.bytes` для переносних контрольних сум і кодеків буферів:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### Кільцеве розшарування {#ring-layering}
 

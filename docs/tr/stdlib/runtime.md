@@ -19,7 +19,7 @@ status_defects:
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "e78d61edeb4f4214"
+canonicalSha256: "899124d6f7685b80"
 slug: "/tr/docs/stdlib/runtime"
 ---
 
@@ -53,6 +53,24 @@ profilin uyguladığı türlenmiş arayüzlerdir; *(kayıt)* olarak işaretlenen
 | Engelleyici işleri sınırlı işçi iş parçacıklarına aktarma | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
 | İşletim sistemi iş parçacıklarını doğrudan başlatma veya inceleme | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
 | Sabit tamponlu / yığıtsız (no-heap) bellek ayırma arenaları | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
+
+## Hızlı başlangıç {#quick-start}
+
+`core.runtime.env` üzerinden CBGR yürütme katmanı sözleşmelerini ve kök görev kimliğini inceleyin:
+
+```verum
+mount core.runtime.env.{ExecutionTier, EnvTaskId};
+
+fn main() {
+    let full = ExecutionTier.Tier0_Full;
+    let unchecked = ExecutionTier.Tier3_Unchecked;
+    assert(full.requires_generation());
+    assert(!unchecked.requires_generation());
+
+    let root = EnvTaskId.main();
+    assert(root.parent_id is Maybe.None);
+}
+```
 
 ## Alt modül durum özeti {#submodule-status-overview}
 

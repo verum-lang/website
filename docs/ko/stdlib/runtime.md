@@ -19,7 +19,7 @@ status_defects:
     summary: "슬립 전후로 경과 시간을 측정하는 동작은 인터프리터에서 신뢰할 수 없습니다. 대신 양쪽에서 클록을 직접 읽으십시오."
 locale: "ko"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "e78d61edeb4f4214"
+canonicalSha256: "899124d6f7685b80"
 slug: "/ko/docs/stdlib/runtime"
 ---
 
@@ -52,6 +52,24 @@ slug: "/ko/docs/stdlib/runtime"
 | 블로킹 작업을 제한된 워커 스레드로 오프로드 | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
 | OS 스레드 직접 생성 또는 검사 | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
 | 고정 버퍼 / 힙 없는(no-heap) 할당 아레나 | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
+
+## 빠른 시작 {#quick-start}
+
+`core.runtime.env`를 통해 CBGR 실행 티어 계약과 루트 태스크 식별자를 검사할 수 있습니다:
+
+```verum
+mount core.runtime.env.{ExecutionTier, EnvTaskId};
+
+fn main() {
+    let full = ExecutionTier.Tier0_Full;
+    let unchecked = ExecutionTier.Tier3_Unchecked;
+    assert(full.requires_generation());
+    assert(!unchecked.requires_generation());
+
+    let root = EnvTaskId.main();
+    assert(root.parent_id is Maybe.None);
+}
+```
 
 ## 하위 모듈 상태 개요 {#submodule-status-overview}
 

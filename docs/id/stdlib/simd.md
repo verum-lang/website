@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes berstatus stable di bawah interpreter dan core-tests/simd/gpu memiliki cakupan interpreter parsial untuk tipe metadata; penurunan vektor perangkat keras dan bukti penyimpanan nilai-kembali array natif tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/id/docs/stdlib/simd"
 ---
 
@@ -14,6 +14,34 @@ slug: "/id/docs/stdlib/simd"
 
 Tipe data tervektorisasi dengan pengiriman (dispatch) platform, metadata dan
 intrinsik kernel GPU, serta pembantu pemindaian byte portabel.
+
+### Memilih permukaan SIMD {#choosing-a-simd-surface}
+
+| Kebutuhan | Modul | Alasan |
+|---|---|---|
+| Pencarian byte, pemeriksaan UTF-8, CRC-32C, Base64/Hex | `core.simd.bytes` | Rutin tingkat-byte portabel dengan cakupan interpreter yang stabil |
+| Jalur vektor berlebar-tetap portabel dan mask | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Aritmetika per-jalur, shuffle, perbandingan, dan reduksi |
+| Metadata dan intrinsik perangkat/grid/buffer GPU | `core.simd.gpu` | Geometri peluncuran kernel (`Grid`, `GpuBlock`) dan deskriptor buffer |
+| Aljabar linear tingkat tinggi atau tensor | [`core.math`](./math.md) (`linalg`, `tensor`) | Dekomposisi matriks, tampilan berlangkah, dan diferensiasi otomatis |
+
+## Mulai cepat {#quick-start}
+
+Mulai dengan `core.simd.bytes` untuk checksum portabel dan kodek buffer:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### Pelapisan cincin {#ring-layering}
 

@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Khung cơ sở dữ liệu Spindle & SQLite thuần Verum (\"loom\")"
 description: "Spindle — khung cơ sở dữ liệu đa backend hợp nhất của Verum (SQLite, PostgreSQL, MySQL) với các giao thức độc lập nhà cung cấp, giao dịch affine, pooling và engine SQLite nhúng thuần Verum (\"loom\")."
 status: partial
-status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
+status_detail: "Vòng 5 (domain). Các bộ kiểm thử dùng chung arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff và types cùng sqlite/{error, pool, typed_database}, các bộ kiểm thử tầng L0–L7 của SQLite thuần Verum (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) và các hệ thống con (alter, auth, backup, bind, builtins, column, complete, concurrency, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, journal_mode, limits, lockfile, log, observability, planner_cost, pragmas, profiler, replication, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs), và các bộ kiểm thử giao thức dây, xác thực, bộ mã hóa/giải mã, pool, typed_database, row, notify, phiên, kết nối/copy/cơ sở dữ liệu định kiểu bất đồng bộ và nhân bản logic của MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; các đường dẫn mạng đa backend trực tiếp và tính tương đương AOT gốc vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "f6852c1aab3188c3"
+canonicalSha256: "dd9b898f53a754ad"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -1017,6 +1017,15 @@ Các hệ thống con thuần Verum độc lập bổ sung dưới `core.databas
 | **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Bảy ngưỡng giới hạn `LimitDimension`, các chính sách `Permissive`/`SoftWarn`/`Strict`, `BreachJournal`, và kiểm tra hạn mức `LimitTracker` |
 | **`sql_render`** | `literal`, `expand`, `normalize` | Thoát ký tự hằng SQL, mở rộng chỗ giữ vị trí/đánh số `?` (`sqlite3_expanded_sql`), và chuẩn hóa truy vấn cho bộ đệm kế hoạch (`sqlite3_normalized_sql`) |
 | **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag`, và theo dõi `TxnEngine` theo từng lược đồ trên các cơ sở dữ liệu được đính kèm |
+| **`column`** | `spec`, `value`, `coerce`, `row` | Siêu dữ liệu `ColumnSpec`/`ColumnSpecList`, `ColumnValue` năm lớp, các phép ép kiểu `to_int64`/`to_double`/`to_text`/`to_blob` của SQLite, và các bộ truy cập `ResultRow` |
+| **`journal_mode`** | `mode`, `semantics`, `transition` | Sáu biến thể `JournalMode` (`delete`/`truncate`/`persist`/`memory`/`wal`/`off`), các vị từ an toàn sự cố và đồng thời, cùng sắp xếp chuỗi bước `TransitionPlan` |
+| **`lockfile`** | `region`, `state`, `transition` | Các hằng số khóa vùng byte 1 GiB của SQLite (`PENDING_BYTE`, `RESERVED_BYTE`, `SHARED_FIRST`), hệ phân cấp `LockState` năm trạng thái, và suy dẫn tính hợp lệ/thao tác `LockTransitionPlan` |
+| **`log`** | `level`, `record`, `sink`, `engine` | Ánh xạ `SqliteLogLevel` (`notice`/`warning`/`error`), bộ lọc ngưỡng `LogSink`, và điều phối bộ đệm vòng có giới hạn `LogEngine` (`sqlite3_log`) |
+| **`complete`** | `state`, `scanner`, `engine` | Bộ quét độ hoàn chỉnh câu lệnh SQL `sqlite3_complete_bytes` nhận biết dấu nháy, chú thích và độ sâu `CREATE TRIGGER ... BEGIN ... END;` |
+| **`concurrency`** | `busy`, `deadlock`, `pool`, `snapshot`, `thread_safety` | `BusyPolicy` (`NoRetry`, `ConstantRetry`, `ExponentialRetry`), bộ phát hiện chu trình DST `WaitForGraph`, `DbConnectionPool` LIFO có dấu ấn ABA, `SnapshotTable` cho WAL, và các thẻ đánh dấu `ThreadSafetyMode` |
+| **`profiler`** | `nodestat`, `opstat`, `session`, `report` | `NodeStatTable` theo từng nút kế hoạch, `OpStatTable` theo từng opcode, ngăn xếp thực thi `ProfileSession`, và bộ kết xuất văn bản `EXPLAIN ANALYZE` |
+| **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | Bộ sinh `sqlite_autoindex_<table>_<n>`, `MasterTable` (`sqlite_master`), `SequenceTable` (`sqlite_sequence` `AUTOINCREMENT`), và `TempMasterTable` (`sqlite_temp_master`) |
+| **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | `StatusCounter`/`CounterPair` theo ngưỡng đỉnh (high-water) và đo từ xa C-API của SQLite (`DbStatus`, `ProcessStatus`, `StmtStatus`) kèm `read_and_reset` cô lập |
 
 ## Khả năng quan sát {#observability}
 

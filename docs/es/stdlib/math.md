@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan para core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), mientras que los subárboles de computación científica (incluyendo advanced, autodiff, checked, complex, internal, tensor), redes neuronales/SSM/agentes, matemática pura e ∞-topos (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) y marcos fundacionales (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) cuentan con cobertura parcial en el intérprete; la paridad AOT nativa se rastrea por separado."
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/es/docs/stdlib/math"
 ---
 
@@ -45,6 +45,21 @@ intrínsecos de CPU.
 | Tensores, diferenciación automática, redes neuronales, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, diferenciación automática hacia adelante y hacia atrás, capas |
 | Colectivos distribuidos y PRNG vectorial | `distributed`, `random_vec` | Ring 3 | Metadatos de colectivos, RNG vectorial divisible |
 | Matemática pura, HoTT/cúbica, ∞-topos y axiomas de marcos | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Caminos, fibraciones, teorías epistémicas, OWL 2 FS |
+
+## Inicio rápido {#quick-start}
+
+Monte directamente un submódulo específico; aquí `core.math.integers` para división euclidiana/suelo y operaciones de teoría de números:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Estado de los módulos {#module-status}
 

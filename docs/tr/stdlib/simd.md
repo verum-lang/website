@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes yorumlayıcı altında stable durumundadır ve core-tests/simd/gpu üstveri türleri için kısmi yorumlayıcı kapsamına sahiptir; donanım vektör indirmesi ve yerel dizi-dönüş depolama kanıtları izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/tr/docs/stdlib/simd"
 ---
 
@@ -14,6 +14,34 @@ slug: "/tr/docs/stdlib/simd"
 
 Platform yönlendirmeli vektörleştirilmiş veri türleri, GPU çekirdek üstverisi
 ve içsel işlevleri ile taşınabilir bayt tarama yardımcıları.
+
+### SIMD yüzeyi seçme {#choosing-a-simd-surface}
+
+| İhtiyaç | Modül | Neden |
+|---|---|---|
+| Bayt arama, UTF-8 denetimleri, CRC-32C, Base64/Hex | `core.simd.bytes` | Kararlı yorumlayıcı kapsamına sahip taşınabilir bayt düzeyinde yordamlar |
+| Taşınabilir sabit genişlikli vektör şeritleri ve maskeleri | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Şerit bazlı aritmetik, karıştırma, karşılaştırma ve indirgemeler |
+| GPU aygıt/ızgara/arabellek üstverisi ve içsel işlevleri | `core.simd.gpu` | Çekirdek başlatma geometrisi (`Grid`, `GpuBlock`) ve arabellek tanımlayıcıları |
+| Üst düzey doğrusal cebir veya tensörler | [`core.math`](./math.md) (`linalg`, `tensor`) | Matris ayrıştırmaları, adımlı görünümler ve otomatik türevlendirme |
+
+## Hızlı başlangıç {#quick-start}
+
+Taşınabilir sağlama toplamları ve arabellek kodekleri için `core.simd.bytes` ile başlayın:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### Halka katmanlaması {#ring-layering}
 

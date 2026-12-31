@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité dans l'interpréteur passent pour core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), tandis que les sous-arbres de calcul scientifique (y compris advanced, autodiff, checked, complex, internal, tensor), de réseaux neuronaux/SSM/agents, de mathématiques pures et d'∞-topos (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) et de cadres fondationnels (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) disposent d'une couverture partielle dans l'interpréteur ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -46,6 +46,21 @@ Verum au-dessus des intrinsèques CPU.
 | Tenseurs, différenciation automatique, réseaux de neurones, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Anneau 2 | `DynTensor`, autodiff avant/arrière, couches |
 | Collectives distribuées et PRNG vectoriel | `distributed`, `random_vec` | Anneau 3 | Métadonnées collectives, RNG vectoriel divisible |
 | Mathématiques pures, HoTT/cubique, ∞-topos et axiomes de cadres | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Anneau 2 / Anneau 5 | Chemins, fibrations, théories épistémiques, OWL 2 FS |
+
+## Démarrage rapide {#quick-start}
+
+Montez directement un sous-module ciblé — ici `core.math.integers` pour la division euclidienne / par défaut et les opérations de théorie des nombres :
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Statut des modules {#module-status}
 

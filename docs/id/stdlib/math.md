@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), sementara subpohon komputasi ilmiah (termasuk advanced, autodiff, checked, complex, internal, tensor), jaringan saraf/SSM/agen, matematika murni dan ∞-topos (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology), dan kerangka kerja fondasi (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) memiliki cakupan interpreter parsial; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/id/docs/stdlib/math"
 ---
 
@@ -46,6 +46,21 @@ intrinsik CPU.
 | Tensor, diferensiasi otomatis, jaringan saraf, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Cincin 2 | `DynTensor`, autodiff maju/mundur, lapisan (*layers*) |
 | Kolektif terdistribusi & PRNG vektor | `distributed`, `random_vec` | Cincin 3 | Metadata kolektif, RNG vektor yang dapat dipisah |
 | Matematika murni, HoTT/kubikal, ∞-topos & aksioma kerangka kerja | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Cincin 2 / Cincin 5 | Lintasan (*paths*), fibrasi, teori epistemik, OWL 2 FS |
+
+## Mulai cepat {#quick-start}
+
+Mount submodul terfokus secara langsung — di sini `core.math.integers` untuk pembagian Euclidean/floor dan operasi teori bilangan:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Status modul {#module-status}
 

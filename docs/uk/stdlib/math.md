@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), тоді як піддерева наукових обчислень (включно з advanced, autodiff, checked, complex, internal, tensor), нейронних мереж/SSM/агентів, чистої математики й ∞-топосів (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) та основоположних фреймворків (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) мають часткове покриття в інтерпретаторі; нативний паритет AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/uk/docs/stdlib/math"
 ---
 
@@ -30,6 +30,21 @@ slug: "/uk/docs/stdlib/math"
 | Тензори, автодиференціювання, нейронні мережі, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Кільце 2 | `DynTensor`, пряме/зворотне автодиференціювання, шари |
 | Розподілені колективні операції та векторний ГПВЧ | `distributed`, `random_vec` | Кільце 3 | Метадані колективних операцій, розщеплюваний векторний ГПВЧ |
 | Чиста математика, HoTT/кубічна теорія, ∞-топоси та аксіоми фреймворків | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Кільце 2 / Кільце 5 | Шляхи, розшарування, епістемічні теорії, OWL 2 FS |
+
+## Швидкий старт {#quick-start}
+
+Підключайте потрібний підмодуль безпосередньо — тут `core.math.integers` для ділення Евкліда, ділення з округленням вниз та операцій теорії чисел:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Статус модулів {#module-status}
 

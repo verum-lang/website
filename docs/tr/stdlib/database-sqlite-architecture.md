@@ -2,11 +2,11 @@
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
 description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
-status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, limits/{breach, dimension, policy, tracker}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} ile vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection} ve alt sistemler alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store} ile vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*} genelinde yorumlayıcı uyumluluk kapsamına sahiptir; tam çok sayfalı sayfalayıcı kalıcılığı, canlı disk kurtarma ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "32072f58c2868dec"
+canonicalSha256: "662170b9727a03c1"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1179,6 +1179,47 @@ işlemleri yürütür:
   genişletme ve plan önbelleği normalleştirmesini uygular; `txn.TxnEngine`
   ise şema başına `TxNone`/`TxRead`/`TxWrite` durumlarını ve üst düzey
   `autocommit` durumunu izler.
+
+### Eşzamanlılık, kilitleme, günlükleme, profilleme, gölge tablolar ve durum {#concurrency-logging-and-introspection-subsystems}
+
+Dokuz ek çalışma zamanı alt sistemi satır erişimini, günlük/kilit
+protokollerini, eşzamanlılık ilkellerini, gölge kataloglarını ve telemetriyi
+modeller:
+
+- **Sütun erişimi, SQL bütünlüğü ve günlükleme (`column`, `complete`, `log`)** —
+  `column/{spec, value, coerce, row}`, `ColumnSpecList` yapısını, SQLite'ın beş
+  depolama sınıfını, en iyi çaba (best-effort) `to_int64`/`to_double`/`to_text`/`to_blob`
+  tür zorlamalarını ve `ResultRow` yapısını modeller;
+  `complete/{state, scanner, engine}`, tırnaklar, yorumlar ve
+  `CREATE TRIGGER ... BEGIN ... END;` iç içe geçmeleri boyunca
+  `sqlite3_complete_bytes` işlevini uygular; `log/{level, record, sink, engine}`
+  ise `sqlite3_log` bildirimlerini, uyarılarını ve hatalarını eşik filtreli
+  sınırlı halka tamponları üzerinden yönlendirir.
+- **Günlük kipleri ve bayt aralığı kilit dosyası protokolü (`journal_mode`, `lockfile`)** —
+  `journal_mode/{mode, semantics, transition}`, SQLite'ın altı günlük kipinin
+  tamamını (`delete`, `truncate`, `persist`, `memory`, `wal`, `off`)
+  sınıflandırır ve WAL giriş/çıkışı için münhasır kilitli `TransitionPlan`
+  adımlarını türetir; `lockfile/{region, state, transition}`, SQLite'ın 1 GiB
+  bayt aralığı kilit ofsetlerini (`PENDING_BYTE`, `RESERVED_BYTE`,
+  `SHARED_FIRST`), beş durumlu kilit düzeyi kafesini ve geçerli VFS bayt
+  aralığı geçiş planlarını tanımlar.
+- **Eşzamanlılık denetimi (`core.database.sqlite.native.concurrency`)** — `busy`,
+  `BusyPolicy` (`NoRetry`, `ConstantRetry`, `ExponentialRetry`) politikasını
+  uygular; `deadlock.WaitForGraph`, DST çalıştırmaları için bekleme döngülerini
+  yinelemeli olarak algılar; `pool.DbConnectionPool`, ABA sıra sayaçlarıyla
+  LIFO kiralamalarını yönetir; `snapshot.SnapshotTable`, WAL filigranlarını
+  (watermark) ve şema çerezi (schema-cookie) uyumluluğunu izler;
+  `thread_safety` ise bağlantıları `SingleThread`, `MultiThread` veya
+  `Serialized` olarak etiketler.
+- **Profilleyici, gölge katalogları ve durum sayaçları (`profiler`,
+  `shadow_tables`, `status`)** — `profiler/{nodestat, opstat, session, report}`,
+  `EXPLAIN ANALYZE` raporları için plan düğümü başına ve işlem kodu başına
+  gecikmeyi kaydeder; `shadow_tables/{autoindex, master, sequence, temp}`,
+  `sqlite_master`, `sqlite_temp_master`, `sqlite_sequence` ve
+  `sqlite_autoindex_<table>_<n>` üretimini yansıtır;
+  `status/{kind, counter, database, process, stmt}` ise SQLite'ın süreç,
+  bağlantı başına ve deyim başına yüksek eşik (high-water) durum API'lerini
+  uygular.
 
 ## Bir INSERT işleminin akışı (aşağıdan yukarıya) {#how-an-insert-flows-bottom-up}
 

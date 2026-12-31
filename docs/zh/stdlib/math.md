@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已通过 core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata}（complete），而科学计算（包括 advanced、autodiff、checked、complex、internal、tensor）、神经网络/SSM/智能体、纯数学与 ∞-拓扑斯（absolute_layer、algebra、analysis、category、cohesive、cubical、day_convolution、diakrisis_primitive、dual_absolute_layer、fibration、giry、graph、hott、infinity_category、infinity_topos、kan_extension、logic、model_category、operad、quantum_logic、sdg、simplicial、topology）以及基础框架子树（arnold_catastrophe、baez_dolan、connes_reconstruction、diakrisis、lurie_htt、msfs、owl2_fs、petz_classification、registry、schreiber_dcct）均具备 partial 解释器覆盖；原生 AOT 一致性单独追踪。"
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -30,6 +30,21 @@ slug: "/zh/docs/stdlib/math"
 | 张量、自动微分、神经网络、状态空间模型（SSM） | `tensor`、`autodiff`、`differentiable`、`nn`、`ssm`、`gpu` | Ring 2 | `DynTensor`、前向/反向自动微分、网络层 |
 | 分布式集合通信与向量 PRNG | `distributed`、`random_vec` | Ring 3 | 集合通信元数据、可分裂向量随机数生成器 |
 | 纯数学、HoTT/立方类型论、∞-拓扑斯与框架公理 | `algebra`、`category`、`hott`、`cubical`、`infinity_topos`、`frameworks/*` | Ring 2 / Ring 5 | 路径、纤维化、认知理论、OWL 2 FS |
+
+## 快速开始 {#quick-start}
+
+可以直接挂载特定子模块——以下使用 `core.math.integers` 执行欧几里得/向下取整除法及数论运算：
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## 模块状态 {#module-status}
 

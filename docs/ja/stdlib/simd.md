@@ -6,13 +6,41 @@ status: partial
 status_detail: "core-tests/simd/bytes はインタープリタ下で stable であり、core-tests/simd/gpu はメタデータ型に対する部分的なインタープリタカバレッジを持ちます。ハードウェアベクトルローワリングおよびネイティブの配列戻り値ストレージ証明は引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/ja/docs/stdlib/simd"
 ---
 
 # `core.simd` — ポータブル SIMD {#core-simd-portable-simd}
 
 プラットフォームディスパッチを備えたベクトル化データ型、GPU カーネルメタデータと組み込み関数、およびポータブルなバイトスキャンヘルパーです。
+
+### SIMD サーフェスの選択 {#choosing-a-simd-surface}
+
+| 用途 | モジュール | 理由 |
+|---|---|---|
+| バイト検索、UTF-8 検証、CRC-32C、Base64/Hex | `core.simd.bytes` | 安定したインタープリタカバレッジを持つポータブルなバイト単位ルーチン |
+| ポータブルな固定幅ベクトルレーンおよびマスク | `core.simd` (`Vec<T, N>`, `Mask<N>`) | レーンごとの算術演算、シャッフル、比較、およびリダクション |
+| GPU デバイス／グリッド／バッファのメタデータと組み込み関数 | `core.simd.gpu` | カーネル起動ジオメトリ（`Grid`、`GpuBlock`）およびバッファ記述子 |
+| 高レベルな線形代数またはテンソル | [`core.math`](./math.md) (`linalg`, `tensor`) | 行列分解、ストライドビュー、および自動微分 |
+
+## クイックスタート {#quick-start}
+
+ポータブルなチェックサムやバッファコーデックには、まず `core.simd.bytes` から始めましょう。
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### リング階層 {#ring-layering}
 

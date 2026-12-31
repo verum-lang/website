@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — фреймворк баз даних Spindle і вбудований рушій SQLite («loom»)"
 description: "Spindle — уніфікований багатобекендний фреймворк баз даних Verum (SQLite, PostgreSQL, MySQL) із вендорно-незалежними протоколами, афінними транзакціями, пулінгом та вбудованим рушієм SQLite повністю на Verum («loom»)."
 status: partial
-status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool, typed_database}, набори шарів L0–L7 нативного рушія SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) і підсистеми (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs) та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій, асинхронних з'єднань/COPY/typed-database і логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; живі багатобекендні мережеві шляхи та паритет нативного AOT залишаються частковими."
+status_detail: "Кільце 5 (domain). Спільні набори arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff і types, а також sqlite/{error, pool, typed_database}, набори шарів L0–L7 нативного рушія SQLite (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) і підсистеми (alter, auth, backup, bind, builtins, column, complete, concurrency, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, journal_mode, limits, lockfile, log, observability, planner_cost, pragmas, profiler, replication, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs) та набори дротового протоколу, автентифікації, кодеків, пула, typed_database, row, notify, сесій, асинхронних з'єднань/COPY/typed-database і логічної реплікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; живі багатобекендні мережеві шляхи та паритет нативного AOT залишаються частковими."
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "f6852c1aab3188c3"
+canonicalSha256: "dd9b898f53a754ad"
 slug: "/uk/docs/stdlib/database"
 ---
 
@@ -1040,6 +1040,15 @@ FTS, RTree) представлені через каталог `core.database.sq
 | **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Сім обмежень `LimitDimension`, політики `Permissive`/`SoftWarn`/`Strict`, журнал `BreachJournal` і перевірки квот `LimitTracker` |
 | **`sql_render`** | `literal`, `expand`, `normalize` | Екранування SQL-літералів, підстановка позиційних і нумерованих параметрів `?` (`sqlite3_expanded_sql`) та нормалізація запитів для кешу планів (`sqlite3_normalized_sql`) |
 | **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag` і відстеження `TxnEngine` за схемами для підключених баз даних |
+| **`column`** | `spec`, `value`, `coerce`, `row` | Метадані `ColumnSpec`/`ColumnSpecList`, п'ятикласовий `ColumnValue`, приведення SQLite `to_int64`/`to_double`/`to_text`/`to_blob` і аксесори `ResultRow` |
+| **`journal_mode`** | `mode`, `semantics`, `transition` | Шість варіантів `JournalMode` (`delete`/`truncate`/`persist`/`memory`/`wal`/`off`), предикати стійкості до збоїв і конкурентності та послідовність кроків `TransitionPlan` |
+| **`lockfile`** | `region`, `state`, `transition` | Константи блокування діапазонів байтів SQLite на рівні 1 ГіБ (`PENDING_BYTE`, `RESERVED_BYTE`, `SHARED_FIRST`), п'ятистанова ієрархія `LockState` і виведення допустимості/операцій `LockTransitionPlan` |
+| **`log`** | `level`, `record`, `sink`, `engine` | Відображення `SqliteLogLevel` (`notice`/`warning`/`error`), порогові фільтри `LogSink` і диспетчеризація `LogEngine` в обмежений кільцевий буфер (`sqlite3_log`) |
+| **`complete`** | `state`, `scanner`, `engine` | Сканер завершеності SQL-операторів `sqlite3_complete_bytes` з урахуванням лапок, коментарів і глибини вкладеності `CREATE TRIGGER ... BEGIN ... END;` |
+| **`concurrency`** | `busy`, `deadlock`, `pool`, `snapshot`, `thread_safety` | `BusyPolicy` (`NoRetry`, `ConstantRetry`, `ExponentialRetry`), детектор циклів `WaitForGraph` для DST, LIFO-пул `DbConnectionPool` із ABA-мітками, `SnapshotTable` для WAL і маркери `ThreadSafetyMode` |
+| **`profiler`** | `nodestat`, `opstat`, `session`, `report` | Повузлова таблиця `NodeStatTable`, поопкодова таблиця `OpStatTable`, стек виконання `ProfileSession` і текстовий рендерер `EXPLAIN ANALYZE` |
+| **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | Генератор `sqlite_autoindex_<table>_<n>`, `MasterTable` (`sqlite_master`), `SequenceTable` (`sqlite_sequence` `AUTOINCREMENT`) і `TempMasterTable` (`sqlite_temp_master`) |
+| **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | Лічильники пікових значень (high-water) `StatusCounter`/`CounterPair` і телеметрія C-API SQLite (`DbStatus`, `ProcessStatus`, `StmtStatus`) з ізольованим `read_and_reset` |
 
 ## Спостережуваність {#observability}
 

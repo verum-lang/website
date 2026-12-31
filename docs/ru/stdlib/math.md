@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), тогда как поддеревья научных вычислений (включая advanced, autodiff, checked, complex, internal, tensor), нейросетей/SSM/агентов, чистой математики и ∞-топосов (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) и основополагающих фреймворков (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) имеют частичное покрытие в интерпретаторе; нативный паритет AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/ru/docs/stdlib/math"
 ---
 
@@ -46,6 +46,21 @@ slug: "/ru/docs/stdlib/math"
 | Тензоры, автодифференцирование, нейросети, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, прямое/обратное автодифференцирование, слои |
 | Распределённые коллективные операции и векторный ГПСЧ | `distributed`, `random_vec` | Ring 3 | Метаданные коллективных операций, разделяемый векторный ГСЧ |
 | Чистая математика, HoTT/кубическая теория, ∞-топосы и аксиомы фреймворков | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Пути, расслоения, эпистемические теории, OWL 2 FS |
+
+## Быстрый старт {#quick-start}
+
+Монтируйте нужный подмодуль напрямую — здесь `core.math.integers` для деления по Евклиду и с округлением вниз, а также операций теории чисел:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Статус модулей {#module-status}
 

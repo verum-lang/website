@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą dla core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), podczas gdy poddrzewa obliczeń naukowych (w tym advanced, autodiff, checked, complex, internal, tensor), sieci neuronowych/SSM/agentów, matematyki czystej i ∞-toposów (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) oraz fundamentów teoretycznych (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) mają częściowe pokrycie w interpreterze; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/pl/docs/stdlib/math"
 ---
 
@@ -45,6 +45,21 @@ bazie instrukcji wbudowanych procesora.
 | Tensory, automatyczne różniczkowanie, sieci neuronowe, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, autodiff w przód/wstecz, warstwy |
 | Operacje kolektywne rozproszone i wektorowy PRNG | `distributed`, `random_vec` | Ring 3 | Metadane kolektywne, podzielny generator wektorowy RNG |
 | Matematyka czysta, HoTT/kubiczna, ∞-toposy i aksjomaty frameworków | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Ścieżki, fibracje, teorie epistemiczne, OWL 2 FS |
+
+## Szybki start {#quick-start}
+
+Zaimportuj bezpośrednio wybrany podmoduł — tutaj `core.math.integers` do dzielenia euklidesowego / z zaokrągleniem w dół oraz operacji teorii liczb:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Status modułów {#module-status}
 

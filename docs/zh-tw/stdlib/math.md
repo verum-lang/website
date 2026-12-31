@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試在 core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata}（complete）下通過，而科學計算（包含 advanced、autodiff、checked、complex、internal、tensor）、神經網路／SSM／代理、純數學與 ∞-拓樸斯（absolute_layer、algebra、analysis、category、cohesive、cubical、day_convolution、diakrisis_primitive、dual_absolute_layer、fibration、giry、graph、hott、infinity_category、infinity_topos、kan_extension、logic、model_category、operad、quantum_logic、sdg、simplicial、topology）以及基礎框架子樹（arnold_catastrophe、baez_dolan、connes_reconstruction、diakrisis、lurie_htt、msfs、owl2_fs、petz_classification、registry、schreiber_dcct）具備 partial 直譯器涵蓋；原生 AOT 對等性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/zh-tw/docs/stdlib/math"
 ---
 
@@ -30,6 +30,21 @@ slug: "/zh-tw/docs/stdlib/math"
 | 張量、自動微分、神經網路、狀態空間模型（SSM） | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, 前向／反向自動微分、網路層 |
 | 分散式集合通訊與向量 PRNG | `distributed`, `random_vec` | Ring 3 | 集合通訊中繼資料、可分裂向量 RNG |
 | 純數學、HoTT/立方型別論、∞-拓樸斯與框架公理 | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | 路徑、纖維化、認識論理論、OWL 2 FS |
+
+## 快速入門 {#quick-start}
+
+可直接掛載特定的子模組——以下使用 `core.math.integers` 執行歐幾里得／向下取整除法與數論運算：
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## 模組狀態 {#module-status}
 

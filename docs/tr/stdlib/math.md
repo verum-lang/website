@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete) için geçer; bilimsel hesaplama (advanced, autodiff, checked, complex, internal, tensor dahil), sinir ağı/SSM/ajan, saf matematik ve ∞-topos (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) ve temel çerçeve alt ağaçları (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) kısmi yorumlayıcı kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/tr/docs/stdlib/math"
 ---
 
@@ -46,6 +46,21 @@ gerçeklenmiştir.
 | Tensörler, otomatik türevlendirme, sinir ağları, SSM'ler | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, ileri/geri autodiff, katmanlar |
 | Dağıtık toplu işlemler ve vektör PRNG | `distributed`, `random_vec` | Ring 3 | Toplu işlem üstverisi, bölünebilir vektör RNG |
 | Saf matematik, HoTT/küpsel, ∞-topos ve çerçeve aksiyomları | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Yollar, fibrasyonlar, epistemik kuramlar, OWL 2 FS |
+
+## Hızlı başlangıç {#quick-start}
+
+Odaklanmış bir alt modülü doğrudan bağlayın — burada Öklid/taban bölme ve sayı kuramı işlemleri için `core.math.integers`:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Modül durumu {#module-status}
 

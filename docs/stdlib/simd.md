@@ -11,6 +11,34 @@ status_detail: "core-tests/simd/bytes is stable under the interpreter and core-t
 Vectorised data types with platform dispatch, GPU kernel metadata and
 intrinsics, and portable byte-scan helpers.
 
+### Choosing a SIMD surface {#choosing-a-simd-surface}
+
+| Need | Module | Why |
+|---|---|---|
+| Byte search, UTF-8 checks, CRC-32C, Base64/Hex | `core.simd.bytes` | Portable byte-level routines with stable interpreter coverage |
+| Portable fixed-width vector lanes and masks | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Lane-wise arithmetic, shuffles, comparisons, and reductions |
+| GPU device/grid/buffer metadata and intrinsics | `core.simd.gpu` | Kernel launch geometry (`Grid`, `GpuBlock`) and buffer descriptors |
+| High-level linear algebra or tensors | [`core.math`](./math.md) (`linalg`, `tensor`) | Matrix decompositions, strided views, and automatic differentiation |
+
+## Quick start {#quick-start}
+
+Start with `core.simd.bytes` for portable checksums and buffer codecs:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
+
 ### Ring layering
 
 | Module | Ring | Dependencies | Contents |

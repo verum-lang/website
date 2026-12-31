@@ -6,13 +6,41 @@ status: partial
 status_detail: "core-tests/simd/bytes est stable sous l’interpréteur et core-tests/simd/gpu dispose d’une couverture partielle sous l’interpréteur pour les types de métadonnées ; l’abaissement vers les vecteurs matériels et les preuves de stockage des retours de tableaux natifs restent suivis."
 locale: "fr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/fr/docs/stdlib/simd"
 ---
 
 # `core.simd` — SIMD portable {#core-simd-portable-simd}
 
 Types de données vectorisés avec aiguillage selon la plateforme, métadonnées et intrinsèques de noyaux GPU, ainsi qu’utilitaires portables de balayage d’octets.
+
+### Choisir une surface SIMD {#choosing-a-simd-surface}
+
+| Besoin | Module | Pourquoi |
+|---|---|---|
+| Recherche d’octets, vérifications UTF-8, CRC-32C, Base64/Hex | `core.simd.bytes` | Routines portables au niveau octet bénéficiant d’une couverture stable sous l’interpréteur |
+| Voies vectorielles à largeur fixe et masques portables | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Arithmétique par voie, brassages (shuffles), comparaisons et réductions |
+| Métadonnées et intrinsèques de périphérique/grille/tampon GPU | `core.simd.gpu` | Géométrie de lancement de noyaux (`Grid`, `GpuBlock`) et descripteurs de tampons |
+| Algèbre linéaire de haut niveau ou tenseurs | [`core.math`](./math.md) (`linalg`, `tensor`) | Décompositions matricielles, vues à pas (*strided*) et différenciation automatique |
+
+## Démarrage rapide {#quick-start}
+
+Commencez avec `core.simd.bytes` pour les sommes de contrôle portables et les codecs de tampons :
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### Découpage en anneaux {#ring-layering}
 

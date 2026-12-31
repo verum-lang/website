@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes é stable no interpretador e core-tests/simd/gpu possui cobertura parcial no interpretador para tipos de metadados; o rebaixamento de vetores de hardware e provas de armazenamento de retorno de array nativo permanecem rastreados."
 locale: "pt-br"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/pt-br/docs/stdlib/simd"
 ---
 
@@ -14,6 +14,34 @@ slug: "/pt-br/docs/stdlib/simd"
 
 Tipos de dados vetorizados com despacho por plataforma, metadados e intrínsecas
 de kernels GPU e auxiliares portáveis de varredura de bytes.
+
+### Escolhendo uma superfície SIMD {#choosing-a-simd-surface}
+
+| Necessidade | Módulo | Por quê |
+|---|---|---|
+| Busca de bytes, verificações UTF-8, CRC-32C, Base64/Hex | `core.simd.bytes` | Rotinas portáveis em nível de byte com cobertura estável no interpretador |
+| Pistas vetoriais de largura fixa e máscaras portáveis | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Aritmética por pista, embaralhamentos (shuffles), comparações e reduções |
+| Metadados e intrínsecas de dispositivo/grade/buffer GPU | `core.simd.gpu` | Geometria de lançamento de kernels (`Grid`, `GpuBlock`) e descritores de buffer |
+| Álgebra linear de alto nível ou tensores | [`core.math`](./math.md) (`linalg`, `tensor`) | Decomposições matriciais, visões com passo (strided) e diferenciação automática |
+
+## Início rápido {#quick-start}
+
+Comece por `core.simd.bytes` para somas de verificação portáveis e codecs de buffer:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### Camadas de anéis {#ring-layering}
 

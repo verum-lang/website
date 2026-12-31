@@ -2,11 +2,11 @@
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
 description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
-status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, limits/{breach, dimension, policy, tracker}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, serta vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 memiliki cakupan kesesuaian interpreter di seluruh l0_vfs/{clock, file_vfs, locking, memdb_vfs, mock_vfs, registry, shm, vfs_protocol}, l1_pager/{actor, checkpointer, db_header, dst_wrapped_pager, journal/rollback, journal/wal, page_cache, pager, recovery, savepoint, snapshot, vfs_injection, wal_actor_bridge, wal_index, wal_page_arena, wal_pager, wal_reader, wal_state, wal_writer}, l2_record/{affinity, collation, record, strict, type_coercion, varint}, l3_btree/{balance, btree, btree_ops, comparator, cursor, cursor_seek, integrity, overflow, page_layout, record_compare}, l4_vdbe/{affinity_coerce, bindings, cursor_btree_bridge, cursor_btree_dispatch, cursor_table, interpreter, opcode, program, register, ssa/*}, l5_sql/{access_planning, ast, codegen, compile, cost_annotated, lexer, parser/ddl, parser/dml, parser/expr, parser/misc, parser/select, parser/stmt, parser/token_stream, plan_passes, planner, resolver}, l6_session/{connection, sql_value, sqlite_schema_parser, statement, statement_cache, statement_lifecycle}, l7_api/{backup, blob, capability, hook_registry, hooks, pragma_api, transaction, typed_connection}, dan subsistem alter/{delta, engine, op, validator}, auth/{action, decision, dispatch}, backup/{policy, progress, state}, bind/{bindset, error, index, param}, builtins/{aggregate_fns, datetime_fns, dispatch, json_fns, json_path, math_fns, meta_fns, numeric_fns, registry, string_fns, window_fns}, column/{coerce, row, spec, value}, complete/{engine, scanner, state}, concurrency/{busy, deadlock, pool, snapshot, thread_safety}, constraints/{conflict, enforce, spec}, datetime/{format, instant, iso, julian, modifier}, differential/{case, compare, oracle, result}, distribution/{features, manifest, version}, dst/{bridge, fault, generator, harness, op, oracle, seed}, encryption/{cipher, kdf, key_ring, policy}, explain/{formatter, query_plan, vdbe_row}, export/{data_dump, restore, schema_dump, value}, ext/{aggregate, fn_flags, hooks, loadable, registry, scalar, window}, fts5/{helpers, index, merger, posting, query/*, segment, tokenizer/*}, hooks_api/{callback_registry, dispatcher, engine, op, registration}, integrity/{engine, error, mode, report}, journal_mode/{mode, semantics, transition}, limits/{breach, dimension, policy, tracker}, lockfile/{region, state, transition}, log/{engine, level, record, sink}, observability/{exporter, metric, registry, span}, planner_cost/{cost, explain, join_order, selectivity, stats}, pragmas/{config, dispatch, extended, registry}, profiler/{nodestat, opstat, report, session}, replication/{frame, lag, protocol, role, stream}, session/{apply, change, combinator, patch, recorder}, shadow_tables/{autoindex, master, sequence, temp}, sql_render/{expand, literal, normalize}, statistics/{analyze, histogram, selectivity, stat1}, status/{counter, database, kind, process, stmt}, stmt_cache/{cache, entry, key, policy}, text_encoding/{bom, detect_encoding, kind}, triggers/{fire, spec, store}, txn/{autocommit, engine, state}, uri/{decode, params, parser}, vacuum/{engine, incremental, mode, relocator}, views/{spec, store}, serta vtabs/{csv, dbstat, fts5/*, generate_series, index_info, json_each, pragma_table, protocol, registry, rtree/*}; persistensi pager multi-halaman penuh, pemulihan disk langsung, dan validasi diferensial SQL lintas-mesin masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "32072f58c2868dec"
+canonicalSha256: "662170b9727a03c1"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1158,6 +1158,45 @@ SQL, dump/pemulihan, serta transaksi per skema:
   mengimplementasikan perenderan literal, ekspansi placeholder, dan
   normalisasi tembolok rencana; serta `txn.TxnEngine` melacak status
   `TxNone`/`TxRead`/`TxWrite` per skema dan `autocommit` tingkat atas.
+
+### Konkurensi, penguncian, pencatatan log, pemrofilan, tabel bayangan, dan status {#concurrency-logging-and-introspection-subsystems}
+
+Sembilan subsistem waktu jalan tambahan memodelkan akses baris, protokol
+jurnal/kunci, primitif konkurensi, katalog bayangan, dan telemetri:
+
+- **Akses kolom, kelengkapan SQL, dan pencatatan log (`column`, `complete`, `log`)** —
+  `column/{spec, value, coerce, row}` memodelkan `ColumnSpecList`, lima kelas
+  penyimpanan SQLite, koersi upaya terbaik (best-effort)
+  `to_int64`/`to_double`/`to_text`/`to_blob`, dan `ResultRow`;
+  `complete/{state, scanner, engine}` mengimplementasikan
+  `sqlite3_complete_bytes` melintasi kutipan, komentar, dan penyarangan
+  `CREATE TRIGGER ... BEGIN ... END;`; serta `log/{level, record, sink, engine}`
+  merutekan pemberitahuan, peringatan, dan galat `sqlite3_log` melalui buffer
+  cincin terbatas yang disaring berdasarkan ambang batas.
+- **Mode jurnal dan protokol berkas kunci rentang-byte (`journal_mode`, `lockfile`)** —
+  `journal_mode/{mode, semantics, transition}` mengklasifikasikan seluruh enam
+  mode jurnal SQLite (`delete`, `truncate`, `persist`, `memory`, `wal`, `off`)
+  dan menurunkan langkah `TransitionPlan` dengan kunci eksklusif untuk
+  masuk/keluar WAL; `lockfile/{region, state, transition}` mendefinisikan
+  offset kunci rentang-byte 1 GiB SQLite (`PENDING_BYTE`, `RESERVED_BYTE`,
+  `SHARED_FIRST`), kisi peringkat kunci lima status, dan rencana transisi
+  rentang-byte VFS yang valid.
+- **Kontrol konkurensi (`core.database.sqlite.native.concurrency`)** — `busy`
+  mengimplementasikan `BusyPolicy` (`NoRetry`, `ConstantRetry`,
+  `ExponentialRetry`); `deadlock.WaitForGraph` mendeteksi siklus tunggu secara
+  iteratif untuk eksekusi DST; `pool.DbConnectionPool` mengelola sewa LIFO
+  dengan penghitung urutan ABA; `snapshot.SnapshotTable` melacak marka air
+  (watermark) WAL dan kompatibilitas cookie skema; serta `thread_safety`
+  menandai koneksi sebagai `SingleThread`, `MultiThread`, atau `Serialized`.
+- **Pemrofil, katalog bayangan, dan penghitung status (`profiler`,
+  `shadow_tables`, `status`)** — `profiler/{nodestat, opstat, session, report}`
+  mencatat latensi per simpul rencana dan per opcode untuk laporan
+  `EXPLAIN ANALYZE`; `shadow_tables/{autoindex, master, sequence, temp}`
+  mencerminkan pembuatan `sqlite_master`, `sqlite_temp_master`,
+  `sqlite_sequence`, dan `sqlite_autoindex_<table>_<n>`; serta
+  `status/{kind, counter, database, process, stmt}` mengimplementasikan API
+  status batas-tinggi (high-water) tingkat proses, per koneksi, dan per
+  pernyataan milik SQLite.
 
 ## Bagaimana INSERT mengalir (dari bawah ke atas) {#how-an-insert-flows-bottom-up}
 

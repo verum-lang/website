@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), während Teilbäume für wissenschaftliches Rechnen (einschließlich advanced, autodiff, checked, complex, internal, tensor), neuronale Netze/SSM/Agenten, reine Mathematik und ∞-Topos (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) sowie Grundlagen-Frameworks (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) über partielle Interpreter-Abdeckung verfügen; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -45,6 +45,21 @@ von CPU-Intrinsiken implementiert.
 | Tensoren, automatische Differentiation, neuronale Netze, SSMs | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, Vorwärts-/Rückwärts-Autodiff, Layer |
 | Verteilte Kollektive & Vektor-PRNG | `distributed`, `random_vec` | Ring 3 | Kollektive Metadaten, teilbarer Vektor-RNG |
 | Reine Mathematik, HoTT/kubisch, ∞-Topos & Framework-Axiome | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Pfade, Fibrationen, epistemische Theorien, OWL 2 FS |
+
+## Schnellstart {#quick-start}
+
+Binden Sie ein fokussiertes Untermodul direkt ein — hier `core.math.integers` für euklidische/Floor-Division und zahlentheoretische Operationen:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Modulstatus {#module-status}
 

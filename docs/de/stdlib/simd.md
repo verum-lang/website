@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes ist unter dem Interpreter stable und core-tests/simd/gpu verfügt über partielle Interpreter-Abdeckung für Metadatentypen; Hardware-Vektor-Lowering und native Speicherbeweise für Array-Rückgaben werden weiterhin verfolgt."
 locale: "de"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/de/docs/stdlib/simd"
 ---
 
@@ -14,6 +14,34 @@ slug: "/de/docs/stdlib/simd"
 
 Vektorisierte Datentypen mit Plattform-Dispatch, GPU-Kernel-Metadaten und
 -Intrinsics sowie portable Byte-Scan-Helfer.
+
+### Eine SIMD-Oberfläche wählen {#choosing-a-simd-surface}
+
+| Bedarf | Modul | Warum |
+|---|---|---|
+| Byte-Suche, UTF-8-Prüfungen, CRC-32C, Base64/Hex | `core.simd.bytes` | Portable Byte-Routinen mit stabiler Interpreter-Abdeckung |
+| Portable Vektor-Lanes fester Breite und Masken | `core.simd` (`Vec<T, N>`, `Mask<N>`) | Lane-weise Arithmetik, Shuffles, Vergleiche und Reduktionen |
+| GPU-Geräte-/Grid-/Puffer-Metadaten und -Intrinsics | `core.simd.gpu` | Kernel-Startgeometrie (`Grid`, `GpuBlock`) und Pufferdeskriptoren |
+| Hochstufige lineare Algebra oder Tensoren | [`core.math`](./math.md) (`linalg`, `tensor`) | Matrixzerlegungen, Strided Views und automatische Differentiation |
+
+## Schnellstart {#quick-start}
+
+Beginnen Sie mit `core.simd.bytes` für portable Prüfsummen und Puffer-Codecs:
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### Ring-Schichtung {#ring-layering}
 

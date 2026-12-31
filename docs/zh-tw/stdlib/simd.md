@@ -6,13 +6,41 @@ status: partial
 status_detail: "core-tests/simd/bytes 在直譯器下為 stable，而 core-tests/simd/gpu 對中繼資料型別具 partial 直譯器涵蓋率；硬體向量降階與原生陣列回傳儲存空間證明仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/simd"
-canonicalSha256: "6f97e0457c72162e"
+canonicalSha256: "9f8e1b2fd6e9e2fc"
 slug: "/zh-tw/docs/stdlib/simd"
 ---
 
 # `core.simd` — 可攜式 SIMD {#core-simd-portable-simd}
 
 具備平台分派（platform dispatch）功能的向量化資料型別、GPU 核心中繼資料與內建函式，以及可攜式位元組掃描輔助函式。
+
+### 選擇 SIMD 介面 {#choosing-a-simd-surface}
+
+| 需求 | 模組 | 原因 |
+|---|---|---|
+| 位元組搜尋、UTF-8 檢查、CRC-32C、Base64/Hex | `core.simd.bytes` | 具備穩定直譯器涵蓋的可攜式位元組層級常式 |
+| 可攜式固定寬度向量通道與遮罩 | `core.simd`（`Vec<T, N>`、`Mask<N>`） | 逐通道算術、重排、比較與規約 |
+| GPU 裝置／網格／緩衝區中繼資料與內建函式 | `core.simd.gpu` | 核心啟動幾何結構（`Grid`、`GpuBlock`）與緩衝區描述子 |
+| 高階線性代數或張量 | [`core.math`](./math.md)（`linalg`、`tensor`） | 矩陣分解、跨步視圖與自動微分 |
+
+## 快速入門 {#quick-start}
+
+從 `core.simd.bytes` 開始使用可攜式校驗和與緩衝區編解碼器：
+
+```verum
+mount core.simd.bytes.{crc32c, base64_encode, hex_encode};
+
+fn main() {
+    let payload = "123456789";
+    assert_eq(crc32c(payload.as_bytes()), 0xE3069283_u32);
+
+    let mut encoded: List<Byte> = List.new();
+    let b64_len = base64_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    let hex_len = hex_encode(&[0xFB_u8, 0xFF_u8], &mut encoded);
+    assert_eq(b64_len, 4);
+    assert_eq(hex_len, 4);
+}
+```
 
 ### 環層級分層 {#ring-layering}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), trong khi các cây con tính toán khoa học (bao gồm advanced, autodiff, checked, complex, internal, tensor), mạng nơ-ron/SSM/tác tử, toán học thuần túy và ∞-topos (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) và khung nền tảng (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) có độ bao phủ trình thông dịch một phần; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/vi/docs/stdlib/math"
 ---
 
@@ -45,6 +45,21 @@ tại của CPU.
 | Tensor, đạo hàm tự động, mạng nơ-ron, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, đạo hàm tự động xuôi/ngược, các tầng (layer) |
 | Giao tiếp tập thể phân tán & PRNG vectơ | `distributed`, `random_vec` | Ring 3 | Siêu dữ liệu tập thể, RNG vectơ có thể tách |
 | Toán học thuần túy, HoTT/cubical, ∞-topos & các tiên đề khung | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Đường đi, thớ (fibration), lý thuyết nhận thức, OWL 2 FS |
+
+## Bắt đầu nhanh {#quick-start}
+
+Gắn kết trực tiếp một mô-đun con chuyên biệt — ở đây là `core.math.integers` cho phép chia Euclid/sàn và các phép toán lý thuyết số:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Trạng thái mô-đun {#module-status}
 

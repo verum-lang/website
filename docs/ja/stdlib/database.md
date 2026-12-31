@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
 status: partial
-status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、backup、bind、builtins、constraints、datetime、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、integrity、limits、observability、planner_cost、pragmas、replication、session、sql_render、statistics、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtabs）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
+status_detail: "Ring 5 (domain)。共通の arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff、および types の各スイートと sqlite/{error, pool, typed_database}、ネイティブ SQLite の L0–L7 レイヤースイート（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）およびサブシステム（alter、auth、backup、bind、builtins、column、complete、concurrency、constraints、datetime、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、integrity、journal_mode、limits、lockfile、log、observability、planner_cost、pragmas、profiler、replication、session、shadow_tables、sql_render、statistics、status、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtabs）、ならびに MySQL／PostgreSQL のワイヤ、認証、コーデック、プール、typed_database、row、notify、セッション、非同期接続／COPY／型付きデータベース、論理レプリケーションの各スイートは core-tests/database でインタープリタカバレッジを持ちます。ライブなマルチバックエンド・ネットワーク経路およびネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "f6852c1aab3188c3"
+canonicalSha256: "dd9b898f53a754ad"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -648,6 +648,15 @@ public type StepResult is
 | **`limits`** | `dimension`, `policy`, `breach`, `tracker` | 7 種類の `LimitDimension` 上限、`Permissive`/`SoftWarn`/`Strict` ポリシー、`BreachJournal`、および `LimitTracker` によるクォータ検査 |
 | **`sql_render`** | `literal`, `expand`, `normalize` | SQL リテラルのエスケープ、位置指定／番号付き `?` プレースホルダの展開（`sqlite3_expanded_sql`）、およびプランキャッシュ向けクエリ正規化（`sqlite3_normalized_sql`） |
 | **`txn`** | `state`, `autocommit`, `engine` | `TxnState`（`NONE`/`READ`/`WRITE`）、`AutocommitFlag`、およびアタッチされたデータベース全体でのスキーマ別 `TxnEngine` 追跡 |
+| **`column`** | `spec`, `value`, `coerce`, `row` | `ColumnSpec`/`ColumnSpecList` メタデータ、5 クラスの `ColumnValue`、SQLite の `to_int64`/`to_double`/`to_text`/`to_blob` 型変換、および `ResultRow` アクセサ |
+| **`journal_mode`** | `mode`, `semantics`, `transition` | 6 つの `JournalMode` バリアント（`delete`/`truncate`/`persist`/`memory`/`wal`/`off`）、クラッシュ安全性および並行性述語、および `TransitionPlan` のステップ順序決定 |
+| **`lockfile`** | `region`, `state`, `transition` | SQLite の 1 GiB バイト範囲ロック定数（`PENDING_BYTE`、`RESERVED_BYTE`、`SHARED_FIRST`）、5 状態の `LockState` 階層、および `LockTransitionPlan` の妥当性／操作導出 |
+| **`log`** | `level`, `record`, `sink`, `engine` | `SqliteLogLevel` マッピング（`notice`/`warning`/`error`）、`LogSink` しきい値フィルタ、および有界リングバッファによる `LogEngine` ディスパッチ（`sqlite3_log`） |
+| **`complete`** | `state`, `scanner`, `engine` | 引用符、コメント、および `CREATE TRIGGER ... BEGIN ... END;` のネスト深度を認識する `sqlite3_complete_bytes` SQL ステートメント完結性スキャナ |
+| **`concurrency`** | `busy`, `deadlock`, `pool`, `snapshot`, `thread_safety` | `BusyPolicy`（`NoRetry`、`ConstantRetry`、`ExponentialRetry`）、DST 向け `WaitForGraph` 循環検出器、ABA スタンプ付き LIFO `DbConnectionPool`、WAL `SnapshotTable`、および `ThreadSafetyMode` マーカー |
+| **`profiler`** | `nodestat`, `opstat`, `session`, `report` | プランノード単位の `NodeStatTable`、オペコード単位の `OpStatTable`、`ProfileSession` 実行スタック、および `EXPLAIN ANALYZE` テキストレンダラ |
+| **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | `sqlite_autoindex_<table>_<n>` 生成器、`MasterTable`（`sqlite_master`）、`SequenceTable`（`sqlite_sequence` `AUTOINCREMENT`）、および `TempMasterTable`（`sqlite_temp_master`） |
+| **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | ハイウォーターマーク `StatusCounter`/`CounterPair` および分離された `read_and_reset` を備える SQLite C-API テレメトリ（`DbStatus`、`ProcessStatus`、`StmtStatus`） |
 
 ## 可観測性 {#observability}
 

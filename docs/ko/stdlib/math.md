@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata}에 대한 인터프리터 적합성 테스트가 통과(complete)했으며, 과학 계산(advanced, autodiff, checked, complex, internal, tensor 포함), 신경망/SSM/에이전트, 순수 수학 및 ∞-토포스(absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) 및 기초 프레임워크 하위 트리(arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct)는 partial 인터프리터 커버리지를 가집니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/ko/docs/stdlib/math"
 ---
 
@@ -44,6 +44,21 @@ CPU 인트린직 위에서 순수 Verum으로 구현됩니다.
 | 텐서, 자동 미분, 신경망, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, 정방향/역방향 자동 미분, 레이어 |
 | 분산 집합 통신 및 벡터 PRNG | `distributed`, `random_vec` | Ring 3 | 집합 통신 메타데이터, 분할 가능 벡터 RNG |
 | 순수 수학, HoTT/입방(cubical), ∞-토포스 및 프레임워크 공리 | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | 경로(path), 올뭉치(fibration), 인식론적 이론, OWL 2 FS |
+
+## 빠른 시작 {#quick-start}
+
+필요한 하위 모듈을 직접 마운트할 수 있습니다. 아래 예시는 유클리드/내림 나눗셈과 정수론 연산을 위해 `core.math.integers`를 사용합니다:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## 모듈 상태 {#module-status}
 

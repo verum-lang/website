@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Spindle 資料庫框架與原生 SQLite（\"loom\"）"
 description: "Spindle — Verum 統一的多後端資料庫框架（SQLite、PostgreSQL、MySQL），具備廠商無關協定、仿射交易、連線池，以及純 Verum 內嵌式 SQLite 引擎（\"loom\"）。"
 status: partial
-status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、auth、backup、bind、builtins、constraints、datetime、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、integrity、limits、observability、planner_cost、pragmas、replication、session、sql_render、statistics、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtabs）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
+status_detail: "Ring 5（領域層）。通用的 arena、capability、check_codegen、copy_metrics、db_handle、error、into_response、migrations、pool、pool_impl、pool_supervisor、protocol、query、retry、retry_run、schema、schema_diff 與 types 測試套件，以及 sqlite/{error, pool, typed_database}、原生 SQLite L0–L7 層測試套件（l0_vfs、l1_pager、l2_record、l3_btree、l4_vdbe、l5_sql、l6_session、l7_api）及子系統（alter、auth、backup、bind、builtins、column、complete、concurrency、constraints、datetime、differential、distribution、dst、encryption、explain、export、ext、fts5、hooks_api、integrity、journal_mode、limits、lockfile、log、observability、planner_cost、pragmas、profiler、replication、session、shadow_tables、sql_render、statistics、status、stmt_cache、text_encoding、triggers、txn、uri、vacuum、views、vtabs）與 MySQL／PostgreSQL 線路、驗證、編解碼器、連線池、typed_database、row、notify、工作階段、非同步連線／COPY／具型別資料庫與邏輯複製套件在 core-tests/database 中具備直譯器涵蓋；即時多後端網路路徑與原生 AOT 對等性仍為部分狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "f6852c1aab3188c3"
+canonicalSha256: "dd9b898f53a754ad"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -649,6 +649,15 @@ public type StepResult is
 | **`limits`** | `dimension`、`policy`、`breach`、`tracker` | 七項 `LimitDimension` 上限、`Permissive`/`SoftWarn`/`Strict` 策略、`BreachJournal`，以及 `LimitTracker` 配額檢查 |
 | **`sql_render`** | `literal`、`expand`、`normalize` | SQL 常值跳脫、位置／編號 `?` 預留位置展開（`sqlite3_expanded_sql`），以及計畫快取查詢正規化（`sqlite3_normalized_sql`） |
 | **`txn`** | `state`、`autocommit`、`engine` | `TxnState`（`NONE`/`READ`/`WRITE`）、`AutocommitFlag`，以及跨附加資料庫的逐結構描述 `TxnEngine` 追蹤 |
+| **`column`** | `spec`、`value`、`coerce`、`row` | `ColumnSpec`/`ColumnSpecList` 中繼資料、五類 `ColumnValue`、SQLite `to_int64`/`to_double`/`to_text`/`to_blob` 型別強制轉換，以及 `ResultRow` 存取子 |
+| **`journal_mode`** | `mode`、`semantics`、`transition` | 六種 `JournalMode` 變體（`delete`/`truncate`/`persist`/`memory`/`wal`/`off`）、當機安全與並行述詞，以及 `TransitionPlan` 步驟排序 |
+| **`lockfile`** | `region`、`state`、`transition` | SQLite 1 GiB 位元組範圍鎖定常數（`PENDING_BYTE`、`RESERVED_BYTE`、`SHARED_FIRST`）、五狀態 `LockState` 階層，以及 `LockTransitionPlan` 合法性／操作推導 |
+| **`log`** | `level`、`record`、`sink`、`engine` | `SqliteLogLevel` 對應（`notice`/`warning`/`error`）、`LogSink` 臨界值篩選器，以及 `LogEngine` 有界環形緩衝區分派（`sqlite3_log`） |
+| **`complete`** | `state`、`scanner`、`engine` | 可辨識引號、註解與 `CREATE TRIGGER ... BEGIN ... END;` 巢狀深度的 `sqlite3_complete_bytes` SQL 陳述式完整性掃描器 |
+| **`concurrency`** | `busy`、`deadlock`、`pool`、`snapshot`、`thread_safety` | `BusyPolicy`（`NoRetry`、`ConstantRetry`、`ExponentialRetry`）、DST `WaitForGraph` 循環偵測器、帶 ABA 戳記的 LIFO `DbConnectionPool`、WAL `SnapshotTable`，以及 `ThreadSafetyMode` 標記 |
+| **`profiler`** | `nodestat`、`opstat`、`session`、`report` | 逐計畫節點的 `NodeStatTable`、逐操作碼的 `OpStatTable`、`ProfileSession` 執行堆疊，以及 `EXPLAIN ANALYZE` 文字呈現器 |
+| **`shadow_tables`** | `autoindex`、`master`、`sequence`、`temp` | `sqlite_autoindex_<table>_<n>` 產生器、`MasterTable`（`sqlite_master`）、`SequenceTable`（`sqlite_sequence` `AUTOINCREMENT`），以及 `TempMasterTable`（`sqlite_temp_master`） |
+| **`status`** | `kind`、`counter`、`database`、`process`、`stmt` | 高水位 `StatusCounter`/`CounterPair` 與 SQLite C-API 遙測（`DbStatus`、`ProcessStatus`、`StmtStatus`），支援隔離的 `read_and_reset` |
 
 ## 可觀測性 {#observability}
 

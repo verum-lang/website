@@ -19,7 +19,7 @@ status_defects:
     summary: "在直譯器下跨 sleep 測量經過時間並不可靠。請改為在兩端直接讀取時鐘。"
 locale: "zh-tw"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "e78d61edeb4f4214"
+canonicalSha256: "899124d6f7685b80"
 slug: "/zh-tw/docs/stdlib/runtime"
 ---
 
@@ -42,6 +42,24 @@ slug: "/zh-tw/docs/stdlib/runtime"
 | 將阻塞式工作卸載至有界工作執行緒 | `core.runtime.pool`、`core.runtime.task_queue` | `ThreadPool`、`PoolTaskHandle`、`WorkDeque`、`BoundedQueue` |
 | 直接產生或檢視作業系統執行緒 | `core.runtime.thread` | `Thread`、`ThreadBuilder`、`ThreadId`、`StackTrace` |
 | 固定緩衝區／無堆積配置區域（arena） | `core.runtime.stack_alloc` | `StackAllocator`、`ArenaAllocator`、`PoolAllocator` |
+
+## 快速入門 {#quick-start}
+
+透過 `core.runtime.env` 檢視 CBGR 執行層級契約與根任務識別資訊：
+
+```verum
+mount core.runtime.env.{ExecutionTier, EnvTaskId};
+
+fn main() {
+    let full = ExecutionTier.Tier0_Full;
+    let unchecked = ExecutionTier.Tier3_Unchecked;
+    assert(full.requires_generation());
+    assert(!unchecked.requires_generation());
+
+    let root = EnvTaskId.main();
+    assert(root.parent_id is Maybe.None);
+}
+```
 
 ## 子模組狀態概覽 {#submodule-status-overview}
 

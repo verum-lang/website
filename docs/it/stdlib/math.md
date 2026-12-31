@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete passano per core-tests/math/{integers, random, agent, big_uint, bitvec, linalg, observational, strata} (complete), mentre i sottoalberi di calcolo scientifico (inclusi advanced, autodiff, checked, complex, internal, tensor), reti neurali/SSM/agenti, matematica pura e ∞-topos (absolute_layer, algebra, analysis, category, cohesive, cubical, day_convolution, diakrisis_primitive, dual_absolute_layer, fibration, giry, graph, hott, infinity_category, infinity_topos, kan_extension, logic, model_category, operad, quantum_logic, sdg, simplicial, topology) e framework fondazionali (arnold_catastrophe, baez_dolan, connes_reconstruction, diakrisis, lurie_htt, msfs, owl2_fs, petz_classification, registry, schreiber_dcct) dispongono di copertura parziale nell'interprete; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/math"
-canonicalSha256: "73ac54bc75ad5416"
+canonicalSha256: "7f543f8082c00c46"
 slug: "/it/docs/stdlib/math"
 ---
 
@@ -45,6 +45,21 @@ CPU.
 | Tensori, differenziazione automatica, reti neurali, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, autodiff forward/reverse, layer |
 | Operazioni collettive distribuite e PRNG vettoriale | `distributed`, `random_vec` | Ring 3 | Metadati collettivi, RNG vettoriale divisibile |
 | Matematica pura, HoTT/cubical, ∞-topos e assiomi di framework | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Cammini, fibrazioni, teorie epistemiche, OWL 2 FS |
+
+## Avvio rapido {#quick-start}
+
+Monta direttamente un sottomodulo mirato — qui `core.math.integers` per la divisione euclidea/floor e le operazioni di teoria dei numeri:
+
+```verum
+mount core.math.integers.{div_floor, div_euclidean, mod_euclidean, gcd};
+
+fn main() {
+    assert_eq(div_floor(-7, 3), -3);
+    assert_eq(div_euclidean(-7, 3), -3);
+    assert_eq(mod_euclidean(-7, 3), 2);
+    assert_eq(gcd(48, 18), 6);
+}
+```
 
 ## Stato dei moduli {#module-status}
 

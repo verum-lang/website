@@ -3,10 +3,10 @@ sidebar_position: 41
 title: "core.database — Datenbank-Framework Spindle & natives SQLite („loom“)"
 description: "Spindle — Verums einheitliches Multi-Backend-Datenbank-Framework (SQLite, PostgreSQL, MySQL) mit herstellerneutralen Protokollen, affinen Transaktionen, Pooling und der rein in Verum implementierten eingebetteten SQLite-Engine („loom“)."
 status: partial
-status_detail: "Ring 5 (domain). Die allgemeinen Suiten arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff und types sowie sqlite/{error, pool, typed_database}, die nativen SQLite-Schicht-Suiten L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) und Subsysteme (alter, auth, backup, bind, builtins, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, limits, observability, planner_cost, pragmas, replication, session, sql_render, statistics, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs) sowie die MySQL-/PostgreSQL-Suiten für Wire, Authentifizierung, Codecs, Pool, typed_database, row, notify, Sitzungen, asynchrone Verbindung/COPY/typed-database und logische Replikation verfügen über Interpreter-Abdeckung in core-tests/database; Live-Multi-Backend-Netzwerkpfade und native AOT-Parität bleiben partiell."
+status_detail: "Ring 5 (domain). Die allgemeinen Suiten arena, capability, check_codegen, copy_metrics, db_handle, error, into_response, migrations, pool, pool_impl, pool_supervisor, protocol, query, retry, retry_run, schema, schema_diff und types sowie sqlite/{error, pool, typed_database}, die nativen SQLite-Schicht-Suiten L0–L7 (l0_vfs, l1_pager, l2_record, l3_btree, l4_vdbe, l5_sql, l6_session, l7_api) und Subsysteme (alter, auth, backup, bind, builtins, column, complete, concurrency, constraints, datetime, differential, distribution, dst, encryption, explain, export, ext, fts5, hooks_api, integrity, journal_mode, limits, lockfile, log, observability, planner_cost, pragmas, profiler, replication, session, shadow_tables, sql_render, statistics, status, stmt_cache, text_encoding, triggers, txn, uri, vacuum, views, vtabs) sowie die MySQL-/PostgreSQL-Suiten für Wire, Authentifizierung, Codecs, Pool, typed_database, row, notify, Sitzungen, asynchrone Verbindung/COPY/typed-database und logische Replikation verfügen über Interpreter-Abdeckung in core-tests/database; Live-Multi-Backend-Netzwerkpfade und native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/database"
-canonicalSha256: "f6852c1aab3188c3"
+canonicalSha256: "dd9b898f53a754ad"
 slug: "/de/docs/stdlib/database"
 ---
 
@@ -952,6 +952,15 @@ Zusätzliche eigenständige, rein in Verum implementierte Subsysteme unter `core
 | **`limits`** | `dimension`, `policy`, `breach`, `tracker` | Sieben `LimitDimension`-Obergrenzen, die Richtlinien `Permissive`/`SoftWarn`/`Strict`, `BreachJournal` sowie Kontingentprüfungen über `LimitTracker` |
 | **`sql_render`** | `literal`, `expand`, `normalize` | Maskierung von SQL-Literalen, Expansion positionaler/nummerierter `?`-Platzhalter (`sqlite3_expanded_sql`) sowie Plan-Cache-Abfragenormalisierung (`sqlite3_normalized_sql`) |
 | **`txn`** | `state`, `autocommit`, `engine` | `TxnState` (`NONE`/`READ`/`WRITE`), `AutocommitFlag` sowie schemabezogene Verfolgung durch `TxnEngine` über angehängte Datenbanken hinweg |
+| **`column`** | `spec`, `value`, `coerce`, `row` | `ColumnSpec`-/`ColumnSpecList`-Metadaten, fünfklassiges `ColumnValue`, SQLite-Koerzionen `to_int64`/`to_double`/`to_text`/`to_blob` sowie `ResultRow`-Accessoren |
+| **`journal_mode`** | `mode`, `semantics`, `transition` | Sechs `JournalMode`-Varianten (`delete`/`truncate`/`persist`/`memory`/`wal`/`off`), Absturzsicherheits- und Nebenläufigkeitsprädikate sowie `TransitionPlan`-Schrittabfolgen |
+| **`lockfile`** | `region`, `state`, `transition` | SQLite-Byte-Range-Lock-Konstanten bei 1 GiB (`PENDING_BYTE`, `RESERVED_BYTE`, `SHARED_FIRST`), fünfstufige `LockState`-Hierarchie sowie Zulässigkeits-/Operationsableitung in `LockTransitionPlan` |
+| **`log`** | `level`, `record`, `sink`, `engine` | `SqliteLogLevel`-Abbildung (`notice`/`warning`/`error`), `LogSink`-Schwellenwertfilter sowie `LogEngine`-Dispatch über begrenzte Ringpuffer (`sqlite3_log`) |
+| **`complete`** | `state`, `scanner`, `engine` | Anführungszeichen-, kommentar- und `CREATE TRIGGER ... BEGIN ... END;`-tiefenbewusster SQL-Vollständigkeitsscanner `sqlite3_complete_bytes` |
+| **`concurrency`** | `busy`, `deadlock`, `pool`, `snapshot`, `thread_safety` | `BusyPolicy` (`NoRetry`, `ConstantRetry`, `ExponentialRetry`), DST-Zykluserkennung `WaitForGraph`, ABA-markierter LIFO-`DbConnectionPool`, WAL-`SnapshotTable` sowie `ThreadSafetyMode`-Marker |
+| **`profiler`** | `nodestat`, `opstat`, `session`, `report` | Planknotenbezogene `NodeStatTable`, opcodebezogene `OpStatTable`, `ProfileSession`-Ausführungsstapel sowie `EXPLAIN ANALYZE`-Text-Renderer |
+| **`shadow_tables`** | `autoindex`, `master`, `sequence`, `temp` | Generator für `sqlite_autoindex_<table>_<n>`, `MasterTable` (`sqlite_master`), `SequenceTable` (`sqlite_sequence` `AUTOINCREMENT`) sowie `TempMasterTable` (`sqlite_temp_master`) |
+| **`status`** | `kind`, `counter`, `database`, `process`, `stmt` | Höchststandszähler `StatusCounter`/`CounterPair` und SQLite-C-API-Telemetrie (`DbStatus`, `ProcessStatus`, `StmtStatus`) mit isoliertem `read_and_reset` |
 
 ## Observability {#observability}
 
