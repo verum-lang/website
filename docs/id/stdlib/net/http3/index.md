@@ -6,13 +6,52 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus di seluruh rangkaian HTTP/3 dan QPACK: core.net.h3.error dan core.net.http3.qpack berstatus stable, sedangkan rangkaian payung net/h3 dan net/http3 beserta h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} dan http3/{client, error, frame, server} memiliki cakupan partial; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/id/docs/stdlib/net/http3"
 ---
 
 # `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
 Tumpukan HTTP/3 Verum murni milik Verum (**Cincin 5 — domain** di `core/rings.toml`) mengimplementasikan HTTP/3, kompresi header QPACK, prioritas ekstensibel, server push, penulis respons streaming, dan WebTransport di atas [`core.net.quic`](/id/docs/stdlib/net/quic/).
+
+## Memilih lapisan HTTP/3 {#choosing-an-http3-layer}
+
+| Kebutuhan | Namespace | Tipe & titik masuk utama |
+| --- | --- | --- |
+| Klien atau server HTTP/3 langsung di atas soket QUIC/UDP | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Mesin status RFC 9114 sans-I/O, transpor kustom, atau pengujian deterministik | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| Kompresi header QPACK tanpa status atau dinamis (RFC 9204) | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| Prioritas HTTP ekstensibel (RFC 9218) dan penjadwalan Weft | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| Server push, badan streaming bertekanan-balik, atau WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## Mulai cepat {#quick-start}
+
+Konstruksikan `H3Response` dengan header berulang, trailer, dan batas bagian field `H3Settings` eksplisit tanpa membuka soket UDP:
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## Keselarasan spesifikasi {#specification-alignment}
 
@@ -57,31 +96,6 @@ Gunakan `core.net.http3.{Http3Client, Http3Server}` saat membuka koneksi jaringa
 ## Data permintaan dan respons {#request-and-response-data}
 
 `H3Request.get(authority, path)` dan `H3Request.post(authority, path, body)` mengonstruksi permintaan, dan `.with_header(name, value)` menambahkan field dalam urutan penyisipan. Setiap `QpackHeaderField` mengekspos field publik `name` dan `value`. `H3Request.body_bytes()` meminjam muatan, dan `into_parts()` mengonsumsi permintaan menjadi `(method, scheme, authority, target, headers, body)`.
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` mengantrekan bingkai `HEADERS` yang diawali `:status`, bingkai `DATA` untuk muatan tak-kosong, dan bingkai `HEADERS` ekor untuk trailer tak-kosong dengan `FIN` disetel. Panggil `drain_outbound()` dan `StreamWrite.into_parts()` untuk mengekstrak `(stream_id, bytes, fin)`. Rekan dapat mengirimkan bita secara bertahap; `take_request()` dan `take_response(stream_id)` mengembalikan pesan selesai satu kali setelah `FIN`. Respons informasional `1xx` menjaga aliran tetap terbuka untuk respons akhir, sedangkan `DATA` sebelum `HEADERS` awal atau `FIN` di tengah bingkai mengembalikan galat protokol.
 

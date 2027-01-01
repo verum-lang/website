@@ -3,10 +3,10 @@ sidebar_position: 18
 title: "Money — wartości pieniężne świadome waluty"
 description: "Deskryptory walut ISO 4217 Currency oraz wartości Money oparte na BigDecimal z arytmetyką sprawdzającą walutę, jawnym zaokrąglaniem i podziałem zachowującym resztę."
 status: partial
-status_detail: "core-tests/money/currency i core-tests/money/money mają częściowe pokrycie w interpreterze dla deskryptorów walut ISO 4217 Currency oraz typu ADT MoneyError; arytmetyka Money oparta na BigDecimal pozostaje zablokowana przez text/numeric."
+status_detail: "core-tests/money/currency i core-tests/money/money zapewniają pokrycie w interpreterze dla deskryptorów walut ISO 4217 Currency, typu ADT MoneyError oraz opartych na BigDecimal konstruktorów Money, arytmetyki sprawdzającej walutę, jawnego zaokrąglania, podziału zachowującego resztę, porównań i formatowania ISO; parytet natywnego AOT wymaga osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/money"
-canonicalSha256: "0460d14be8ec2107"
+canonicalSha256: "82579d831bc0e8bd"
 slug: "/pl/docs/stdlib/money"
 ---
 

@@ -6,13 +6,52 @@ status: partial
 status_detail: "インタプリタ適合性テストはすべての HTTP/3 および QPACK スイートで合格しています：core.net.h3.error と core.net.http3.qpack は stable であり、アンブレラの net/h3 および net/http3 スイートに加えて h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} および http3/{client, error, frame, server} は部分的なカバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/ja/docs/stdlib/net/http3"
 ---
 
 # `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
 Verum の純粋 Verum 製 HTTP/3 スタック（`core/rings.toml` における **Ring 5 — domain**）は、[`core.net.quic`](/ja/docs/stdlib/net/quic/) 上に HTTP/3、QPACK ヘッダー圧縮、拡張優先度、サーバープッシュ、ストリーミングレスポンスライター、および WebTransport を実装します。
+
+## HTTP/3 レイヤーの選択 {#choosing-an-http3-layer}
+
+| 用途 | 名前空間 | 主な型とエントリポイント |
+| --- | --- | --- |
+| QUIC/UDP ソケット上のライブ HTTP/3 クライアントまたはサーバー | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Sans-I/O の RFC 9114 状態機械、カスタムトランスポート、または決定論的テスト | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| ステートレスまたは動的な QPACK ヘッダー圧縮（RFC 9204） | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| 拡張 HTTP 優先度（RFC 9218）および Weft スケジューリング | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| サーバープッシュ、バックプレッシャー付きストリーミングボディ、または WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## クイックスタート {#quick-start}
+
+UDP ソケットを開かずに、重複ヘッダー、トレイラー、および明示的な `H3Settings` フィールドセクション上限を備えた `H3Response` を構築します：
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## 仕様との整合性 {#specification-alignment}
 
@@ -57,31 +96,6 @@ HTTP/3 スタックは、単一のワイヤ定数・エラーコードの情報�
 ## リクエストおよびレスポンスデータ {#request-and-response-data}
 
 `H3Request.get(authority, path)` と `H3Request.post(authority, path, body)` がリクエストを構築し、`.with_header(name, value)` が挿入順でフィールドを追記します。各 `QpackHeaderField` は公開フィールド `name` と `value` を公開しています。`H3Request.body_bytes()` はペイロードを借用し、`into_parts()` はリクエストを消費して `(method, scheme, authority, target, headers, body)` を返します。
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` は、`:status` で始まる `HEADERS` フレーム、非空ペイロード用の `DATA` フレーム、および非空トレイラー用の `FIN` 付き後続 `HEADERS` フレームをキューに入れます。`drain_outbound()` と `StreamWrite.into_parts()` を呼び出して `(stream_id, bytes, fin)` を取り出してください。ピアはバイト列をインクリメンタルに配信する場合があり、`take_request()` と `take_response(stream_id)` は `FIN` 後に完了済みメッセージを一度返します。情報提供 `1xx` レスポンスは最終レスポンスのためにストリームを開いたまま保持し、初期 `HEADERS` 前の `DATA` やフレーム途中の `FIN` はプロトコルエラーを返します。
 

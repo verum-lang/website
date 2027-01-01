@@ -4,10 +4,10 @@ title: Aperçu
 description: "Le framework TUI de Verum — sept couches du terminal brut au moteur d’exécution applicatif."
 locale: "fr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/fr/docs/stdlib/term/overview"
 status: partial
-status_detail: "Les tests de conformité de l'interpréteur réussissent sur core-tests/term : raw/capabilities et app/accessibility sont complete, app/command est stable, et raw/{clipboard, escape, mod}, tous les sous-modules style/*, tous les sous-modules event/* (keys, mouse, parser, source, stream, types), tous les sous-modules layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} ainsi que les suites de widgets disposent d'une couverture partielle ; render/{diff, graphics} et widget/canvas restent non vérifiés."
+status_detail: "Les tests de conformité de l'interpréteur réussissent sur core-tests/term : raw/capabilities et app/accessibility sont complete, app/command est stable, et raw/{clipboard, escape, mod}, tous les sous-modules style/*, tous les sous-modules event/* (keys, mouse, parser, source, stream, types), tous les sous-modules layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} ainsi que les suites de widgets (y compris une couverture partielle de widget/canvas) disposent d'une couverture partielle ; render/{diff, graphics} restent non vérifiés."
 ---
 
 # `core.term` — Framework de terminal / TUI {#core-term-terminal-tui-framework}
@@ -44,7 +44,41 @@ flowchart TB
 | **Presse-papiers** | Lecture et écriture OSC 52, intégrées dans `core.term.raw.clipboard`. |
 | **Accessibilité** | Zones sémantiques OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
+## Choisir une couche de terminal {#choosing-a-terminal-layer}
+
+| Besoin | Couche et module | API principale |
+| --- | --- | --- |
+| Application TUI interactive complète avec boucle d’état de style Elm et commandes asynchrones | Couche 6 — `core.term.app` | `Model`, `Command`, `Subscription`, `run`, `none`, `quit` |
+| Composants d’interface réutilisables (bordures, paragraphes, tableaux, listes, arbres, onglets) | Couche 5 — `core.term.widget` | `Widget`, `Block`, `Paragraph`, `Table`, `SelectableList`, `Tree` |
+| Découpage réactif de zones par boîtes, Flexbox et Grid | Couche 4 — `core.term.layout` | `Rect`, `TermLayout`, `LayoutConstraint`, `FlexLayout`, `GridLayout` |
+| Tampons de cellules sans écran / hors écran et rendu différentiel | Couche 3 — `core.term.render` | `Cell`, `Buffer`, `Frame`, `Viewport` |
+| Dégradation perceptuelle des couleurs, thèmes et gardes d’hyperliens OSC-8 | Couche 2 — `core.term.style` | `Color`, `Rgb`, `Hsl`, `Style`, `Theme`, `is_safe_uri_for_osc` |
+| Analyse des événements clavier, souris SGR, focus et collage | Couche 1 — `core.term.event` | `Event`, `KeyEvent`, `KeyCode`, `MouseEvent`, `InputParser` |
+| Contrôle TTY brut, constructeurs de séquences d’échappement ANSI/OSC, presse-papiers, sondes de capacités | Couche 0 — `core.term.raw` | `RawTerminal`, `EscapeWriter`, `TermCapabilities`, `build_csi`, `build_osc` |
+
 ## Démarrage rapide {#quick-start}
+
+### Rendu pur de widget hors écran (exécutable sans TTY) {#pure-term-render}
+
+Effectuez le rendu d’un widget `Block` bordé dans un `Buffer` en mémoire sans aucune E/S terminal :
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### Application interactive d’architecture Elm {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri tüm HTTP/3 ve QPACK paketlerinde geçer: core.net.h3.error ve core.net.http3.qpack kararlıdır, şemsiye net/h3 ve net/http3 paketleri ile h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} ve http3/{client, error, frame, server} kısmi kapsama sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/tr/docs/stdlib/net/http3"
 ---
 
@@ -16,6 +16,45 @@ Verum'un saf Verum HTTP/3 yığını (`core/rings.toml` içinde **Halka 5 — do
 [`core.net.quic`](/tr/docs/stdlib/net/quic/) üzerinde HTTP/3, QPACK başlık
 sıkıştırması, genişletilebilir öncelikler, sunucu itmesi (server push), akışlı
 yanıt yazıcıları ve WebTransport uygular.
+
+## Bir HTTP/3 katmanı seçme {#choosing-an-http3-layer}
+
+| Gereksinim | Ad alanı | Temel türler ve giriş noktaları |
+| --- | --- | --- |
+| QUIC/UDP soketleri üzerinden canlı HTTP/3 istemcisi veya sunucusu | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Sans-I/O RFC 9114 durum makinesi, özel aktarımlar veya deterministik testler | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| Durumsuz veya dinamik QPACK başlık sıkıştırması (RFC 9204) | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| Genişletilebilir HTTP öncelikleri (RFC 9218) ve Weft zamanlaması | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| Sunucu itmesi (server push), geri basınçlı akışlı gövdeler veya WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## Hızlı başlangıç {#quick-start}
+
+Bir UDP soketi açmadan yinelenen başlıklar, kuyruk başlıkları (trailers) ve açık bir `H3Settings` alan bölümü sınırı içeren bir `H3Response` oluşturun:
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## Belirtim uyumu {#specification-alignment}
 
@@ -70,31 +109,6 @@ istek oluşturur ve `.with_header(name, value)` alanları ekleme sırasıyla son
 ekler. Her `QpackHeaderField` genel `name` ve `value` alanları sunar.
 `H3Request.body_bytes()` yükü ödünç alır ve `into_parts()` isteği
 `(method, scheme, authority, target, headers, body)` olarak tüketir.
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)`; `:status` ile başlayan
 bir `HEADERS` çerçevesi, boş olmayan yükler için bir `DATA` çerçevesi ve

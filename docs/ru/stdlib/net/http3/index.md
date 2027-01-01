@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят по всем наборам HTTP/3 и QPACK: модули core.net.h3.error и core.net.http3.qpack стабильны, а зонтичные наборы net/h3 и net/http3, а также h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} и http3/{client, error, frame, server} имеют частичное покрытие; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/ru/docs/stdlib/net/http3"
 ---
 
@@ -16,6 +16,45 @@ slug: "/ru/docs/stdlib/net/http3"
 реализует HTTP/3, сжатие заголовков QPACK, расширяемые приоритеты, серверный
 push, потоковую запись ответов и WebTransport поверх
 [`core.net.quic`](/ru/docs/stdlib/net/quic/).
+
+## Выбор слоя HTTP/3 {#choosing-an-http3-layer}
+
+| Задача | Пространство имён | Основные типы и точки входа |
+| --- | --- | --- |
+| Живой HTTP/3-клиент или сервер поверх сокетов QUIC/UDP | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Конечный автомат RFC 9114 без собственного ввода-вывода (sans-I/O), пользовательские транспорты или детерминированные тесты | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| Сжатие заголовков QPACK без состояния или с динамической таблицей (RFC 9204) | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| Расширяемые приоритеты HTTP (RFC 9218) и планирование в Weft | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| Серверный push, потоковые тела с обратным давлением или WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## Быстрый старт {#quick-start}
+
+Сконструируйте `H3Response` с повторяющимися заголовками, трейлерами и явным ограничением секции полей `H3Settings` без открытия сокета UDP:
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## Соответствие спецификациям {#specification-alignment}
 
@@ -70,31 +109,6 @@ push, потоковую запись ответов и WebTransport повер�
 вставки. Каждый `QpackHeaderField` открывает публичные поля `name` и `value`.
 `H3Request.body_bytes()` заимствует полезную нагрузку, а `into_parts()`
 поглощает запрос в кортеж `(method, scheme, authority, target, headers, body)`.
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` ставит в очередь фрейм
 `HEADERS`, начинающийся со `:status`, фрейм `DATA` для непустых полезных

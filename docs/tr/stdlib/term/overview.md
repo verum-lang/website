@@ -4,10 +4,10 @@ title: Genel bakış
 description: "Verum TUI çerçevesi — ham terminalden uygulama çalışma zamanına kadar yedi katman."
 locale: "tr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/tr/docs/stdlib/term/overview"
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core-tests/term genelinde geçer: raw/capabilities ve app/accessibility complete durumundadır, app/command stable durumundadır; raw/{clipboard, escape, mod}, tüm style/* alt modülleri, tüm event/* alt modülleri (keys, mouse, parser, source, stream, types), tüm layout/* alt modülleri, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} ve bileşen paketleri partial kapsama sahiptir; render/{diff, graphics} ve widget/canvas doğrulanmamış durumdadır."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/term genelinde geçer: raw/capabilities ve app/accessibility complete durumundadır, app/command stable durumundadır; raw/{clipboard, escape, mod}, tüm style/* alt modülleri, tüm event/* alt modülleri (keys, mouse, parser, source, stream, types), tüm layout/* alt modülleri, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} ve bileşen paketleri (kısmi widget/canvas kapsamı dahil) partial kapsama sahiptir; render/{diff, graphics} doğrulanmamış durumdadır."
 ---
 
 # `core.term` — Terminal / TUI çerçevesi {#core-term-terminal-tui-framework}
@@ -43,7 +43,41 @@ flowchart TB
 | **Pano** | `core.term.raw.clipboard` içine yerleşik OSC 52 okuma ve yazma. |
 | **Erişilebilirlik** | OSC 133 anlamsal bölgeler (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
+## Bir terminal katmanı seçme {#choosing-a-terminal-layer}
+
+| Gereksinim | Katman ve modül | Temel API |
+| --- | --- | --- |
+| Elm tarzı durum döngüsü ve asenkron komutlarla tam etkileşimli TUI uygulaması | Katman 6 — `core.term.app` | `Model`, `Command`, `Subscription`, `run`, `none`, `quit` |
+| Yeniden kullanılabilir kullanıcı arayüzü bileşenleri (kenarlıklar, paragraflar, tablolar, listeler, ağaçlar, sekmeler) | Katman 5 — `core.term.widget` | `Widget`, `Block`, `Paragraph`, `Table`, `SelectableList`, `Tree` |
+| Duyarlı kutu, Flexbox ve Grid alan bölme | Katman 4 — `core.term.layout` | `Rect`, `TermLayout`, `LayoutConstraint`, `FlexLayout`, `GridLayout` |
+| Başsız / ekran dışı hücre arabellekleri ve fark tabanlı işleme | Katman 3 — `core.term.render` | `Cell`, `Buffer`, `Frame`, `Viewport` |
+| Algısal renk indirgeme, temalar ve OSC-8 köprü korumaları | Katman 2 — `core.term.style` | `Color`, `Rgb`, `Hsl`, `Style`, `Theme`, `is_safe_uri_for_osc` |
+| Klavye, SGR fare, odak ve yapıştırma olayı ayrıştırma | Katman 1 — `core.term.event` | `Event`, `KeyEvent`, `KeyCode`, `MouseEvent`, `InputParser` |
+| Ham TTY denetimi, ANSI/OSC kaçış oluşturucuları, pano, yetenek yoklamaları | Katman 0 — `core.term.raw` | `RawTerminal`, `EscapeWriter`, `TermCapabilities`, `build_csi`, `build_osc` |
+
 ## Hızlı başlangıç {#quick-start}
+
+### Saf ekran dışı bileşen işleme (TTY olmadan çalıştırılabilir) {#pure-term-render}
+
+Sıfır terminal G/Ç ile bellek içi bir `Buffer` içine kenarlıklı bir `Block` bileşeni işleyin:
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### Etkileşimli Elm mimarili uygulama {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

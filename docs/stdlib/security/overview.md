@@ -3,7 +3,7 @@ sidebar_position: 1
 title: security — overview
 description: Verum's security primitives — cryptography, PKI, supply-chain verification, runtime classification tags, regions, permission gating, workload identity, and secrets.
 status: partial
-status_detail: "Spans Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (domain security), and Ring 5.5 (integration clients). Interpreter conformance suites pass across aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, auth primitives (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509 submodules (including ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa, and encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test, and zk.stark.verifier remain unverified, and native AOT parity is tracked separately."
+status_detail: "Spans Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (domain security), and Ring 5.5 (integration clients). Interpreter conformance suites pass across aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, auth primitives (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509 submodules (including ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa, and encrypt.rsa_oaep, with measured partial coverage in kdf.argon2 (fast suites), sigstore.rekor, util.zeroize, and webauthn.types; x509 validity_test, zk.stark.verifier, and native AOT parity require separate validation."
 ---
 
 # `core.security` — overview
@@ -146,6 +146,19 @@ The umbrella `core.security` re-exports `Sha256`, `Sha1`, `Blake3`,
 `hmac_sha256`, `hkdf_extract_sha256`, `hkdf_expand_sha256`,
 `hkdf_sha256`, `HkdfError`, `constant_time_eq`, and
 `constant_time_compare`.
+
+## Choosing a security module {#choosing-a-security-module}
+
+| Need | Module(s) | Ring | Dedicated page |
+| --- | --- | --- | --- |
+| Authenticated encryption (AES-GCM, ChaCha20-Poly1305) | `core.security.aead` | Ring 1.5 | [AEAD](./aead) |
+| Key derivation & password hashing (HKDF, PBKDF2, Argon2id) | `core.security.kdf`, `core.security.password_hash` | Ring 1.5 / 5 | [KDF](./kdf) |
+| Digital signatures & key exchange (Ed25519, P-256, X25519, BLS12-381, RSA) | `core.security.ecc`, `core.security.sig.rsa` | Ring 1.5 / 5 | [ECC](./ecc) |
+| Post-quantum KEM and signatures (ML-KEM, ML-DSA, SLH-DSA) | `core.security.pq` | Ring 5 | [Post-quantum](./pq) |
+| Zero-knowledge proofs (Halo2/KZG10, STARK/FRI) | `core.security.zk` | Ring 5 | [Zero-knowledge](./zk) |
+| Tokens, MFA, WebAuthn, HPKE, Merkle & supply-chain (JWT, COSE, TOTP, TUF, Sigstore) | `core.security.{jwt, cose, otp, webauthn, hpke, tuf, sigstore, provenance}` | Ring 5 / 5.5 | [Auth primitives](./auth-primitives) |
+| Workload identity (SPIFFE / SPIRE SVIDs) and cloud secret stores | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Secrets](./secrets) |
+| Runtime permission gates, IFC labels, and region lifetimes | `core.security.{permission, labels, regions}` | Ring 5 | [Capabilities](./capabilities) · [Labels](./labels) · [Regions](./regions) |
 
 ## Quick example {#quick-example}
 

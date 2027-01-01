@@ -6,7 +6,7 @@ status: partial
 status_detail: "La suite paraguas core-tests/net/weft y las suites dedicadas de submódulos (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) pasan bajo el intérprete; el servicio nativo de extremo a extremo del oyente y apagado y la paridad AOT requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/es/docs/stdlib/net/weft/overview"
 ---
 
@@ -34,6 +34,18 @@ como contratos sujetos a esos límites; consulte
 [cobertura de backends asíncronos](/es/docs/stdlib/async#backend-coverage) y
 [tiempo de vida del guardia](/es/docs/language/async-concurrency#mutex-rwlock).
 :::
+
+## Cómo elegir un componente de Weft {#choosing-a-weft-component}
+
+| Necesidad | Submódulo | API principal |
+| --- | --- | --- |
+| Enrutar métodos HTTP, parámetros de ruta, prefijos anidados y respaldos | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| Validar parámetros de ruta frente a refinamientos en tiempo de compilación o ejecución | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| Construir manejadores tipados, extractores y cargas útiles de respuesta | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| Componer capas de middleware, plazos límite y descarte de carga | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| Autenticar cargas de trabajo con SPIFFE JWT-SVID / X.509-SVID | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| Exponer sondas de actividad/disponibilidad y telemetría | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| Probar servidores de forma determinista sin sockets reales ni relojes de pared | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
 
 ## Pirámide arquitectónica {#architectural-pyramid}
 
@@ -123,6 +135,33 @@ orden de registro (prefijado con `draining=true` durante el apagado).
 sondear las comprobaciones para que las sondas suspendidas no bloqueen los
 registros). `clone_handle()` comparte estado y `bind_to_shutdown(&token)`
 comienza inmediatamente a observar `token`.
+
+## Inicio rápido {#quick-start}
+
+Construya respuestas tipadas, validadores de rutas refinadas y capas de middleware en proceso sin vincular un puerto activo:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Hola mundo {#hello-world}
 
@@ -215,7 +254,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// Proporciona `Config` en la raíz de la aplicación (por ejemplo, `provide Config = ...;`)
+// antes de invocar `serve_api().await`.
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

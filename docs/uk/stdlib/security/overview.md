@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — огляд"
 description: "Примітиви безпеки Verum — криптографія, PKI, верифікація ланцюга постачання, мітки класифікації часу виконання, регіони, контроль повноважень, ідентичність робочих навантажень та секрети."
 status: partial
-status_detail: "Охоплює Кільце 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Кільце 5 (доменна безпека) та Кільце 5.5 (інтеграційні клієнти). Набори тестів відповідності в інтерпретаторі проходять для aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, примітивів автентифікації (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, підмодулів x509 (зокрема ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa та encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test і zk.stark.verifier залишаються неперевіреними, а паритет нативного AOT відстежується окремо."
+status_detail: "Охоплює Кільце 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Кільце 5 (доменна безпека) та Кільце 5.5 (інтеграційні клієнти). Набори тестів відповідності в інтерпретаторі проходять для aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, примітивів автентифікації (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, підмодулів x509 (зокрема ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa та encrypt.rsa_oaep, із виміряним частковим покриттям у kdf.argon2 (швидкі набори), sigstore.rekor, util.zeroize та webauthn.types; x509 validity_test, zk.stark.verifier і паритет нативного AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "56c54d988ee5708f"
+canonicalSha256: "288d82962540b9a6"
 slug: "/uk/docs/stdlib/security/overview"
 ---
 
@@ -149,6 +149,19 @@ core/security/
 `hmac_sha256`, `hkdf_extract_sha256`, `hkdf_expand_sha256`,
 `hkdf_sha256`, `HkdfError`, `constant_time_eq` та
 `constant_time_compare`.
+
+## Вибір модуля безпеки {#choosing-a-security-module}
+
+| Потреба | Модуль(і) | Ring | Окрема сторінка |
+| --- | --- | --- | --- |
+| Автентифіковане шифрування (AES-GCM, ChaCha20-Poly1305) | `core.security.aead` | Ring 1.5 | [AEAD](./aead) |
+| Виведення ключів і хешування паролів (HKDF, PBKDF2, Argon2id) | `core.security.kdf`, `core.security.password_hash` | Ring 1.5 / 5 | [KDF](./kdf) |
+| Цифрові підписи та обмін ключами (Ed25519, P-256, X25519, BLS12-381, RSA) | `core.security.ecc`, `core.security.sig.rsa` | Ring 1.5 / 5 | [ECC](./ecc) |
+| Постквантові KEM і підписи (ML-KEM, ML-DSA, SLH-DSA) | `core.security.pq` | Ring 5 | [Постквантова криптографія](./pq) |
+| Доведення з нульовим розголошенням (Halo2/KZG10, STARK/FRI) | `core.security.zk` | Ring 5 | [Нульове розголошення](./zk) |
+| Токени, MFA, WebAuthn, HPKE, Меркл і ланцюг постачання (JWT, COSE, TOTP, TUF, Sigstore) | `core.security.{jwt, cose, otp, webauthn, hpke, tuf, sigstore, provenance}` | Ring 5 / 5.5 | [Примітиви автентифікації](./auth-primitives) |
+| Ідентичність робочих навантажень (SPIFFE / SPIRE SVID) та хмарні сховища секретів | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Секрети](./secrets) |
+| Контроль повноважень часу виконання, мітки IFC та часи життя регіонів | `core.security.{permission, labels, regions}` | Ring 5 | [Повноваження](./capabilities) · [Мітки](./labels) · [Регіони](./regions) |
 
 ## Швидкий приклад {#quick-example}
 

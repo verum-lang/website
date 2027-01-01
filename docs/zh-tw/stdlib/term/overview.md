@@ -4,10 +4,10 @@ title: 概觀
 description: Verum TUI 框架——從原始終端機到應用程式執行期的七層架構。
 locale: "zh-tw"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/zh-tw/docs/stdlib/term/overview"
 status: partial
-status_detail: "直譯器一致性測試已通過 core-tests/term：raw/capabilities 與 app/accessibility 為 complete，app/command 為 stable，raw/{clipboard, escape, mod}、全部 style/* 子模組、全部 event/* 子模組（keys、mouse、parser、source、stream、types）、全部 layout/* 子模組、render/{buffer, cell, frame, viewport}、app/{prompt, subscription} 以及小工具測試套件具備 partial 涵蓋率；render/{diff, graphics} 與 widget/canvas 仍為 unverified。"
+status_detail: "直譯器一致性測試已通過 core-tests/term：raw/capabilities 與 app/accessibility 為 complete，app/command 為 stable，raw/{clipboard, escape, mod}、全部 style/* 子模組、全部 event/* 子模組（keys、mouse、parser、source、stream、types）、全部 layout/* 子模組、render/{buffer, cell, frame, viewport}、app/{prompt, subscription} 以及小工具測試套件（包含 widget/canvas 的 partial 涵蓋率）具備 partial 涵蓋率；render/{diff, graphics} 仍為 unverified。"
 ---
 
 # `core.term` — 終端機 / TUI 框架 {#core-term-terminal-tui-framework}
@@ -41,7 +41,41 @@ flowchart TB
 | **剪貼簿** | OSC 52 讀寫功能，內建於 `core.term.raw.clipboard`。 |
 | **無障礙功能** | OSC 133 語意區域（`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`）。 |
 
+## 選擇終端機層級 {#choosing-a-terminal-layer}
+
+| 需求 | 層級與模組 | 主要 API |
+| --- | --- | --- |
+| 具備 Elm 風格狀態迴圈與非同步命令的完整互動式 TUI 應用程式 | 第 6 層 — `core.term.app` | `Model`、`Command`、`Subscription`、`run`、`none`、`quit` |
+| 可重複使用的 UI 小工具（邊框、段落、表格、清單、樹狀結構、分頁） | 第 5 層 — `core.term.widget` | `Widget`、`Block`、`Paragraph`、`Table`、`SelectableList`、`Tree` |
+| 響應式盒模型、Flexbox 與 Grid 區域分割 | 第 4 層 — `core.term.layout` | `Rect`、`TermLayout`、`LayoutConstraint`、`FlexLayout`、`GridLayout` |
+| 無介面／離屏儲存格緩衝區與差異算繪 | 第 3 層 — `core.term.render` | `Cell`、`Buffer`、`Frame`、`Viewport` |
+| 感知色彩降階、佈景主題與 OSC-8 超連結防護 | 第 2 層 — `core.term.style` | `Color`、`Rgb`、`Hsl`、`Style`、`Theme`、`is_safe_uri_for_osc` |
+| 鍵盤、SGR 滑鼠、焦點與貼上事件剖析 | 第 1 層 — `core.term.event` | `Event`、`KeyEvent`、`KeyCode`、`MouseEvent`、`InputParser` |
+| 原始 TTY 控制、ANSI/OSC 跳脫建構器、剪貼簿與能力偵測 | 第 0 層 — `core.term.raw` | `RawTerminal`、`EscapeWriter`、`TermCapabilities`、`build_csi`、`build_osc` |
+
 ## 快速入門 {#quick-start}
+
+### 純離屏小工具算繪（無需 TTY 即可執行） {#pure-term-render}
+
+以零終端機 I/O 將帶邊框的 `Block` 小工具算繪至記憶體中的 `Buffer`：
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### 互動式 Elm 架構應用程式 {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

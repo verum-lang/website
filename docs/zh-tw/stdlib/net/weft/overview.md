@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/weft 總覽套件與專屬子模組測試套件（adaptive、arena_pool、backpressure、bufpool、connection、dst、error、h3_conversion、h3_priority、handler、health、http3、listener、refined_routes、router、service、spiffe、transport）已於直譯器下通過；端對端原生監聽器／關閉服務與 AOT 一致性仍需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/zh-tw/docs/stdlib/net/weft/overview"
 ---
 
@@ -19,6 +19,18 @@ Weft（位於 `core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的型�
 
 直譯器 HTTP 控制涵蓋二進位回應、標頭期限與讀取前的取消操作。互斥鎖守衛（mutex guard）的生命週期仍未完整，而原生執行環境的取消傳播與端對端服務仍需額外驗證。請將下列 API 視為受限於上述條件的契約；詳見[非同步後端覆蓋範圍](/zh-tw/docs/stdlib/async#backend-coverage)與[守衛生命週期](/zh-tw/docs/language/async-concurrency#mutex-rwlock)。
 :::
+
+## 選擇 Weft 元件 {#choosing-a-weft-component}
+
+| 需求 | 子模組 | 主要 API |
+| --- | --- | --- |
+| 路由 HTTP 方法、路徑參數、巢狀前綴與後備處理 | `core.net.weft.router` | `Router`、`.route()`、`.get()`/`.post()`、`.nest()`、`.fallback()` |
+| 依據編譯期／執行期精化規則驗證路徑參數 | `core.net.weft.refined_routes` | `PathRefinement<T>`、`int_between`、`text_one_of`、`slug`、`refined_path_int` |
+| 建構型別化處理器、提取器與回應酬載 | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`、`WeftRequest`、`resp_ok`、`resp_text`、`resp_json`、`Json<T>` |
+| 組合中介軟體層、逾時與負載卸載 | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`、`ServiceBuilder`、`TimeoutLayer`、`LoadShedLayer`、`ConcurrencyLimitLayer`、`AdaptiveConcurrencyLayer` |
+| 使用 SPIFFE JWT-SVID / X.509-SVID 驗證工作負載身分 | `core.net.weft.spiffe` | `SpiffeAuthLayer`、`TrustBundleProvider`、`validate_jwt_svid`、`validate_x509_svid` |
+| 公開存活／就緒探測與遙測 | `core.net.weft.{health, tracing, metrics}` | `Readiness`、`health_handlers`、`TracingLayer` |
+| 不需真實 Socket 或牆上時鐘即可進行確定性伺服器測試 | `core.net.weft.dst` | `TestClock`、`SeededRng`、`WeftSimulator` |
 
 ## 架構金字塔 {#architectural-pyramid}
 
@@ -94,6 +106,33 @@ Weft（位於 `core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的型�
 `health_handlers(readiness)` 回傳存活（liveness）與就緒（readiness）處理器。存活處理器回傳 HTTP 200 與主體 `ok`。當每個已註冊的 `ReadinessCheck`（`is_ready()`、`name()`）皆通過且每個已繫結的關閉權杖皆為活躍狀態時，就緒處理器回傳 HTTP 200；否則依註冊順序回傳 HTTP 503 與每個檢查的名稱及狀態（關閉排空期間會加上 `draining=true` 前綴）。
 
 `readiness.add(check)` 註冊一項相依性（在輪詢檢查前會先釋放互斥鎖，避免暫停的探測器阻塞註冊作業）。`clone_handle()` 共用狀態，而 `bind_to_shutdown(&token)` 會立即開始觀察 `token`。
+
+## 快速入門 {#quick-start}
+
+在行程內建構型別化回應、精化路徑驗證器與中介軟體層，無需繫結即時連接埠：
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Hello world {#hello-world}
 
@@ -184,7 +223,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// 在應用程式根層級提供 `Config`（例如 `provide Config = ...;`），
+// 然後再呼叫 `serve_api().await`。
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

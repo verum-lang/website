@@ -6,13 +6,52 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для всіх наборів HTTP/3 і QPACK: core.net.h3.error та core.net.http3.qpack стабільні, а парасолькові набори net/h3 і net/http3 разом із h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} та http3/{client, error, frame, server} мають часткове покриття; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/uk/docs/stdlib/net/http3"
 ---
 
 # `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
 Стек HTTP/3 чистою мовою Verum (**Кільце 5 — `domain`** у `core/rings.toml`) реалізує HTTP/3, стиснення заголовків QPACK, розширювані пріоритети, server push, потокові записувачі відповідей і WebTransport поверх [`core.net.quic`](/uk/docs/stdlib/net/quic/).
+
+## Вибір шару HTTP/3 {#choosing-an-http3-layer}
+
+| Потреба | Простір імен | Основні типи та точки входу |
+| --- | --- | --- |
+| Живий HTTP/3-клієнт або сервер поверх сокетів QUIC/UDP | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Скінченний автомат RFC 9114 без вводу/виводу (sans-I/O), власні транспорти або детерміновані тести | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| Безстанове або динамічне стиснення заголовків QPACK (RFC 9204) | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| Розширювані пріоритети HTTP (RFC 9218) та планування у Weft | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| Server push, потокові тіла зі зворотним тиском або WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## Швидкий старт {#quick-start}
+
+Сконструюйте `H3Response` із повторюваними заголовками, трейлерами та явним обмеженням секції полів `H3Settings` без відкриття сокета UDP:
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## Відповідність специфікаціям {#specification-alignment}
 
@@ -57,31 +96,6 @@ slug: "/uk/docs/stdlib/net/http3"
 ## Дані запитів і відповідей {#request-and-response-data}
 
 `H3Request.get(authority, path)` і `H3Request.post(authority, path, body)` конструюють запити, а `.with_header(name, value)` додає поля в порядку вставлення. Кожен `QpackHeaderField` відкриває публічні поля `name` і `value`. `H3Request.body_bytes()` позичає корисне навантаження, а `into_parts()` поглинає запит у `(method, scheme, authority, target, headers, body)`.
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` ставить у чергу фрейм `HEADERS`, що починається з `:status`, фрейм `DATA` для непорожніх корисних навантажень і завершальний фрейм `HEADERS` для непорожніх трейлерів із встановленим прапорцем `FIN`. Викличте `drain_outbound()` і `StreamWrite.into_parts()`, щоб вилучити `(stream_id, bytes, fin)`. Вузли можуть доставляти байти інкрементно; `take_request()` і `take_response(stream_id)` повертають завершені повідомлення один раз після `FIN`. Інформаційні відповіді `1xx` залишають потік відкритим для фінальної відповіді, тоді як `DATA` перед початковим `HEADERS` або `FIN` посередині фрейму повертають помилки протоколу.
 

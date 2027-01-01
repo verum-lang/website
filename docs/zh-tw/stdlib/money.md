@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — 具幣別意識的貨幣值"
 description: "ISO 4217 幣別描述子與由 BigDecimal 支撐的 Money 值，具備幣別檢查算術、明確捨入與保留餘數的公平拆分。"
 status: partial
-status_detail: "core-tests/money/currency 與 core-tests/money/money 在 ISO 4217 Currency 描述子與 MoneyError ADT 上具備部分直譯器涵蓋率；由 BigDecimal 支撐的 Money 算術仍受限於 text/numeric。"
+status_detail: "core-tests/money/currency 與 core-tests/money/money 在 ISO 4217 Currency 描述子、MoneyError ADT，以及由 BigDecimal 支撐的 Money 建構子、幣別檢查算術、明確捨入、保留餘數拆分、比較與 ISO 格式化上具備直譯器涵蓋率；原生 AOT 對等性需另行驗證。"
 slug: "/zh-tw/docs/stdlib/money"
 locale: "zh-tw"
 canonicalId: "stdlib/money"
-canonicalSha256: "0460d14be8ec2107"
+canonicalSha256: "82579d831bc0e8bd"
 ---
 
 # `core.money` — 具幣別意識的貨幣值 {#core-money-currency-aware-monetary-values}

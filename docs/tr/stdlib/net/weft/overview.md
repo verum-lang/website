@@ -6,7 +6,7 @@ status: partial
 status_detail: "Şemsiye core-tests/net/weft ve özel alt modül paketleri (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) yorumlayıcı altında geçer; uçtan uca yerel dinleyici/kapatma sunumu ve AOT denkliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/tr/docs/stdlib/net/weft/overview"
 ---
 
@@ -19,6 +19,18 @@ Odaklanmış yorumlayıcı ve yerel (native) kontroller, saklanan durumu `Shared
 
 Yorumlayıcı HTTP kontrolleri ikili (binary) yanıtları, başlık son sürelerini ve okuma öncesi iptali kapsar. Mutex koruyucu (guard) ömrü eksik kalmaya devam etmektedir; yerel iptal yayılımı ve uçtan uca sunum ayrı doğrulama gerektirir. Aşağıdaki API'leri bu sınırlara tabi sözleşmeler olarak değerlendirin; bkz. [eşzamansız arka uç kapsamı](/tr/docs/stdlib/async#backend-coverage) ve [koruyucu ömrü](/tr/docs/language/async-concurrency#mutex-rwlock).
 :::
+
+## Bir Weft bileşeni seçme {#choosing-a-weft-component}
+
+| Gereksinim | Alt modül | Temel API |
+| --- | --- | --- |
+| HTTP yöntemlerini, yol parametrelerini, iç içe ön ekleri ve geri dönüşleri yönlendirme | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| Yol parametrelerini derleme zamanı/çalışma zamanı iyileştirmelerine göre doğrulama | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| Türlendirilmiş işleyiciler, çıkarıcılar ve yanıt yükleri oluşturma | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| Ara katman yazılımı katmanlarını, zaman aşımlarını ve yük atmayı birleştirme | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| İş yüklerini SPIFFE JWT-SVID / X.509-SVID ile doğrulama | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| Canlılık/hazırlık yoklamaları ve telemetri sunma | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| Sunucuları gerçek soketler veya duvar saatleri olmadan deterministik olarak test etme | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
 
 ## Mimari piramit {#architectural-pyramid}
 
@@ -94,6 +106,33 @@ Ters vekil dayanıklılık ilkelleri (`UpstreamPool`, `ActiveHealthChecker`, `Lb
 `health_handlers(readiness)` canlılık ve hazırlık işleyicilerini döndürür. Canlılık `ok` gövdesiyle HTTP 200 döndürür. Hazırlık, kayıtlı tüm `ReadinessCheck` (`is_ready()`, `name()`) denetimleri geçtiğinde ve bağlı tüm kapatma belirteçleri etkin olduğunda HTTP 200 döndürür; aksi halde kayıt sırasıyla her denetimin adını ve durumunu (kapatma sırasında `draining=true` ön ekiyle) içeren HTTP 503 döndürür.
 
 `readiness.add(check)` bir bağımlılığı kaydeder (askıya alınmış yoklamaların kayıtları engellememesi için mutex, denetimler yoklanmadan önce serbest bırakılır). `clone_handle()` durumu paylaşır ve `bind_to_shutdown(&token)` hemen `token` belirtecini gözlemlemeye başlar.
+
+## Hızlı başlangıç {#quick-start}
+
+Canlı bir port bağlamadan süreç içinde türlendirilmiş yanıtlar, iyileştirilmiş yol doğrulayıcıları ve ara katman yazılımı katmanları oluşturun:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Merhaba dünya {#hello-world}
 
@@ -184,7 +223,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// `serve_api().await` çağrısını yapmadan önce uygulama kökünde `Config`
+// sağlayın (örneğin, `provide Config = ...;`).
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

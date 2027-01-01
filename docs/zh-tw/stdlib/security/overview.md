@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — 概覽"
 description: "Verum 的安全原語 — 密碼學、PKI、供應鏈驗證、執行期分類標籤、區域、權限閘控、工作負載身分識別與機密管理。"
 status: partial
-status_detail: "橫跨 Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（領域安全）與 Ring 5.5（整合客戶端）。直譯器一致性測試套件已通過 aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、驗證原語（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 子模組（包括 ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa 與 encrypt.rsa_oaep；kdf.argon2、sigstore.rekor、util.zeroize、webauthn.types、x509 validity_test 與 zk.stark.verifier 仍為 unverified，原生 AOT 對等性另行追蹤。"
+status_detail: "橫跨 Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（領域安全）與 Ring 5.5（整合客戶端）。直譯器一致性測試套件已通過 aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、驗證原語（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 子模組（包括 ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa 與 encrypt.rsa_oaep，並在 kdf.argon2（快速測試套件）、sigstore.rekor、util.zeroize 與 webauthn.types 上具備經實測的 partial 涵蓋；x509 validity_test、zk.stark.verifier 與原生 AOT 對等性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "56c54d988ee5708f"
+canonicalSha256: "288d82962540b9a6"
 slug: "/zh-tw/docs/stdlib/security/overview"
 ---
 
@@ -120,6 +120,19 @@ core/security/
 ```
 
 總覽模組 `core.security` 重新匯出了 `Sha256`、`Sha1`、`Blake3`、`blake3`、`blake3_keyed`、`blake3_derive_key`、`HmacSha256`、`hmac_sha256`、`hkdf_extract_sha256`、`hkdf_expand_sha256`、`hkdf_sha256`、`HkdfError`、`constant_time_eq` 與 `constant_time_compare`。
+
+## 選擇安全模組 {#choosing-a-security-module}
+
+| 需求 | 模組 | Ring | 專屬頁面 |
+| --- | --- | --- | --- |
+| 驗證加密（AES-GCM、ChaCha20-Poly1305） | `core.security.aead` | Ring 1.5 | [AEAD](./aead) |
+| 金鑰衍生與密碼雜湊（HKDF、PBKDF2、Argon2id） | `core.security.kdf`、`core.security.password_hash` | Ring 1.5 / 5 | [KDF](./kdf) |
+| 數位簽章與金鑰交換（Ed25519、P-256、X25519、BLS12-381、RSA） | `core.security.ecc`、`core.security.sig.rsa` | Ring 1.5 / 5 | [ECC](./ecc) |
+| 後量子 KEM 與簽章（ML-KEM、ML-DSA、SLH-DSA） | `core.security.pq` | Ring 5 | [後量子密碼](./pq) |
+| 零知識證明（Halo2/KZG10、STARK/FRI） | `core.security.zk` | Ring 5 | [零知識證明](./zk) |
+| 權杖、MFA、WebAuthn、HPKE、Merkle 與供應鏈（JWT、COSE、TOTP、TUF、Sigstore） | `core.security.{jwt, cose, otp, webauthn, hpke, tuf, sigstore, provenance}` | Ring 5 / 5.5 | [驗證原語](./auth-primitives) |
+| 工作負載身分識別（SPIFFE / SPIRE SVID）與雲端機密存放區 | `core.security.spiffe`、`core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [機密管理](./secrets) |
+| 執行期權限閘控、IFC 分類標籤與區域生命週期 | `core.security.{permission, labels, regions}` | Ring 5 | [權能](./capabilities) · [標籤](./labels) · [區域](./regions) |
 
 ## 快速範例 {#quick-example}
 

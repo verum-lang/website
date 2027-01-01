@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — przegląd"
 description: "Prymitywy bezpieczeństwa języka Verum — kryptografia, PKI, weryfikacja łańcucha dostaw, znaczniki klasyfikacji w czasie wykonania, regiony, bramkowanie uprawnień, tożsamość obciążeń oraz sekrety."
 status: partial
-status_detail: "Obejmuje Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bezpieczeństwo domenowe) oraz Ring 5.5 (klienci integracyjni). Zestawy testów zgodności w interpreterze przechodzą dla aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, prymitywów uwierzytelniania (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, podmodułów x509 (w tym ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa oraz encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test i zk.stark.verifier pozostają niezweryfikowane, a parytet natywnego AOT jest śledzony osobno."
+status_detail: "Obejmuje Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bezpieczeństwo domenowe) oraz Ring 5.5 (klienci integracyjni). Zestawy testów zgodności w interpreterze przechodzą dla aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, prymitywów uwierzytelniania (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, podmodułów x509 (w tym ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa oraz encrypt.rsa_oaep, ze zmierzonym częściowym pokryciem w kdf.argon2 (szybkie zestawy), sigstore.rekor, util.zeroize i webauthn.types; x509 validity_test, zk.stark.verifier oraz parytet natywnego AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "56c54d988ee5708f"
+canonicalSha256: "288d82962540b9a6"
 slug: "/pl/docs/stdlib/security/overview"
 ---
 
@@ -152,6 +152,19 @@ Moduł zbiorczy `core.security` reeksportuje `Sha256`, `Sha1`, `Blake3`,
 `hmac_sha256`, `hkdf_extract_sha256`, `hkdf_expand_sha256`,
 `hkdf_sha256`, `HkdfError`, `constant_time_eq` oraz
 `constant_time_compare`.
+
+## Wybór modułu bezpieczeństwa {#choosing-a-security-module}
+
+| Potrzeba | Moduł(y) | Ring | Dedykowana strona |
+| --- | --- | --- | --- |
+| Szyfrowanie uwierzytelnione (AES-GCM, ChaCha20-Poly1305) | `core.security.aead` | Ring 1.5 | [AEAD](./aead) |
+| Wyprowadzanie kluczy i skróty haseł (HKDF, PBKDF2, Argon2id) | `core.security.kdf`, `core.security.password_hash` | Ring 1.5 / 5 | [KDF](./kdf) |
+| Podpisy cyfrowe i wymiana kluczy (Ed25519, P-256, X25519, BLS12-381, RSA) | `core.security.ecc`, `core.security.sig.rsa` | Ring 1.5 / 5 | [ECC](./ecc) |
+| Postkwantowe KEM i podpisy (ML-KEM, ML-DSA, SLH-DSA) | `core.security.pq` | Ring 5 | [Kryptografia postkwantowa](./pq) |
+| Dowody z wiedzą zerową (Halo2/KZG10, STARK/FRI) | `core.security.zk` | Ring 5 | [Dowody wiedzy zerowej](./zk) |
+| Tokeny, MFA, WebAuthn, HPKE, Merkle i łańcuch dostaw (JWT, COSE, TOTP, TUF, Sigstore) | `core.security.{jwt, cose, otp, webauthn, hpke, tuf, sigstore, provenance}` | Ring 5 / 5.5 | [Prymitywy uwierzytelniania](./auth-primitives) |
+| Tożsamość obciążeń (SVID-y SPIFFE / SPIRE) i chmurowe magazyny sekretów | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Sekrety](./secrets) |
+| Bramkowanie uprawnień w czasie wykonania, etykiety IFC i czasy życia regionów | `core.security.{permission, labels, regions}` | Ring 5 | [Zdolności](./capabilities) · [Etykiety](./labels) · [Regiony](./regions) |
 
 ## Szybki przykład {#quick-example}
 

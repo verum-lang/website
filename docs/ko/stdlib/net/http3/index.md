@@ -6,13 +6,52 @@ status: partial
 status_detail: "모든 HTTP/3 및 QPACK 스위트에서 인터프리터 적합성 테스트가 통과합니다. core.net.h3.error와 core.net.http3.qpack은 stable 상태이며, 엄브렐러 net/h3 및 net/http3 스위트와 h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} 및 http3/{client, error, frame, server}는 partial 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/ko/docs/stdlib/net/http3"
 ---
 
 # `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
 Verum의 순수 Verum HTTP/3 스택(`core/rings.toml`의 **Ring 5 — domain**)은 [`core.net.quic`](/ko/docs/stdlib/net/quic/) 위에서 HTTP/3, QPACK 헤더 압축, 확장 가능 우선순위, 서버 푸시, 스트리밍 응답 라이터 및 WebTransport를 구현합니다.
+
+## HTTP/3 계층 선택하기 {#choosing-an-http3-layer}
+
+| 필요한 기능 | 네임스페이스 | 주요 타입 및 진입점 |
+| --- | --- | --- |
+| QUIC/UDP 소켓 위의 라이브 HTTP/3 클라이언트 또는 서버 | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Sans-I/O RFC 9114 상태 머신, 사용자 정의 전송 계층 또는 결정론적 테스트 | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| 상태 비저장 또는 동적 QPACK 헤더 압축 (RFC 9204) | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| 확장 가능 HTTP 우선순위 (RFC 9218) 및 Weft 스케줄링 | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| 서버 푸시, 역압 지원 스트리밍 본문 또는 WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## 빠른 시작 {#quick-start}
+
+UDP 소켓을 열지 않고 반복 헤더, 트레일러 및 명시적인 `H3Settings` 필드 섹션 제한을 갖춘 `H3Response`를 구성합니다:
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## 명세 준수 {#specification-alignment}
 
@@ -57,31 +96,6 @@ HTTP/3 스택은 단일 와이어 상수 및 오류 코드 진실 공급원을 �
 ## 요청 및 응답 데이터 {#request-and-response-data}
 
 `H3Request.get(authority, path)`와 `H3Request.post(authority, path, body)`는 요청을 생성하고, `.with_header(name, value)`는 삽입 순서대로 필드를 추가합니다. 각 `QpackHeaderField`는 공개 `name` 및 `value` 필드를 노출합니다. `H3Request.body_bytes()`는 페이로드를 대여하고, `into_parts()`는 요청을 소비하여 `(method, scheme, authority, target, headers, body)`를 반환합니다.
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)`는 `:status`로 시작하는 `HEADERS` 프레임, 비어 있지 않은 페이로드용 `DATA` 프레임, 그리고 `FIN`이 설정된 비어 있지 않은 트레일러용 후행 `HEADERS` 프레임을 큐에 넣습니다. `drain_outbound()`와 `StreamWrite.into_parts()`를 호출하여 `(stream_id, bytes, fin)`을 추출하십시오. 피어는 바이트를 점진적으로 전달할 수 있으며, `take_request()`와 `take_response(stream_id)`는 `FIN` 이후 완료된 메시지를 한 번 반환합니다. 정보성 `1xx` 응답은 최종 응답을 위해 스트림을 열어 두는 반면, 초기 `HEADERS` 이전의 `DATA`나 프레임 도중의 `FIN`은 프로토콜 오류를 반환합니다.
 

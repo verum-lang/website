@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — tổng quan"
 description: "Các nguyên thủy bảo mật của Verum — mật mã học, PKI, xác minh chuỗi cung ứng, thẻ phân loại thời gian chạy, vùng nhớ, cổng kiểm soát quyền, danh tính khối lượng công việc và bí mật."
 status: partial
-status_detail: "Trải dài từ Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bảo mật miền), đến Ring 5.5 (máy khách tích hợp). Các bộ kiểm thử tuân thủ trên trình thông dịch đạt cho aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, các nguyên thủy xác thực (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, các mô-đun con x509 (bao gồm ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa và encrypt.rsa_oaep; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test và zk.stark.verifier vẫn chưa được xác minh, và mức tương đương AOT gốc được theo dõi riêng."
+status_detail: "Trải dài từ Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bảo mật miền), đến Ring 5.5 (máy khách tích hợp). Các bộ kiểm thử tuân thủ trên trình thông dịch đạt cho aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, các nguyên thủy xác thực (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, các mô-đun con x509 (bao gồm ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa và encrypt.rsa_oaep, với độ bao phủ một phần đã đo đạc cho kdf.argon2 (các bộ kiểm thử nhanh), sigstore.rekor, util.zeroize và webauthn.types; x509 validity_test, zk.stark.verifier và mức tương đương AOT gốc cần xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "56c54d988ee5708f"
+canonicalSha256: "288d82962540b9a6"
 slug: "/vi/docs/stdlib/security/overview"
 ---
 
@@ -149,6 +149,19 @@ Mô-đun gộp `core.security` tái xuất `Sha256`, `Sha1`, `Blake3`,
 `hmac_sha256`, `hkdf_extract_sha256`, `hkdf_expand_sha256`,
 `hkdf_sha256`, `HkdfError`, `constant_time_eq`, và
 `constant_time_compare`.
+
+## Chọn mô-đun bảo mật {#choosing-a-security-module}
+
+| Nhu cầu | Mô-đun | Ring | Trang chuyên biệt |
+| --- | --- | --- | --- |
+| Mã hóa có xác thực (AES-GCM, ChaCha20-Poly1305) | `core.security.aead` | Ring 1.5 | [AEAD](./aead) |
+| Dẫn xuất khóa & băm mật khẩu (HKDF, PBKDF2, Argon2id) | `core.security.kdf`, `core.security.password_hash` | Ring 1.5 / 5 | [KDF](./kdf) |
+| Chữ ký số & trao đổi khóa (Ed25519, P-256, X25519, BLS12-381, RSA) | `core.security.ecc`, `core.security.sig.rsa` | Ring 1.5 / 5 | [ECC](./ecc) |
+| KEM và chữ ký hậu lượng tử (ML-KEM, ML-DSA, SLH-DSA) | `core.security.pq` | Ring 5 | [Hậu lượng tử](./pq) |
+| Chứng minh không tiết lộ thông tin (Halo2/KZG10, STARK/FRI) | `core.security.zk` | Ring 5 | [Không tiết lộ thông tin](./zk) |
+| Token, MFA, WebAuthn, HPKE, Merkle & chuỗi cung ứng (JWT, COSE, TOTP, TUF, Sigstore) | `core.security.{jwt, cose, otp, webauthn, hpke, tuf, sigstore, provenance}` | Ring 5 / 5.5 | [Nguyên thủy xác thực](./auth-primitives) |
+| Danh tính khối lượng công việc (SPIFFE / SPIRE SVID) và kho bí mật đám mây | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Bí mật](./secrets) |
+| Cổng kiểm soát quyền thời gian chạy, thẻ IFC và vòng đời vùng nhớ | `core.security.{permission, labels, regions}` | Ring 5 | [Năng lực](./capabilities) · [Thẻ phân loại](./labels) · [Vùng nhớ](./regions) |
 
 ## Ví dụ nhanh {#quick-example}
 

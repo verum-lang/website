@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — денежные значения с учётом валюты"
 description: "Дескрипторы валют ISO 4217 Currency и значения Money на основе BigDecimal с проверяемой по валюте арифметикой, явным округлением и делением с сохранением остатка."
 status: partial
-status_detail: "Наборы core-tests/money/currency и core-tests/money/money имеют частичное покрытие в интерпретаторе для дескрипторов валют ISO 4217 Currency и АТД MoneyError; арифметика Money на базе BigDecimal по-прежнему зависит от text/numeric."
+status_detail: "Наборы core-tests/money/currency и core-tests/money/money имеют покрытие в интерпретаторе для дескрипторов валют ISO 4217 Currency, АТД MoneyError, а также конструкторов Money на основе BigDecimal, проверяемой по валюте арифметики, явного округления, разделения с сохранением остатка, сравнений и форматирования ISO; паритет нативного AOT требует отдельной валидации."
 slug: "/ru/docs/stdlib/money"
 locale: "ru"
 canonicalId: "stdlib/money"
-canonicalSha256: "0460d14be8ec2107"
+canonicalSha256: "82579d831bc0e8bd"
 ---
 
 # `core.money` — денежные значения с учётом валюты {#core-money-currency-aware-monetary-values}

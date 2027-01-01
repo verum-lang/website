@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — 概要"
 description: "Verum のセキュリティプリミティブ — 暗号技術、PKI、サプライチェーン検証、実行時分類タグ、リージョン、権限ゲーティング、ワークロードアイデンティティ、およびシークレット。"
 status: partial
-status_detail: "Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（ドメインセキュリティ）、および Ring 5.5（統合クライアント）にまたがります。インタプリタ適合性スイートは aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、認証プリミティブ（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 サブモジュール（ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store を含む）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa、および encrypt.rsa_oaep で合格しています。kdf.argon2、sigstore.rekor、util.zeroize、webauthn.types、x509 validity_test、および zk.stark.verifier は未検証のままであり、ネイティブ AOT パリティは個別に追跡されています。"
+status_detail: "Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（ドメインセキュリティ）、および Ring 5.5（統合クライアント）にまたがります。インタプリタ適合性スイートは aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、認証プリミティブ（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 サブモジュール（ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store を含む）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa、および encrypt.rsa_oaep で合格しており、kdf.argon2（高速スイート）、sigstore.rekor、util.zeroize、および webauthn.types でも計測済みの部分的カバレッジを備えています。x509 validity_test、zk.stark.verifier、およびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "56c54d988ee5708f"
+canonicalSha256: "288d82962540b9a6"
 slug: "/ja/docs/stdlib/security/overview"
 ---
 
@@ -120,6 +120,19 @@ core/security/
 ```
 
 アンブレラ `core.security` は `Sha256`、`Sha1`、`Blake3`、`blake3`、`blake3_keyed`、`blake3_derive_key`、`HmacSha256`、`hmac_sha256`、`hkdf_extract_sha256`、`hkdf_expand_sha256`、`hkdf_sha256`、`HkdfError`、`constant_time_eq`、および `constant_time_compare` を再エクスポートしています。
+
+## セキュリティモジュールの選択 {#choosing-a-security-module}
+
+| 用途 | モジュール | Ring | 専用ページ |
+| --- | --- | --- | --- |
+| 認証付き暗号（AES-GCM、ChaCha20-Poly1305） | `core.security.aead` | Ring 1.5 | [AEAD](./aead) |
+| 鍵導出とパスワードハッシュ（HKDF、PBKDF2、Argon2id） | `core.security.kdf`, `core.security.password_hash` | Ring 1.5 / 5 | [KDF](./kdf) |
+| デジタル署名と鍵交換（Ed25519、P-256、X25519、BLS12-381、RSA） | `core.security.ecc`, `core.security.sig.rsa` | Ring 1.5 / 5 | [ECC](./ecc) |
+| 耐量子 KEM および署名（ML-KEM、ML-DSA、SLH-DSA） | `core.security.pq` | Ring 5 | [耐量子](./pq) |
+| ゼロ知識証明（Halo2/KZG10、STARK/FRI） | `core.security.zk` | Ring 5 | [ゼロ知識証明](./zk) |
+| トークン、MFA、WebAuthn、HPKE、マークル、およびサプライチェーン（JWT、COSE、TOTP、TUF、Sigstore） | `core.security.{jwt, cose, otp, webauthn, hpke, tuf, sigstore, provenance}` | Ring 5 / 5.5 | [認証プリミティブ](./auth-primitives) |
+| ワークロードアイデンティティ（SPIFFE / SPIRE SVID）およびクラウドシークレットストア | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [シークレット](./secrets) |
+| 実行時権限ゲート、IFC ラベル、およびリージョンライフタイム | `core.security.{permission, labels, regions}` | Ring 5 | [ケイパビリティ](./capabilities) · [ラベル](./labels) · [リージョン](./regions) |
 
 ## クイック例 {#quick-example}
 

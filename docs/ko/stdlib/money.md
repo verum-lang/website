@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — 통화 인식 화폐 값"
 description: "통화 검사 산술, 명시적 반올림 및 잔여액 보존 분할을 지원하는 ISO 4217 Currency 기술자와 BigDecimal 기반 Money 값입니다."
 status: partial
-status_detail: "core-tests/money/currency와 core-tests/money/money는 ISO 4217 Currency 기술자 및 MoneyError ADT에 대한 부분적인 인터프리터 커버리지를 갖추고 있습니다. BigDecimal 기반 Money 산술은 text/numeric에 게이트되어 있습니다."
+status_detail: "core-tests/money/currency와 core-tests/money/money는 ISO 4217 Currency 기술자, MoneyError ADT, 그리고 BigDecimal 기반 Money 생성자, 통화 검사 산술, 명시적 반올림, 잔여액 보존 분할, 비교 및 ISO 포매팅에 대한 인터프리터 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 slug: "/ko/docs/stdlib/money"
 locale: "ko"
 canonicalId: "stdlib/money"
-canonicalSha256: "0460d14be8ec2107"
+canonicalSha256: "82579d831bc0e8bd"
 ---
 
 # `core.money` — 통화 인식 화폐 값 {#core-money-currency-aware-monetary-values}

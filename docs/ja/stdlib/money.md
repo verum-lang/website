@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — 通貨対応の金額型"
 description: "通貨チェック付き算術、明示的な丸め、および端数保持分割を備えた、ISO 4217 Currency 記述子と BigDecimal ベースの Money 値。"
 status: partial
-status_detail: "core-tests/money/currency および core-tests/money/money は、ISO 4217 Currency 記述子と MoneyError ADT に対する部分的なインタプリタカバレッジを持ちます。BigDecimal ベースの Money 算術は引き続き text/numeric に依存しています。"
+status_detail: "core-tests/money/currency および core-tests/money/money は、ISO 4217 Currency 記述子、MoneyError ADT、ならびに BigDecimal ベースの Money コンストラクタ、通貨チェック付き算術、明示的な丸め、端数保持分割、比較、および ISO フォーマットに対するインタプリタカバレッジを備えています。ネイティブ AOT パリティには個別の検証が必要です。"
 slug: "/ja/docs/stdlib/money"
 locale: "ja"
 canonicalId: "stdlib/money"
-canonicalSha256: "0460d14be8ec2107"
+canonicalSha256: "82579d831bc0e8bd"
 ---
 
 # `core.money` — 通貨対応の金額値 {#core-money-currency-aware-monetary-values}

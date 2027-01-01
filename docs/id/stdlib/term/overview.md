@@ -4,10 +4,10 @@ title: Ikhtisar
 description: Kerangka kerja TUI Verum — tujuh lapisan dari terminal mentah hingga runtime aplikasi.
 locale: "id"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/id/docs/stdlib/term/overview"
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus di seluruh core-tests/term: raw/capabilities dan app/accessibility berstatus complete, app/command berstatus stable, serta raw/{clipboard, escape, mod}, seluruh submodul style/*, seluruh submodul event/* (keys, mouse, parser, source, stream, types), seluruh submodul layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription}, dan suite widget memiliki cakupan partial; render/{diff, graphics} dan widget/canvas tetap berstatus unverified."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh core-tests/term: raw/capabilities dan app/accessibility berstatus complete, app/command berstatus stable, serta raw/{clipboard, escape, mod}, seluruh submodul style/*, seluruh submodul event/* (keys, mouse, parser, source, stream, types), seluruh submodul layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription}, dan suite widget (termasuk cakupan parsial widget/canvas) memiliki cakupan partial; render/{diff, graphics} tetap berstatus unverified."
 ---
 
 # `core.term` — Kerangka kerja Terminal / TUI {#core-term-terminal-tui-framework}
@@ -43,7 +43,41 @@ flowchart TB
 | **Papan klip** | Baca & tulis OSC 52, terpasang bawaan di `core.term.raw.clipboard`. |
 | **Aksesibilitas** | Zona semantik OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
+## Memilih lapisan terminal {#choosing-a-terminal-layer}
+
+| Kebutuhan | Lapisan & modul | API utama |
+| --- | --- | --- |
+| Aplikasi TUI interaktif penuh dengan loop status bergaya Elm dan perintah asinkron | Lapisan 6 — `core.term.app` | `Model`, `Command`, `Subscription`, `run`, `none`, `quit` |
+| Komponen UI yang dapat digunakan ulang (bingkai, paragraf, tabel, daftar, pohon, tab) | Lapisan 5 — `core.term.widget` | `Widget`, `Block`, `Paragraph`, `Table`, `SelectableList`, `Tree` |
+| Pembagian area kotak responsif, Flexbox, dan Grid | Lapisan 4 — `core.term.layout` | `Rect`, `TermLayout`, `LayoutConstraint`, `FlexLayout`, `GridLayout` |
+| Penyangga sel headless / di luar layar dan perenderan berbasis diff | Lapisan 3 — `core.term.render` | `Cell`, `Buffer`, `Frame`, `Viewport` |
+| Penurunan skala warna perseptual, tema, dan penjaga tautan hiper OSC-8 | Lapisan 2 — `core.term.style` | `Color`, `Rgb`, `Hsl`, `Style`, `Theme`, `is_safe_uri_for_osc` |
+| Penguraian peristiwa papan ketik, tetikus SGR, fokus, dan tempel | Lapisan 1 — `core.term.event` | `Event`, `KeyEvent`, `KeyCode`, `MouseEvent`, `InputParser` |
+| Kontrol TTY mentah, pembangun urutan escape ANSI/OSC, papan klip, uji kapabilitas | Lapisan 0 — `core.term.raw` | `RawTerminal`, `EscapeWriter`, `TermCapabilities`, `build_csi`, `build_osc` |
+
 ## Mulai cepat {#quick-start}
+
+### Perenderan widget di luar layar murni (dapat dijalankan tanpa TTY) {#pure-term-render}
+
+Render widget `Block` berbingkai ke dalam `Buffer` di dalam memori tanpa I/O terminal sama sekali:
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### Aplikasi arsitektur Elm interaktif {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

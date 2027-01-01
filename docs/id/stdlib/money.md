@@ -3,11 +3,11 @@ sidebar_position: 18
 title: "Money — nilai moneter sadar mata uang"
 description: "Deskriptor Currency ISO 4217 dan nilai Money berbasis BigDecimal dengan aritmetika terperiksa mata uang, pembulatan eksplisit, dan pembagian yang mempertahankan sisa."
 status: partial
-status_detail: "core-tests/money/currency dan core-tests/money/money memiliki cakupan interpreter parsial atas deskriptor Currency ISO 4217 dan ADT MoneyError; aritmetika Money berbasis BigDecimal masih bergantung pada text/numeric."
+status_detail: "core-tests/money/currency dan core-tests/money/money memiliki cakupan interpreter atas deskriptor Currency ISO 4217, ADT MoneyError, serta konstruktor Money berbasis BigDecimal, aritmetika terperiksa mata uang, pembulatan eksplisit, pembagian yang mempertahankan sisa, perbandingan, dan pemformatan ISO; paritas AOT native memerlukan validasi terpisah."
 slug: "/id/docs/stdlib/money"
 locale: "id"
 canonicalId: "stdlib/money"
-canonicalSha256: "0460d14be8ec2107"
+canonicalSha256: "82579d831bc0e8bd"
 ---
 
 # `core.money` — Nilai moneter sadar mata uang {#core-money-currency-aware-monetary-values}

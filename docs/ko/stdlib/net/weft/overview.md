@@ -6,7 +6,7 @@ status: partial
 status_detail: "엄브렐러 core-tests/net/weft와 전용 하위 모듈 스위트(adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport)가 인터프리터에서 통과합니다. 종단 간 네이티브 리스너/종료 서빙과 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/ko/docs/stdlib/net/weft/overview"
 ---
 
@@ -30,6 +30,18 @@ X.509-SVID 인증(`spiffe`), 미들웨어에 대한 컴파일러 추론 계산 �
 계약으로 취급하십시오. 자세한 내용은 [비동기 백엔드 지원 범위](/ko/docs/stdlib/async#backend-coverage)와
 [가드 수명](/ko/docs/language/async-concurrency#mutex-rwlock)을 참고하십시오.
 :::
+
+## Weft 컴포넌트 선택하기 {#choosing-a-weft-component}
+
+| 필요한 기능 | 하위 모듈 | 주요 API |
+| --- | --- | --- |
+| HTTP 메서드, 경로 매개변수, 중첩 접두사 및 폴백 라우팅 | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| 컴파일 타임/런타임 정제 규칙에 따른 경로 매개변수 검증 | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| 타입 지정 핸들러, 추출기 및 응답 페이로드 구성 | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| 미들웨어 계층, 타임아웃 및 부하 차단 합성 | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| SPIFFE JWT-SVID / X.509-SVID로 워크로드 인증 | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| 활성/준비 프로브 및 원격 측정 노출 | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| 실제 소켓이나 벽시계(wall clock) 없이 결정론적으로 서버 테스트 | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
 
 ## 아키텍처 피라미드 {#architectural-pyramid}
 
@@ -116,6 +128,33 @@ X.509-SVID 인증(`spiffe`), 미들웨어에 대한 컴파일러 추론 계산 �
 `readiness.add(check)`는 의존성을 등록합니다(일시 중단된 프로브가 등록을 차단하지
 않도록 검사를 폴링하기 전에 뮤텍스를 해제합니다). `clone_handle()`은 상태를 공유하며,
 `bind_to_shutdown(&token)`은 즉시 `token` 관찰을 시작합니다.
+
+## 빠른 시작 {#quick-start}
+
+실제 포트를 바인딩하지 않고 프로세스 내에서 타입 지정 응답, 정제 경로 검증기 및 미들웨어 계층을 구성합니다:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Hello world {#hello-world}
 
@@ -206,7 +245,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// `serve_api().await`를 호출하기 전에 애플리케이션 루트에서
+// `Config`를 제공하십시오(예: `provide Config = ...;`).
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

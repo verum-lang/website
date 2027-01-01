@@ -16,6 +16,18 @@ Focused interpreter and native controls preserve stored state through `Shared<At
 Interpreter HTTP controls cover binary responses, header deadlines, and cancellation before reading. Mutex guard lifetime remains incomplete, and native cancellation propagation and end-to-end serving require separate validation. Treat the APIs below as contracts subject to those limits; see [async backend coverage](/docs/stdlib/async#backend-coverage) and [guard lifetime](/docs/language/async-concurrency#mutex-rwlock).
 :::
 
+## Choosing a Weft component {#choosing-a-weft-component}
+
+| Need | Submodule | Primary API |
+| --- | --- | --- |
+| Route HTTP methods, path parameters, nested prefixes, and fallbacks | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| Validate path parameters against compile-time/runtime refinements | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| Build typed handlers, extractors, and response payloads | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| Compose middleware layers, timeouts, and load shedding | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| Authenticate workloads with SPIFFE JWT-SVID / X.509-SVID | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| Expose liveness/readiness probes and telemetry | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| Test servers deterministically without real sockets or wall clocks | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
+
 ## Architectural pyramid
 
 ```text
@@ -90,6 +102,33 @@ For reverse-proxy resilience primitives (`UpstreamPool`, `ActiveHealthChecker`, 
 `health_handlers(readiness)` returns liveness and readiness handlers. Liveness returns HTTP 200 with body `ok`. Readiness returns HTTP 200 when every registered `ReadinessCheck` (`is_ready()`, `name()`) passes and every bound shutdown token is active; otherwise it returns HTTP 503 with each check's name and status in registration order (prefixed with `draining=true` during shutdown).
 
 `readiness.add(check)` registers a dependency (the mutex is released before polling checks so suspended probes do not block registrations). `clone_handle()` shares state, and `bind_to_shutdown(&token)` immediately begins observing `token`.
+
+## Quick start {#quick-start}
+
+Construct typed responses, refined path validators, and middleware layers in-process without binding a live port:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Hello world
 
@@ -180,7 +219,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// Provide `Config` at the application root (for example, `provide Config = ...;`)
+// before invoking `serve_api().await`.
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

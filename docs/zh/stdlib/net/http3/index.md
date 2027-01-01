@@ -6,13 +6,52 @@ status: partial
 status_detail: "所有 HTTP/3 与 QPACK 测试套件均已通过解释器一致性测试：core.net.h3.error 与 core.net.http3.qpack 已稳定，伞形 net/h3 与 net/http3 套件以及 h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} 与 http3/{client, error, frame, server} 具备部分覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/zh/docs/stdlib/net/http3"
 ---
 
 # `core.net.h3` 与 `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
 Verum 纯 Verum 实现的 HTTP/3 协议栈（`core/rings.toml` 中的 **Ring 5 — domain**）在 [`core.net.quic`](/zh/docs/stdlib/net/quic/) 之上实现了 HTTP/3、QPACK 头部压缩、可扩展优先级、服务端推送、流式响应写入器以及 WebTransport。
+
+## 选择 HTTP/3 层级 {#choosing-an-http3-layer}
+
+| 需求 | 命名空间 | 核心类型与入口点 |
+| --- | --- | --- |
+| 基于 QUIC/UDP 套接字的实时 HTTP/3 客户端或服务端 | `core.net.http3` | `Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`ALPN` |
+| 无 I/O（sans-I/O）RFC 9114 状态机、自定义传输或确定性测试 | `core.net.h3` | `H3Connection`、`H3Frame`、`H3Settings`、`H3Request`、`H3Response`、`H3Server` |
+| 无状态或动态 QPACK 头部压缩（RFC 9204） | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`、`encode_field_section`、`decode_field_section`、`QpackEncoder`、`QpackDecoder` |
+| 可扩展 HTTP 优先级（RFC 9218）与 Weft 调度 | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`、`PriorityUpdate`、`parse_header`、`PrioritySlot` |
+| 服务端推送、带背压的流式主体或 WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`、`H3StreamingResponse`、`WtSession`、`WebTransportHandler` |
+
+## 快速开始 {#quick-start}
+
+无需打开 UDP 套接字，即可构造包含重复头部、尾随头部以及显式 `H3Settings` 字段节上限的 `H3Response`：
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## 规范对齐 {#specification-alignment}
 
@@ -57,31 +96,6 @@ HTTP/3 协议栈拆分为两个共享同一线缆常量与错误码单一事实�
 ## 请求与响应数据 {#request-and-response-data}
 
 `H3Request.get(authority, path)` 与 `H3Request.post(authority, path, body)` 构造请求，`.with_header(name, value)` 按插入顺序追加字段。每个 `QpackHeaderField` 公开了 `name` 与 `value` 字段。`H3Request.body_bytes()` 借用载荷，而 `into_parts()` 消耗请求并返回 `(method, scheme, authority, target, headers, body)`。
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` 会排队发送一个以 `:status` 开头的 `HEADERS` 帧、一个用于非空载荷的 `DATA` 帧，以及一个用于非空尾随头部且设置了 `FIN` 的尾随 `HEADERS` 帧。调用 `drain_outbound()` 与 `StreamWrite.into_parts()` 可提取 `(stream_id, bytes, fin)`。对端可以增量方式投递字节；`take_request()` 与 `take_response(stream_id)` 在 `FIN` 之后一次性返回完整消息。`1xx` 信息性响应会保持流处于打开状态以等待最终响应，而在初始 `HEADERS` 之前出现 `DATA` 或在帧中途出现 `FIN` 则会返回协议错误。
 

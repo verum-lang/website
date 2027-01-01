@@ -6,7 +6,7 @@ status: partial
 status_detail: "Парасольковий набір core-tests/net/weft і окремі набори підмодулів (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) проходять в інтерпретаторі; наскрізне нативне обслуговування слухача й завершення роботи та паритет AOT потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/uk/docs/stdlib/net/weft/overview"
 ---
 
@@ -19,6 +19,18 @@ Weft (**Кільце 5 — domain** у `core/rings.toml`) — це типізо�
 
 HTTP-тести інтерпретатора охоплюють бінарні відповіді, дедлайни заголовків і скасування до читання. Час життя охоронця м’ютекса залишається неповним, а нативне поширення скасування й наскрізне обслуговування потребують окремої валідації. Розглядайте наведені нижче API як контракти з урахуванням цих обмежень; див. [покриття асинхронних бекендів](/uk/docs/stdlib/async#backend-coverage) та [час життя охоронця](/uk/docs/language/async-concurrency#mutex-rwlock).
 :::
+
+## Вибір компонента Weft {#choosing-a-weft-component}
+
+| Потреба | Підмодуль | Основний API |
+| --- | --- | --- |
+| Маршрутизація HTTP-методів, параметрів шляху, вкладених префіксів і резервних обробників | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| Валідація параметрів шляху за уточненнями часу компіляції та виконання | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| Створення типізованих обробників, екстракторів і корисних навантажень відповідей | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| Композиція шарів проміжного ПЗ, тайм-аутів і скидання навантаження | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| Автентифікація робочих навантажень через SPIFFE JWT-SVID / X.509-SVID | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| Публікація перевірок життєздатності/готовності та телеметрії | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| Детерміністичне тестування серверів без реальних сокетів і системного годинника | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
 
 ## Архітектурна піраміда {#architectural-pyramid}
 
@@ -94,6 +106,33 @@ HTTP-тести інтерпретатора охоплюють бінарні �
 `health_handlers(readiness)` повертає обробники життєздатності та готовності. Обробник життєздатності повертає HTTP 200 із тілом `ok`. Обробник готовності повертає HTTP 200, коли кожен зареєстрований `ReadinessCheck` (`is_ready()`, `name()`) проходить перевірку й кожен прив’язаний токен завершення активний; інакше повертається HTTP 503 з назвою та статусом кожної перевірки в порядку реєстрації (із префіксом `draining=true` під час завершення роботи).
 
 `readiness.add(check)` реєструє залежність (м’ютекс звільняється перед опитуванням перевірок, щоб призупинені зонди не блокували реєстрації). `clone_handle()` поділяє стан, а `bind_to_shutdown(&token)` негайно починає спостерігати за `token`.
+
+## Швидкий старт {#quick-start}
+
+Конструюйте типізовані відповіді, валідатори шляхів з уточненнями та шари проміжного ПЗ у межах процесу без прив’язки до живого порту:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Привіт, світе {#hello-world}
 
@@ -184,7 +223,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// Надайте `Config` у корені застосунку (наприклад, `provide Config = ...;`)
+// перед викликом `serve_api().await`.
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Bộ kiểm thử gộp core-tests/net/weft cùng các bộ kiểm thử mô-đun con chuyên biệt (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) vượt qua dưới trình thông dịch; việc phục vụ listener/tắt máy mã gốc đầu-cuối và tính tương đương AOT cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/vi/docs/stdlib/net/weft/overview"
 ---
 
@@ -19,6 +19,18 @@ Các cơ chế kiểm soát chuyên biệt của trình thông dịch và mã g�
 
 Các cơ chế kiểm soát HTTP của trình thông dịch bao phủ phản hồi nhị phân, hạn chót tiêu đề và việc hủy trước khi đọc. Thời gian sống của guard mutex vẫn chưa hoàn chỉnh, và việc lan truyền hủy bỏ ở mã gốc cùng việc phục vụ đầu-cuối đòi hỏi xác thực riêng biệt. Hãy coi các API bên dưới như các hợp đồng chịu các giới hạn đó; xem [phạm vi bao phủ backend bất đồng bộ](/vi/docs/stdlib/async#backend-coverage) và [thời gian sống của guard](/vi/docs/language/async-concurrency#mutex-rwlock).
 :::
+
+## Chọn thành phần Weft {#choosing-a-weft-component}
+
+| Nhu cầu | Mô-đun con | API chính |
+| --- | --- | --- |
+| Định tuyến phương thức HTTP, tham số đường dẫn, tiền tố lồng nhau và dự phòng (fallback) | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| Xác thực tham số đường dẫn theo các tinh chỉnh thời điểm biên dịch/thời gian chạy | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| Xây dựng handler định kiểu, trình trích xuất và payload phản hồi | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| Lắp ghép các tầng middleware, hạn chót thời gian và xả tải | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| Xác thực khối lượng công việc với SPIFFE JWT-SVID / X.509-SVID | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| Phơi bày các điểm thăm dò sự sống/mức sẵn sàng và đo từ xa | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| Kiểm thử máy chủ một cách tất định mà không cần socket thật hay đồng hồ thực | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
 
 ## Kim tự tháp kiến trúc {#architectural-pyramid}
 
@@ -94,6 +106,33 @@ Tất cả các mô-đun con dưới đây đều được tái xuất từ mô-
 `health_handlers(readiness)` trả về các handler kiểm tra sự sống (liveness) và mức sẵn sàng (readiness). Liveness trả về HTTP 200 với thân `ok`. Readiness trả về HTTP 200 khi mọi `ReadinessCheck` đã đăng ký (`is_ready()`, `name()`) đều đạt và mọi token tắt máy đã gắn đều đang hoạt động; nếu không, nó trả về HTTP 503 kèm tên và trạng thái của từng kiểm tra theo thứ tự đăng ký (có tiền tố `draining=true` trong quá trình xả tải).
 
 `readiness.add(check)` đăng ký một phụ thuộc (mutex được giải phóng trước khi thăm dò các kiểm tra để các phép thăm dò bị tạm dừng không chặn việc đăng ký). `clone_handle()` chia sẻ trạng thái, và `bind_to_shutdown(&token)` lập tức bắt đầu quan sát `token`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo các phản hồi định kiểu, trình xác thực đường dẫn tinh chỉnh và các tầng middleware ngay trong tiến trình mà không cần gắn vào một cổng đang chạy:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Xin chào thế giới {#hello-world}
 
@@ -184,7 +223,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// Cung cấp `Config` tại gốc ứng dụng (ví dụ: `provide Config = ...;`)
+// trước khi gọi `serve_api().await`.
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

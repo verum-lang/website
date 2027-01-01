@@ -6,13 +6,52 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ các bộ kiểm thử HTTP/3 và QPACK: core.net.h3.error và core.net.http3.qpack đã ổn định, còn các bộ kiểm thử bao quát net/h3 và net/http3 cùng h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} và http3/{client, error, frame, server} có độ bao phủ một phần; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/vi/docs/stdlib/net/http3"
 ---
 
 # `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
 Ngăn xếp HTTP/3 thuần Verum (**Vòng 5 — domain** trong `core/rings.toml`) triển khai HTTP/3, nén tiêu đề QPACK, độ ưu tiên mở rộng, server push, bộ ghi phản hồi dạng luồng và WebTransport trên nền [`core.net.quic`](/vi/docs/stdlib/net/quic/).
+
+## Chọn tầng HTTP/3 {#choosing-an-http3-layer}
+
+| Nhu cầu | Không gian tên | Kiểu & điểm vào chính |
+| --- | --- | --- |
+| Máy khách hoặc máy chủ HTTP/3 trực tiếp trên socket QUIC/UDP | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Máy trạng thái RFC 9114 không phụ thuộc I/O, giao vận tùy chỉnh hoặc kiểm thử tất định | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| Nén tiêu đề QPACK không trạng thái hoặc bảng động (RFC 9204) | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| Độ ưu tiên HTTP mở rộng (RFC 9218) và lập lịch Weft | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| Server push, thân truyền phát luồng có áp lực ngược hoặc WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo một `H3Response` kèm các header lặp lại, phần trailer và giới hạn phần trường `H3Settings` tường minh mà không cần mở socket UDP:
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## Đối chiếu đặc tả {#specification-alignment}
 
@@ -57,31 +96,6 @@ Hãy dùng `core.net.http3.{Http3Client, Http3Server}` khi mở các kết nối
 ## Dữ liệu yêu cầu và phản hồi {#request-and-response-data}
 
 `H3Request.get(authority, path)` và `H3Request.post(authority, path, body)` khởi tạo yêu cầu, còn `.with_header(name, value)` nối thêm các trường theo đúng thứ tự chèn. Mỗi `QpackHeaderField` phơi bày các trường công khai `name` và `value`. `H3Request.body_bytes()` mượn payload, và `into_parts()` tiêu thụ yêu cầu thành `(method, scheme, authority, target, headers, body)`.
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` xếp hàng đợi một khung `HEADERS` bắt đầu bằng `:status`, một khung `DATA` cho các payload khác rỗng, và một khung `HEADERS` ở cuối cho phần trailer khác rỗng với cờ `FIN` được bật. Gọi `drain_outbound()` và `StreamWrite.into_parts()` để rút ra `(stream_id, bytes, fin)`. Đầu bên kia có thể giao các byte tăng dần; `take_request()` và `take_response(stream_id)` trả về các thông điệp đã hoàn tất đúng một lần sau `FIN`. Các phản hồi thông tin `1xx` giữ cho luồng mở để đón phản hồi cuối cùng, trong khi khung `DATA` đến trước `HEADERS` ban đầu hoặc `FIN` giữa khung sẽ trả về lỗi giao thức.
 

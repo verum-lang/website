@@ -6,7 +6,7 @@ status: partial
 status_detail: "La suite ombrello core-tests/net/weft e le suite dedicate dei sottomoduli (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) passano sotto l'interprete; il servizio end-to-end nativo di listener/arresto e la parità AOT richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/it/docs/stdlib/net/weft/overview"
 ---
 
@@ -19,6 +19,18 @@ Controlli mirati sull'interprete e sul backend nativo preservano lo stato memori
 
 I controlli HTTP sull'interprete coprono risposte binarie, scadenze degli header e cancellazione prima della lettura. La durata di vita delle guardie mutex rimane incompleta, mentre la propagazione nativa della cancellazione e il servizio end-to-end richiedono una validazione separata. Tratta le API seguenti come contratti soggetti a tali limiti; vedi [copertura dei backend asincroni](/it/docs/stdlib/async#backend-coverage) e [durata di vita delle guardie](/it/docs/language/async-concurrency#mutex-rwlock).
 :::
+
+## Scegliere un componente Weft {#choosing-a-weft-component}
+
+| Esigenza | Sottomodulo | API principale |
+| --- | --- | --- |
+| Instradare metodi HTTP, parametri di percorso, prefissi annidati e fallback | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| Convalidare i parametri di percorso rispetto a raffinamenti a tempo di compilazione/esecuzione | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| Costruire handler tipizzati, estrattori e payload di risposta | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| Comporre layer di middleware, timeout e load shedding | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| Autenticare i carichi di lavoro con SPIFFE JWT-SVID / X.509-SVID | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| Esporre sonde di liveness/readiness e telemetria | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| Testare i server in modo deterministico senza socket reali né orologi di sistema | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
 
 ## Piramide architetturale {#architectural-pyramid}
 
@@ -94,6 +106,33 @@ Per le primitive di resilienza del reverse proxy (`UpstreamPool`, `ActiveHealthC
 `health_handlers(readiness)` restituisce gli handler di liveness e readiness. La liveness restituisce HTTP 200 con corpo `ok`. La readiness restituisce HTTP 200 quando ogni `ReadinessCheck` registrato (`is_ready()`, `name()`) supera il controllo e ogni token di arresto associato è attivo; altrimenti restituisce HTTP 503 con il nome e lo stato di ciascun controllo in ordine di registrazione (prefissato da `draining=true` durante l'arresto).
 
 `readiness.add(check)` registra una dipendenza (il mutex viene rilasciato prima di interrogare i controlli in modo che sonde sospese non blocchino le registrazioni). `clone_handle()` condivide lo stato e `bind_to_shutdown(&token)` inizia immediatamente a osservare `token`.
+
+## Avvio rapido {#quick-start}
+
+Costruisci risposte tipizzate, validatori di percorso raffinati e layer di middleware in-process senza associare una porta attiva:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Hello world {#hello-world}
 
@@ -184,7 +223,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// Fornisci `Config` alla radice dell'applicazione (ad esempio, `provide Config = ...;`)
+// prima di invocare `serve_api().await`.
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

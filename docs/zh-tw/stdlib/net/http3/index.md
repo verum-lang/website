@@ -6,13 +6,52 @@ status: partial
 status_detail: "所有 HTTP/3 與 QPACK 測試套件皆已通過直譯器一致性測試：core.net.h3.error 與 core.net.http3.qpack 為穩定狀態，傘狀 net/h3 與 net/http3 測試套件以及 h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} 與 http3/{client, error, frame, server} 具備部分涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/zh-tw/docs/stdlib/net/http3"
 ---
 
 # `core.net.h3` 與 `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
 Verum 的純 Verum HTTP/3 堆疊（位於 `core/rings.toml` 的 **Ring 5 — domain**）在 [`core.net.quic`](/zh-tw/docs/stdlib/net/quic/) 之上實作了 HTTP/3、QPACK 標頭壓縮、可擴充優先順序、伺服器推播、串流回應寫入器與 WebTransport。
+
+## 選擇 HTTP/3 層級 {#choosing-an-http3-layer}
+
+| 需求 | 命名空間 | 主要型別與進入點 |
+| --- | --- | --- |
+| 透過 QUIC/UDP Socket 的即時 HTTP/3 用戶端或伺服器 | `core.net.http3` | `Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`ALPN` |
+| Sans-I/O RFC 9114 狀態機、自訂傳輸層或確定性測試 | `core.net.h3` | `H3Connection`、`H3Frame`、`H3Settings`、`H3Request`、`H3Response`、`H3Server` |
+| 無狀態或動態 QPACK 標頭壓縮（RFC 9204） | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`、`encode_field_section`、`decode_field_section`、`QpackEncoder`、`QpackDecoder` |
+| 可擴充 HTTP 優先順序（RFC 9218）與 Weft 排程 | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`、`PriorityUpdate`、`parse_header`、`PrioritySlot` |
+| 伺服器推播、具背壓的串流主體或 WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`、`H3StreamingResponse`、`WtSession`、`WebTransportHandler` |
+
+## 快速入門 {#quick-start}
+
+無需開啟 UDP Socket，即可建構帶有重複標頭、預告標頭與明確 `H3Settings` 欄位區段上限的 `H3Response`：
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## 規格對齊 {#specification-alignment}
 
@@ -57,31 +96,6 @@ HTTP/3 堆疊拆分為兩個共用單一線路常數與錯誤代碼事實來源�
 ## 請求與回應資料 {#request-and-response-data}
 
 `H3Request.get(authority, path)` 與 `H3Request.post(authority, path, body)` 用於建構請求，`.with_header(name, value)` 依插入順序附加欄位。每個 `QpackHeaderField` 皆公開 `name` 與 `value` 欄位。`H3Request.body_bytes()` 借用酬載，而 `into_parts()` 則消耗請求並回傳 `(method, scheme, authority, target, headers, body)`。
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` 會依序將以 `:status` 開頭的 `HEADERS` 訊框、用於非空酬載的 `DATA` 訊框，以及用於非空預告標頭且設定 `FIN` 的尾隨 `HEADERS` 訊框排入佇列。呼叫 `drain_outbound()` 與 `StreamWrite.into_parts()` 可擷取 `(stream_id, bytes, fin)`。對端可能會分批遞送位元組；`take_request()` 與 `take_response(stream_id)` 在收到 `FIN` 後會將已完成的訊息回傳一次。資訊性 `1xx` 回應會維持串流開啟以待最終回應，而在初始 `HEADERS` 之前出現 `DATA` 或在訊框中途遇到 `FIN` 則會回傳協定錯誤。
 

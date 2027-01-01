@@ -6,7 +6,7 @@ status: partial
 status_detail: "Os testes de conformidade no interpretador passam em todas as suítes de HTTP/3 e QPACK: core.net.h3.error e core.net.http3.qpack são estáveis, e as suítes agregadoras net/h3 e net/http3, além de h3/{frame, settings, request, connection, client, server, streaming, webtransport, priority, push, qpack.*} e http3/{client, error, frame, server}, possuem cobertura parcial; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "1a6182bad33b7bb3"
+canonicalSha256: "82e50a29179bf2a3"
 slug: "/pt-br/docs/stdlib/net/http3"
 ---
 
@@ -16,6 +16,45 @@ A pilha HTTP/3 em Verum puro do Verum (**Anel 5 — domain** em `core/rings.toml
 implementa HTTP/3, compressão de cabeçalhos QPACK, prioridades extensíveis,
 server push, escritores de resposta em streaming e WebTransport sobre
 [`core.net.quic`](/pt-br/docs/stdlib/net/quic/).
+
+## Escolhendo uma camada HTTP/3 {#choosing-an-http3-layer}
+
+| Necessidade | Namespace | Principais tipos e pontos de entrada |
+| --- | --- | --- |
+| Cliente ou servidor HTTP/3 ao vivo sobre sockets QUIC/UDP | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Máquina de estados RFC 9114 sans-I/O, transportes personalizados ou testes determinísticos | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| Compressão de cabeçalhos QPACK sem estado ou dinâmica (RFC 9204) | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| Prioridades HTTP extensíveis (RFC 9218) e escalonamento no Weft | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| Server push, corpos em streaming com contrapressão ou WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## Início rápido {#quick-start}
+
+Construa uma `H3Response` com cabeçalhos repetidos, trailers e um limite explícito de seção de campos em `H3Settings` sem abrir um socket UDP:
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
 
 ## Alinhamento com especificações {#specification-alignment}
 
@@ -87,31 +126,6 @@ constroem requisições, e `.with_header(name, value)` anexa campos na ordem de
 inserção. Cada `QpackHeaderField` expõe os campos públicos `name` e `value`.
 `H3Request.body_bytes()` toma emprestada a carga útil, e `into_parts()` consome
 a requisição em `(method, scheme, authority, target, headers, body)`.
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` enfileira um quadro
 `HEADERS` iniciando com `:status`, um quadro `DATA` para cargas úteis não

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — vue d'ensemble"
 description: "Primitives de sécurité de Verum — cryptographie, PKI, vérification de la chaîne logistique, étiquettes de classification à l'exécution, régions, contrôle de permissions, identité de charge de travail et secrets."
 status: partial
-status_detail: "Couvre l'Anneau 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), l'Anneau 5 (sécurité de domaine) et l'Anneau 5.5 (clients d'intégration). Les suites de conformité de l'interpréteur réussissent pour aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, les primitives d'authentification (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, les sous-modules x509 (dont ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa et encrypt.rsa_oaep ; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test et zk.stark.verifier restent non vérifiés, et la parité AOT native est suivie séparément."
+status_detail: "Couvre l'Anneau 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), l'Anneau 5 (sécurité de domaine) et l'Anneau 5.5 (clients d'intégration). Les suites de conformité de l'interpréteur réussissent pour aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, les primitives d'authentification (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, les sous-modules x509 (dont ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa et encrypt.rsa_oaep, avec une couverture partielle mesurée pour kdf.argon2 (suites rapides), sigstore.rekor, util.zeroize et webauthn.types ; x509 validity_test, zk.stark.verifier et la parité AOT native nécessitent une validation distincte."
 locale: "fr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "56c54d988ee5708f"
+canonicalSha256: "288d82962540b9a6"
 slug: "/fr/docs/stdlib/security/overview"
 ---
 
@@ -153,6 +153,19 @@ Le chapeau `core.security` réexporte `Sha256`, `Sha1`, `Blake3`, `blake3`,
 `blake3_keyed`, `blake3_derive_key`, `HmacSha256`, `hmac_sha256`,
 `hkdf_extract_sha256`, `hkdf_expand_sha256`, `hkdf_sha256`, `HkdfError`,
 `constant_time_eq` et `constant_time_compare`.
+
+## Choisir un module de sécurité {#choosing-a-security-module}
+
+| Besoin | Module(s) | Ring | Page dédiée |
+| --- | --- | --- | --- |
+| Chiffrement authentifié (AES-GCM, ChaCha20-Poly1305) | `core.security.aead` | Ring 1.5 | [AEAD](./aead) |
+| Dérivation de clés et hachage de mots de passe (HKDF, PBKDF2, Argon2id) | `core.security.kdf`, `core.security.password_hash` | Ring 1.5 / 5 | [KDF](./kdf) |
+| Signatures numériques et échange de clés (Ed25519, P-256, X25519, BLS12-381, RSA) | `core.security.ecc`, `core.security.sig.rsa` | Ring 1.5 / 5 | [ECC](./ecc) |
+| KEM et signatures post-quantiques (ML-KEM, ML-DSA, SLH-DSA) | `core.security.pq` | Ring 5 | [Post-quantique](./pq) |
+| Preuves à divulgation nulle de connaissance (Halo2/KZG10, STARK/FRI) | `core.security.zk` | Ring 5 | [Divulgation nulle](./zk) |
+| Jetons, MFA, WebAuthn, HPKE, Merkle et chaîne logistique (JWT, COSE, TOTP, TUF, Sigstore) | `core.security.{jwt, cose, otp, webauthn, hpke, tuf, sigstore, provenance}` | Ring 5 / 5.5 | [Primitives d'authentification](./auth-primitives) |
+| Identité de charge de travail (SVID SPIFFE / SPIRE) et gestionnaires de secrets cloud | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Secrets](./secrets) |
+| Contrôles de permissions à l'exécution, étiquettes IFC et durées de vie de régions | `core.security.{permission, labels, regions}` | Ring 5 | [Capacités](./capabilities) · [Étiquettes](./labels) · [Régions](./regions) |
 
 ## Exemple rapide {#quick-example}
 

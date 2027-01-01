@@ -3,7 +3,7 @@ sidebar_position: 1
 title: Overview
 description: The Verum TUI framework — seven layers from raw terminal to application runtime.
 status: partial
-status_detail: "Interpreter conformance tests pass across core-tests/term: raw/capabilities and app/accessibility are complete, app/command is stable, and raw/{clipboard, escape, mod}, all style/* submodules, all event/* submodules (keys, mouse, parser, source, stream, types), all layout/* submodules, render/{buffer, cell, frame, viewport}, app/{prompt, subscription}, and the widget suites carry partial coverage; render/{diff, graphics} and widget/canvas remain unverified."
+status_detail: "Interpreter conformance tests pass across core-tests/term: raw/capabilities and app/accessibility are complete, app/command is stable, and raw/{clipboard, escape, mod}, all style/* submodules, all event/* submodules (keys, mouse, parser, source, stream, types), all layout/* submodules, render/{buffer, cell, frame, viewport}, app/{prompt, subscription}, and the widget suites (including partial widget/canvas coverage) carry partial coverage; render/{diff, graphics} remain unverified."
 ---
 
 # `core.term` — Terminal / TUI framework
@@ -39,7 +39,41 @@ flowchart TB
 | **Clipboard** | OSC 52 read & write, built into `core.term.raw.clipboard`. |
 | **Accessibility** | OSC 133 semantic zones (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
-## Quick start
+## Choosing a terminal layer {#choosing-a-terminal-layer}
+
+| Need | Layer & module | Primary API |
+| --- | --- | --- |
+| Full interactive TUI app with Elm-style state loop and async commands | Layer 6 — `core.term.app` | `Model`, `Command`, `Subscription`, `run`, `none`, `quit` |
+| Reusable UI components (borders, paragraphs, tables, lists, trees, tabs) | Layer 5 — `core.term.widget` | `Widget`, `Block`, `Paragraph`, `Table`, `SelectableList`, `Tree` |
+| Responsive box, Flexbox, and Grid area splitting | Layer 4 — `core.term.layout` | `Rect`, `TermLayout`, `LayoutConstraint`, `FlexLayout`, `GridLayout` |
+| Headless / off-screen cell buffers and diff-based rendering | Layer 3 — `core.term.render` | `Cell`, `Buffer`, `Frame`, `Viewport` |
+| Perceptual color downscaling, themes, and OSC-8 hyperlink guards | Layer 2 — `core.term.style` | `Color`, `Rgb`, `Hsl`, `Style`, `Theme`, `is_safe_uri_for_osc` |
+| Keyboard, SGR mouse, focus, and paste event parsing | Layer 1 — `core.term.event` | `Event`, `KeyEvent`, `KeyCode`, `MouseEvent`, `InputParser` |
+| Raw TTY control, ANSI/OSC escape builders, clipboard, capability probes | Layer 0 — `core.term.raw` | `RawTerminal`, `EscapeWriter`, `TermCapabilities`, `build_csi`, `build_osc` |
+
+## Quick start {#quick-start}
+
+### Pure off-screen widget rendering (runnable without a TTY) {#pure-term-render}
+
+Render a bordered `Block` widget into an in-memory `Buffer` with zero terminal I/O:
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### Interactive Elm-architecture application {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

@@ -4,10 +4,10 @@ title: "개요"
 description: "원시 터미널부터 애플리케이션 런타임까지 7개 계층으로 구성된 Verum TUI 프레임워크를 소개합니다."
 locale: "ko"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/ko/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term 전반에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{clipboard, escape, mod}, 모든 style/* 하위 모듈, 모든 event/* 하위 모듈(keys, mouse, parser, source, stream, types), 모든 layout/* 하위 모듈, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} 및 위젯 스위트는 partial 커버리지를 보유합니다. render/{diff, graphics}와 widget/canvas는 여전히 unverified 상태입니다."
+status_detail: "core-tests/term 전반에서 인터프리터 적합성 테스트가 통과합니다. raw/capabilities와 app/accessibility는 complete 상태이고, app/command는 stable 상태이며, raw/{clipboard, escape, mod}, 모든 style/* 하위 모듈, 모든 event/* 하위 모듈(keys, mouse, parser, source, stream, types), 모든 layout/* 하위 모듈, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} 및 위젯 스위트(widget/canvas의 partial 커버리지 포함)는 partial 커버리지를 보유합니다. render/{diff, graphics}는 여전히 unverified 상태입니다."
 ---
 
 # `core.term` — 터미널 / TUI 프레임워크 {#core-term-terminal-tui-framework}
@@ -41,7 +41,41 @@ flowchart TB
 | **클립보드** | `core.term.raw.clipboard`에 OSC 52 읽기 및 쓰기가 내장되어 있습니다. |
 | **접근성** | OSC 133 시맨틱 영역(`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`)을 지원합니다. |
 
+## 터미널 계층 선택하기 {#choosing-a-terminal-layer}
+
+| 필요한 기능 | 계층 및 모듈 | 주요 API |
+| --- | --- | --- |
+| Elm 스타일 상태 루프와 비동기 명령을 갖춘 완전한 대화형 TUI 앱 | 계층 6 — `core.term.app` | `Model`, `Command`, `Subscription`, `run`, `none`, `quit` |
+| 재사용 가능한 UI 컴포넌트 (테두리, 문단, 표, 목록, 트리, 탭) | 계층 5 — `core.term.widget` | `Widget`, `Block`, `Paragraph`, `Table`, `SelectableList`, `Tree` |
+| 반응형 박스, Flexbox 및 Grid 영역 분할 | 계층 4 — `core.term.layout` | `Rect`, `TermLayout`, `LayoutConstraint`, `FlexLayout`, `GridLayout` |
+| 헤드리스 / 오프스크린 셀 버퍼 및 Diff 기반 렌더링 | 계층 3 — `core.term.render` | `Cell`, `Buffer`, `Frame`, `Viewport` |
+| 지각 기반 색상 다운스케일링, 테마 및 OSC-8 하이퍼링크 가드 | 계층 2 — `core.term.style` | `Color`, `Rgb`, `Hsl`, `Style`, `Theme`, `is_safe_uri_for_osc` |
+| 키보드, SGR 마우스, 포커스 및 붙여넣기 이벤트 파싱 | 계층 1 — `core.term.event` | `Event`, `KeyEvent`, `KeyCode`, `MouseEvent`, `InputParser` |
+| 원시 TTY 제어, ANSI/OSC 이스케이프 빌더, 클립보드, 기능 프로브 | 계층 0 — `core.term.raw` | `RawTerminal`, `EscapeWriter`, `TermCapabilities`, `build_csi`, `build_osc` |
+
 ## 빠른 시작 {#quick-start}
+
+### 순수 오프스크린 위젯 렌더링 (TTY 없이 실행 가능) {#pure-term-render}
+
+터미널 I/O 없이 메모리 내 `Buffer`에 테두리가 있는 `Block` 위젯을 렌더링합니다:
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### 대화형 Elm 아키텍처 애플리케이션 {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

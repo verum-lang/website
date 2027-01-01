@@ -4,10 +4,10 @@ title: Tổng quan
 description: "Khung làm việc TUI của Verum — bảy tầng từ terminal thô đến runtime ứng dụng."
 locale: "vi"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/vi/docs/stdlib/term/overview"
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên core-tests/term: raw/capabilities và app/accessibility ở trạng thái complete, app/command ở trạng thái stable, còn raw/{clipboard, escape, mod}, toàn bộ các mô-đun con style/*, toàn bộ các mô-đun con event/* (keys, mouse, parser, source, stream, types), toàn bộ các mô-đun con layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} và các bộ kiểm thử widget mang độ bao phủ partial; render/{diff, graphics} và widget/canvas vẫn ở trạng thái unverified."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên core-tests/term: raw/capabilities và app/accessibility ở trạng thái complete, app/command ở trạng thái stable, còn raw/{clipboard, escape, mod}, toàn bộ các mô-đun con style/*, toàn bộ các mô-đun con event/* (keys, mouse, parser, source, stream, types), toàn bộ các mô-đun con layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} và các bộ kiểm thử widget (bao gồm độ bao phủ một phần của widget/canvas) mang độ bao phủ partial; render/{diff, graphics} vẫn ở trạng thái unverified."
 ---
 
 # `core.term` — Khung làm việc Terminal / TUI {#core-term-terminal-tui-framework}
@@ -43,7 +43,41 @@ flowchart TB
 | **Bảng tạm** | Đọc & ghi OSC 52, tích hợp sẵn trong `core.term.raw.clipboard`. |
 | **Trợ năng** | Vùng ngữ nghĩa OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
+## Chọn tầng terminal {#choosing-a-terminal-layer}
+
+| Nhu cầu | Tầng & mô-đun | API chính |
+| --- | --- | --- |
+| Ứng dụng TUI tương tác đầy đủ với vòng lặp trạng thái kiểu Elm và các lệnh bất đồng bộ | Tầng 6 — `core.term.app` | `Model`, `Command`, `Subscription`, `run`, `none`, `quit` |
+| Các thành phần UI tái sử dụng (viền, đoạn văn, bảng, danh sách, cây, thẻ tab) | Tầng 5 — `core.term.widget` | `Widget`, `Block`, `Paragraph`, `Table`, `SelectableList`, `Tree` |
+| Chia vùng hộp đáp ứng, Flexbox và Grid | Tầng 4 — `core.term.layout` | `Rect`, `TermLayout`, `LayoutConstraint`, `FlexLayout`, `GridLayout` |
+| Bộ đệm ô không giao diện / ngoài màn hình và kết xuất dựa trên diff | Tầng 3 — `core.term.render` | `Cell`, `Buffer`, `Frame`, `Viewport` |
+| Hạ cấp màu theo nhận thức thị giác, chủ đề và bộ bảo vệ siêu liên kết OSC-8 | Tầng 2 — `core.term.style` | `Color`, `Rgb`, `Hsl`, `Style`, `Theme`, `is_safe_uri_for_osc` |
+| Phân tích cú pháp sự kiện bàn phím, chuột SGR, tiêu điểm và dán | Tầng 1 — `core.term.event` | `Event`, `KeyEvent`, `KeyCode`, `MouseEvent`, `InputParser` |
+| Điều khiển TTY thô, trình tạo chuỗi thoát ANSI/OSC, bảng tạm, thăm dò khả năng hỗ trợ | Tầng 0 — `core.term.raw` | `RawTerminal`, `EscapeWriter`, `TermCapabilities`, `build_csi`, `build_osc` |
+
 ## Bắt đầu nhanh {#quick-start}
+
+### Kết xuất widget ngoài màn hình thuần túy (chạy được không cần TTY) {#pure-term-render}
+
+Kết xuất một widget `Block` có viền vào bộ đệm `Buffer` trong bộ nhớ mà không cần bất kỳ I/O terminal nào:
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### Ứng dụng kiến trúc Elm tương tác {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

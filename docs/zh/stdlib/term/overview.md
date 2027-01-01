@@ -4,10 +4,10 @@ title: 概览
 description: "Verum TUI 框架 —— 从原始终端到应用运行时的七层架构。"
 locale: "zh"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/zh/docs/stdlib/term/overview"
 status: partial
-status_detail: "解释器一致性测试已通过 core-tests/term：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{clipboard, escape, mod}、全部 style/* 子模块、全部 event/* 子模块（keys、mouse、parser、source、stream、types）、全部 layout/* 子模块、render/{buffer, cell, frame, viewport}、app/{prompt, subscription} 以及组件套件具有 partial 覆盖；render/{diff, graphics} 与 widget/canvas 仍为 unverified。"
+status_detail: "解释器一致性测试已通过 core-tests/term：raw/capabilities 与 app/accessibility 为 complete，app/command 为 stable，raw/{clipboard, escape, mod}、全部 style/* 子模块、全部 event/* 子模块（keys、mouse、parser、source、stream、types）、全部 layout/* 子模块、render/{buffer, cell, frame, viewport}、app/{prompt, subscription} 以及组件套件（包含 widget/canvas 的 partial 覆盖）具有 partial 覆盖；render/{diff, graphics} 仍为 unverified。"
 ---
 
 # `core.term` —— 终端 / TUI 框架 {#core-term-terminal-tui-framework}
@@ -41,7 +41,41 @@ flowchart TB
 | **剪贴板** | 内置于 `core.term.raw.clipboard` 的 OSC 52 读写支持。 |
 | **无障碍** | OSC 133 语义区域（`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`）。 |
 
+## 选择终端层级 {#choosing-a-terminal-layer}
+
+| 需求 | 层级与模块 | 核心 API |
+| --- | --- | --- |
+| 具备 Elm 风格状态循环与异步命令的完整交互式 TUI 应用 | 第 6 层 — `core.term.app` | `Model`、`Command`、`Subscription`、`run`、`none`、`quit` |
+| 可复用 UI 组件（边框、段落、表格、列表、树、标签页） | 第 5 层 — `core.term.widget` | `Widget`、`Block`、`Paragraph`、`Table`、`SelectableList`、`Tree` |
+| 响应式盒模型、Flexbox 与 Grid 区域拆分 | 第 4 层 — `core.term.layout` | `Rect`、`TermLayout`、`LayoutConstraint`、`FlexLayout`、`GridLayout` |
+| 无头 / 离屏单元格缓冲区与差分渲染 | 第 3 层 — `core.term.render` | `Cell`、`Buffer`、`Frame`、`Viewport` |
+| 感知降色、主题与 OSC-8 超链接安全守卫 | 第 2 层 — `core.term.style` | `Color`、`Rgb`、`Hsl`、`Style`、`Theme`、`is_safe_uri_for_osc` |
+| 键盘、SGR 鼠标、焦点与粘贴事件解析 | 第 1 层 — `core.term.event` | `Event`、`KeyEvent`、`KeyCode`、`MouseEvent`、`InputParser` |
+| 原始 TTY 控制、ANSI/OSC 转义序列构建器、剪贴板与能力探测 | 第 0 层 — `core.term.raw` | `RawTerminal`、`EscapeWriter`、`TermCapabilities`、`build_csi`、`build_osc` |
+
 ## 快速开始 {#quick-start}
+
+### 纯离屏组件渲染（无需 TTY 即可运行） {#pure-term-render}
+
+零终端 I/O 将带边框的 `Block` 组件渲染到内存中的 `Buffer`：
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### 交互式 Elm 架构应用 {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

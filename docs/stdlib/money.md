@@ -3,7 +3,7 @@ sidebar_position: 18
 title: "Money — currency-aware monetary value"
 description: "ISO 4217 Currency descriptors and BigDecimal-backed Money values with currency-checked arithmetic, explicit rounding, and remainder-preserving splitting."
 status: partial
-status_detail: "core-tests/money/currency and core-tests/money/money carry partial interpreter coverage over ISO 4217 Currency descriptors and the MoneyError ADT; BigDecimal-backed Money arithmetic remains gated on text/numeric."
+status_detail: "core-tests/money/currency and core-tests/money/money carry interpreter coverage over ISO 4217 Currency descriptors, the MoneyError ADT, and BigDecimal-backed Money constructors, currency-checked arithmetic, explicit rounding, remainder-preserving split, comparisons, and ISO formatting; native AOT parity requires separate validation."
 slug: /docs/stdlib/money
 ---
 

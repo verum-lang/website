@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "security — genel bakış"
 description: "Verum'un güvenlik ilkelleri — kriptografi, PKI, tedarik zinciri doğrulaması, çalışma zamanı sınıflandırma etiketleri, bölgeler, izin kapıları, iş yükü kimliği ve sırlar."
 status: partial
-status_detail: "Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (alan güvenliği) ve Ring 5.5 (entegrasyon istemcileri) katmanlarını kapsar. Yorumlayıcı uyumluluk paketleri aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, kimlik doğrulama ilkelleri (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509 alt modülleri (ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store dahil), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa ve encrypt.rsa_oaep genelinde geçer; kdf.argon2, sigstore.rekor, util.zeroize, webauthn.types, x509 validity_test ve zk.stark.verifier doğrulanmamış durumdadır ve yerel AOT eşliği ayrı olarak takip edilir."
+status_detail: "Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (alan güvenliği) ve Ring 5.5 (entegrasyon istemcileri) katmanlarını kapsar. Yorumlayıcı uyumluluk paketleri aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, kimlik doğrulama ilkelleri (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509 alt modülleri (ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store dahil), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa ve encrypt.rsa_oaep genelinde geçer; kdf.argon2 (hızlı paketler), sigstore.rekor, util.zeroize ve webauthn.types için ölçülmüş kısmi kapsama sahiptir; x509 validity_test, zk.stark.verifier ve yerel AOT eşliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "56c54d988ee5708f"
+canonicalSha256: "288d82962540b9a6"
 slug: "/tr/docs/stdlib/security/overview"
 ---
 
@@ -149,6 +149,19 @@ core/security/
 `blake3_derive_key`, `HmacSha256`, `hmac_sha256`, `hkdf_extract_sha256`,
 `hkdf_expand_sha256`, `hkdf_sha256`, `HkdfError`, `constant_time_eq` ve
 `constant_time_compare` öğelerini yeniden dışa aktarır.
+
+## Bir güvenlik modülü seçme {#choosing-a-security-module}
+
+| Gereksinim | Modül(ler) | Ring | Özel sayfa |
+| --- | --- | --- | --- |
+| Kimlik doğrulamalı şifreleme (AES-GCM, ChaCha20-Poly1305) | `core.security.aead` | Ring 1.5 | [AEAD](./aead) |
+| Anahtar türetme ve parola özetleme (HKDF, PBKDF2, Argon2id) | `core.security.kdf`, `core.security.password_hash` | Ring 1.5 / 5 | [KDF](./kdf) |
+| Dijital imzalar ve anahtar değişimi (Ed25519, P-256, X25519, BLS12-381, RSA) | `core.security.ecc`, `core.security.sig.rsa` | Ring 1.5 / 5 | [ECC](./ecc) |
+| Kuantum sonrası KEM ve imzalar (ML-KEM, ML-DSA, SLH-DSA) | `core.security.pq` | Ring 5 | [Kuantum sonrası](./pq) |
+| Sıfır bilgi kanıtları (Halo2/KZG10, STARK/FRI) | `core.security.zk` | Ring 5 | [Sıfır bilgi](./zk) |
+| Belirteçler, MFA, WebAuthn, HPKE, Merkle ve tedarik zinciri (JWT, COSE, TOTP, TUF, Sigstore) | `core.security.{jwt, cose, otp, webauthn, hpke, tuf, sigstore, provenance}` | Ring 5 / 5.5 | [Kimlik doğrulama ilkelleri](./auth-primitives) |
+| İş yükü kimliği (SPIFFE / SPIRE SVID'leri) ve bulut sır depoları | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Sırlar](./secrets) |
+| Çalışma zamanı izin kapıları, IFC etiketleri ve bölge ömürleri | `core.security.{permission, labels, regions}` | Ring 5 | [Yetkiler](./capabilities) · [Etiketler](./labels) · [Bölgeler](./regions) |
 
 ## Hızlı örnek {#quick-example}
 

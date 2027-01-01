@@ -6,7 +6,7 @@ status: partial
 status_detail: "アンブレラの core-tests/net/weft および専用サブモジュールスイート（adaptive、arena_pool、backpressure、bufpool、connection、dst、error、h3_conversion、h3_priority、handler、health、http3、listener、refined_routes、router、service、spiffe、transport）がインタプリタ下で通過しています。エンドツーエンドのネイティブリスナー／シャットダウンサービングおよび AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/ja/docs/stdlib/net/weft/overview"
 ---
 
@@ -19,6 +19,18 @@ Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型
 
 インタプリタの HTTP 制御はバイナリレスポンス、ヘッダデッドライン、および読み取り前のキャンセルをカバーしています。ミューテックスガードのライフタイムは未完成のままであり、ネイティブのキャンセル伝播およびエンドツーエンドのサービングには別途検証が必要です。以下の API はこれらの制限に従う契約として扱ってください。[非同期バックエンドのカバー範囲](/ja/docs/stdlib/async#backend-coverage) および [ガードライフタイム](/ja/docs/language/async-concurrency#mutex-rwlock) を参照してください。
 :::
+
+## Weft コンポーネントの選択 {#choosing-a-weft-component}
+
+| 用途 | サブモジュール | 主な API |
+| --- | --- | --- |
+| HTTP メソッド、パスパラメータ、ネストされたプレフィックス、およびフォールバックのルーティング | `core.net.weft.router` | `Router`、`.route()`、`.get()`/`.post()`、`.nest()`、`.fallback()` |
+| コンパイル時／実行時の篩条件に対するパスパラメータの検証 | `core.net.weft.refined_routes` | `PathRefinement<T>`、`int_between`、`text_one_of`、`slug`、`refined_path_int` |
+| 型付きハンドラ、エクストラクタ、およびレスポンスペイロードの構築 | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`、`WeftRequest`、`resp_ok`、`resp_text`、`resp_json`、`Json<T>` |
+| ミドルウェアレイヤー、タイムアウト、および負荷制限（ロードシェディング）の合成 | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`、`ServiceBuilder`、`TimeoutLayer`、`LoadShedLayer`、`ConcurrencyLimitLayer`、`AdaptiveConcurrencyLayer` |
+| SPIFFE JWT-SVID / X.509-SVID によるワークロード認証 | `core.net.weft.spiffe` | `SpiffeAuthLayer`、`TrustBundleProvider`、`validate_jwt_svid`、`validate_x509_svid` |
+| 活性／準備状態プローブおよびテレメトリの公開 | `core.net.weft.{health, tracing, metrics}` | `Readiness`、`health_handlers`、`TracingLayer` |
+| 実際のソケットやウォールクロックなしでの決定論的なサーバテスト | `core.net.weft.dst` | `TestClock`、`SeededRng`、`WeftSimulator` |
 
 ## アーキテクチャピラミッド {#architectural-pyramid}
 
@@ -94,6 +106,33 @@ Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型
 `health_handlers(readiness)` は活性（liveness）ハンドラと準備状態（readiness）ハンドラを返します。活性ハンドラはボディ `ok` とともに HTTP 200 を返します。準備状態ハンドラは、登録されたすべての `ReadinessCheck`（`is_ready()`、`name()`）が通過し、紐づけられたすべてのシャットダウントークンがアクティブな場合に HTTP 200 を返し、そうでなければ登録順に各チェックの名前とステータス（シャットダウン中は `draining=true` を前置）を添えて HTTP 503 を返します。
 
 `readiness.add(check)` は依存関係を登録します（サスペンド中のプローブが登録をブロックしないよう、チェックのポーリング前にミューテックスが解放されます）。`clone_handle()` は状態を共有し、`bind_to_shutdown(&token)` は直ちに `token` の監視を開始します。
+
+## クイックスタート {#quick-start}
+
+実際のポートをバインドせずに、プロセス内で型付きレスポンス、篩付きパスバリデータ、およびミドルウェアレイヤーを構築します：
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Hello world {#hello-world}
 
@@ -184,7 +223,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// アプリケーションルートで `Config` を提供したうえで（例：`provide Config = ...;`）
+// `serve_api().await` を呼び出してください。
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

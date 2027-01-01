@@ -10,6 +10,45 @@ status_detail: "Interpreter conformance tests pass across all HTTP/3 and QPACK s
 
 Verum's pure-Verum HTTP/3 stack (**Ring 5 — domain** in `core/rings.toml`) implements HTTP/3, QPACK header compression, extensible priorities, server push, streaming response writers, and WebTransport over [`core.net.quic`](/docs/stdlib/net/quic/).
 
+## Choosing an HTTP/3 layer {#choosing-an-http3-layer}
+
+| Need | Namespace | Primary types & entry points |
+| --- | --- | --- |
+| Live HTTP/3 client or server over QUIC/UDP sockets | `core.net.http3` | `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `ALPN` |
+| Sans-I/O RFC 9114 state machine, custom transports, or deterministic tests | `core.net.h3` | `H3Connection`, `H3Frame`, `H3Settings`, `H3Request`, `H3Response`, `H3Server` |
+| Stateless or dynamic QPACK header compression (RFC 9204) | `core.net.h3.qpack` / `core.net.http3.qpack` | `QpackSession`, `encode_field_section`, `decode_field_section`, `QpackEncoder`, `QpackDecoder` |
+| Extensible HTTP priorities (RFC 9218) and Weft scheduling | `core.net.h3.priority` / `core.net.weft.h3_priority` | `H3Priority`, `PriorityUpdate`, `parse_header`, `PrioritySlot` |
+| Server push, backpressured streaming bodies, or WebTransport | `core.net.h3.{push, streaming, webtransport}` | `PushEmitter`, `H3StreamingResponse`, `WtSession`, `WebTransportHandler` |
+
+## Quick start {#quick-start}
+
+Construct an `H3Response` with repeated headers, trailers, and an explicit `H3Settings` field-section limit without opening a UDP socket:
+
+```verum
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
+
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
+}
+```
+
 ## Specification alignment
 
 | Spec | Title | Scope |
@@ -53,31 +92,6 @@ Use `core.net.http3.{Http3Client, Http3Server}` when opening real QUIC network c
 ## Request and response data
 
 `H3Request.get(authority, path)` and `H3Request.post(authority, path, body)` construct requests, and `.with_header(name, value)` appends fields in insertion order. Each `QpackHeaderField` exposes public `name` and `value` fields. `H3Request.body_bytes()` borrows the payload, and `into_parts()` consumes the request into `(method, scheme, authority, target, headers, body)`.
-
-```verum
-mount core.net.h3.request.{H3Response};
-mount core.net.h3.qpack.{QpackHeaderField};
-mount core.net.h3.settings.{H3Settings};
-
-fn example_response() -> H3Response {
-    let mut response = H3Response.status(404_u16)
-        .with_header("vary", "accept-encoding")
-        .with_header("vary", "origin");
-    let body: List<Byte> = [0_u8, 255_u8];
-    response.body = body;
-    response.trailers.push(QpackHeaderField { name: "server", value: "" });
-    response
-}
-
-fn main() {
-    let response = example_response();
-    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
-    assert_eq(response.status, 404_u16);
-    assert_eq(response.trailers.len(), 1);
-    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
-    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
-}
-```
 
 `H3Connection.send_response(stream_id, &response)` queues a `HEADERS` frame starting with `:status`, a `DATA` frame for nonempty payloads, and a trailing `HEADERS` frame for nonempty trailers with `FIN` set. Call `drain_outbound()` and `StreamWrite.into_parts()` to extract `(stream_id, bytes, fin)`. Peers may deliver bytes incrementally; `take_request()` and `take_response(stream_id)` return completed messages once after `FIN`. Informational `1xx` responses keep the stream open for the final response, while `DATA` before initial `HEADERS` or `FIN` mid-frame return protocol errors.
 

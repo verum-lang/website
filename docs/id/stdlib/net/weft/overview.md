@@ -6,7 +6,7 @@ status: partial
 status_detail: "Payung core-tests/net/weft dan suite submodul khusus (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) lulus di bawah interpreter; penyajian listener/penghentian native ujung-ke-ujung dan paritas AOT memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/id/docs/stdlib/net/weft/overview"
 ---
 
@@ -26,6 +26,18 @@ Kontrol interpreter dan native yang terfokus mempertahankan keadaan tersimpan me
 
 Kontrol HTTP interpreter mencakup respons biner, tenggat header, dan pembatalan sebelum pembacaan. Masa hidup penjaga mutex masih belum lengkap, dan propagasi pembatalan native serta penyajian ujung-ke-ujung memerlukan validasi terpisah. Perlakukan API di bawah ini sebagai kontrak yang tunduk pada batasan tersebut; lihat [cakupan backend asinkron](/id/docs/stdlib/async#backend-coverage) dan [masa hidup penjaga](/id/docs/language/async-concurrency#mutex-rwlock).
 :::
+
+## Memilih komponen Weft {#choosing-a-weft-component}
+
+| Kebutuhan | Submodul | API utama |
+| --- | --- | --- |
+| Merutekan metode HTTP, parameter path, prefiks bersarang, dan fallback | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| Memvalidasi parameter path terhadap penyempurnaan waktu-kompilasi/runtime | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| Membangun handler bertipe, ekstraktor, dan muatan respons | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| Menyusun lapisan middleware, batas waktu, dan pelepasan beban | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| Mengautentikasi beban kerja dengan SPIFFE JWT-SVID / X.509-SVID | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| Mengekspos uji keaktifan/kesiapan dan telemetri | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| Menguji server secara deterministik tanpa soket nyata atau jam dinding | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
 
 ## Piramida arsitektural {#architectural-pyramid}
 
@@ -114,6 +126,33 @@ pendaftaran (diawali `draining=true` selama penghentian).
 melakukan polling pemeriksaan agar uji yang tertunda tidak memblokir
 pendaftaran). `clone_handle()` berbagi keadaan, dan
 `bind_to_shutdown(&token)` segera mulai mengamati `token`.
+
+## Mulai cepat {#quick-start}
+
+Konstruksikan respons bertipe, validator path penyempurnaan, dan lapisan middleware dalam-proses tanpa mengikat port langsung:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Halo dunia {#hello-world}
 
@@ -204,7 +243,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// Sediakan `Config` di akar aplikasi (misalnya, `provide Config = ...;`)
+// sebelum memanggil `serve_api().await`.
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

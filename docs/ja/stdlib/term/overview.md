@@ -4,10 +4,10 @@ title: "概要"
 description: "Verum TUI フレームワーク — 生のターミナルからアプリケーションランタイムまでの 7 層構造。"
 locale: "ja"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/ja/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term 全体でインタプリタ適合性テストが通過しています：raw/capabilities および app/accessibility は complete、app/command は stable、raw/{clipboard, escape, mod}、すべての style/* サブモジュール、すべての event/* サブモジュール（keys、mouse、parser、source、stream、types）、すべての layout/* サブモジュール、render/{buffer, cell, frame, viewport}、app/{prompt, subscription}、およびウィジェットスイートは partial カバレッジを持ち、render/{diff, graphics} および widget/canvas は引き続き unverified です。"
+status_detail: "core-tests/term 全体でインタプリタ適合性テストが通過しています：raw/capabilities および app/accessibility は complete、app/command は stable、raw/{clipboard, escape, mod}、すべての style/* サブモジュール、すべての event/* サブモジュール（keys、mouse、parser、source、stream、types）、すべての layout/* サブモジュール、render/{buffer, cell, frame, viewport}、app/{prompt, subscription}、およびウィジェットスイート（widget/canvas の partial カバレッジを含む）は partial カバレッジを持ち、render/{diff, graphics} は引き続き unverified です。"
 ---
 
 # `core.term` — ターミナル / TUI フレームワーク {#core-term-terminal-tui-framework}
@@ -41,7 +41,41 @@ flowchart TB
 | **クリップボード** | OSC 52 の読み取りと書き込みを `core.term.raw.clipboard` に内蔵。 |
 | **アクセシビリティ** | OSC 133 セマンティックゾーン（`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`）。 |
 
+## ターミナルレイヤーの選択 {#choosing-a-terminal-layer}
+
+| 用途 | レイヤーとモジュール | 主な API |
+| --- | --- | --- |
+| Elm スタイルの状態ループと非同期コマンドを備えた完全な対話型 TUI アプリ | レイヤー 6 — `core.term.app` | `Model`, `Command`, `Subscription`, `run`, `none`, `quit` |
+| 再利用可能な UI コンポーネント（枠線、段落、テーブル、リスト、ツリー、タブ） | レイヤー 5 — `core.term.widget` | `Widget`, `Block`, `Paragraph`, `Table`, `SelectableList`, `Tree` |
+| レスポンシブなボックス、Flexbox、および Grid による領域分割 | レイヤー 4 — `core.term.layout` | `Rect`, `TermLayout`, `LayoutConstraint`, `FlexLayout`, `GridLayout` |
+| ヘッドレス／オフスクリーンのセルバッファと差分ベースのレンダリング | レイヤー 3 — `core.term.render` | `Cell`, `Buffer`, `Frame`, `Viewport` |
+| 知覚ベースのカラーダウンスケーリング、テーマ、および OSC-8 ハイパーリンクガード | レイヤー 2 — `core.term.style` | `Color`, `Rgb`, `Hsl`, `Style`, `Theme`, `is_safe_uri_for_osc` |
+| キーボード、SGR マウス、フォーカス、およびペーストイベントのパース | レイヤー 1 — `core.term.event` | `Event`, `KeyEvent`, `KeyCode`, `MouseEvent`, `InputParser` |
+| 生の TTY 制御、ANSI/OSC エスケープビルダー、クリップボード、機能検出プローブ | レイヤー 0 — `core.term.raw` | `RawTerminal`, `EscapeWriter`, `TermCapabilities`, `build_csi`, `build_osc` |
+
 ## クイックスタート {#quick-start}
+
+### 純粋なオフスクリーンウィジェットレンダリング（TTY なしで実行可能） {#pure-term-render}
+
+ターミナル I/O を一切行わず、枠線付きの `Block` ウィジェットをインメモリの `Buffer` にレンダリングします：
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### 対話型 Elm アーキテクチャアプリケーション {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;

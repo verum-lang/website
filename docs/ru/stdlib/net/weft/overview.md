@@ -6,7 +6,7 @@ status: partial
 status_detail: "Зонтичный набор core-tests/net/weft и отдельные наборы подмодулей (adaptive, arena_pool, backpressure, bufpool, connection, dst, error, h3_conversion, h3_priority, handler, health, http3, listener, refined_routes, router, service, spiffe, transport) проходят в интерпретаторе; сквозное нативное обслуживание слушателя и завершения работы, а также паритет AOT требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "351229ea0169b284"
+canonicalSha256: "9991f14f5a8b119d"
 slug: "/ru/docs/stdlib/net/weft/overview"
 ---
 
@@ -34,6 +34,18 @@ HTTP-проверки интерпретатора охватывают бина
 ограничений; см. [покрытие асинхронных бэкендов](/ru/docs/stdlib/async#backend-coverage)
 и [время жизни гарда](/ru/docs/language/async-concurrency#mutex-rwlock).
 :::
+
+## Выбор компонента Weft {#choosing-a-weft-component}
+
+| Задача | Подмодуль | Основной API |
+| --- | --- | --- |
+| Маршрутизация HTTP-методов, параметров пути, вложенных префиксов и резервных обработчиков | `core.net.weft.router` | `Router`, `.route()`, `.get()`/`.post()`, `.nest()`, `.fallback()` |
+| Валидация параметров пути по уточнениям времени компиляции и выполнения | `core.net.weft.refined_routes` | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int` |
+| Создание типизированных обработчиков, экстракторов и полезных нагрузок ответов | `core.net.weft.{handler, response_ext, json_extractor}` | `Handler`, `WeftRequest`, `resp_ok`, `resp_text`, `resp_json`, `Json<T>` |
+| Композиция слоёв промежуточного ПО, таймаутов и сброса нагрузки | `core.net.weft.{service, timeout, backpressure, adaptive}` | `Layer`, `ServiceBuilder`, `TimeoutLayer`, `LoadShedLayer`, `ConcurrencyLimitLayer`, `AdaptiveConcurrencyLayer` |
+| Аутентификация рабочих нагрузок через SPIFFE JWT-SVID / X.509-SVID | `core.net.weft.spiffe` | `SpiffeAuthLayer`, `TrustBundleProvider`, `validate_jwt_svid`, `validate_x509_svid` |
+| Публикация проверок живучести/готовности и телеметрии | `core.net.weft.{health, tracing, metrics}` | `Readiness`, `health_handlers`, `TracingLayer` |
+| Детерминированное тестирование серверов без реальных сокетов и системных часов | `core.net.weft.dst` | `TestClock`, `SeededRng`, `WeftSimulator` |
 
 ## Архитектурная пирамида {#architectural-pyramid}
 
@@ -121,6 +133,33 @@ HTTP-проверки интерпретатора охватывают бина
 опроса проверок, чтобы приостановленные пробы не блокировали регистрацию).
 `clone_handle()` разделяет состояние, а `bind_to_shutdown(&token)` немедленно
 начинает наблюдать за `token`.
+
+## Быстрый старт {#quick-start}
+
+Конструируйте типизированные ответы, валидаторы параметров пути с уточнениями и слои промежуточного ПО внутри процесса без привязки к живому порту:
+
+```verum
+mount core.net.weft.{
+    StatusCode, resp_ok, resp_text, resp_json,
+    TimeoutLayer, LoadShedLayer,
+    int_between, text_one_of,
+};
+
+fn main() {
+    let ok = resp_ok();
+    let txt = resp_text("hello weft".clone());
+    let json = resp_json("{\"status\":\"ready\"}".clone());
+    assert(ok.is_success());
+    assert_eq(txt.status_code(), StatusCode.ok());
+    assert_eq(json.status_code().code(), 200);
+
+    let ver_rule = text_one_of("version", ["v1", "v2"]);
+    let id_rule = int_between("id", 1, 1_000_000);
+    let _timeout = TimeoutLayer.ms(5_000);
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let _ = (ver_rule, id_rule);
+}
+```
 
 ## Привет, мир {#hello-world}
 
@@ -212,7 +251,9 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), Text> using [Config] {
+// Предоставьте `Config` в корне приложения (например, `provide Config = ...;`)
+// перед вызовом `serve_api().await`.
+async fn serve_api() -> Result<(), Text> using [Config] {
     let pg_cfg = PgConfig.new(
         Config.get_or("db.host", "localhost"),
         5432,

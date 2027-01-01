@@ -4,10 +4,10 @@ title: Обзор
 description: TUI-фреймворк Verum — семь слоёв от низкоуровневого терминала до среды выполнения приложений.
 locale: "ru"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "004803cf1a52857b"
+canonicalSha256: "a289fa7745a6780b"
 slug: "/ru/docs/stdlib/term/overview"
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят по core-tests/term: raw/capabilities и app/accessibility имеют полный охват, app/command стабилен, а raw/{clipboard, escape, mod}, все подмодули style/*, все подмодули event/* (keys, mouse, parser, source, stream, types), все подмодули layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} и наборы виджетов имеют частичное покрытие; render/{diff, graphics} и widget/canvas остаются непроверенными."
+status_detail: "Тесты соответствия в интерпретаторе проходят по core-tests/term: raw/capabilities и app/accessibility имеют полный охват, app/command стабилен, а raw/{clipboard, escape, mod}, все подмодули style/*, все подмодули event/* (keys, mouse, parser, source, stream, types), все подмодули layout/*, render/{buffer, cell, frame, viewport}, app/{prompt, subscription} и наборы виджетов (включая частичное покрытие widget/canvas) имеют частичное покрытие; render/{diff, graphics} остаются непроверенными."
 ---
 
 # `core.term` — фреймворк терминала / TUI {#core-term-terminal-tui-framework}
@@ -43,7 +43,41 @@ flowchart TB
 | **Буфер обмена** | Чтение и запись по OSC 52, встроенные в `core.term.raw.clipboard`. |
 | **Доступность** | Семантические зоны OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
+## Выбор слоя терминала {#choosing-a-terminal-layer}
+
+| Задача | Слой и модуль | Основной API |
+| --- | --- | --- |
+| Полноценное интерактивное TUI-приложение с циклом состояния в стиле Elm и асинхронными командами | Слой 6 — `core.term.app` | `Model`, `Command`, `Subscription`, `run`, `none`, `quit` |
+| Переиспользуемые компоненты интерфейса (рамки, абзацы, таблицы, списки, деревья, вкладки) | Слой 5 — `core.term.widget` | `Widget`, `Block`, `Paragraph`, `Table`, `SelectableList`, `Tree` |
+| Адаптивное разбиение областей: блочное, Flexbox и Grid | Слой 4 — `core.term.layout` | `Rect`, `TermLayout`, `LayoutConstraint`, `FlexLayout`, `GridLayout` |
+| Внеэкранные буферы ячеек без терминала и дифференциальный рендеринг | Слой 3 — `core.term.render` | `Cell`, `Buffer`, `Frame`, `Viewport` |
+| Перцептивное понижение глубины цвета, темы и проверки безопасности гиперссылок OSC-8 | Слой 2 — `core.term.style` | `Color`, `Rgb`, `Hsl`, `Style`, `Theme`, `is_safe_uri_for_osc` |
+| Разбор событий клавиатуры, мыши SGR, фокуса и вставки | Слой 1 — `core.term.event` | `Event`, `KeyEvent`, `KeyCode`, `MouseEvent`, `InputParser` |
+| Низкоуровневое управление TTY, построители escape-последовательностей ANSI/OSC, буфер обмена, определение возможностей | Слой 0 — `core.term.raw` | `RawTerminal`, `EscapeWriter`, `TermCapabilities`, `build_csi`, `build_osc` |
+
 ## Быстрый старт {#quick-start}
+
+### Чистый внеэкранный рендеринг виджетов (запускается без TTY) {#pure-term-render}
+
+Отрендерите виджет `Block` с рамкой в буфер `Buffer` в памяти без терминального ввода-вывода:
+
+```verum
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.widget.{Widget, Block, Borders};
+
+fn main() {
+    let area = Rect.new(0, 0, 24, 5);
+    let mut buf = Buffer.new(area.width(), area.height());
+    let block = Block.new().title("Verum TUI").borders(Borders.ALL);
+    block.render(area, &mut buf);
+
+    assert_eq(buf.width(), 24);
+    assert_eq(buf.height(), 5);
+}
+```
+
+### Интерактивное приложение в архитектуре Elm {#interactive-term-app}
 
 ```verum
 mount core.io.IoResult;
