@@ -3,10 +3,10 @@ sidebar_position: 2
 title: Dokumentacja API — framework aplikacji
 description: "Model, Command, Subscription, run, run_async, interaktywne monity oraz znaczniki dostępności OSC 133."
 status: partial
-status_detail: "core-tests/term/app/accessibility ma status complete i core-tests/term/app/command ma status stable w interpreterze; core-tests/term/app/prompt oraz pełna pętla zdarzeń pozostają niezweryfikowane w INVENTORY.md."
+status_detail: "core-tests/term/app/accessibility ma status complete i core-tests/term/app/command ma status stable w interpreterze; core-tests/term/app/{app, prompt, subscription} mają częściowe pokrycie w interpreterze, natomiast wykonywanie pętli zdarzeń na żywym TTY oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/pl/docs/stdlib/term/reference/api-app"
 ---
 
@@ -16,12 +16,18 @@ Wszystkie typy i funkcje warstwy 6 znajdują się w `core.term.app` (zaimplement
 
 ## Szybki start {#quick-start}
 
-Zbuduj i połącz typowane wartości `Command<Msg>` za pomocą `none()`, `quit()` oraz `.and(...)`:
+Zbuduj i połącz typowane wartości `Command<Msg>` oraz `Subscription<Msg>` za pomocą `none()`, `quit()`, `.and(...)`, `interval(...)` oraz `sub_batch(...)`:
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -29,7 +35,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

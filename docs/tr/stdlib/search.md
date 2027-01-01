@@ -3,10 +3,10 @@ sidebar_position: 24
 title: search
 description: "Arka uçtan bağımsız tam metin ve fasetli arama protokolü (SearchIndex), türlü sorgu/filtre cebiri, iş parçacığı güvenli bellek içi MemorySearchIndex bağdaştırıcısı ve Meilisearch v1 REST bağdaştırıcısı."
 status: partial
-status_detail: "SearchIndex protokolü, türlü sorgu/filtre cebiri ve iş parçacığı güvenli bellek içi MemorySearchIndex bağdaştırıcısı core-tests/search/{types,memory} genelinde yorumlayıcı altında kapsanır; Meilisearch v1 REST bağdaştırıcısı canlı bir sunucuya karşı doğrulanmamış durumdadır."
+status_detail: "SearchIndex protokolü, türlü sorgu/filtre cebiri, iş parçacığı güvenli MemorySearchIndex ve çevrimdışı Meilisearch v1 REST bağdaştırıcısı gidiş-dönüşleri (taklit HttpClient, wait_for_task, hata eşleme) core-tests/search/{types, memory, meilisearch/client} genelinde kısmi yorumlayıcı kapsamına sahiptir; canlı Meilisearch sunucu entegrasyonu ve yerel AOT denkliği ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/tr/docs/stdlib/search"
 ---
 
@@ -337,7 +337,7 @@ de hatalı biçimlendirilmiş yanıt yüklerini doğrulayın.
 | `mod.vr` | **undocumented** | `types` ve `MemorySearchIndex` kök yeniden dışa aktarımları. |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — yorumlayıcı altında kapsanan türlü sorgu, filtre, sonuç, yapılandırma ve hata tanımları. |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — tam metin, filtreler, sıralama, fasetler, distinct, sayfalama, izdüşüm, vurgulama ve silme genelinde yorumlayıcı altında kapsanan iş parçacığı güvenli bellek içi `SearchIndex` bağdaştırıcısı. |
-| `meilisearch/client.vr` | **undocumented** | `HttpClient` üzerinde `SearchIndex` uygulayan Meilisearch v1 REST bağdaştırıcısı. |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — çevrimdışı bir taklit `HttpClient` üzerinden yorumlayıcı altında kapsanan Meilisearch v1 REST bağdaştırıcısı (yapılandırma varsayılanları, `search`, `upsert_documents`, `delete_document`, `delete_by_filter`, `configure`, `health`, `wait_for_task` ve 404/500 hata eşleme); canlı sunucu entegrasyonu ve yerel AOT denkliği ayrıca izlenmektedir. |
 
 ## Ayrıca bkz. {#see-also}
 

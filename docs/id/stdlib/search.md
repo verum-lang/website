@@ -3,10 +3,10 @@ sidebar_position: 24
 title: search
 description: "Protokol pencarian teks penuh dan berfaset yang agnostik-backend (SearchIndex), aljabar kueri/filter bertipe, adaptor dalam-memori aman-utas MemorySearchIndex, dan adaptor REST Meilisearch v1."
 status: partial
-status_detail: "Protokol SearchIndex, aljabar kueri/filter bertipe, dan adaptor dalam-memori aman-utas MemorySearchIndex tercakup di bawah interpreter di core-tests/search/{types,memory}; adaptor REST Meilisearch v1 tetap belum terverifikasi terhadap server aktif."
+status_detail: "Protokol SearchIndex, aljabar kueri/filter bertipe, MemorySearchIndex aman-utas, dan perjalanan bolak-balik luring adaptor REST Meilisearch v1 (HttpClient tiruan, wait_for_task, pemetaan galat) memiliki cakupan interpreter partial di core-tests/search/{types, memory, meilisearch/client}; integrasi server Meilisearch aktif dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/id/docs/stdlib/search"
 ---
 
@@ -293,7 +293,7 @@ Untuk menambahkan adaptor mesin pencari lain, implementasikan `SearchIndex` bagi
 | `mod.vr` | **undocumented** | Ekspor ulang akar untuk `types` dan `MemorySearchIndex`. |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definisi kueri, filter, hasil, konfigurasi, dan galat bertipe tercakup di bawah interpreter. |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — adaptor `SearchIndex` dalam memori yang aman-utas tercakup di seluruh teks penuh, filter, pengurutan, faset, distinct, paginasi, proyeksi, penyorotan, dan penghapusan di bawah interpreter. |
-| `meilisearch/client.vr` | **undocumented** | Adaptor REST Meilisearch v1 yang mengimplementasikan `SearchIndex` di atas `HttpClient`. |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — adaptor REST Meilisearch v1 yang tercakup di bawah interpreter melalui `HttpClient` tiruan luring (bawaan konfigurasi, `search`, `upsert_documents`, `delete_document`, `delete_by_filter`, `configure`, `health`, `wait_for_task`, dan pemetaan galat 404/500); integrasi server aktif dan paritas AOT native dilacak secara terpisah. |
 
 ## Lihat juga {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "API başvurusu — uygulama çerçevesi"
 description: "Model, Command, Subscription, run, run_async, etkileşimli istemler ve OSC 133 erişilebilirlik işaretçileri."
 status: partial
-status_detail: "core-tests/term/app/accessibility complete durumdadır ve core-tests/term/app/command yorumlayıcı altında stable durumdadır; core-tests/term/app/prompt ve tam olay döngüsü INVENTORY.md içinde doğrulanmamış durumdadır."
+status_detail: "core-tests/term/app/accessibility complete durumdadır ve core-tests/term/app/command yorumlayıcı altında stable durumdadır; core-tests/term/app/{app, prompt, subscription} kısmi yorumlayıcı kapsamına sahiptir; canlı TTY olay döngüsü yürütmesi ve yerel AOT denkliği ise ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/tr/docs/stdlib/term/reference/api-app"
 ---
 
@@ -18,12 +18,18 @@ genelinde uygulanmıştır).
 
 ## Hızlı başlangıç {#quick-start}
 
-Tipli `Command<Msg>` değerlerini `none()`, `quit()` ve `.and(...)` ile oluşturup birleştirin:
+Tipli `Command<Msg>` ve `Subscription<Msg>` değerlerini `none()`, `quit()`, `.and(...)`, `interval(...)` ve `sub_batch(...)` ile oluşturup birleştirin:
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -31,7 +37,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

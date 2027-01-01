@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "API 参考 —— 应用框架"
 description: "Model、Command、Subscription、run、run_async、交互式提示以及 OSC 133 无障碍标记。"
 status: partial
-status_detail: "在解释器下，core-tests/term/app/accessibility 为 complete 且 core-tests/term/app/command 为 stable；core-tests/term/app/prompt 与完整事件循环在 INVENTORY.md 中仍处于 unverified 状态。"
+status_detail: "在解释器下，core-tests/term/app/accessibility 为 complete 且 core-tests/term/app/command 为 stable；core-tests/term/app/{app, prompt, subscription} 具备解释器 partial 覆盖，而实时 TTY 事件循环执行与原生 AOT 对等性将单独跟踪。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/zh/docs/stdlib/term/reference/api-app"
 ---
 
@@ -16,12 +16,18 @@ slug: "/zh/docs/stdlib/term/reference/api-app"
 
 ## 快速开始 {#quick-start}
 
-使用 `none()`、`quit()` 和 `.and(...)` 构建并组合带类型的 `Command<Msg>` 值：
+使用 `none()`、`quit()`、`.and(...)`、`interval(...)` 和 `sub_batch(...)` 构建并组合带类型的 `Command<Msg>` 与 `Subscription<Msg>` 值：
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -29,7 +35,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

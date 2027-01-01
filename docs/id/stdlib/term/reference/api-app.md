@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Referensi API — kerangka kerja aplikasi"
 description: "Model, Command, Subscription, run, run_async, prompt interaktif, dan penanda aksesibilitas OSC 133."
 status: partial
-status_detail: "core-tests/term/app/accessibility berstatus complete dan core-tests/term/app/command berstatus stable di bawah interpreter; core-tests/term/app/prompt dan loop event penuh masih unverified di INVENTORY.md."
+status_detail: "core-tests/term/app/accessibility berstatus complete dan core-tests/term/app/command berstatus stable di bawah interpreter; core-tests/term/app/{app, prompt, subscription} memiliki cakupan interpreter partial, sementara eksekusi loop event TTY aktif dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/id/docs/stdlib/term/reference/api-app"
 ---
 
@@ -17,12 +17,18 @@ seluruh `core.term.app.{app, command, subscription, prompt, accessibility}`).
 
 ## Mulai cepat {#quick-start}
 
-Bangun dan gabungkan nilai `Command<Msg>` bertipe dengan `none()`, `quit()`, dan `.and(...)`:
+Bangun dan gabungkan nilai `Command<Msg>` dan `Subscription<Msg>` bertipe dengan `none()`, `quit()`, `.and(...)`, `interval(...)`, dan `sub_batch(...)`:
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -30,7 +36,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

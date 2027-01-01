@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Riferimento API — framework applicativo"
 description: "Model, Command, Subscription, run, run_async, prompt interattivi e marcatori di accessibilità OSC 133."
 status: partial
-status_detail: "core-tests/term/app/accessibility è complete e core-tests/term/app/command è stable sotto l'interprete; core-tests/term/app/prompt e il ciclo degli eventi completo rimangono non verificati in INVENTORY.md."
+status_detail: "core-tests/term/app/accessibility è complete e core-tests/term/app/command è stable sotto l'interprete; core-tests/term/app/{app, prompt, subscription} dispongono di copertura parziale sotto l'interprete, mentre l'esecuzione del ciclo degli eventi su TTY dal vivo e la parità nativa AOT sono tracciate separatamente."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/it/docs/stdlib/term/reference/api-app"
 ---
 
@@ -17,12 +17,18 @@ Tutti i tipi e le funzioni del Livello 6 risiedono in `core.term.app`
 
 ## Avvio rapido {#quick-start}
 
-Costruisci e combina valori tipizzati `Command<Msg>` con `none()`, `quit()` e `.and(...)`:
+Costruisci e combina valori tipizzati `Command<Msg>` e `Subscription<Msg>` con `none()`, `quit()`, `.and(...)`, `interval(...)` e `sub_batch(...)`:
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -30,7 +36,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

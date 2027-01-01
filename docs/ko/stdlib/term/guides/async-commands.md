@@ -4,10 +4,10 @@ title: 비동기 명령과 구독
 description: "Verum 방식의 부수 효과 처리 — 구체화되고, 취소 가능하며, 비동기로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e64e7c8878c2269d"
+canonicalSha256: "34a53845dc1908d9"
 slug: "/ko/docs/stdlib/term/guides/async-commands"
 status: partial
-status_detail: "core.term.app의 Command 및 Subscription 가이드입니다. core-tests/term/app/command는 stable 상태이지만, 구독과 전체 이벤트 루프 실행은 INVENTORY.md에서 미검증 상태로 남아 있습니다."
+status_detail: "core.term.app의 Command 및 Subscription 가이드입니다. core-tests/term/app/command는 stable 상태이고 core-tests/term/app/subscription은 인터프리터 partial 커버리지(팩토리 및 AppStream 폴링)를 갖추고 있으며, 라이브 TTY 이벤트 루프 실행과 네이티브 AOT 동등성은 별도로 추적됩니다."
 ---
 
 # 비동기 명령과 구독 {#async-commands-subscriptions}
@@ -18,22 +18,32 @@ status_detail: "core.term.app의 Command 및 Subscription 가이드입니다. co
 
 ## 빠른 시작 {#quick-start}
 
-유휴 `Subscription`과 함께 병렬(`batch`) 및 순차(`sequence`) 명령을 조합합니다:
+타이머 구독(`interval`, `once`, `sub_batch`)과 함께 병렬(`batch`) 및 순차(`sequence`) 명령을 조합합니다:
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, batch, none, quit, sequence};
-mount core.term.app.subscription.{Subscription, none as sub_none};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, once, batch as sub_batch,
+};
 
-type Msg is Loaded | Done;
+type Msg is Loaded | Tick | Done;
+
+fn emit_tick() -> Msg { Msg.Tick }
+fn emit_done() -> Msg { Msg.Done }
 
 fn main() {
     let par: Command<Msg> = batch([none(), quit()]);
     let seq: Command<Msg> = sequence([none(), none()]);
-    let sub: Subscription<Msg> = sub_none();
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(500), emit_tick),
+        once(Duration.from_secs(2), emit_done),
+    ]);
     assert(!par.is_noop());
     assert(!seq.is_noop());
-    assert(sub is Subscription.None);
-    print("term async commands ok");
+    assert(sub is Subscription.Batch(_));
+    print("term async commands ok\n");
 }
 ```
 

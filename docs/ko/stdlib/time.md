@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "시간(time)"
 description: "Duration, Instant, SystemTime, RFC 3339, cron, 기간 파싱 및 율리우스일 — 단조 시간과 벽시계 시간입니다."
 status: partial
-status_detail: "duration_parse, system_time, rfc3339, interval 및 cron에 대한 인터프리터 적합성 테스트가 통과(stable)했고, duration, julian 및 stopwatch는 partial 커버리지를 가지며, instant 및 mod는 INVENTORY.md에서 unverified 상태로 남아 있습니다."
+status_detail: "duration_parse, system_time, rfc3339, interval 및 cron에 대한 인터프리터 적합성 테스트가 통과(stable)했고, duration, julian, stopwatch, instant 및 mod는 실측된 인터프리터 partial 커버리지를 갖추고 있으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/time"
-canonicalSha256: "c4d69a8a05d28ac7"
+canonicalSha256: "b84d28f39ea73dae"
 slug: "/ko/docs/stdlib/time"
 ---
 
@@ -83,13 +83,13 @@ fn main() {
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — 레코드 기반 생성자/접근자, 부호 있는 분해, 음수 Debug 출력 및 `Int.MIN × -1` 곱셈 가드에 대한 회귀 테스트가 마련되어 있습니다. 레코드 정렬과 테스트 파이프라인의 `d / Int`는 알려진 제한 사항으로 남아 있습니다. 더 넓은 범위의 네이티브 재검증이 대기 중입니다. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — 인터프리터에서 통과하며 사람이 읽을 수 있는 형식 및 ISO 8601 기간 파싱과 구조화된 오류 경로를 포괄합니다. 더 넓은 AOT 동등성 검증이 추적 중입니다. |
-| `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now`와 `Time.monotonic`은 `core.intrinsics.runtime.time.monotonic_nanos`를 사용합니다. 부호 있는 산술과 레코드 왕복 변환에 대한 집중 대조군이 있으며, 레코드 정렬은 여전히 제한되어 있습니다. 이 시계는 프로세스 상대 시간이므로 뺄셈 대조군은 0보다 큰 값에서 시작해야 합니다. |
+| `instant.vr` | **partial** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now`와 `Time.monotonic`은 `core.intrinsics.runtime.time.monotonic_nanos`를 사용합니다. 부호 있는 산술, 경과 시간 검사 및 레코드 왕복 변환은 인터프리터에서 통과하며, 포화 경계 사례와 레코드 정렬은 별도로 추적됩니다. |
 | `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos`와 `Duration` 기반의 크로스 플랫폼 `Stopwatch`로, `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, `is_running`을 포괄합니다. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)`를 보존하는 자리올림 정규화된 부호 있는 `checked_add`/`checked_sub`, 에포크 이전 타임스탬프는 유효하게 유지하면서 `Int64` 오버플로 시 `Maybe.None`을 반환하는 부호 있는 타임라인 의미론(`from_timestamp(-100)`과 일관됨), 그리고 `from_timestamp_millis`의 내림(floor) 정규화된 음수 입력을 포괄합니다. 레코드 정렬은 알려진 제한 사항으로 남아 있습니다. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — 인터프리터 커버리지에 UTC 및 오프셋 포맷팅, 유클리드 방식의 1970년 이전 일수 분할 및 왕복 파싱이 포함됩니다. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — 인터프리터 커버리지에 `decompose`의 내림(floor) 의미론과 에포크 이전 시점의 분 단위 정렬이 포함됩니다. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — 순수 `Int`/`Float` 달력 변환은 인터프리터에서 통과하며 AOT에서도 거의 모든 사례를 포괄합니다. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 집중 인터프리터 대조군이 음수 대기 시간, 실시간 시계 생성자/접근자 왕복, 단조/`Instant` 구간 측정을 포괄합니다. |
+| `mod.vr` | **partial** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 집중 인터프리터 대조군이 음수 대기 시간, 실시간 시계 생성자/접근자 왕복, 단조/`Instant` 구간 측정을 포괄하며, 포맷팅 경계 사례는 별도로 추적됩니다. |
 
 인터프리터 커버리지와 네이티브 커버리지는 별개입니다. 모듈별 감사에는
 바이트 슬라이스 및 메서드 디스패치 경로를 포함한 대기 중인 네이티브 점검이

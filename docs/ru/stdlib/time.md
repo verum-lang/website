@@ -3,10 +3,10 @@ sidebar_position: 2
 title: time
 description: "Duration, Instant, SystemTime, RFC 3339, cron, разбор длительностей и юлианский день — монотонное и календарное время."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят для duration_parse, system_time, rfc3339, interval и cron (stable); duration, julian и stopwatch имеют частичное покрытие; instant и mod остаются в статусе unverified в INVENTORY.md."
+status_detail: "Тесты соответствия в интерпретаторе проходят для duration_parse, system_time, rfc3339, interval и cron (stable); duration, julian, stopwatch, instant и mod имеют измеренное частичное покрытие в интерпретаторе, тогда как паритет с нативным AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/time"
-canonicalSha256: "c4d69a8a05d28ac7"
+canonicalSha256: "b84d28f39ea73dae"
 slug: "/ru/docs/stdlib/time"
 ---
 
@@ -74,13 +74,13 @@ fn main() {
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — конструкторы и аксессоры на основе записей, знаковая декомпозиция, вывод `Debug` для отрицательных значений и защита умножения `Int.MIN × -1` покрыты регрессионными тестами. Сортировка записей и `d / Int` в тестовом конвейере остаются зафиксированными ограничениями. Более широкая нативная перепроверка ожидается. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — проходит под интерпретатором и покрывает разбор человекочитаемых длительностей и ISO 8601 вместе со структурированными путями ошибок; более широкая валидация паритета с AOT отслеживается отдельно. |
-| `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` и `Time.monotonic` используют `core.intrinsics.runtime.time.monotonic_nanos`. Знаковая арифметика и циклические преобразования записей имеют точечные проверки; сортировка записей остаётся зафиксированным ограничением. Часы привязаны к процессу, поэтому проверки вычитания должны начинаться вдали от нуля. |
+| `instant.vr` | **partial** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` и `Time.monotonic` используют `core.intrinsics.runtime.time.monotonic_nanos`. Знаковая арифметика, проверки прошедшего времени и циклические преобразования записей проходят под интерпретатором; крайние случаи насыщения и сортировка записей отслеживаются отдельно. |
 | `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — кроссплатформенный `Stopwatch` на базе `monotonic_nanos` и `Duration`, покрывающий `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` и `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — нормализованные по переносу знаковые `checked_add`/`checked_sub` с сохранением `nanos ∈ [0, 1e9)`, семантика знаковой временной шкалы, где `Maybe.None` сигнализирует переполнение `Int64`, а метки времени до эпохи остаются допустимыми (согласовано с `from_timestamp(-100)`), и нормализация отрицательных входов округлением вниз в `from_timestamp_millis`. Сортировка записей остаётся известным ограничением. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — покрытие интерпретатора включает форматирование в UTC и со смещениями, евклидово разделение дней до 1970 года и обратное преобразование при разборе. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — покрытие интерпретатора включает семантику округления вниз в `decompose` и выравнивание по минутам для моментов до эпохи. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — чистые календарные преобразования на `Int`/`Float` проходят под интерпретатором и покрывают почти все случаи под AOT. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — точечные проверки интерпретатора охватывают отрицательные длительности сна, циклические преобразования конструкторов/аксессоров живых часов и интервальное ограничение для monotonic/`Instant`. |
+| `mod.vr` | **partial** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — точечные проверки интерпретатора охватывают отрицательные длительности сна, циклические преобразования конструкторов/аксессоров живых часов и интервальное ограничение для monotonic/`Instant`; крайние случаи форматирования отслеживаются отдельно. |
 
 Покрытие интерпретатора и нативное покрытие учитываются раздельно. В аудитах по каждому модулю зафиксированы ожидающие нативные проверки, включая пути со срезами байтов и диспетчеризацией методов. Результат `stable` в интерпретаторе не устанавливает паритета с AOT; повышение до `complete` требует покрытия, определённого в [соглашении о статусах](./status-convention.md).
 

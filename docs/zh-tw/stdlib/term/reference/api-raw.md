@@ -4,10 +4,10 @@ title: API 參考 — 原始終端機
 description: "RawTerminal、EscapeWriter、TermCapabilities、CursorShape、剪貼簿。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "9845156a162bca9d"
+canonicalSha256: "311e40c74654ea7c"
 slug: "/zh-tw/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "在直譯器下，core-tests/term/raw/capabilities 為 complete 且 core-tests/term/raw/escape 具 partial 涵蓋率；backend 與 clipboard 測試套件仍為 unverified。"
+status_detail: "在直譯器下，core-tests/term/raw/capabilities 為 complete 且 core-tests/term/raw/{clipboard, cursor, escape, mod} 具備直譯器 partial 涵蓋率；即時 POSIX/Windows TTY 後端與原生 AOT 一致性另行追蹤。"
 ---
 
 # API 參考 — 原始終端機 {#api-reference-raw-terminal}
@@ -16,10 +16,11 @@ status_detail: "在直譯器下，core-tests/term/raw/capabilities 為 complete 
 
 ## 快速開始 {#quick-start}
 
-從 `core.term.raw` 建構 `TerminalSize`、`CursorShape` 與 `ClearMode` 值：
+從 `core.term.raw` 建構 `TerminalSize`、`CursorShape`、`ClearMode` 與 `ColorSupportLevel` 值：
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -30,11 +31,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

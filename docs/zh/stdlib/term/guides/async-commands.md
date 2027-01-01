@@ -4,10 +4,10 @@ title: "异步命令与订阅"
 description: "以 Verum 的方式处理副作用——具象化、可取消、全异步。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e64e7c8878c2269d"
+canonicalSha256: "34a53845dc1908d9"
 slug: "/zh/docs/stdlib/term/guides/async-commands"
 status: partial
-status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；core-tests/term/app/command 为 stable，而订阅与完整事件循环执行在 INVENTORY.md 中仍处于 unverified 状态。"
+status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；core-tests/term/app/command 为 stable，core-tests/term/app/subscription 具备解释器 partial 覆盖（工厂函数与 AppStream 轮询），而实时 TTY 事件循环执行与原生 AOT 对等性将单独跟踪。"
 ---
 
 # 异步命令与订阅 {#async-commands-subscriptions}
@@ -16,22 +16,32 @@ status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；cor
 
 ## 快速开始 {#quick-start}
 
-将并行命令（`batch`）、串行命令（`sequence`）以及空闲 `Subscription` 组合在一起：
+将并行命令（`batch`）、串行命令（`sequence`）以及定时器订阅（`interval`、`once`、`sub_batch`）组合在一起：
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, batch, none, quit, sequence};
-mount core.term.app.subscription.{Subscription, none as sub_none};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, once, batch as sub_batch,
+};
 
-type Msg is Loaded | Done;
+type Msg is Loaded | Tick | Done;
+
+fn emit_tick() -> Msg { Msg.Tick }
+fn emit_done() -> Msg { Msg.Done }
 
 fn main() {
     let par: Command<Msg> = batch([none(), quit()]);
     let seq: Command<Msg> = sequence([none(), none()]);
-    let sub: Subscription<Msg> = sub_none();
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(500), emit_tick),
+        once(Duration.from_secs(2), emit_done),
+    ]);
     assert(!par.is_noop());
     assert(!seq.is_noop());
-    assert(sub is Subscription.None);
-    print("term async commands ok");
+    assert(sub is Subscription.Batch(_));
+    print("term async commands ok\n");
 }
 ```
 

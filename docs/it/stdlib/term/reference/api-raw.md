@@ -4,10 +4,10 @@ title: "Riferimento API — terminale grezzo"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, appunti."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "9845156a162bca9d"
+canonicalSha256: "311e40c74654ea7c"
 slug: "/it/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/capabilities è complete e core-tests/term/raw/escape ha copertura partial sotto l'interprete; le suite backend e clipboard rimangono non verificate."
+status_detail: "core-tests/term/raw/capabilities è complete e core-tests/term/raw/{clipboard, cursor, escape, mod} dispongono di copertura parziale sotto l'interprete; i backend TTY POSIX/Windows dal vivo e la parità nativa AOT sono tracciati separatamente."
 ---
 
 # Riferimento API — terminale grezzo {#api-reference-raw-terminal}
@@ -18,10 +18,11 @@ ma non del suo ciclo Elm, questo è il tuo livello.
 
 ## Avvio rapido {#quick-start}
 
-Costruisci valori `TerminalSize`, `CursorShape` e `ClearMode` da `core.term.raw`:
+Costruisci valori `TerminalSize`, `CursorShape`, `ClearMode` e `ColorSupportLevel` da `core.term.raw`:
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -32,11 +33,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

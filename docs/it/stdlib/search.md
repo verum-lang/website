@@ -3,10 +3,10 @@ sidebar_position: 24
 title: search
 description: Protocollo di ricerca full-text e a faccette indipendente dal backend (SearchIndex), algebra tipizzata di query/filtri, adattatore in memoria thread-safe MemorySearchIndex e adattatore REST Meilisearch v1.
 status: partial
-status_detail: "Il protocollo SearchIndex, l'algebra tipizzata di query/filtri e l'adattatore in memoria thread-safe MemorySearchIndex sono coperti sotto l'interprete in core-tests/search/{types,memory}; l'adattatore REST Meilisearch v1 resta non verificato rispetto a un server attivo."
+status_detail: "Il protocollo SearchIndex, l'algebra tipizzata di query/filtri, MemorySearchIndex thread-safe e i round-trip offline dell'adattatore REST Meilisearch v1 (HttpClient mock, wait_for_task, mappatura degli errori) dispongono di copertura parziale sotto l'interprete in core-tests/search/{types, memory, meilisearch/client}; l'integrazione con un server Meilisearch attivo e la parità nativa AOT sono tracciate separatamente."
 locale: "it"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/it/docs/stdlib/search"
 ---
 
@@ -323,7 +323,7 @@ sia quelli malformati.
 | `mod.vr` | **undocumented** | Riesportazioni alla radice di `types` e `MemorySearchIndex`. |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definizioni tipizzate di query, filtri, risultati, configurazione ed errori coperte sotto l'interprete. |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — adattatore `SearchIndex` in memoria thread-safe coperto sotto l'interprete per full-text, filtri, ordinamento, faccette, distinct, paginazione, proiezione, evidenziazione ed eliminazione. |
-| `meilisearch/client.vr` | **undocumented** | Adattatore REST Meilisearch v1 che implementa `SearchIndex` su `HttpClient`. |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — adattatore REST Meilisearch v1 coperto sotto l'interprete tramite un `HttpClient` mock offline (impostazioni predefinite di configurazione, `search`, `upsert_documents`, `delete_document`, `delete_by_filter`, `configure`, `health`, `wait_for_task` e mappatura degli errori 404/500); l'integrazione con un server attivo e la parità nativa AOT sono tracciate separatamente. |
 
 ## Vedi anche {#see-also}
 

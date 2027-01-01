@@ -4,10 +4,10 @@ title: "API başvurusu — ham terminal"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, pano."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "9845156a162bca9d"
+canonicalSha256: "311e40c74654ea7c"
 slug: "/tr/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/capabilities complete durumdadır ve core-tests/term/raw/escape yorumlayıcı altında kısmi kapsama sahiptir; backend ve clipboard paketleri doğrulanmamış durumdadır."
+status_detail: "core-tests/term/raw/capabilities complete durumdadır ve core-tests/term/raw/{clipboard, cursor, escape, mod} kısmi yorumlayıcı kapsamına sahiptir; canlı POSIX/Windows TTY arka uçları ve yerel AOT denkliği ayrıca izlenmektedir."
 ---
 
 # API başvurusu — ham terminal {#api-reference-raw-terminal}
@@ -18,10 +18,11 @@ var ancak Elm döngüsüne ihtiyacınız yoksa, düzeyiniz burasıdır.
 
 ## Hızlı başlangıç {#quick-start}
 
-`core.term.raw` modülünden `TerminalSize`, `CursorShape` ve `ClearMode` değerleri oluşturun:
+`core.term.raw` modülünden `TerminalSize`, `CursorShape`, `ClearMode` ve `ColorSupportLevel` değerleri oluşturun:
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -32,11 +33,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "waktu"
 description: "Duration, Instant, SystemTime, RFC 3339, cron, penguraian durasi, dan Hari Julian — waktu monotonik dan waktu jam dinding."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus untuk duration_parse, system_time, rfc3339, interval, dan cron (stable); duration, julian, dan stopwatch memiliki cakupan partial; instant dan mod tetap berstatus unverified dalam INVENTORY.md."
+status_detail: "Pengujian kesesuaian interpreter lulus untuk duration_parse, system_time, rfc3339, interval, dan cron (stable); duration, julian, stopwatch, instant, dan mod memiliki cakupan interpreter partial yang terukur, sementara paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/time"
-canonicalSha256: "c4d69a8a05d28ac7"
+canonicalSha256: "b84d28f39ea73dae"
 slug: "/id/docs/stdlib/time"
 ---
 
@@ -84,13 +84,13 @@ tabel kebenaran atas API publik modul tersebut yang diuji oleh
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — konstruktor/aksesor berbasis rekaman, dekomposisi bertanda, keluaran Debug negatif, dan penjaga perkalian `Int.MIN × -1` memiliki cakupan regresi. Pengurutan rekaman dan `d / Int` pada jalur uji tetap menjadi keterbatasan yang dipatok. Validasi ulang native yang lebih luas masih tertunda. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — lulus di bawah interpreter dan mencakup penguraian durasi yang dapat dibaca manusia serta ISO 8601 beserta jalur galat terstruktur; validasi paritas AOT yang lebih luas masih dilacak. |
-| `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` dan `Time.monotonic` menggunakan `core.intrinsics.runtime.time.monotonic_nanos`. Aritmetika bertanda dan bolak-balik rekaman memiliki kontrol terfokus; pengurutan rekaman tetap dipatok. Jam ini bersifat relatif terhadap proses, sehingga kontrol pengurangan harus dimulai jauh dari nol. |
+| `instant.vr` | **partial** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` dan `Time.monotonic` menggunakan `core.intrinsics.runtime.time.monotonic_nanos`. Aritmetika bertanda, pemeriksaan waktu berlalu, dan bolak-balik rekaman lulus di bawah interpreter; kasus tepi saturasi dan pengurutan rekaman tetap dilacak secara terpisah. |
 | `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` lintas platform yang didukung oleh `monotonic_nanos` dan `Duration`, mencakup `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, dan `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` bertanda ternormalisasi-bawa yang menjaga `nanos ∈ [0, 1e9)`, semantik garis waktu bertanda di mana `Maybe.None` menandakan luapan `Int64` sementara stempel waktu pra-epoch tetap valid (konsisten dengan `from_timestamp(-100)`), dan masukan negatif ternormalisasi-floor pada `from_timestamp_millis`. Pengurutan rekaman tetap menjadi keterbatasan yang diketahui. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — cakupan interpreter mencakup pemformatan UTC dan offset, pemecahan hari Euklides pra-1970, dan penguraian bolak-balik. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — cakupan interpreter mencakup semantik floor pada `decompose` dan penyelarasan menit untuk instan sebelum epoch. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — konversi kalender `Int`/`Float` murni lulus di bawah interpreter dan mencakup hampir semua kasus di bawah AOT. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — kontrol interpreter terfokus mencakup durasi tidur negatif, bolak-balik konstruktor/aksesor jam langsung, dan pembatasan monotonik/`Instant`. |
+| `mod.vr` | **partial** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — kontrol interpreter terfokus mencakup durasi tidur negatif, bolak-balik konstruktor/aksesor jam langsung, dan pembatasan monotonik/`Instant`; kasus tepi pemformatan tetap dilacak secara terpisah. |
 
 Cakupan interpreter dan cakupan native bersifat terpisah. Audit per modul
 mencatat pemeriksaan native yang tertunda, termasuk jalur irisan-byte dan pengiriman metode.

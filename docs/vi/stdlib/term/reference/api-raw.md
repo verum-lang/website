@@ -4,10 +4,10 @@ title: "Tham chiếu API — terminal thô"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, bảng tạm."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "9845156a162bca9d"
+canonicalSha256: "311e40c74654ea7c"
 slug: "/vi/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/capabilities đã complete và core-tests/term/raw/escape có độ bao phủ partial dưới trình thông dịch; các bộ kiểm thử backend và clipboard vẫn ở trạng thái unverified."
+status_detail: "core-tests/term/raw/capabilities đã complete và core-tests/term/raw/{clipboard, cursor, escape, mod} có độ bao phủ trình thông dịch ở mức partial; các backend TTY POSIX/Windows trực tiếp và tính tương đương AOT native được theo dõi riêng."
 ---
 
 # Tham chiếu API — terminal thô {#api-reference-raw-terminal}
@@ -19,10 +19,11 @@ dành cho bạn.
 
 ## Khởi động nhanh {#quick-start}
 
-Khởi tạo các giá trị `TerminalSize`, `CursorShape` và `ClearMode` từ `core.term.raw`:
+Khởi tạo các giá trị `TerminalSize`, `CursorShape`, `ClearMode` và `ColorSupportLevel` từ `core.term.raw`:
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -33,11 +34,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

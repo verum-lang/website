@@ -3,7 +3,7 @@ sidebar_position: 2
 title: API reference — app framework
 description: Model, Command, Subscription, run, run_async, interactive prompts, and OSC 133 accessibility markers.
 status: partial
-status_detail: "core-tests/term/app/accessibility is complete and core-tests/term/app/command is stable under the interpreter; core-tests/term/app/prompt and the full event loop remain unverified in INVENTORY.md."
+status_detail: "core-tests/term/app/accessibility is complete and core-tests/term/app/command is stable under the interpreter; core-tests/term/app/{app, prompt, subscription} carry partial interpreter coverage, while live TTY event-loop execution and native AOT parity are tracked separately."
 ---
 
 # API reference — application framework
@@ -12,12 +12,18 @@ All Layer 6 types and functions live in `core.term.app` (implemented across `cor
 
 ## Quick start {#quick-start}
 
-Build and combine typed `Command<Msg>` values with `none()`, `quit()`, and `.and(...)`:
+Build and combine typed `Command<Msg>` and `Subscription<Msg>` values with `none()`, `quit()`, `.and(...)`, `interval(...)`, and `sub_batch(...)`:
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -25,7 +31,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

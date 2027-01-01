@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Référence API — framework applicatif"
 description: "Model, Command, Subscription, run, run_async, invites interactives et marqueurs d’accessibilité OSC 133."
 status: partial
-status_detail: "core-tests/term/app/accessibility est complete et core-tests/term/app/command est stable sous l’interpréteur ; core-tests/term/app/prompt et la boucle d’événements complète restent non vérifiés dans INVENTORY.md."
+status_detail: "core-tests/term/app/accessibility est complete et core-tests/term/app/command est stable sous l’interpréteur ; core-tests/term/app/{app, prompt, subscription} disposent d’une couverture partielle sous l’interpréteur, tandis que l’exécution de la boucle d’événements sur un TTY en direct et la parité AOT native sont suivies séparément."
 locale: "fr"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/fr/docs/stdlib/term/reference/api-app"
 ---
 
@@ -16,12 +16,18 @@ Tous les types et fonctions de la couche 6 résident dans `core.term.app` (impl�
 
 ## Démarrage rapide {#quick-start}
 
-Construisez et combinez des valeurs `Command<Msg>` typées avec `none()`, `quit()` et `.and(...)` :
+Construisez et combinez des valeurs `Command<Msg>` et `Subscription<Msg>` typées avec `none()`, `quit()`, `.and(...)`, `interval(...)` et `sub_batch(...)` :
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -29,7 +35,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

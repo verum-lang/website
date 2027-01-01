@@ -3,10 +3,10 @@ sidebar_position: 24
 title: "search"
 description: "バックエンド非依存の全文検索およびファセット検索プロトコル（SearchIndex）、型付きクエリ／フィルタ代数、スレッドセーフなインメモリ MemorySearchIndex アダプタ、および Meilisearch v1 REST アダプタ。"
 status: partial
-status_detail: "SearchIndex プロトコル、型付きクエリ／フィルタ代数、およびスレッドセーフなインメモリ MemorySearchIndex アダプタは core-tests/search/{types,memory} にわたりインタプリタ上でカバーされています。Meilisearch v1 REST アダプタは実稼働サーバーに対して未検証のままです。"
+status_detail: "SearchIndex プロトコル、型付きクエリ／フィルタ代数、スレッドセーフな MemorySearchIndex、および Meilisearch v1 REST アダプタのオフラインラウンドトリップ（モック HttpClient、wait_for_task、エラーマッピング）は、core-tests/search/{types, memory, meilisearch/client} にわたり部分的なインタプリタカバレッジを備えています。実稼働 Meilisearch サーバーとの統合およびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/ja/docs/stdlib/search"
 ---
 
@@ -293,7 +293,7 @@ async fn local_search_example() {
 | `mod.vr` | **undocumented** | `types` および `MemorySearchIndex` のルート再エクスポート。 |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 型付きクエリ、フィルタ、結果、設定、およびエラー定義がインタプリタ下でカバーされています。 |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — 全文検索、フィルタ、ソート、ファセット、重複除去、ページネーション、射影、ハイライト、および削除にわたりインタプリタ下でカバーされたスレッドセーフなインメモリ `SearchIndex` アダプタ。 |
-| `meilisearch/client.vr` | **undocumented** | `HttpClient` 上で `SearchIndex` を実装する Meilisearch v1 REST アダプタ。 |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — オフラインのモック `HttpClient` 上でインタプリタ下にてカバーされた Meilisearch v1 REST アダプタ（既定の設定、`search`、`upsert_documents`、`delete_document`、`delete_by_filter`、`configure`、`health`、`wait_for_task`、および 404/500 エラーマッピング）。実稼働サーバーとの統合およびネイティブ AOT パリティは別途追跡されています。 |
 
 ## 関連項目 {#see-also}
 

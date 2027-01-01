@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "時間"
 description: "Duration、Instant、SystemTime、RFC 3339、cron、持續時間解析與儒略日 — 單調時間與掛鐘時間。"
 status: partial
-status_detail: "直譯器一致性測試在 duration_parse、system_time、rfc3339、interval 與 cron（stable）下通過；duration、julian 與 stopwatch 具 partial 涵蓋率；instant 與 mod 在 INVENTORY.md 中仍為 unverified。"
+status_detail: "直譯器一致性測試在 duration_parse、system_time、rfc3339、interval 與 cron（stable）下通過；duration、julian、stopwatch、instant 與 mod 具備實測的直譯器 partial 涵蓋率，而原生 AOT 一致性則另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/time"
-canonicalSha256: "c4d69a8a05d28ac7"
+canonicalSha256: "b84d28f39ea73dae"
 slug: "/zh-tw/docs/stdlib/time"
 ---
 
@@ -74,13 +74,13 @@ fn main() {
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — 基於記錄的建構函式／存取器、有號分解、負值 Debug 輸出與 `Int.MIN × -1` 乘法防護已具迴歸測試覆蓋。記錄排序與測試管線中的 `d / Int` 仍為既定限制。更廣泛的原生重新驗證尚待進行。 |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — 在直譯器下通過測試，涵蓋人類可讀與 ISO 8601 持續時間解析以及結構化錯誤路徑；更廣泛的 AOT 一致性驗證仍在追蹤中。 |
-| `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` 與 `Time.monotonic` 使用 `core.intrinsics.runtime.time.monotonic_nanos`。有號算術與記錄往返已具重點對照測試；記錄排序仍為既定限制。由於該時鐘為行程相對時間，減法對照必須從非零值開始。 |
+| `instant.vr` | **partial** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` 與 `Time.monotonic` 使用 `core.intrinsics.runtime.time.monotonic_nanos`。有號算術、經過時間檢查與記錄往返均在直譯器下通過；飽和邊界情況與記錄排序仍另行追蹤。 |
 | `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — 以 `monotonic_nanos` 與 `Duration` 實作的跨平台 `Stopwatch`，涵蓋 `new`、`started`、`stopped`、`start`、`stop`、`reset`、`restart`、`elapsed`、`lap` 與 `is_running`。 |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — 具備進位正規化的有號 `checked_add`/`checked_sub`（維持 `nanos ∈ [0, 1e9)`）、有號時間軸語意（其中 `Maybe.None` 表示 `Int64` 溢位，而紀元前時間戳記仍屬有效，與 `from_timestamp(-100)` 一致），以及 `from_timestamp_millis` 中採向下取整正規化的負數輸入。記錄排序仍為已知限制。 |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — 直譯器覆蓋範圍包含 UTC 與時區偏移格式化、1970 年以前的歐幾里得天數分割，以及往返解析。 |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — 直譯器覆蓋範圍包含 `decompose` 的向下取整語意與紀元前時間點的分鐘對齊。 |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — 純 `Int`/`Float` 曆法轉換在直譯器下全數通過，在 AOT 下亦涵蓋幾乎所有測試案例。 |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 重點直譯器對照測試涵蓋負值休眠時間、即時時鐘建構函式／存取器往返，以及單調／`Instant` 區間包夾。 |
+| `mod.vr` | **partial** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 重點直譯器對照測試涵蓋負值休眠時間、即時時鐘建構函式／存取器往返，以及單調／`Instant` 區間包夾；格式化邊界情況仍另行追蹤。 |
 
 直譯器覆蓋與原生覆蓋彼此獨立。各模組稽核紀錄了待補的原生檢查項目，包含位元組切片與方法分派路徑。直譯器的 `stable` 結果並不代表已達成 AOT 一致性；升級至 `complete` 須符合[狀態慣例](./status-convention.md)中定義的覆蓋要求。
 

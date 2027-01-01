@@ -3,10 +3,10 @@ sidebar_position: 24
 title: search
 description: "与后端无关的全文与分面搜索协议（SearchIndex）、类型化查询/过滤代数、线程安全的内存适配器 MemorySearchIndex 以及 Meilisearch v1 REST 适配器。"
 status: partial
-status_detail: "SearchIndex 协议、类型化查询/过滤代数以及线程安全的内存适配器 MemorySearchIndex 已在解释器下通过 core-tests/search/{types,memory} 覆盖；Meilisearch v1 REST 适配器针对实时服务器的验证仍处于未验证状态。"
+status_detail: "SearchIndex 协议、类型化查询/过滤代数、线程安全的 MemorySearchIndex，以及离线 Meilisearch v1 REST 适配器往返（模拟 HttpClient、wait_for_task、错误映射）在 core-tests/search/{types, memory, meilisearch/client} 中具备解释器 partial 覆盖；实时 Meilisearch 服务器集成与原生 AOT 对等性将单独跟踪。"
 locale: "zh"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/zh/docs/stdlib/search"
 ---
 
@@ -293,7 +293,7 @@ async fn local_search_example() {
 | `mod.vr` | **undocumented** | 根模块重导出 `types` 与 `MemorySearchIndex`。 |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 解释器下已覆盖类型化查询、过滤器、结果、配置与错误定义。 |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — 线程安全的内存 `SearchIndex` 适配器，解释器下已覆盖全文搜索、过滤、排序、分面、去重、分页、投影、高亮与删除。 |
-| `meilisearch/client.vr` | **undocumented** | 基于 `HttpClient` 实现 `SearchIndex` 的 Meilisearch v1 REST 适配器。 |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — 基于离线模拟 `HttpClient` 在解释器下覆盖的 Meilisearch v1 REST 适配器（配置默认值、`search`、`upsert_documents`、`delete_document`、`delete_by_filter`、`configure`、`health`、`wait_for_task` 以及 404/500 错误映射）；实时服务器集成与原生 AOT 对等性将单独跟踪。 |
 
 ## 另请参阅 {#see-also}
 

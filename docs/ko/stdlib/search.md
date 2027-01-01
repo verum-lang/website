@@ -3,10 +3,10 @@ sidebar_position: 24
 title: "검색 (search)"
 description: "백엔드 비의존 전문 검색 및 패싯 검색 프로토콜(SearchIndex), 타입 지정 쿼리/필터 대수, 스레드 안전 인메모리 MemorySearchIndex 어댑터 및 Meilisearch v1 REST 어댑터입니다."
 status: partial
-status_detail: "SearchIndex 프로토콜, 타입 지정 쿼리/필터 대수 및 스레드 안전 인메모리 MemorySearchIndex 어댑터는 core-tests/search/{types,memory} 전반에서 인터프리터 커버리지를 갖추고 있으며, Meilisearch v1 REST 어댑터는 라이브 서버에 대해 아직 미검증 상태입니다."
+status_detail: "SearchIndex 프로토콜, 타입 지정 쿼리/필터 대수, 스레드 안전 MemorySearchIndex 및 오프라인 Meilisearch v1 REST 어댑터 왕복(모의 HttpClient, wait_for_task, 오류 매핑)은 core-tests/search/{types, memory, meilisearch/client} 전반에서 인터프리터 partial 커버리지를 갖추고 있으며, 라이브 Meilisearch 서버 통합과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/ko/docs/stdlib/search"
 ---
 
@@ -293,7 +293,7 @@ async fn local_search_example() {
 | `mod.vr` | **undocumented** | `types` 및 `MemorySearchIndex`의 루트 재내보내기. |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 인터프리터에서 다루어지는 타입 지정 쿼리, 필터, 결과, 구성 및 오류 정의. |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — 인터프리터에서 전문 검색, 필터, 정렬, 패싯, 중복 제거, 페이지네이션, 투영, 강조 표시 및 삭제 전반이 다루어지는 스레드 안전 인메모리 `SearchIndex` 어댑터. |
-| `meilisearch/client.vr` | **undocumented** | `HttpClient` 위에서 `SearchIndex`를 구현하는 Meilisearch v1 REST 어댑터. |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — 오프라인 모의 `HttpClient` 위에서 인터프리터로 다루어지는 Meilisearch v1 REST 어댑터(구성 기본값, `search`, `upsert_documents`, `delete_document`, `delete_by_filter`, `configure`, `health`, `wait_for_task` 및 404/500 오류 매핑); 라이브 서버 통합과 네이티브 AOT 동등성은 별도로 추적됩니다. |
 
 ## 함께 보기 {#see-also}
 

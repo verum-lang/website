@@ -3,7 +3,7 @@ sidebar_position: 1
 title: Async commands & subscriptions
 description: Side effects done the Verum way — reified, cancellable, async.
 status: partial
-status_detail: "Guide to Command and Subscription in core.term.app; core-tests/term/app/command is stable, while subscriptions and full event-loop execution remain unverified in INVENTORY.md."
+status_detail: "Guide to Command and Subscription in core.term.app; core-tests/term/app/command is stable and core-tests/term/app/subscription carries partial interpreter coverage (factories and AppStream polling), while live TTY event-loop execution and native AOT parity are tracked separately."
 ---
 
 # Async commands & subscriptions
@@ -14,22 +14,32 @@ a working guide; for the types themselves see [the Elm pattern](../concepts/elm-
 
 ## Quick start {#quick-start}
 
-Compose parallel (`batch`) and serial (`sequence`) commands alongside an idle `Subscription`:
+Compose parallel (`batch`) and serial (`sequence`) commands alongside timer subscriptions (`interval`, `once`, `sub_batch`):
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, batch, none, quit, sequence};
-mount core.term.app.subscription.{Subscription, none as sub_none};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, once, batch as sub_batch,
+};
 
-type Msg is Loaded | Done;
+type Msg is Loaded | Tick | Done;
+
+fn emit_tick() -> Msg { Msg.Tick }
+fn emit_done() -> Msg { Msg.Done }
 
 fn main() {
     let par: Command<Msg> = batch([none(), quit()]);
     let seq: Command<Msg> = sequence([none(), none()]);
-    let sub: Subscription<Msg> = sub_none();
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(500), emit_tick),
+        once(Duration.from_secs(2), emit_done),
+    ]);
     assert(!par.is_noop());
     assert(!seq.is_noop());
-    assert(sub is Subscription.None);
-    print("term async commands ok");
+    assert(sub is Subscription.Batch(_));
+    print("term async commands ok\n");
 }
 ```
 

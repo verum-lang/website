@@ -3,7 +3,7 @@ sidebar_position: 6
 title: API reference — raw terminal
 description: RawTerminal, EscapeWriter, TermCapabilities, CursorShape, clipboard.
 status: partial
-status_detail: "core-tests/term/raw/capabilities is complete and core-tests/term/raw/escape has partial coverage under the interpreter; backend and clipboard suites remain unverified."
+status_detail: "core-tests/term/raw/capabilities is complete and core-tests/term/raw/{clipboard, cursor, escape, mod} carry partial interpreter coverage; live POSIX/Windows TTY backends and native AOT parity are tracked separately."
 ---
 
 # API reference — raw terminal
@@ -14,10 +14,11 @@ not its Elm loop, this is your level.
 
 ## Quick start {#quick-start}
 
-Construct `TerminalSize`, `CursorShape`, and `ClearMode` values from `core.term.raw`:
+Construct `TerminalSize`, `CursorShape`, `ClearMode`, and `ColorSupportLevel` values from `core.term.raw`:
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -28,11 +29,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

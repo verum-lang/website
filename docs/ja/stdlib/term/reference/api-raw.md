@@ -4,10 +4,10 @@ title: "API リファレンス — raw ターミナル"
 description: "RawTerminal、EscapeWriter、TermCapabilities、CursorShape、クリップボード。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "9845156a162bca9d"
+canonicalSha256: "311e40c74654ea7c"
 slug: "/ja/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "インタプリタ環境下で core-tests/term/raw/capabilities は complete、core-tests/term/raw/escape は partial カバレッジを持ちますが、backend および clipboard スイートは未検証のままとなっています。"
+status_detail: "インタプリタ環境下で core-tests/term/raw/capabilities は complete、core-tests/term/raw/{clipboard, cursor, escape, mod} は部分的なインタプリタカバレッジを持ちます。実稼働 POSIX/Windows TTY バックエンドおよびネイティブ AOT パリティは別途追跡されています。"
 ---
 
 # API リファレンス — raw ターミナル {#api-reference-raw-terminal}
@@ -16,10 +16,11 @@ status_detail: "インタプリタ環境下で core-tests/term/raw/capabilities 
 
 ## クイックスタート {#quick-start}
 
-`core.term.raw` から `TerminalSize`、`CursorShape`、`ClearMode` の値を構築します：
+`core.term.raw` から `TerminalSize`、`CursorShape`、`ClearMode`、`ColorSupportLevel` の値を構築します：
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -30,11 +31,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

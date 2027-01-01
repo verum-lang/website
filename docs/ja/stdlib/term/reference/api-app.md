@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "API リファレンス — アプリフレームワーク"
 description: "Model、Command、Subscription、run、run_async、対話型プロンプト、および OSC 133 アクセシビリティマーカー。"
 status: partial
-status_detail: "インタプリタ環境下で core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable です。INVENTORY.md において core-tests/term/app/prompt と完全なイベントループは unverified のままとなっています。"
+status_detail: "インタプリタ環境下で core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable です。core-tests/term/app/{app, prompt, subscription} は部分的なインタプリタカバレッジを持ち、実 TTY 上でのイベントループ実行およびネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/ja/docs/stdlib/term/reference/api-app"
 ---
 
@@ -16,12 +16,18 @@ slug: "/ja/docs/stdlib/term/reference/api-app"
 
 ## クイックスタート {#quick-start}
 
-型付きの `Command<Msg>` 値を `none()`、`quit()`、および `.and(...)` で構築・合成します：
+型付きの `Command<Msg>` および `Subscription<Msg>` の値を `none()`、`quit()`、`.and(...)`、`interval(...)`、および `sub_batch(...)` で構築・合成します：
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -29,7 +35,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

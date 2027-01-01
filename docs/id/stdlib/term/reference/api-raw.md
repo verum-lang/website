@@ -4,10 +4,10 @@ title: "Referensi API — terminal mentah"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, papan klip."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "9845156a162bca9d"
+canonicalSha256: "311e40c74654ea7c"
 slug: "/id/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/capabilities berstatus complete dan core-tests/term/raw/escape memiliki cakupan partial di bawah interpreter; suite backend dan clipboard masih unverified."
+status_detail: "core-tests/term/raw/capabilities berstatus complete dan core-tests/term/raw/{clipboard, cursor, escape, mod} memiliki cakupan interpreter partial; backend TTY POSIX/Windows aktif dan paritas AOT native dilacak secara terpisah."
 ---
 
 # Referensi API — terminal mentah {#api-reference-raw-terminal}
@@ -18,10 +18,11 @@ kapabilitas) tetapi tidak memerlukan loop Elm-nya, ini adalah tingkat Anda.
 
 ## Mulai cepat {#quick-start}
 
-Bangun nilai `TerminalSize`, `CursorShape`, dan `ClearMode` dari `core.term.raw`:
+Bangun nilai `TerminalSize`, `CursorShape`, `ClearMode`, dan `ColorSupportLevel` dari `core.term.raw`:
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -32,11 +33,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

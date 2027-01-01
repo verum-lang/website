@@ -3,10 +3,10 @@ sidebar_position: 24
 title: "search（搜尋）"
 description: "與後端無關的全文檢索與分面搜尋協定（SearchIndex）、具型別查詢／篩選代數、執行緒安全記憶體內 MemorySearchIndex 配接器，以及 Meilisearch v1 REST 配接器。"
 status: partial
-status_detail: "SearchIndex 協定、具型別查詢／篩選代數與執行緒安全記憶體內 MemorySearchIndex 配接器已在直譯器下透過 core-tests/search/{types,memory} 涵蓋；Meilisearch v1 REST 配接器尚未針對即時伺服器進行驗證。"
+status_detail: "SearchIndex 協定、具型別查詢／篩選代數、執行緒安全的 MemorySearchIndex，以及離線 Meilisearch v1 REST 配接器往返（模擬 HttpClient、wait_for_task、錯誤對應）在 core-tests/search/{types, memory, meilisearch/client} 中具備直譯器 partial 涵蓋率；即時 Meilisearch 伺服器整合與原生 AOT 一致性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/zh-tw/docs/stdlib/search"
 ---
 
@@ -293,7 +293,7 @@ async fn local_search_example() {
 | `mod.vr` | **undocumented** | 根目錄重新匯出 `types` 與 `MemorySearchIndex`。 |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 直譯器下已涵蓋具型別查詢、篩選、結果、組態與錯誤定義。 |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — 執行緒安全的記憶體內 `SearchIndex` 配接器，直譯器下已涵蓋全文檢索、篩選、排序、分面、去重、分頁、投影、醒目標記與刪除。 |
-| `meilisearch/client.vr` | **undocumented** | 在 `HttpClient` 之上實作 `SearchIndex` 的 Meilisearch v1 REST 配接器。 |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — 在直譯器下透過離線模擬 `HttpClient` 涵蓋的 Meilisearch v1 REST 配接器（組態預設值、`search`、`upsert_documents`、`delete_document`、`delete_by_filter`、`configure`、`health`、`wait_for_task` 與 404/500 錯誤對應）；即時伺服器整合與原生 AOT 一致性另行追蹤。 |
 
 ## 延伸閱讀 {#see-also}
 

@@ -3,7 +3,7 @@ sidebar_position: 24
 title: search
 description: Backend-agnostic full-text and faceted search protocol (SearchIndex), typed query/filter algebra, thread-safe in-memory MemorySearchIndex adapter, and Meilisearch v1 REST adapter.
 status: partial
-status_detail: "SearchIndex protocol, typed query/filter algebra, and the thread-safe in-memory MemorySearchIndex adapter are covered under the interpreter across core-tests/search/{types,memory}; the Meilisearch v1 REST adapter remains unverified against a live server."
+status_detail: "SearchIndex protocol, typed query/filter algebra, thread-safe MemorySearchIndex, and offline Meilisearch v1 REST adapter round-trips (mock HttpClient, wait_for_task, error mapping) carry partial interpreter coverage across core-tests/search/{types, memory, meilisearch/client}; live Meilisearch server integration and native AOT parity are tracked separately."
 ---
 
 # `core.search` — Full-text and faceted search
@@ -289,7 +289,7 @@ To add another search engine adapter, implement `SearchIndex` for a type bound t
 | `mod.vr` | **undocumented** | Root re-exports of `types` and `MemorySearchIndex`. |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — typed query, filter, result, config, and error definitions covered under the interpreter. |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — thread-safe in-memory `SearchIndex` adapter covered across full-text, filters, sorting, facets, distinct, pagination, projection, highlighting, and deletion under the interpreter. |
-| `meilisearch/client.vr` | **undocumented** | Meilisearch v1 REST adapter implementing `SearchIndex` over `HttpClient`. |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — Meilisearch v1 REST adapter covered under the interpreter over an offline mock `HttpClient` (config defaults, `search`, `upsert_documents`, `delete_document`, `delete_by_filter`, `configure`, `health`, `wait_for_task`, and 404/500 error mapping); live server integration and native AOT parity are tracked separately. |
 
 ## See also
 

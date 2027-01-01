@@ -4,10 +4,10 @@ title: "API 레퍼런스 — 원시 터미널"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, clipboard 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "9845156a162bca9d"
+canonicalSha256: "311e40c74654ea7c"
 slug: "/ko/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "인터프리터 환경에서 core-tests/term/raw/capabilities는 complete 상태이고 core-tests/term/raw/escape는 partial 커버리지를 갖추고 있으며, backend 및 clipboard 스위트는 미검증 상태입니다."
+status_detail: "인터프리터 환경에서 core-tests/term/raw/capabilities는 complete 상태이고 core-tests/term/raw/{clipboard, cursor, escape, mod}는 인터프리터 partial 커버리지를 갖추고 있으며, 라이브 POSIX/Windows TTY 백엔드와 네이티브 AOT 동등성은 별도로 추적됩니다."
 ---
 
 # API 레퍼런스 — 원시 터미널 {#api-reference-raw-terminal}
@@ -16,10 +16,11 @@ status_detail: "인터프리터 환경에서 core-tests/term/raw/capabilities는
 
 ## 빠른 시작 {#quick-start}
 
-`core.term.raw`에서 `TerminalSize`, `CursorShape`, `ClearMode` 값을 생성합니다:
+`core.term.raw`에서 `TerminalSize`, `CursorShape`, `ClearMode`, `ColorSupportLevel` 값을 생성합니다:
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -30,11 +31,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

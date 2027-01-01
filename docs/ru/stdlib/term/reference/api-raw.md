@@ -4,10 +4,10 @@ title: "Справочник API — низкоуровневый термина
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, буфер обмена."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "9845156a162bca9d"
+canonicalSha256: "311e40c74654ea7c"
 slug: "/ru/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/capabilities имеет полный охват, а core-tests/term/raw/escape имеет частичное покрытие в интерпретаторе; наборы тестов backend и clipboard остаются непроверенными."
+status_detail: "core-tests/term/raw/capabilities имеет полный охват, а core-tests/term/raw/{clipboard, cursor, escape, mod} имеют частичное покрытие в интерпретаторе; живые TTY-бэкенды POSIX/Windows и паритет с нативным AOT отслеживаются отдельно."
 ---
 
 # Справочник API — низкоуровневый терминал {#api-reference-raw-terminal}
@@ -18,10 +18,11 @@ status_detail: "core-tests/term/raw/capabilities имеет полный охв�
 
 ## Быстрый старт {#quick-start}
 
-Создайте значения `TerminalSize`, `CursorShape` и `ClearMode` из `core.term.raw`:
+Создайте значения `TerminalSize`, `CursorShape`, `ClearMode` и `ColorSupportLevel` из `core.term.raw`:
 
 ```verum
 mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+mount core.term.raw.capabilities.ColorSupportLevel;
 
 fn main() {
     let size = TerminalSize {
@@ -32,11 +33,13 @@ fn main() {
     };
     let shape = CursorShape.SteadyBar;
     let mode = ClearMode.All;
+    let color = ColorSupportLevel.TrueColor;
     assert_eq(size.columns, 120);
     assert_eq(size.rows, 40);
     assert(shape is CursorShape.SteadyBar);
     assert(mode is ClearMode.All);
-    print(f"term raw ok: {size.columns}x{size.rows}");
+    assert(color is ColorSupportLevel.TrueColor);
+    print(f"term raw ok: {size.columns}x{size.rows}\n");
 }
 ```
 

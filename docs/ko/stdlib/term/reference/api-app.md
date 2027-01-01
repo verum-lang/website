@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "API 레퍼런스 — 앱 프레임워크"
 description: "Model, Command, Subscription, run, run_async, 대화형 프롬프트 및 OSC 133 접근성 마커."
 status: partial
-status_detail: "인터프리터에서 core-tests/term/app/accessibility는 complete 상태이고 core-tests/term/app/command는 stable 상태이며, core-tests/term/app/prompt와 전체 이벤트 루프는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
+status_detail: "인터프리터에서 core-tests/term/app/accessibility는 complete 상태이고 core-tests/term/app/command는 stable 상태이며, core-tests/term/app/{app, prompt, subscription}은 인터프리터 partial 커버리지를 갖추고 있습니다. 라이브 TTY 이벤트 루프 실행과 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/ko/docs/stdlib/term/reference/api-app"
 ---
 
@@ -16,12 +16,18 @@ slug: "/ko/docs/stdlib/term/reference/api-app"
 
 ## 빠른 시작 {#quick-start}
 
-`none()`, `quit()`, `.and(...)`를 사용해 타입이 지정된 `Command<Msg>` 값을 생성하고 결합합니다:
+`none()`, `quit()`, `.and(...)`, `interval(...)`, `sub_batch(...)`를 사용해 타입이 지정된 `Command<Msg>`와 `Subscription<Msg>` 값을 생성하고 결합합니다:
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -29,7 +35,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

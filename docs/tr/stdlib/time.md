@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Zaman"
 description: "Duration, Instant, SystemTime, RFC 3339, cron, süre ayrıştırma ve Jülyen Günü — monotonik ve duvar saati zamanı."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri duration_parse, system_time, rfc3339, interval ve cron (stable) için geçer; duration, julian ve stopwatch partial kapsama sahiptir; instant ve mod INVENTORY.md içinde unverified olarak kalmaktadır."
+status_detail: "Yorumlayıcı uyumluluk testleri duration_parse, system_time, rfc3339, interval ve cron (stable) için geçer; duration, julian, stopwatch, instant ve mod ölçülmüş partial yorumlayıcı kapsamına sahiptir; yerel AOT denkliği ise ayrıca izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/time"
-canonicalSha256: "c4d69a8a05d28ac7"
+canonicalSha256: "b84d28f39ea73dae"
 slug: "/tr/docs/stdlib/time"
 ---
 
@@ -86,13 +86,13 @@ tablosudur. Katmanlar arasındaki uyumsuzluk kendi başına bir test başarısı
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — kayıt tabanlı kurucular/erişimciler, işaretli ayrıştırma, negatif Debug çıktısı ve `Int.MIN × -1` çarpma koruması gerileme kapsamına sahiptir. Kayıtları sıralama ve test ardışık düzeni `d / Int` sabitlenmiş sınırlamalar olarak kalır. Daha geniş yerel yeniden doğrulama beklemektedir. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — yorumlayıcı altında geçer ve yapılandırılmış hata yollarıyla birlikte insan tarafından okunabilir ve ISO 8601 süre ayrıştırmasını kapsar; daha geniş AOT denkliği doğrulaması izlenmektedir. |
-| `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` ve `Time.monotonic`, `core.intrinsics.runtime.time.monotonic_nanos` kullanır. İşaretli aritmetik ve kayıt gidiş-dönüşleri odaklanmış denetimlere sahiptir; kayıt sıralama sabitlenmiş olarak kalır. Saat süreç-görelidir, bu nedenle çıkarma denetimleri sıfırdan uzakta başlamalıdır. |
+| `instant.vr` | **partial** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` ve `Time.monotonic`, `core.intrinsics.runtime.time.monotonic_nanos` kullanır. İşaretli aritmetik, geçen süre denetimleri ve kayıt gidiş-dönüşleri yorumlayıcı altında geçer; doygunluk uç durumları ve kayıt sıralama ayrıca izlenmektedir. |
 | `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos` ve `Duration` ile desteklenen, `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` ve `is_running` işlemlerini kapsayan çapraz platform `Stopwatch`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)` koşulunu koruyan elde-normalleştirilmiş işaretli `checked_add`/`checked_sub`, `Maybe.None` değerinin `Int64` taşmasını işaret ettiği ve dönem öncesi zaman damgalarının geçerli kaldığı işaretli zaman çizelgesi semantiği (`from_timestamp(-100)` ile tutarlı) ve `from_timestamp_millis` içinde taban-normalleştirilmiş negatif girdiler. Kayıt sıralama bilinen bir sınırlama olarak kalır. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — yorumlayıcı kapsamı UTC ve kaydırma biçimlendirmesini, 1970 öncesi Öklid gün bölmeyi ve gidiş-dönüş ayrıştırmayı içerir. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — yorumlayıcı kapsamı `decompose` işleminin taban semantiğini ve dönem öncesi anlar için dakika hizalamasını içerir. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — saf `Int`/`Float` takvim dönüşümleri yorumlayıcı altında geçer ve AOT altında neredeyse tüm durumları kapsar. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — odaklanmış yorumlayıcı denetimleri negatif uyku sürelerini, canlı saat kurucu/erişimci gidiş-dönüşlerini ve monotonik/`Instant` aralıklandırmasını kapsar. |
+| `mod.vr` | **partial** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — odaklanmış yorumlayıcı denetimleri negatif uyku sürelerini, canlı saat kurucu/erişimci gidiş-dönüşlerini ve monotonik/`Instant` aralıklandırmasını kapsar; biçimlendirme uç durumları ayrıca izlenmektedir. |
 
 Yorumlayıcı kapsamı ile yerel kapsam ayrıdır. Modül başına denetimler,
 bayt dilimi ve yöntem dağıtım yolları dahil olmak üzere bekleyen yerel

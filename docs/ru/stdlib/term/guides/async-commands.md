@@ -4,10 +4,10 @@ title: Асинхронные команды и подписки
 description: Побочные эффекты в стиле Verum — овеществлённые, отменяемые, асинхронные.
 locale: "ru"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e64e7c8878c2269d"
+canonicalSha256: "34a53845dc1908d9"
 slug: "/ru/docs/stdlib/term/guides/async-commands"
 status: partial
-status_detail: "Руководство по Command и Subscription в core.term.app; core-tests/term/app/command стабилен, тогда как подписки и полное выполнение цикла событий остаются непроверенными в INVENTORY.md."
+status_detail: "Руководство по Command и Subscription в core.term.app; core-tests/term/app/command стабилен, а core-tests/term/app/subscription имеет частичное покрытие в интерпретаторе (фабрики и опрос AppStream), тогда как выполнение живого цикла событий TTY и паритет с нативным AOT отслеживаются отдельно."
 ---
 
 # Асинхронные команды и подписки {#async-commands-subscriptions}
@@ -16,22 +16,32 @@ status_detail: "Руководство по Command и Subscription в core.term
 
 ## Быстрый старт {#quick-start}
 
-Объедините параллельные (`batch`) и последовательные (`sequence`) команды вместе с неактивной подпиской `Subscription`:
+Объедините параллельные (`batch`) и последовательные (`sequence`) команды вместе с подписками на таймеры (`interval`, `once`, `sub_batch`):
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, batch, none, quit, sequence};
-mount core.term.app.subscription.{Subscription, none as sub_none};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, once, batch as sub_batch,
+};
 
-type Msg is Loaded | Done;
+type Msg is Loaded | Tick | Done;
+
+fn emit_tick() -> Msg { Msg.Tick }
+fn emit_done() -> Msg { Msg.Done }
 
 fn main() {
     let par: Command<Msg> = batch([none(), quit()]);
     let seq: Command<Msg> = sequence([none(), none()]);
-    let sub: Subscription<Msg> = sub_none();
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(500), emit_tick),
+        once(Duration.from_secs(2), emit_done),
+    ]);
     assert(!par.is_noop());
     assert(!seq.is_noop());
-    assert(sub is Subscription.None);
-    print("term async commands ok");
+    assert(sub is Subscription.Batch(_));
+    print("term async commands ok\n");
 }
 ```
 

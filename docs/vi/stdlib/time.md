@@ -3,10 +3,10 @@ sidebar_position: 2
 title: thời gian
 description: "Duration, Instant, SystemTime, RFC 3339, cron, phân tích chuỗi khoảng thời gian và Ngày Julian — thời gian đơn điệu và thời gian đồng hồ thực."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho duration_parse, system_time, rfc3339, interval và cron (stable); duration, julian và stopwatch có độ bao phủ partial; instant và mod vẫn ở trạng thái unverified trong INVENTORY.md."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho duration_parse, system_time, rfc3339, interval và cron (stable); duration, julian, stopwatch, instant và mod có độ bao phủ trình thông dịch ở mức partial đã được đo lường, trong khi tính tương đương AOT native được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/time"
-canonicalSha256: "c4d69a8a05d28ac7"
+canonicalSha256: "b84d28f39ea73dae"
 slug: "/vi/docs/stdlib/time"
 ---
 
@@ -84,13 +84,13 @@ bảng chân trị trên API công khai của mô-đun được kiểm thử b�
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — các hàm tạo/truy cập dựa trên bản ghi, phân tách có dấu, đầu ra Debug âm và bộ bảo vệ phép nhân `Int.MIN × -1` đã có độ phủ hồi quy. Sắp xếp bản ghi và `d / Int` trong luồng kiểm thử vẫn là các hạn chế đã ghim. Đang chờ tái kiểm chứng native trên diện rộng. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — đạt dưới trình thông dịch và bao phủ phân tích khoảng thời gian dễ đọc cho người và ISO 8601 cùng với các nhánh lỗi có cấu trúc; việc kiểm chứng tương đương AOT trên diện rộng vẫn đang được theo dõi. |
-| `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` và `Time.monotonic` sử dụng `core.intrinsics.runtime.time.monotonic_nanos`. Phép toán có dấu và khứ hồi bản ghi có các đối chứng trọng tâm; sắp xếp bản ghi vẫn bị ghim hạn chế. Đồng hồ có tính chất tương đối theo tiến trình, nên các đối chứng phép trừ phải bắt đầu cách xa giá trị không. |
+| `instant.vr` | **partial** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` và `Time.monotonic` sử dụng `core.intrinsics.runtime.time.monotonic_nanos`. Phép toán có dấu, kiểm tra thời gian đã trôi qua và khứ hồi bản ghi đều đạt dưới trình thông dịch; các trường hợp biên bão hòa và sắp xếp bản ghi vẫn được theo dõi riêng. |
 | `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` đa nền tảng được hỗ trợ bởi `monotonic_nanos` và `Duration`, bao phủ `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, và `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` có dấu được chuẩn hóa nhớ (carry) bảo toàn `nanos ∈ [0, 1e9)`, ngữ nghĩa trục thời gian có dấu trong đó `Maybe.None` báo hiệu tràn `Int64` trong khi các dấu thời gian trước kỷ nguyên vẫn hợp lệ (nhất quán với `from_timestamp(-100)`), và đầu vào âm được chuẩn hóa sàn (floor) trong `from_timestamp_millis`. Sắp xếp bản ghi vẫn là hạn chế đã biết. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — độ phủ trình thông dịch bao gồm định dạng UTC và phần bù múi giờ, tách ngày Euclid trước năm 1970, và phân tích khứ hồi. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — độ phủ trình thông dịch bao gồm ngữ nghĩa làm tròn sàn của `decompose` và căn chỉnh phút cho các thời điểm trước kỷ nguyên. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — các chuyển đổi lịch thuần `Int`/`Float` đạt dưới trình thông dịch và bao phủ gần như mọi trường hợp dưới AOT. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — các đối chứng trình thông dịch trọng tâm bao phủ thời lượng ngủ âm, khứ hồi hàm tạo/truy cập đồng hồ thực, và khoanh vùng đơn điệu/`Instant`. |
+| `mod.vr` | **partial** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — các đối chứng trình thông dịch trọng tâm bao phủ thời lượng ngủ âm, khứ hồi hàm tạo/truy cập đồng hồ thực, và khoanh vùng đơn điệu/`Instant`; các trường hợp biên định dạng vẫn được theo dõi riêng. |
 
 Độ phủ trình thông dịch và độ phủ native tách biệt nhau. Các bản kiểm toán theo từng mô-đun
 ghi nhận những kiểm tra native đang chờ xử lý, bao gồm các nhánh lát cắt byte và điều phối phương thức.

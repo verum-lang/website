@@ -3,10 +3,10 @@ sidebar_position: 24
 title: search
 description: "Протокол полнотекстового и фасетного поиска, независимый от бэкенда (SearchIndex), типизированная алгебра запросов/фильтров, потокобезопасный адаптер в памяти MemorySearchIndex и REST-адаптер Meilisearch v1."
 status: partial
-status_detail: "Протокол SearchIndex, типизированная алгебра запросов и фильтров, а также потокобезопасный адаптер в памяти MemorySearchIndex покрыты под интерпретатором в наборах core-tests/search/{types,memory}; REST-адаптер Meilisearch v1 остаётся непроверенным против работающего сервера."
+status_detail: "Протокол SearchIndex, типизированная алгебра запросов и фильтров, потокобезопасный MemorySearchIndex и автономные циклы обмена REST-адаптера Meilisearch v1 (мок HttpClient, wait_for_task, отображение ошибок) имеют частичное покрытие под интерпретатором в core-tests/search/{types, memory, meilisearch/client}; интеграция с работающим сервером Meilisearch и паритет с нативным AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/ru/docs/stdlib/search"
 ---
 
@@ -293,7 +293,7 @@ async fn local_search_example() {
 | `mod.vr` | **undocumented** | Корневые реэкспорты `types` и `MemorySearchIndex`. |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — типизированные определения запросов, фильтров, результатов, конфигурации и ошибок, покрытые под интерпретатором. |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — потокобезопасный адаптер `SearchIndex` в памяти, покрытый под интерпретатором по полнотекстовому поиску, фильтрам, сортировке, фасетам, дедупликации, пагинации, проекции, подсветке и удалению. |
-| `meilisearch/client.vr` | **undocumented** | REST-адаптер Meilisearch v1, реализующий `SearchIndex` поверх `HttpClient`. |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — REST-адаптер Meilisearch v1, покрытый под интерпретатором поверх автономного мока `HttpClient` (настройки по умолчанию, `search`, `upsert_documents`, `delete_document`, `delete_by_filter`, `configure`, `health`, `wait_for_task` и отображение ошибок 404/500); интеграция с работающим сервером и паритет с нативным AOT отслеживаются отдельно. |
 
 ## См. также {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 2
 title: "Tham chiếu API — khung làm việc ứng dụng"
 description: "Model, Command, Subscription, run, run_async, lời nhắc tương tác và các điểm đánh dấu trợ năng OSC 133."
 status: partial
-status_detail: "core-tests/term/app/accessibility đã complete và core-tests/term/app/command ở mức stable dưới trình thông dịch; core-tests/term/app/prompt và vòng lặp sự kiện đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
+status_detail: "core-tests/term/app/accessibility đã complete và core-tests/term/app/command ở mức stable dưới trình thông dịch; core-tests/term/app/{app, prompt, subscription} có độ bao phủ trình thông dịch ở mức partial, trong khi việc thực thi vòng lặp sự kiện TTY trực tiếp và tính tương đương AOT native được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "014dc6c8fe9bb408"
+canonicalSha256: "6ee9891e9412f363"
 slug: "/vi/docs/stdlib/term/reference/api-app"
 ---
 
@@ -16,12 +16,18 @@ Mọi kiểu và hàm của Tầng 6 đều nằm trong `core.term.app` (đượ
 
 ## Khởi động nhanh {#quick-start}
 
-Khởi tạo và kết hợp các giá trị `Command<Msg>` định kiểu bằng `none()`, `quit()` và `.and(...)`:
+Khởi tạo và kết hợp các giá trị `Command<Msg>` và `Subscription<Msg>` định kiểu bằng `none()`, `quit()`, `.and(...)`, `interval(...)` và `sub_batch(...)`:
 
 ```verum
+mount core.time.Duration;
 mount core.term.app.command.{Command, none, quit};
+mount core.term.app.subscription.{
+    Subscription, none as sub_none, interval, batch as sub_batch,
+};
 
-type Msg is Inc | Stop;
+type Msg is Inc | Tick | Stop;
+
+fn emit_tick() -> Msg { Msg.Tick }
 
 fn main() {
     let c0: Command<Msg> = none();
@@ -29,7 +35,13 @@ fn main() {
     let combined = c0.and(c1);
     assert(none<Msg>().is_noop());
     assert(!combined.is_noop());
-    print("term app command ok");
+
+    let sub: Subscription<Msg> = sub_batch([
+        sub_none(),
+        interval(Duration.from_millis(250), emit_tick),
+    ]);
+    assert(sub is Subscription.Batch(_));
+    print("term app command + subscription ok\n");
 }
 ```
 

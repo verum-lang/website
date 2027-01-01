@@ -3,10 +3,10 @@ sidebar_position: 24
 title: search
 description: "Giao thức tìm kiếm toàn văn và phân diện (faceted) không phụ thuộc backend (SearchIndex), đại số truy vấn/bộ lọc có định kiểu, bộ điều hợp trong bộ nhớ an toàn luồng MemorySearchIndex và bộ điều hợp REST Meilisearch v1."
 status: partial
-status_detail: "Giao thức SearchIndex, đại số truy vấn/bộ lọc có định kiểu và bộ điều hợp trong bộ nhớ an toàn luồng MemorySearchIndex được bao phủ dưới trình thông dịch trên core-tests/search/{types,memory}; bộ điều hợp REST Meilisearch v1 vẫn chưa được xác minh với một máy chủ trực tiếp."
+status_detail: "Giao thức SearchIndex, đại số truy vấn/bộ lọc có định kiểu, MemorySearchIndex an toàn luồng và các lượt khứ hồi ngoại tuyến của bộ điều hợp REST Meilisearch v1 (HttpClient giả lập, wait_for_task, ánh xạ lỗi) có độ bao phủ trình thông dịch ở mức partial trên core-tests/search/{types, memory, meilisearch/client}; việc tích hợp máy chủ Meilisearch trực tiếp và tính tương đương AOT native được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/search"
-canonicalSha256: "c0dc502998d5ecb0"
+canonicalSha256: "5dcd016130fee92b"
 slug: "/vi/docs/stdlib/search"
 ---
 
@@ -293,7 +293,7 @@ async fn local_search_example() {
 | `mod.vr` | **undocumented** | Tái xuất gốc của `types` và `MemorySearchIndex`. |
 | `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — định nghĩa truy vấn, bộ lọc, kết quả, cấu hình và lỗi có định kiểu được bao phủ dưới trình thông dịch. |
 | `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — bộ điều hợp `SearchIndex` trong bộ nhớ an toàn luồng được bao phủ dưới trình thông dịch trên tìm kiếm toàn văn, bộ lọc, sắp xếp, phân diện, distinct, phân trang, phép chiếu, tô sáng và xóa. |
-| `meilisearch/client.vr` | **undocumented** | Bộ điều hợp REST Meilisearch v1 triển khai `SearchIndex` trên `HttpClient`. |
+| `meilisearch/client.vr` | **partial** | [core-tests/search/meilisearch/client](https://github.com/verum-lang/verum/tree/main/core-tests/search/meilisearch/client) — bộ điều hợp REST Meilisearch v1 được bao phủ dưới trình thông dịch thông qua một `HttpClient` giả lập ngoại tuyến (cấu hình mặc định, `search`, `upsert_documents`, `delete_document`, `delete_by_filter`, `configure`, `health`, `wait_for_task` và ánh xạ lỗi 404/500); việc tích hợp máy chủ trực tiếp và tính tương đương AOT native được theo dõi riêng. |
 
 ## Xem thêm {#see-also}
 
