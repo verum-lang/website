@@ -6,7 +6,7 @@ status: partial
 status_detail: "HTTP/3 フレームコーデックおよびストリーム型ヘルパーは core.net.h3.{frame, settings} に実装されており、core-tests/net/h3/frame、core-tests/net/h3/settings、および core-tests/net/h3 で部分的なインタプリタ適合性カバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "f05f08f461c250fd"
+canonicalSha256: "9cb78422f01a5002"
 slug: "/ja/docs/stdlib/net/http3/frames"
 ---
 
@@ -29,6 +29,41 @@ HTTP/3 Frame Format {
 - **プッシュストリーム (Push stream)** — サーバー開始の単方向ストリームで、ストリーム型プレフィックス `0x01` に続けて `push_id` が付きます。`HEADERS` と `DATA` を運びます。
 
 リクエストストリームや制御ストリーム上の未知のフレーム型は `H3Frame.ReservedFrame` として保持され、RFC 9114 §7.2.8 に従って無視されます（GREASE 型 `0x1F * N + 0x21` を含む）。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.frame.{
+    H3Frame, UniStreamType,
+    encode_frame, decode_frame, encode_stream_type, decode_stream_type,
+    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
+};
+
+fn main() {
+    // 制御ストリームの先頭に 0x00 を付け、続けて SETTINGS フレームをエンコードします。
+    let mut wire: List<Byte> = List.new();
+    encode_stream_type(&UniStreamType.ControlStream, &mut wire);
+
+    let entries: List<(UInt64, UInt64)> = [
+        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
+        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
+    ];
+    let settings = H3Frame.SettingsFrame(entries);
+    assert(settings.is_control_stream_legal());
+    assert(!settings.is_request_stream_legal());
+    encode_frame(&settings, &mut wire);
+
+    // 単方向ストリームプレフィックスをデコードし、続けて SETTINGS フレームをデコードします。
+    let (stream_kind, prefix_len) = decode_stream_type(wire.as_slice()).unwrap();
+    assert(stream_kind is UniStreamType.ControlStream);
+
+    let (decoded, end_pos) = decode_frame(wire.as_slice(), prefix_len).unwrap();
+    assert_eq(end_pos, wire.len());
+    assert(decoded.is_control_stream_legal());
+    print(f"h3 control stream + settings ok: {wire.len()}B\n");
+}
+```
 
 ## フレームカタログ {#frame-catalogue}
 
@@ -119,33 +154,6 @@ SETTINGS Frame {
 - **クライアント → サーバー**: クライアントが受理する最後の `push_id`。
 
 そのしきい値を超えるストリームは `H3ErrorCode.H3_REQUEST_CANCELLED`（`0x010C`）で拒否されます。
-
-## HTTP/3 フレームの操作 {#working-with-h3-frames}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.frame.{
-    H3Frame, encode_frame, decode_frame,
-    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
-};
-
-fn main() {
-    let entries: List<(UInt64, UInt64)> = [
-        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
-        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
-    ];
-    let settings = H3Frame.SettingsFrame(entries);
-    assert(settings.is_control_stream_legal());
-    assert(!settings.is_request_stream_legal());
-
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&settings, &mut wire);
-
-    let (decoded, consumed) = decode_frame(wire.as_slice(), 0).unwrap();
-    assert_eq(consumed, wire.len());
-    assert(decoded.is_control_stream_legal());
-}
-```
 
 ## 関連項目 {#see-also}
 

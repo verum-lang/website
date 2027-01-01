@@ -160,7 +160,7 @@ The umbrella `core.security` re-exports `Sha256`, `Sha1`, `Blake3`,
 | Workload identity (SPIFFE / SPIRE SVIDs) and cloud secret stores | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Secrets](./secrets) |
 | Runtime permission gates, IFC labels, and region lifetimes | `core.security.{permission, labels, regions}` | Ring 5 | [Capabilities](./capabilities) · [Labels](./labels) · [Regions](./regions) |
 
-## Quick example {#quick-example}
+## Quick start {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -180,6 +180,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "PushEmitter, PushReservation, dan kodek bingkai push di core.net.h3.{push, frame} memiliki cakupan kesesuaian interpreter parsial di core-tests/net/h3/push dan core-tests/net/h3/frame; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "432e449cc92a83cf"
+canonicalSha256: "6dd26eb50482c0cd"
 slug: "/id/docs/stdlib/net/http3/server-push"
 ---
 
@@ -17,6 +17,39 @@ mengiklankan anggaran push melalui `MAX_PUSH_ID`, server memesan dan
 mengumumkan push melalui `PUSH_PROMISE` pada aliran permintaan yang ada,
 dan server mengirimkan respons yang didorong pada aliran push searah khusus
 (`0x01`).
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK terindeks :method GET
+
+    // Sebelum pemberian izin MAX_PUSH_ID klien, pemesanan gagal dengan BudgetExhausted.
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // Berikan ID push inklusif 0..=1, pesan ID 0, dan enkode bingkai PUSH_PROMISE-nya.
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // Lacak CANCEL_PUSH dan batas atas GOAWAY klien.
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
 
 ## Siklus hidup {#lifecycle}
 
@@ -51,34 +84,7 @@ CANCEL_PUSH(id) -------->                           // tolak push yang tertunda
 
 - `PushEmitter.new()` dimulai tanpa pemberian izin klien; memanggil `reserve(headers)` sebelum pemberian izin mengembalikan `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` menetapkan batas atas inklusif (`grant(0_u64)` mengizinkan ID push `0`). Pemberian yang lebih rendah atau duplikat mempertahankan batas tertinggi yang diterima.
-- `reserve(encoded_headers)` mengembalikan `Result<PushReservation, PushError>`, mengekspos `id(&self) -> UInt64` dan `into_frame(self) -> H3Frame` (menghasilkan `H3Frame.PushPromiseFrame`).
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // QPACK terindeks :method GET
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+- `reserve(encoded_headers)` mengembalikan `Result<PushReservation, PushError>`, mengekspos `id(&self) -> UInt64` dan `into_frame(self) -> H3Frame` (menghasilkan `H3Frame.PushPromiseFrame`; lihat [Mulai cepat](#quick-start)).
 - Catat pembatalan klien dengan `mark_cancelled(push_id)` dan uji dengan `is_cancelled(push_id)` sebelum membuka aliran push.
 - Catat batas `GOAWAY` klien dengan `mark_client_goneaway(max_push_id)` sehingga pemesanan berikutnya pada atau di atas `max_push_id` mengembalikan `PushError.ClientGoneAway`. `PushError.AlreadyCancelled(UInt64)` tersedia untuk penegakan pembatalan lapisan integrasi.
 - `PushEmitter` melacak anggaran push, pembatalan, dan batas atas `GOAWAY` secara lokal; `H3Connection.on_control_frame` saat ini menerima `MAX_PUSH_ID` dan `CANCEL_PUSH` sebagai no-op tanpa memperbarui status push, sehingga pengkabelan `PushEmitter` serta pembukaan/penulisan aliran searah push ujung-ke-ujung ditangani oleh lapisan integrasi server.

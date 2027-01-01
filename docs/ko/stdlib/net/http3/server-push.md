@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.{push, frame}의 PushEmitter, PushReservation 및 푸시 프레임 코덱은 core-tests/net/h3/push 및 core-tests/net/h3/frame에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "432e449cc92a83cf"
+canonicalSha256: "6dd26eb50482c0cd"
 slug: "/ko/docs/stdlib/net/http3/server-push"
 ---
 
@@ -16,6 +16,39 @@ HTTP/3 서버 푸시는 엄격히 선택(opt-in) 기반입니다. 클라이언�
 통해 푸시 예산을 알리면, 서버는 기존 요청 스트림에서 `PUSH_PROMISE`를 통해
 푸시를 예약 및 공지하고, 전용 단방향 푸시 스트림(`0x01`)으로 푸시된 응답을
 전달합니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK 인덱스된 :method GET
+
+    // 클라이언트의 MAX_PUSH_ID 허가 전에는 예약이 BudgetExhausted로 실패합니다.
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // 포함 범위 푸시 ID 0..=1을 허가하고, ID 0을 예약한 뒤 PUSH_PROMISE 프레임을 인코딩합니다.
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // CANCEL_PUSH와 클라이언트 GOAWAY 상한을 추적합니다.
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
 
 ## 생명주기 {#lifecycle}
 
@@ -49,34 +82,7 @@ CANCEL_PUSH(id) -------->                           // 진행 중인 푸시 거�
 
 - `PushEmitter.new()`는 클라이언트의 허가 없이 시작하며, 허가 전에 `reserve(headers)`를 호출하면 `PushError.BudgetExhausted { requested, limit }`을 반환합니다.
 - `grant(max_id)`는 포함 상한(inclusive ceiling)을 설정합니다(`grant(0_u64)`는 푸시 ID `0`을 허용함). 더 낮거나 중복된 허가가 들어오면 수신된 최고 한도를 유지합니다.
-- `reserve(encoded_headers)`는 `Result<PushReservation, PushError>`를 반환하며, `id(&self) -> UInt64`와 `into_frame(self) -> H3Frame`(`H3Frame.PushPromiseFrame` 생성)을 노출합니다.
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // QPACK 인덱스된 :method GET
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+- `reserve(encoded_headers)`는 `Result<PushReservation, PushError>`를 반환하며, `id(&self) -> UInt64`와 `into_frame(self) -> H3Frame`(`H3Frame.PushPromiseFrame` 생성, [빠른 시작](#quick-start) 참조)을 노출합니다.
 - 푸시 스트림을 열기 전에 `mark_cancelled(push_id)`로 클라이언트 취소를 기록하고 `is_cancelled(push_id)`로 확인하십시오.
 - `mark_client_goneaway(max_push_id)`로 클라이언트 `GOAWAY` 제한을 기록하면 `max_push_id` 이상의 후속 예약이 `PushError.ClientGoneAway`를 반환합니다. 통합 계층의 취소 강제를 위해 `PushError.AlreadyCancelled(UInt64)`도 제공됩니다.
 - `PushEmitter`는 푸시 예산, 취소 및 `GOAWAY` 상한을 로컬에서 추적합니다. `H3Connection.on_control_frame`은 현재 푸시 상태를 갱신하지 않고 `MAX_PUSH_ID`와 `CANCEL_PUSH`를 no-op으로 수용하므로, `PushEmitter`를 연결하고 종단 간 푸시 단방향 스트림을 열고 쓰는 작업은 서버 통합 계층에서 처리합니다.

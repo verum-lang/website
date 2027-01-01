@@ -6,7 +6,7 @@ status: partial
 status_detail: "横跨 Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（领域安全）与 Ring 5.5（集成客户端）。解释器一致性测试套件已通过 aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、身份认证原语（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 子模块（包括 ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa 与 encrypt.rsa_oaep，并在 kdf.argon2（快速套件）、sigstore.rekor、util.zeroize 与 webauthn.types 上具备经实测的 partial 覆盖；x509 validity_test、zk.stark.verifier 与原生 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "288d82962540b9a6"
+canonicalSha256: "70c27312c22b2e9e"
 slug: "/zh/docs/stdlib/security/overview"
 ---
 
@@ -134,7 +134,7 @@ core/security/
 | 工作负载身份（SPIFFE / SPIRE SVID）与云端密钥存储 | `core.security.spiffe`、`core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [密钥管理](./secrets) |
 | 运行时权限门控、IFC 信息流标签与区域生命周期 | `core.security.{permission, labels, regions}` | Ring 5 | [能力](./capabilities) · [标签](./labels) · [区域](./regions) |
 
-## 快速示例 {#quick-example}
+## 快速开始 {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -154,6 +154,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 

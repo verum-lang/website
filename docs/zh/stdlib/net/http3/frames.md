@@ -6,7 +6,7 @@ status: partial
 status_detail: "HTTP/3 帧编解码器与流类型辅助函数已在 core.net.h3.{frame, settings} 中实现，并在 core-tests/net/h3/frame、core-tests/net/h3/settings 与 core-tests/net/h3 中具备部分解释器一致性覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "f05f08f461c250fd"
+canonicalSha256: "9cb78422f01a5002"
 slug: "/zh/docs/stdlib/net/http3/frames"
 ---
 
@@ -29,6 +29,41 @@ HTTP/3 Frame Format {
 - **推送流** —— 服务端发起的单向流，以流类型 `0x01` 后跟 `push_id` 为前缀；承载 `HEADERS` 与 `DATA`。
 
 请求流或控制流上的未知帧类型会按 RFC 9114 §7.2.8 保留为 `H3Frame.ReservedFrame` 并被忽略（包括 GREASE 类型 `0x1F * N + 0x21`）。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.frame.{
+    H3Frame, UniStreamType,
+    encode_frame, decode_frame, encode_stream_type, decode_stream_type,
+    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
+};
+
+fn main() {
+    // 为控制流添加 0x00 前缀，随后追加 SETTINGS 帧。
+    let mut wire: List<Byte> = List.new();
+    encode_stream_type(&UniStreamType.ControlStream, &mut wire);
+
+    let entries: List<(UInt64, UInt64)> = [
+        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
+        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
+    ];
+    let settings = H3Frame.SettingsFrame(entries);
+    assert(settings.is_control_stream_legal());
+    assert(!settings.is_request_stream_legal());
+    encode_frame(&settings, &mut wire);
+
+    // 先解码单向流前缀，再解码 SETTINGS 帧。
+    let (stream_kind, prefix_len) = decode_stream_type(wire.as_slice()).unwrap();
+    assert(stream_kind is UniStreamType.ControlStream);
+
+    let (decoded, end_pos) = decode_frame(wire.as_slice(), prefix_len).unwrap();
+    assert_eq(end_pos, wire.len());
+    assert(decoded.is_control_stream_legal());
+    print(f"h3 control stream + settings ok: {wire.len()}B\n");
+}
+```
 
 ## 帧目录 {#frame-catalogue}
 
@@ -119,33 +154,6 @@ SETTINGS Frame {
 - **客户端发往服务端**：客户端将接受的最后一个 `push_id`。
 
 超出该阈值的流将被拒绝并返回 `H3ErrorCode.H3_REQUEST_CANCELLED`（`0x010C`）。
-
-## 使用 HTTP/3 帧 {#working-with-h3-frames}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.frame.{
-    H3Frame, encode_frame, decode_frame,
-    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
-};
-
-fn main() {
-    let entries: List<(UInt64, UInt64)> = [
-        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
-        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
-    ];
-    let settings = H3Frame.SettingsFrame(entries);
-    assert(settings.is_control_stream_legal());
-    assert(!settings.is_request_stream_legal());
-
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&settings, &mut wire);
-
-    let (decoded, consumed) = decode_frame(wire.as_slice(), 0).unwrap();
-    assert_eq(consumed, wire.len());
-    assert(decoded.is_control_stream_legal());
-}
-```
 
 ## 另请参阅 {#see-also}
 

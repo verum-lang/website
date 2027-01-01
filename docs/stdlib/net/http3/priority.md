@@ -10,6 +10,35 @@ status_detail: "RFC 9218 priority parsing, encoding, and PRIORITY_UPDATE types i
 
 RFC 9218 defines a cross-version HTTP prioritization scheme superseding the deprecated HTTP/2 dependency tree. `core.net.h3.priority` provides the wire parser, encoder, typed `H3Priority` model, and `PRIORITY_UPDATE` frame data structures.
 
+## Quick start {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // Parse a Structured Field Priority header and compare against the RFC default (u=3, i=false).
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // Canonical wire encoding round-trips cleanly.
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // Out-of-range urgency clamps to MAX_URGENCY (7); PRIORITY_UPDATE embeds the header bytes.
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
+
 ## `H3Priority`
 
 `DEFAULT_URGENCY` is `3_u8` and `MAX_URGENCY` is `7_u8`.
@@ -42,26 +71,7 @@ priority: u=0               // highest urgency, non-incremental
 priority: u=6, i=?0         // explicit non-incremental
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+Use `parse_header` and `encode_header` to round-trip header values (see [Quick start](#quick-start)).
 
 ### Parsing rules (`parse_header`)
 

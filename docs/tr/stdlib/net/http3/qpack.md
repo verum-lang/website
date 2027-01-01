@@ -6,13 +6,41 @@ status: partial
 status_detail: "core.net.http3.qpack oturum bağdaştırıcıları core-tests/net/http3/qpack içinde kararlıdır; ayrıntılı core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} paketleri ise kısmi yorumlayıcı kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "ebe332561a7c50c1"
+canonicalSha256: "070c2412975c5f2a"
 slug: "/tr/docs/stdlib/net/http3/qpack"
 ---
 
 # QPACK — RFC 9204 {#qpack-rfc-9204}
 
 QPACK, HPACK'i HTTP/3'ün sırasız QUIC akışlarına uyarlar. Dinamik tabloyu istek başlık blokları içinde satır içi değiştirmek yerine QPACK, bağımsız istekler arasında hat başı blokajından (head-of-line blocking) kaçınmak için tablo güncellemelerini özel tek yönlü *kodlayıcı* (encoder) ve *kod çözücü* (decoder) akışlarına yalıtır.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // Kurallı bir RFC 9204 Ek A statik girdisini arayın (:method: GET = dizin 17).
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // Durumsuz bir QPACK alan bölümünü kodlayın ve çözün (RIC = 0, Delta Base = 0).
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
 
 ## Alt modül düzeni (`core.net.h3.qpack`) {#submodule-layout-core-net-h3-qpack}
 
@@ -121,29 +149,6 @@ Yorumlayıcı tam 256 baytlık Huffman alfabesini gidiş-dönüş işler. Yerel 
 2. Sıralı kodlayıcı akışı baytlarını `QpackDecoder.feed_encoder_stream` içine besleyin (kısmi yönergeler çağrılar arasında tamponlanır), ardından `stream_id` ve tam alan bölümü ile `decode` çağırın.
 3. `DecodeOutput.Blocked` durumunda kodlanmış bölümü saklayın ve daha fazla kodlayıcı güncellemesi geldikten sonra yeniden deneyin ya da akışı terk ederken `cancel_stream` çağırın. Anlaşılan engellenmiş akış sınırını aşmak `BlockedStreamLimitExceeded` döndürür.
 4. Bekleyen dinamik tablo referanslarının serbest bırakılabilmesi için `take_decoder_stream` ile kod çözücü geri bildirimini boşaltın ve eşin `feed_decoder_stream` yöntemine besleyin.
-
-## Durumsuz alan bölümü örneği {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## Ayrıca bakınız {#see-also}
 

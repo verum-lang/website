@@ -6,13 +6,42 @@ status: partial
 status_detail: "Phân tích cú pháp, mã hóa độ ưu tiên theo RFC 9218 và các kiểu PRIORITY_UPDATE trong core.net.h3.priority có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/h3/priority; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "e8b2c9fdd46482d9"
+canonicalSha256: "e77e15417c15a2ac"
 slug: "/vi/docs/stdlib/net/http3/priority"
 ---
 
 # Độ ưu tiên HTTP — RFC 9218 {#http-priority-rfc-9218}
 
 RFC 9218 định nghĩa một lược đồ ưu tiên HTTP xuyên phiên bản thay thế cho cây phụ thuộc HTTP/2 đã lỗi thời. `core.net.h3.priority` cung cấp bộ phân tích dây, bộ mã hóa, mô hình `H3Priority` định kiểu và các cấu trúc dữ liệu khung `PRIORITY_UPDATE`.
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // Phân tích một header Priority dạng Structured Field và so sánh với mặc định RFC (u=3, i=false).
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // Mã hóa đường truyền chuẩn tắc khứ hồi nguyên vẹn.
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // Mức khẩn cấp ngoài phạm vi được kẹp về MAX_URGENCY (7); PRIORITY_UPDATE nhúng các byte header.
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
 
 ## `H3Priority` {#h3priority}
 
@@ -46,26 +75,7 @@ priority: u=0               // mức khẩn cấp cao nhất, không gia tăng
 priority: u=6, i=?0         // tường minh không gia tăng
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+Dùng `parse_header` và `encode_header` để thực hiện khứ hồi các giá trị header (xem [Bắt đầu nhanh](#quick-start)).
 
 ### Quy tắc phân tích (`parse_header`) {#parsing-rules-parseheader}
 

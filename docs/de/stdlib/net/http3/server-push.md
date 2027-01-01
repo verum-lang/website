@@ -6,7 +6,7 @@ status: partial
 status_detail: "PushEmitter, PushReservation und Push-Frame-Codecs in core.net.h3.{push, frame} verfügen über partielle Interpreter-Konformitätsabdeckung in core-tests/net/h3/push und core-tests/net/h3/frame; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "432e449cc92a83cf"
+canonicalSha256: "6dd26eb50482c0cd"
 slug: "/de/docs/stdlib/net/http3/server-push"
 ---
 
@@ -17,6 +17,39 @@ HTTP/3-Server-Push ist strikt opt-in: Ein Client kündigt ein Push-Budget über
 `PUSH_PROMISE` auf einem bestehenden Anfragestream an, und der Server liefert
 die gepushte Antwort auf einem eigenen unidirektionalen Push-Stream (`0x01`)
 aus.
+
+## Schnellstart {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK-indiziertes :method GET
+
+    // Vor einer Client-Zustimmung per MAX_PUSH_ID schlagen Reservierungen mit BudgetExhausted fehl.
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // Die Push-IDs 0..=1 (inklusiv) freigeben, ID 0 reservieren und den zugehörigen PUSH_PROMISE-Frame kodieren.
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // CANCEL_PUSH und Client-GOAWAY-Obergrenzen nachverfolgen.
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
 
 ## Lebenszyklus {#lifecycle}
 
@@ -50,34 +83,7 @@ CANCEL_PUSH(id) -------->                           // ausstehenden Push ablehne
 
 - `PushEmitter.new()` startet ohne Client-Zustimmung; der Aufruf von `reserve(headers)` vor einer Zustimmung liefert `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` setzt eine inklusive Obergrenze (`grant(0_u64)` erlaubt Push-ID `0`). Niedrigere oder doppelte Zustimmungen bewahren das höchste empfangene Limit.
-- `reserve(encoded_headers)` gibt `Result<PushReservation, PushError>` zurück und stellt `id(&self) -> UInt64` sowie `into_frame(self) -> H3Frame` bereit (erzeugt `H3Frame.PushPromiseFrame`).
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // QPACK-indiziertes :method GET
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+- `reserve(encoded_headers)` gibt `Result<PushReservation, PushError>` zurück und stellt `id(&self) -> UInt64` sowie `into_frame(self) -> H3Frame` bereit (erzeugt `H3Frame.PushPromiseFrame`; siehe [Schnellstart](#quick-start)).
 - Zeichnen Sie Client-Abbrüche mit `mark_cancelled(push_id)` auf und prüfen Sie mit `is_cancelled(push_id)`, bevor Sie einen Push-Stream öffnen.
 - Zeichnen Sie Client-`GOAWAY`-Grenzen mit `mark_client_goneaway(max_push_id)` auf, sodass nachfolgende Reservierungen bei oder oberhalb von `max_push_id` `PushError.ClientGoneAway` liefern. `PushError.AlreadyCancelled(UInt64)` steht zur Abbruchdurchsetzung in der Integrationsschicht bereit.
 - `PushEmitter` verfolgt Push-Budgets, Abbrüche und `GOAWAY`-Obergrenzen lokal; `H3Connection.on_control_frame` akzeptiert `MAX_PUSH_ID` und `CANCEL_PUSH` derzeit als No-ops, ohne den Push-Zustand zu aktualisieren, sodass die Anbindung von `PushEmitter` sowie das Öffnen und Beschreiben unidirektionaler Push-Streams Ende-zu-Ende von der Server-Integrationsschicht übernommen werden.

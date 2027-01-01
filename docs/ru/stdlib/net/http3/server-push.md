@@ -6,7 +6,7 @@ status: partial
 status_detail: "PushEmitter, PushReservation и кодеки фреймов отправки в core.net.h3.{push, frame} имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/h3/push и core-tests/net/h3/frame; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "432e449cc92a83cf"
+canonicalSha256: "6dd26eb50482c0cd"
 slug: "/ru/docs/stdlib/net/http3/server-push"
 ---
 
@@ -16,6 +16,39 @@ slug: "/ru/docs/stdlib/net/http3/server-push"
 объявляет бюджет отправки через `MAX_PUSH_ID`, сервер резервирует и анонсирует
 отправку через `PUSH_PROMISE` в существующем потоке запроса, а сам ответ
 доставляет в выделенном однонаправленном потоке отправки (`0x01`).
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // индекс QPACK :method GET
+
+    // До получения разрешения MAX_PUSH_ID от клиента резервирования завершаются ошибкой BudgetExhausted.
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // Разрешаем включительные ID отправки 0..=1, резервируем ID 0 и кодируем его кадр PUSH_PROMISE.
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // Отслеживаем CANCEL_PUSH и потолки GOAWAY клиента.
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
 
 ## Жизненный цикл {#lifecycle}
 
@@ -54,34 +87,7 @@ CANCEL_PUSH(id) -------->                           // отклоняет ожи
   полученный предел.
 - `reserve(encoded_headers)` возвращает `Result<PushReservation, PushError>`,
   предоставляя `id(&self) -> UInt64` и `into_frame(self) -> H3Frame`
-  (формирует `H3Frame.PushPromiseFrame`).
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // индекс QPACK :method GET
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+  (формирует `H3Frame.PushPromiseFrame`; см. [Быстрый старт](#quick-start)).
 - Фиксируйте отмены со стороны клиента через `mark_cancelled(push_id)` и
   проверяйте через `is_cancelled(push_id)` перед открытием потока отправки.
 - Фиксируйте ограничения `GOAWAY` клиента через `mark_client_goneaway(max_push_id)`,

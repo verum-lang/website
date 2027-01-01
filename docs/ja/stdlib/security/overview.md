@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（ドメインセキュリティ）、および Ring 5.5（統合クライアント）にまたがります。インタプリタ適合性スイートは aead、cipher、ecc、kdf.{hkdf, pbkdf2}、pq.{ml_kem, ml_dsa, sphincs_plus}、zk.{halo2, stark.air}、認証プリミティブ（jwt、cose、otp、password_hash、token、hpke、merkle）、transparency_log、x509 サブモジュール（ext/key_usage、name、ocsp、path_building、path_validation、sct、server_identity、spki、time、trust_store を含む）、tuf.{canonical, repository, role_verify}、sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}、webauthn.{attestation, authenticator_data, cose_key}、oidc、provenance、spiffe.{id, svid}、secrets.{core_protocol, aws, gcp, vault}、aws_credentials、permission、labels、regions、sig.rsa、および encrypt.rsa_oaep で合格しており、kdf.argon2（高速スイート）、sigstore.rekor、util.zeroize、および webauthn.types でも計測済みの部分的カバレッジを備えています。x509 validity_test、zk.stark.verifier、およびネイティブ AOT パリティには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "288d82962540b9a6"
+canonicalSha256: "70c27312c22b2e9e"
 slug: "/ja/docs/stdlib/security/overview"
 ---
 
@@ -134,7 +134,7 @@ core/security/
 | ワークロードアイデンティティ（SPIFFE / SPIRE SVID）およびクラウドシークレットストア | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [シークレット](./secrets) |
 | 実行時権限ゲート、IFC ラベル、およびリージョンライフタイム | `core.security.{permission, labels, regions}` | Ring 5 | [ケイパビリティ](./capabilities) · [ラベル](./labels) · [リージョン](./regions) |
 
-## クイック例 {#quick-example}
+## クイックスタート {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -154,6 +154,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 

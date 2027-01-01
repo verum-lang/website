@@ -6,7 +6,7 @@ status: partial
 status_detail: "Abrange o Anel 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), o Anel 5 (segurança de domínio) e o Anel 5.5 (clientes de integração). As suítes de conformidade no interpretador passam em aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, primitivas de autenticação (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, submódulos x509 (incluindo ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa e encrypt.rsa_oaep, com cobertura parcial medida em kdf.argon2 (suítes rápidas), sigstore.rekor, util.zeroize e webauthn.types; x509 validity_test, zk.stark.verifier e a paridade com AOT nativo exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "288d82962540b9a6"
+canonicalSha256: "70c27312c22b2e9e"
 slug: "/pt-br/docs/stdlib/security/overview"
 ---
 
@@ -165,7 +165,7 @@ O guarda-chuva `core.security` reexporta `Sha256`, `Sha1`, `Blake3`, `blake3`,
 | Identidade de carga de trabalho (SVIDs SPIFFE / SPIRE) e cofres de segredos em nuvem | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Segredos](./secrets) |
 | Controles de permissão em tempo de execução, rótulos IFC e tempos de vida de regiões | `core.security.{permission, labels, regions}` | Ring 5 | [Capacidades](./capabilities) · [Rótulos](./labels) · [Regiões](./regions) |
 
-## Exemplo rápido {#quick-example}
+## Início rápido {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -185,6 +185,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 

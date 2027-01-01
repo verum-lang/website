@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.http3.qpack 세션 어댑터는 core-tests/net/http3/qpack에서 stable 상태이며, 세분화된 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 스위트는 부분적인 인터프리터 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "ebe332561a7c50c1"
+canonicalSha256: "070c2412975c5f2a"
 slug: "/ko/docs/stdlib/net/http3/qpack"
 ---
 
@@ -16,6 +16,34 @@ QPACK은 HTTP/3의 비순차(out-of-order) QUIC 스트림에 맞게 HPACK을 조
 프로토콜입니다. 요청 헤더 블록 내부에서 동적 테이블을 인라인으로 변경하는
 대신, QPACK은 테이블 갱신을 전용 단방향 *인코더(encoder)* 및 *디코더(decoder)*
 스트림으로 격리하여 독립적인 요청 간의 HOL(head-of-line) 블로킹을 방지합니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // RFC 9204 부록 A의 정규 정적 항목을 조회합니다(:method: GET = 인덱스 17).
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // 무상태 QPACK 필드 섹션을 인코딩하고 디코딩합니다(RIC = 0, Delta Base = 0).
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
 
 ## 하위 모듈 구조 (`core.net.h3.qpack`) {#submodule-layout-core-net-h3-qpack}
 
@@ -146,29 +174,6 @@ AOT 컴파일은 현재 디코더의 고정 크기 작업 배열을 로어링(lo
 2. 순서가 지정된 인코더 스트림 바이트를 `QpackDecoder.feed_encoder_stream`에 공급한 뒤(부분 명령은 호출 간에 버퍼링됨), `stream_id`와 완전한 필드 섹션으로 `decode`를 호출합니다.
 3. `DecodeOutput.Blocked` 시 인코딩된 섹션을 보관하고 더 많은 인코더 갱신이 도착한 뒤 재시도하거나, 스트림을 포기할 때 `cancel_stream`을 호출합니다. 협상된 차단 스트림 제한을 초과하면 `BlockedStreamLimitExceeded`를 반환합니다.
 4. `take_decoder_stream`으로 디코더 피드백을 비우고 피어의 `feed_decoder_stream`에 공급하여 미결 동적 테이블 참조를 해제할 수 있게 합니다.
-
-## 무상태 필드 섹션 예제 {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## 참고 항목 {#see-also}
 

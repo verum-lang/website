@@ -6,13 +6,42 @@ status: partial
 status_detail: "core.net.h3.priority의 RFC 9218 우선순위 파싱, 인코딩 및 PRIORITY_UPDATE 타입은 core-tests/net/h3/priority에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "e8b2c9fdd46482d9"
+canonicalSha256: "e77e15417c15a2ac"
 slug: "/ko/docs/stdlib/net/http3/priority"
 ---
 
 # HTTP 우선순위 — RFC 9218 {#http-priority-rfc-9218}
 
 RFC 9218은 더 이상 사용되지 않는 HTTP/2 의존성 트리를 대체하는 버전 간 공용 HTTP 우선순위 지정 체계를 정의합니다. `core.net.h3.priority`는 와이어 파서, 인코더, 타입 지정 `H3Priority` 모델 및 `PRIORITY_UPDATE` 프레임 자료구조를 제공합니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // 구조화 필드 Priority 헤더를 파싱하고 RFC 기본값(u=3, i=false)과 비교합니다.
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // 정식 와이어 인코딩은 손실 없이 왕복 변환됩니다.
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // 범위를 벗어난 긴급도는 MAX_URGENCY(7)로 고정되며, PRIORITY_UPDATE는 헤더 바이트를 내장합니다.
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
 
 ## `H3Priority` {#h3priority}
 
@@ -46,26 +75,7 @@ priority: u=0               // 최고 긴급도, 비증분
 priority: u=6, i=?0         // 명시적 비증분
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+헤더 값을 왕복 변환하려면 `parse_header`와 `encode_header`를 사용하십시오([빠른 시작](#quick-start) 참조).
 
 ### 파싱 규칙 (`parse_header`) {#parsing-rules-parseheader}
 

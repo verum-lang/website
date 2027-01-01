@@ -6,7 +6,7 @@ description: "Типізовані значення H3Priority, розбір с�
 status: partial
 status_detail: "Розбір пріоритетів RFC 9218, кодування та типи PRIORITY_UPDATE у core.net.h3.priority мають часткове покриття тестами відповідності в інтерпретаторі у core-tests/net/h3/priority; паритет нативного AOT відстежується окремо."
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "e8b2c9fdd46482d9"
+canonicalSha256: "e77e15417c15a2ac"
 slug: "/uk/docs/stdlib/net/http3/priority"
 ---
 
@@ -16,6 +16,35 @@ RFC 9218 визначає міжверсійну схему пріоритетн
 застаріле дерево залежностей HTTP/2. `core.net.h3.priority` надає дротовий
 парсер, кодувальник, типізовану модель `H3Priority` та структури даних
 фрейму `PRIORITY_UPDATE`.
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // Розбираємо заголовок Priority формату Structured Field і порівнюємо з типовим значенням RFC (u=3, i=false).
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // Канонічне дротове кодування коректно проходить пряме й зворотне перетворення.
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // Терміновість поза діапазоном обмежується до MAX_URGENCY (7); PRIORITY_UPDATE вбудовує байти заголовка.
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
 
 ## `H3Priority` {#h3priority}
 
@@ -55,26 +84,7 @@ priority: u=0               // найвища терміновість, неін
 priority: u=6, i=?0         // явно неінкрементальний
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+Використовуйте `parse_header` та `encode_header` для прямого й зворотного перетворення значень заголовка (див. [Швидкий старт](#quick-start)).
 
 ### Правила розбору (`parse_header`) {#parsing-rules-parseheader}
 

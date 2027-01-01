@@ -10,6 +10,39 @@ status_detail: "PushEmitter, PushReservation, and push frame codecs in core.net.
 
 HTTP/3 server push is strictly opt-in: a client advertises a push budget via `MAX_PUSH_ID`, the server reserves and announces a push via `PUSH_PROMISE` on an existing request stream, and the server delivers the pushed response on a dedicated unidirectional push stream (`0x01`).
 
+## Quick start {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK indexed :method GET
+
+    // Before a client MAX_PUSH_ID grant, reservations fail with BudgetExhausted.
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // Grant inclusive push IDs 0..=1, reserve ID 0, and encode its PUSH_PROMISE frame.
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // Track CANCEL_PUSH and client GOAWAY ceilings.
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
+
 ## Lifecycle
 
 ```text
@@ -41,34 +74,7 @@ CANCEL_PUSH(id) -------->                           // reject outstanding push
 
 - `PushEmitter.new()` starts with no client grant; calling `reserve(headers)` before a grant returns `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` sets an inclusive ceiling (`grant(0_u64)` permits push ID `0`). Lower or duplicate grants preserve the highest limit received.
-- `reserve(encoded_headers)` returns `Result<PushReservation, PushError>`, exposing `id(&self) -> UInt64` and `into_frame(self) -> H3Frame` (producing `H3Frame.PushPromiseFrame`).
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // QPACK indexed :method GET
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+- `reserve(encoded_headers)` returns `Result<PushReservation, PushError>`, exposing `id(&self) -> UInt64` and `into_frame(self) -> H3Frame` (producing `H3Frame.PushPromiseFrame`; see [Quick start](#quick-start)).
 - Record client cancellations with `mark_cancelled(push_id)` and test with `is_cancelled(push_id)` before opening a push stream.
 - Record client `GOAWAY` limits with `mark_client_goneaway(max_push_id)` so subsequent reservations at or above `max_push_id` return `PushError.ClientGoneAway`. `PushError.AlreadyCancelled(UInt64)` is available for integration-layer cancellation enforcement.
 - `PushEmitter` tracks push budgets, cancellations, and `GOAWAY` ceilings locally; `H3Connection.on_control_frame` currently accepts `MAX_PUSH_ID` and `CANCEL_PUSH` as no-ops without updating push state, so wiring `PushEmitter` and opening/writing push unidirectional streams end-to-end is handled by the server integration layer.

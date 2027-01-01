@@ -6,7 +6,7 @@ status: partial
 status_detail: "Mencakup Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (keamanan domain), dan Ring 5.5 (klien integrasi). Rangkaian kesesuaian interpreter lulus pada aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, primitif autentikasi (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, submodul x509 (termasuk ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa, dan encrypt.rsa_oaep, dengan cakupan parsial terukur pada kdf.argon2 (rangkaian cepat), sigstore.rekor, util.zeroize, dan webauthn.types; x509 validity_test, zk.stark.verifier, dan kesetaraan AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "288d82962540b9a6"
+canonicalSha256: "70c27312c22b2e9e"
 slug: "/id/docs/stdlib/security/overview"
 ---
 
@@ -164,7 +164,7 @@ Payung `core.security` mengekspor ulang `Sha256`, `Sha1`, `Blake3`, `blake3`,
 | Identitas beban kerja (SPIFFE / SPIRE SVID) dan penyimpanan rahasia cloud | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Rahasia](./secrets) |
 | Gerbang izin runtime, label IFC, dan masa hidup wilayah | `core.security.{permission, labels, regions}` | Ring 5 | [Kapabilitas](./capabilities) · [Label](./labels) · [Wilayah](./regions) |
 
-## Contoh cepat {#quick-example}
+## Mulai cepat {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -184,6 +184,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 

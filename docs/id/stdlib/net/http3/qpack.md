@@ -6,13 +6,41 @@ status: partial
 status_detail: "Adaptor sesi core.net.http3.qpack berstatus stable di core-tests/net/http3/qpack, dan rangkaian terperinci core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} memiliki cakupan interpreter parsial; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "ebe332561a7c50c1"
+canonicalSha256: "070c2412975c5f2a"
 slug: "/id/docs/stdlib/net/http3/qpack"
 ---
 
 # QPACK — RFC 9204 {#qpack-rfc-9204}
 
 QPACK mengadaptasi HPACK untuk aliran QUIC yang tiba di luar urutan pada HTTP/3. Alih-alih mengubah tabel dinamis secara sebaris di dalam blok header permintaan, QPACK mengisolasi pembaruan tabel ke aliran searah *enkoder* dan *dekoder* khusus untuk menghindari pemblokiran *head-of-line* lintas permintaan independen.
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // Cari entri statis kanonis RFC 9204 Lampiran A (:method: GET = indeks 17).
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // Sandikan dan dekode bagian bidang QPACK tanpa status (RIC = 0, Delta Base = 0).
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
 
 ## Tata letak submodul (`core.net.h3.qpack`) {#submodule-layout-core-net-h3-qpack}
 
@@ -121,29 +149,6 @@ Gunakan `core.net.h3.qpack.{encode_field_section, decode_field_section}` untuk b
 2. Masukkan bita aliran-enkoder terurut ke `QpackDecoder.feed_encoder_stream` (instruksi parsial disangga di seluruh pemanggilan), lalu panggil `decode` dengan `stream_id` dan bagian bidang lengkap.
 3. Pada `DecodeOutput.Blocked`, pertahankan bagian tersandi dan coba lagi setelah pembaruan enkoder tambahan tiba, atau panggil `cancel_stream` saat meninggalkan aliran. Melampaui batas aliran terblokir yang dinegosiasikan mengembalikan `BlockedStreamLimitExceeded`.
 4. Kuras umpan balik dekoder dengan `take_decoder_stream` dan masukkan ke `feed_decoder_stream` milik peer agar referensi tabel dinamis yang masih aktif dapat dilepaskan.
-
-## Contoh bagian bidang tanpa status {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## Lihat juga {#see-also}
 

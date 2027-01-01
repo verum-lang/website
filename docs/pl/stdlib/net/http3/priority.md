@@ -6,7 +6,7 @@ status: partial
 status_detail: "Parsowanie i kodowanie priorytetów RFC 9218 oraz typy PRIORITY_UPDATE w core.net.h3.priority mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/h3/priority; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "e8b2c9fdd46482d9"
+canonicalSha256: "e77e15417c15a2ac"
 slug: "/pl/docs/stdlib/net/http3/priority"
 ---
 
@@ -16,6 +16,35 @@ RFC 9218 definiuje międzywersyjny schemat priorytetyzacji HTTP zastępujący
 przestarzałe drzewo zależności HTTP/2. `core.net.h3.priority` dostarcza
 przewodowy parser, koder, typowany model `H3Priority` oraz struktury danych
 ramek `PRIORITY_UPDATE`.
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // Sparsuj nagłówek Priority w formacie Structured Field i porównaj z wartością domyślną RFC (u=3, i=false).
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // Kanoniczne kodowanie przewodowe przechodzi w obie strony bez zmian.
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // Pilność spoza zakresu jest przycinana do MAX_URGENCY (7); PRIORITY_UPDATE osadza bajty nagłówka.
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
 
 ## `H3Priority` {#h3priority}
 
@@ -49,26 +78,7 @@ priority: u=0               // najwyższa pilność, nieprzyrostowe
 priority: u=6, i=?0         // jawne nieprzyrostowe
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+Użyj `parse_header` oraz `encode_header` do kodowania i dekodowania wartości nagłówków w obie strony (zobacz [Szybki start](#quick-start)).
 
 ### Reguły parsowania (`parse_header`) {#parsing-rules-parseheader}
 

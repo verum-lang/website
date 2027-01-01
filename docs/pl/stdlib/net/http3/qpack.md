@@ -6,7 +6,7 @@ status: partial
 status_detail: "Adaptery sesji core.net.http3.qpack są stabilne w core-tests/net/http3/qpack, a szczegółowe zestawy core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} mają częściowe pokrycie w interpreterze; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "ebe332561a7c50c1"
+canonicalSha256: "070c2412975c5f2a"
 slug: "/pl/docs/stdlib/net/http3/qpack"
 ---
 
@@ -18,6 +18,34 @@ bloków nagłówków żądań, QPACK izoluje aktualizacje tablicy na dedykowanyc
 jednokierunkowych strumieniach *kodera* (encoder) i *dekodera* (decoder),
 aby uniknąć blokowania na początku kolejki (head-of-line blocking) pomiędzy
 niezależnymi żądaniami.
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // Wyszukaj kanoniczny wpis statyczny z załącznika A do RFC 9204 (:method: GET = indeks 17).
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // Zakoduj i zdekoduj bezstanową sekcję pól QPACK (RIC = 0, Delta Base = 0).
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
 
 ## Układ podmodułów (`core.net.h3.qpack`) {#submodule-layout-core-net-h3-qpack}
 
@@ -153,29 +181,6 @@ z wynegocjowaną pojemnością tablicy oraz limitem zablokowanych strumieni:
 2. Przekaż uporządkowane bajty strumienia kodera do `QpackDecoder.feed_encoder_stream` (częściowe instrukcje są buforowane między wywołaniami), a następnie wywołaj `decode` z `stream_id` oraz kompletną sekcją pól.
 3. W przypadku `DecodeOutput.Blocked` zachowaj zakodowaną sekcję i ponów po nadejściu kolejnych aktualizacji kodera albo wywołaj `cancel_stream` przy porzuceniu strumienia. Przekroczenie wynegocjowanego limitu zablokowanych strumieni zwraca `BlockedStreamLimitExceeded`.
 4. Opróżnij informacje zwrotne dekodera za pomocą `take_decoder_stream` i przekaż je do `feed_decoder_stream` drugiej strony, aby zaległe referencje w tablicy dynamicznej mogły zostać zwolnione.
-
-## Przykład bezstanowej sekcji pól {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## Zobacz także {#see-also}
 

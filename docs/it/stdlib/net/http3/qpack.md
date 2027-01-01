@@ -6,13 +6,41 @@ status: partial
 status_detail: "Gli adattatori di sessione core.net.http3.qpack sono stabili in core-tests/net/http3/qpack, e le suite granulari core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} dispongono di copertura parziale nell'interprete; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "ebe332561a7c50c1"
+canonicalSha256: "070c2412975c5f2a"
 slug: "/it/docs/stdlib/net/http3/qpack"
 ---
 
 # QPACK — RFC 9204 {#qpack-rfc-9204}
 
 QPACK adatta HPACK per gli stream QUIC fuori ordine di HTTP/3. Anziché mutare la tabella dinamica inline all'interno dei blocchi di intestazione delle richieste, QPACK isola gli aggiornamenti della tabella su stream unidirezionali dedicati di *encoder* e *decoder* per evitare il blocco head-of-line tra richieste indipendenti.
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // Cerca una voce statica canonica dell'Appendice A di RFC 9204 (:method: GET = indice 17).
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // Codifica e decodifica una sezione di campi QPACK senza stato (RIC = 0, Delta Base = 0).
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
 
 ## Struttura dei sottomoduli (`core.net.h3.qpack`) {#submodule-layout-core-net-h3-qpack}
 
@@ -121,29 +149,6 @@ Usare `core.net.h3.qpack.{encode_field_section, decode_field_section}` per sezio
 2. Alimentare i byte ordinati dello stream encoder in `QpackDecoder.feed_encoder_stream` (le istruzioni parziali vengono bufferizzate tra le chiamate), poi chiamare `decode` con `stream_id` e la sezione di campi completa.
 3. Su `DecodeOutput.Blocked`, trattenere la sezione codificata e riprovare dopo l'arrivo di ulteriori aggiornamenti dell'encoder, oppure chiamare `cancel_stream` quando si abbandona lo stream. Il superamento del limite negoziato di stream bloccati restituisce `BlockedStreamLimitExceeded`.
 4. Svuotare il feedback del decoder con `take_decoder_stream` e fornirlo a `feed_decoder_stream` del peer in modo da poter rilasciare i riferimenti pendenti alla tabella dinamica.
-
-## Esempio di sezione di campi senza stato {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## Vedere anche {#see-also}
 

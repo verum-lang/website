@@ -6,7 +6,7 @@ status: partial
 status_detail: "PushEmitter, PushReservation et les codecs de trames de push dans core.net.h3.{push, frame} disposent d'une couverture partielle de conformité sous l'interpréteur dans core-tests/net/h3/push et core-tests/net/h3/frame ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "432e449cc92a83cf"
+canonicalSha256: "6dd26eb50482c0cd"
 slug: "/fr/docs/stdlib/net/http3/server-push"
 ---
 
@@ -16,6 +16,39 @@ Le push serveur HTTP/3 est strictement sur accord explicite : un client annonce
 un budget de push via `MAX_PUSH_ID`, le serveur réserve et annonce un push via
 `PUSH_PROMISE` sur un flux de requête existant, et le serveur livre la réponse
 poussée sur un flux unidirectionnel de push dédié (`0x01`).
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // :method GET indexé QPACK
+
+    // Avant une autorisation client MAX_PUSH_ID, les réservations échouent avec BudgetExhausted.
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // Autoriser les identifiants de push 0..=1 (inclus), réserver l’ID 0 et encoder sa trame PUSH_PROMISE.
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // Suivre les annulations CANCEL_PUSH et les plafonds GOAWAY du client.
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
 
 ## Cycle de vie {#lifecycle}
 
@@ -55,34 +88,7 @@ CANCEL_PUSH(id) -------->                           // rejette un push en cours
   conservent la limite la plus élevée reçue.
 - `reserve(encoded_headers)` renvoie `Result<PushReservation, PushError>`,
   exposant `id(&self) -> UInt64` et `into_frame(self) -> H3Frame` (produisant
-  `H3Frame.PushPromiseFrame`).
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // :method GET indexé QPACK
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+  `H3Frame.PushPromiseFrame` ; voir [Démarrage rapide](#quick-start)).
 - Enregistrez les annulations client avec `mark_cancelled(push_id)` et testez
   avec `is_cancelled(push_id)` avant d'ouvrir un flux de push.
 - Enregistrez les limites `GOAWAY` du client avec

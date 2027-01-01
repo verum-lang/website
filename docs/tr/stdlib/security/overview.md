@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (alan güvenliği) ve Ring 5.5 (entegrasyon istemcileri) katmanlarını kapsar. Yorumlayıcı uyumluluk paketleri aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, kimlik doğrulama ilkelleri (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509 alt modülleri (ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store dahil), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa ve encrypt.rsa_oaep genelinde geçer; kdf.argon2 (hızlı paketler), sigstore.rekor, util.zeroize ve webauthn.types için ölçülmüş kısmi kapsama sahiptir; x509 validity_test, zk.stark.verifier ve yerel AOT eşliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "288d82962540b9a6"
+canonicalSha256: "70c27312c22b2e9e"
 slug: "/tr/docs/stdlib/security/overview"
 ---
 
@@ -163,7 +163,7 @@ core/security/
 | İş yükü kimliği (SPIFFE / SPIRE SVID'leri) ve bulut sır depoları | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Sırlar](./secrets) |
 | Çalışma zamanı izin kapıları, IFC etiketleri ve bölge ömürleri | `core.security.{permission, labels, regions}` | Ring 5 | [Yetkiler](./capabilities) · [Etiketler](./labels) · [Bölgeler](./regions) |
 
-## Hızlı örnek {#quick-example}
+## Hızlı başlangıç {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -183,6 +183,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 

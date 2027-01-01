@@ -6,7 +6,7 @@ status: partial
 status_detail: "HTTP/3 프레임 코덱과 스트림 타입 헬퍼는 core.net.h3.{frame, settings}에 구현되어 있으며, core-tests/net/h3/frame, core-tests/net/h3/settings 및 core-tests/net/h3에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "f05f08f461c250fd"
+canonicalSha256: "9cb78422f01a5002"
 slug: "/ko/docs/stdlib/net/http3/frames"
 ---
 
@@ -29,6 +29,41 @@ HTTP/3 Frame Format {
 - **푸시 스트림(Push streams)** — 서버가 시작하는 단방향 스트림으로 스트림 타입 `0x01` 접두사 뒤에 `push_id`가 이어지며 `HEADERS`와 `DATA`를 전달합니다.
 
 요청 또는 제어 스트림의 알 수 없는 프레임 타입은 `H3Frame.ReservedFrame`으로 보존되며 RFC 9114 §7.2.8에 따라 무시됩니다(GREASE 타입 `0x1F * N + 0x21` 포함).
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.frame.{
+    H3Frame, UniStreamType,
+    encode_frame, decode_frame, encode_stream_type, decode_stream_type,
+    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
+};
+
+fn main() {
+    // 제어 스트림 앞에 0x00 접두사를 붙이고 SETTINGS 프레임을 이어서 인코딩합니다.
+    let mut wire: List<Byte> = List.new();
+    encode_stream_type(&UniStreamType.ControlStream, &mut wire);
+
+    let entries: List<(UInt64, UInt64)> = [
+        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
+        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
+    ];
+    let settings = H3Frame.SettingsFrame(entries);
+    assert(settings.is_control_stream_legal());
+    assert(!settings.is_request_stream_legal());
+    encode_frame(&settings, &mut wire);
+
+    // 단방향 스트림 접두사를 먼저 디코딩한 뒤 SETTINGS 프레임을 디코딩합니다.
+    let (stream_kind, prefix_len) = decode_stream_type(wire.as_slice()).unwrap();
+    assert(stream_kind is UniStreamType.ControlStream);
+
+    let (decoded, end_pos) = decode_frame(wire.as_slice(), prefix_len).unwrap();
+    assert_eq(end_pos, wire.len());
+    assert(decoded.is_control_stream_legal());
+    print(f"h3 control stream + settings ok: {wire.len()}B\n");
+}
+```
 
 ## 프레임 카탈로그 {#frame-catalogue}
 
@@ -119,33 +154,6 @@ SETTINGS Frame {
 - **클라이언트 → 서버**: 클라이언트가 수락할 마지막 `push_id`.
 
 해당 임계값을 넘어서는 스트림은 `H3ErrorCode.H3_REQUEST_CANCELLED`(`0x010C`)로 거부됩니다.
-
-## HTTP/3 프레임 다루기 {#working-with-h3-frames}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.frame.{
-    H3Frame, encode_frame, decode_frame,
-    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
-};
-
-fn main() {
-    let entries: List<(UInt64, UInt64)> = [
-        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
-        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
-    ];
-    let settings = H3Frame.SettingsFrame(entries);
-    assert(settings.is_control_stream_legal());
-    assert(!settings.is_request_stream_legal());
-
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&settings, &mut wire);
-
-    let (decoded, consumed) = decode_frame(wire.as_slice(), 0).unwrap();
-    assert_eq(consumed, wire.len());
-    assert(decoded.is_control_stream_legal());
-}
-```
 
 ## 함께 보기 {#see-also}
 

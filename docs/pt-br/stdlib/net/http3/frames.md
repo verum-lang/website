@@ -6,7 +6,7 @@ status: partial
 status_detail: "Codecs de quadros HTTP/3 e auxiliares de tipo de stream estão implementados em core.net.h3.{frame, settings} e possuem cobertura parcial de conformidade no interpretador em core-tests/net/h3/frame, core-tests/net/h3/settings e core-tests/net/h3; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "f05f08f461c250fd"
+canonicalSha256: "9cb78422f01a5002"
 slug: "/pt-br/docs/stdlib/net/http3/frames"
 ---
 
@@ -29,6 +29,41 @@ Os quadros trafegam em três categorias de streams QUIC:
 - **Streams de push** — streams unidirecionais iniciados pelo servidor com prefixo de tipo de stream `0x01` seguido de `push_id`; transportam `HEADERS` e `DATA`.
 
 Tipos de quadro desconhecidos em streams de requisição ou de controle são preservados como `H3Frame.ReservedFrame` e ignorados conforme a RFC 9114 §7.2.8 (incluindo tipos GREASE `0x1F * N + 0x21`).
+
+## Início rápido {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.frame.{
+    H3Frame, UniStreamType,
+    encode_frame, decode_frame, encode_stream_type, decode_stream_type,
+    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
+};
+
+fn main() {
+    // Prefixa um stream de controle com 0x00 seguido por um quadro SETTINGS.
+    let mut wire: List<Byte> = List.new();
+    encode_stream_type(&UniStreamType.ControlStream, &mut wire);
+
+    let entries: List<(UInt64, UInt64)> = [
+        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
+        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
+    ];
+    let settings = H3Frame.SettingsFrame(entries);
+    assert(settings.is_control_stream_legal());
+    assert(!settings.is_request_stream_legal());
+    encode_frame(&settings, &mut wire);
+
+    // Decodifica o prefixo de stream unidirecional e, em seguida, o quadro SETTINGS.
+    let (stream_kind, prefix_len) = decode_stream_type(wire.as_slice()).unwrap();
+    assert(stream_kind is UniStreamType.ControlStream);
+
+    let (decoded, end_pos) = decode_frame(wire.as_slice(), prefix_len).unwrap();
+    assert_eq(end_pos, wire.len());
+    assert(decoded.is_control_stream_legal());
+    print(f"h3 control stream + settings ok: {wire.len()}B\n");
+}
+```
 
 ## Catálogo de quadros {#frame-catalogue}
 
@@ -119,33 +154,6 @@ Sinal de encerramento gracioso no stream de controle transportando um varint:
 - **Cliente para servidor**: o último `push_id` que o cliente aceitará.
 
 Streams além desse limiar são rejeitados com `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
-
-## Trabalhando com quadros HTTP/3 {#working-with-h3-frames}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.frame.{
-    H3Frame, encode_frame, decode_frame,
-    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
-};
-
-fn main() {
-    let entries: List<(UInt64, UInt64)> = [
-        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
-        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
-    ];
-    let settings = H3Frame.SettingsFrame(entries);
-    assert(settings.is_control_stream_legal());
-    assert(!settings.is_request_stream_legal());
-
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&settings, &mut wire);
-
-    let (decoded, consumed) = decode_frame(wire.as_slice(), 0).unwrap();
-    assert_eq(consumed, wire.len());
-    assert(decoded.is_control_stream_legal());
-}
-```
 
 ## Veja também {#see-also}
 

@@ -6,13 +6,42 @@ description: "Valores tipados H3Priority, análisis de la cabecera estructurada 
 status: partial
 status_detail: "El análisis y la codificación de prioridades RFC 9218 y los tipos PRIORITY_UPDATE en core.net.h3.priority cuentan con cobertura parcial de pruebas de conformidad del intérprete en core-tests/net/h3/priority; la paridad AOT nativa se sigue por separado."
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "e8b2c9fdd46482d9"
+canonicalSha256: "e77e15417c15a2ac"
 slug: "/es/docs/stdlib/net/http3/priority"
 ---
 
 # Prioridad HTTP — RFC 9218 {#http-priority-rfc-9218}
 
 La RFC 9218 define un esquema de priorización HTTP entre versiones que sustituye al obsoleto árbol de dependencias de HTTP/2. `core.net.h3.priority` proporciona el analizador de cable, el codificador, el modelo tipado `H3Priority` y las estructuras de datos de la trama `PRIORITY_UPDATE`.
+
+## Inicio rápido {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // Analizar una cabecera Priority de campo estructurado y compararla con el valor predeterminado del RFC (u=3, i=false).
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // La codificación canónica en el cable realiza el recorrido de ida y vuelta sin pérdidas.
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // Una urgencia fuera de rango se acota a MAX_URGENCY (7); PRIORITY_UPDATE incrusta los bytes de la cabecera.
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
 
 ## `H3Priority` {#h3priority}
 
@@ -46,26 +75,7 @@ priority: u=0               // urgencia máxima, no incremental
 priority: u=6, i=?0         // explícitamente no incremental
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+Utilice `parse_header` y `encode_header` para realizar la conversión de ida y vuelta de los valores de cabecera (véase [Inicio rápido](#quick-start)).
 
 ### Reglas de análisis (`parse_header`) {#parsing-rules-parseheader}
 

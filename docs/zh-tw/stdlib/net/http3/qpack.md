@@ -6,13 +6,41 @@ status: partial
 status_detail: "core.net.http3.qpack 工作階段配接器在 core-tests/net/http3/qpack 中為 stable，細粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 測試套件具備部分直譯器涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "ebe332561a7c50c1"
+canonicalSha256: "070c2412975c5f2a"
 slug: "/zh-tw/docs/stdlib/net/http3/qpack"
 ---
 
 # QPACK — RFC 9204 {#qpack-rfc-9204}
 
 QPACK 針對 HTTP/3 的亂序 QUIC 串流調整了 HPACK。不同於 HPACK 直接在請求標頭區塊內就地異動動態表，QPACK 將表格更新隔離到專用的單向*編碼器*（encoder）與*解碼器*（decoder）串流上，以避免跨獨立請求的隊頭阻塞（head-of-line blocking）。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // 查詢 RFC 9204 附錄 A 中的正準靜態項目（:method: GET = 索引 17）。
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // 編解碼無狀態 QPACK 欄位區段（RIC = 0，Delta Base = 0）。
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
 
 ## 子模組配置（`core.net.h3.qpack`） {#submodule-layout-core-net-h3-qpack}
 
@@ -121,29 +149,6 @@ else:
 2. 將有序的編碼器串流位元組餵入 `QpackDecoder.feed_encoder_stream`（部分指令會在多次呼叫間緩衝），接著以 `stream_id` 與完整欄位區段呼叫 `decode`。
 3. 收到 `DecodeOutput.Blocked` 時，請保留已編碼的區段並在更多編碼器更新到達後重試，或在放棄該串流時呼叫 `cancel_stream`。超過協商後的受阻串流上限會回傳 `BlockedStreamLimitExceeded`。
 4. 使用 `take_decoder_stream` 排空解碼器回饋，並將其餵入對端的 `feed_decoder_stream`，使未決的動態表參考得以釋放。
-
-## 無狀態欄位區段範例 {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## 另請參閱 {#see-also}
 

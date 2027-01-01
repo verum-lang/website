@@ -6,7 +6,7 @@ status: partial
 status_detail: "Il parsing e la codifica delle priorità RFC 9218 e i tipi PRIORITY_UPDATE in core.net.h3.priority dispongono di copertura parziale di conformità nell'interprete in core-tests/net/h3/priority; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "e8b2c9fdd46482d9"
+canonicalSha256: "e77e15417c15a2ac"
 slug: "/it/docs/stdlib/net/http3/priority"
 ---
 
@@ -16,6 +16,35 @@ RFC 9218 definisce uno schema di priorità HTTP trasversale alle versioni che
 sostituisce l'albero delle dipendenze deprecato di HTTP/2. `core.net.h3.priority`
 fornisce il parser wire, l'encoder, il modello tipizzato `H3Priority` e le
 strutture dati dei frame `PRIORITY_UPDATE`.
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // Analizza un header Priority Structured Field e confrontalo con il valore predefinito RFC (u=3, i=false).
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // La codifica canonica wire esegue il round-trip senza alterazioni.
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // Un'urgenza fuori intervallo viene limitata a MAX_URGENCY (7); PRIORITY_UPDATE incorpora i byte dell'header.
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
 
 ## `H3Priority` {#h3priority}
 
@@ -52,26 +81,7 @@ priority: u=0               // massima urgenza, non incrementale
 priority: u=6, i=?0         // esplicitamente non incrementale
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+Usa `parse_header` ed `encode_header` per eseguire il round-trip dei valori degli header (vedi [Avvio rapido](#quick-start)).
 
 ### Regole di parsing (`parse_header`) {#parsing-rules-parseheader}
 

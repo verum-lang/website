@@ -6,13 +6,41 @@ status: partial
 status_detail: "Các bộ điều hợp phiên core.net.http3.qpack đã ổn định trong core-tests/net/http3/qpack, và các bộ kiểm thử chi tiết core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} có độ bao phủ một phần trên trình thông dịch; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "ebe332561a7c50c1"
+canonicalSha256: "070c2412975c5f2a"
 slug: "/vi/docs/stdlib/net/http3/qpack"
 ---
 
 # QPACK — RFC 9204 {#qpack-rfc-9204}
 
 QPACK điều chỉnh HPACK cho các luồng QUIC không theo thứ tự của HTTP/3. Thay vì biến đổi bảng động trực tiếp bên trong các khối tiêu đề yêu cầu, QPACK cô lập các cập nhật bảng sang các luồng một chiều chuyên dụng là *bộ mã hóa (encoder)* và *bộ giải mã (decoder)* nhằm tránh tắc nghẽn đầu hàng (head-of-line blocking) giữa các yêu cầu độc lập.
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // Tra cứu một mục tĩnh chuẩn tắc trong RFC 9204 Phụ lục A (:method: GET = chỉ số 17).
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // Mã hóa và giải mã một phần trường QPACK không trạng thái (RIC = 0, Delta Base = 0).
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
 
 ## Bố cục mô-đun con (`core.net.h3.qpack`) {#submodule-layout-core-net-h3-qpack}
 
@@ -121,29 +149,6 @@ Dùng `core.net.h3.qpack.{encode_field_section, decode_field_section}` cho các 
 2. Nạp các byte luồng bộ mã hóa theo đúng thứ tự vào `QpackDecoder.feed_encoder_stream` (các chỉ thị chưa hoàn chỉnh được đệm qua nhiều lần gọi), sau đó gọi `decode` với `stream_id` và phần trường hoàn chỉnh.
 3. Khi gặp `DecodeOutput.Blocked`, hãy giữ lại phần đã mã hóa và thử lại sau khi có thêm cập nhật từ bộ mã hóa, hoặc gọi `cancel_stream` khi từ bỏ luồng. Vượt quá giới hạn luồng bị chặn đã thương lượng sẽ trả về `BlockedStreamLimitExceeded`.
 4. Rút phản hồi của bộ giải mã bằng `take_decoder_stream` và nạp cho `feed_decoder_stream` của đồng cấp để các tham chiếu bảng động đang chờ có thể được giải phóng.
-
-## Ví dụ phần trường không trạng thái {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## Xem thêm {#see-also}
 

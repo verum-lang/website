@@ -6,13 +6,42 @@ status: partial
 status_detail: "core.net.h3.priority 中的 RFC 9218 優先順序剖析、編碼與 PRIORITY_UPDATE 型別在 core-tests/net/h3/priority 中具備部分直譯器一致性涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "e8b2c9fdd46482d9"
+canonicalSha256: "e77e15417c15a2ac"
 slug: "/zh-tw/docs/stdlib/net/http3/priority"
 ---
 
 # HTTP 優先順序 — RFC 9218 {#http-priority-rfc-9218}
 
 RFC 9218 定義了一套跨版本的 HTTP 優先順序配置機制，用以取代已棄用的 HTTP/2 相依樹。`core.net.h3.priority` 提供線路剖析器、編碼器、具型別 `H3Priority` 模型與 `PRIORITY_UPDATE` 訊框資料結構。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // 剖析結構化欄位 Priority 標頭，並與 RFC 預設值（u=3, i=false）比較。
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // 正準線路編碼可完整往返。
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // 超出範圍的急迫度會鉗位至 MAX_URGENCY（7）；PRIORITY_UPDATE 會內嵌標頭位元組。
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
 
 ## `H3Priority` {#h3priority}
 
@@ -46,26 +75,7 @@ priority: u=0               // 最高急迫度、非漸進式
 priority: u=6, i=?0         // 明確標示非漸進式
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+使用 `parse_header` 與 `encode_header` 往返編解碼標頭值（參閱[快速入門](#quick-start)）。
 
 ### 剖析規則（`parse_header`） {#parsing-rules-parseheader}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kodeki ramek HTTP/3 oraz pomocniki typów strumieni są zaimplementowane w core.net.h3.{frame, settings} i mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/h3/frame, core-tests/net/h3/settings oraz core-tests/net/h3; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "f05f08f461c250fd"
+canonicalSha256: "9cb78422f01a5002"
 slug: "/pl/docs/stdlib/net/http3/frames"
 ---
 
@@ -37,6 +37,41 @@ Ramki są przesyłane na trzech kategoriach strumieni QUIC:
 Nieznane typy ramek na strumieniach żądań lub sterujących są zachowywane jako
 `H3Frame.ReservedFrame` i ignorowane zgodnie z RFC 9114 §7.2.8 (włącznie z
 typami GREASE `0x1F * N + 0x21`).
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.frame.{
+    H3Frame, UniStreamType,
+    encode_frame, decode_frame, encode_stream_type, decode_stream_type,
+    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
+};
+
+fn main() {
+    // Poprzedź strumień sterujący prefiksem 0x00, a następnie ramką SETTINGS.
+    let mut wire: List<Byte> = List.new();
+    encode_stream_type(&UniStreamType.ControlStream, &mut wire);
+
+    let entries: List<(UInt64, UInt64)> = [
+        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
+        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
+    ];
+    let settings = H3Frame.SettingsFrame(entries);
+    assert(settings.is_control_stream_legal());
+    assert(!settings.is_request_stream_legal());
+    encode_frame(&settings, &mut wire);
+
+    // Zdekoduj prefiks strumienia jednokierunkowego, a następnie ramkę SETTINGS.
+    let (stream_kind, prefix_len) = decode_stream_type(wire.as_slice()).unwrap();
+    assert(stream_kind is UniStreamType.ControlStream);
+
+    let (decoded, end_pos) = decode_frame(wire.as_slice(), prefix_len).unwrap();
+    assert_eq(end_pos, wire.len());
+    assert(decoded.is_control_stream_legal());
+    print(f"h3 control stream + settings ok: {wire.len()}B\n");
+}
+```
 
 ## Katalog ramek {#frame-catalogue}
 
@@ -148,33 +183,6 @@ Sygnał łagodnego zamknięcia na strumieniu sterującym niosący jeden varint:
 
 Strumienie wykraczające poza ten próg są odrzucane z kodem
 `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
-
-## Praca z ramkami HTTP/3 {#working-with-h3-frames}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.frame.{
-    H3Frame, encode_frame, decode_frame,
-    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
-};
-
-fn main() {
-    let entries: List<(UInt64, UInt64)> = [
-        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
-        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
-    ];
-    let settings = H3Frame.SettingsFrame(entries);
-    assert(settings.is_control_stream_legal());
-    assert(!settings.is_request_stream_legal());
-
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&settings, &mut wire);
-
-    let (decoded, consumed) = decode_frame(wire.as_slice(), 0).unwrap();
-    assert_eq(consumed, wire.len());
-    assert(decoded.is_control_stream_legal());
-}
-```
 
 ## Zobacz także {#see-also}
 

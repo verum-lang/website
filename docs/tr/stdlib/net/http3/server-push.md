@@ -6,13 +6,46 @@ status: partial
 status_detail: "core.net.h3.{push, frame} içindeki PushEmitter, PushReservation ve itme çerçeve kodekleri core-tests/net/h3/push ve core-tests/net/h3/frame içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "432e449cc92a83cf"
+canonicalSha256: "6dd26eb50482c0cd"
 slug: "/tr/docs/stdlib/net/http3/server-push"
 ---
 
 # HTTP/3 sunucu itmesi — RFC 9114 §4.6 + §7.2.5 {#http-3-server-push-rfc-9114-4-6-7-2-5}
 
 HTTP/3 sunucu itmesi (server push) kesinlikle isteğe bağlıdır: bir istemci `MAX_PUSH_ID` aracılığıyla bir itme bütçesi ilan eder, sunucu mevcut bir istek akışında `PUSH_PROMISE` aracılığıyla bir itmeyi ayırır ve duyurur, ardından sunucu itilen yanıtı özel tek yönlü bir itme akışında (`0x01`) teslim eder.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK dizinli :method GET
+
+    // İstemciden MAX_PUSH_ID izni gelmeden rezervasyonlar BudgetExhausted ile başarısız olur.
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // 0..=1 kapsayıcı itme kimliklerine izin verin, 0 kimliğini ayırın ve PUSH_PROMISE çerçevesini kodlayın.
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // CANCEL_PUSH ve istemci GOAWAY tavanlarını izleyin.
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
 
 ## Yaşam döngüsü {#lifecycle}
 
@@ -45,34 +78,7 @@ CANCEL_PUSH(id) -------->                           // bekleyen itmeyi reddet
 
 - `PushEmitter.new()` istemci izni olmadan başlar; izin verilmeden önce `reserve(headers)` çağırmak `PushError.BudgetExhausted { requested, limit }` döndürür.
 - `grant(max_id)` kapsayıcı bir tavan belirler (`grant(0_u64)` itme kimliği `0`'a izin verir). Daha düşük veya yinelenen izinler alınan en yüksek sınırı korur.
-- `reserve(encoded_headers)` `Result<PushReservation, PushError>` döndürerek `id(&self) -> UInt64` ve `into_frame(self) -> H3Frame` (`H3Frame.PushPromiseFrame` üretir) sunar.
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // QPACK indexed :method GET
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+- `reserve(encoded_headers)` `Result<PushReservation, PushError>` döndürerek `id(&self) -> UInt64` ve `into_frame(self) -> H3Frame` (`H3Frame.PushPromiseFrame` üretir; bkz. [Hızlı başlangıç](#quick-start)) sunar.
 - Bir itme akışını açmadan önce istemci iptallerini `mark_cancelled(push_id)` ile kaydedin ve `is_cancelled(push_id)` ile sınayın.
 - İstemci `GOAWAY` sınırlarını `mark_client_goneaway(max_push_id)` ile kaydedin; böylece `max_push_id` değerinde veya üzerindeki sonraki rezervasyonlar `PushError.ClientGoneAway` döndürür. `PushError.AlreadyCancelled(UInt64)` tümleştirme katmanında iptal zorunluluğu için kullanılabilir.
 - `PushEmitter` itme bütçelerini, iptalleri ve `GOAWAY` tavanlarını yerel olarak izler; `H3Connection.on_control_frame` şu anda `MAX_PUSH_ID` ve `CANCEL_PUSH` çerçevelerini itme durumunu güncellemeden işlem yapmaksızın (no-op) kabul eder, dolayısıyla `PushEmitter` bağlanması ve tek yönlü itme akışlarının uçtan uca açılıp yazılması sunucu tümleştirme katmanı tarafından yönetilir.

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.priority içindeki RFC 9218 öncelik ayrıştırma, kodlama ve PRIORITY_UPDATE türleri core-tests/net/h3/priority içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "e8b2c9fdd46482d9"
+canonicalSha256: "e77e15417c15a2ac"
 slug: "/tr/docs/stdlib/net/http3/priority"
 ---
 
@@ -16,6 +16,35 @@ RFC 9218, kullanımdan kaldırılmış HTTP/2 bağımlılık ağacının yerini 
 sürümler arası bir HTTP önceliklendirme şeması tanımlar. `core.net.h3.priority`;
 aktarım ayrıştırıcısını, kodlayıcıyı, türlendirilmiş `H3Priority` modelini ve
 `PRIORITY_UPDATE` çerçeve veri yapılarını sağlar.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.net.h3.priority.{
+    H3Priority, PriorityUpdate, PriorityUpdateTarget,
+    parse_header, encode_header,
+};
+
+fn main() {
+    // Bir Structured Field Priority başlığını ayrıştırın ve RFC varsayılanıyla (u=3, i=false) karşılaştırın.
+    let urgent = parse_header("u=0, i".as_bytes()).unwrap();
+    assert_eq(urgent.urgency(), 0_u8);
+    assert(urgent.is_incremental());
+    assert(urgent.beats(&H3Priority.default()));
+
+    // Kanonik aktarım kodlaması sorunsuz gidiş-dönüş yapar.
+    let wire = encode_header(&urgent);
+    let reparsed = parse_header(wire.as_slice()).unwrap();
+    assert_eq(reparsed.urgency(), 0_u8);
+
+    // Aralık dışı aciliyet MAX_URGENCY (7) değerine sıkıştırılır; PRIORITY_UPDATE başlık baytlarını gömer.
+    let bg = H3Priority.new(99_u8, false);
+    assert_eq(bg.urgency(), 7_u8);
+    let upd = PriorityUpdate.with_priority(PriorityUpdateTarget.RequestStream(4_u64), &urgent);
+    assert_eq(upd.priority().unwrap().urgency(), 0_u8);
+    print(f"h3 priority ok: wire={wire.len()}B\n");
+}
+```
 
 ## `H3Priority` {#h3priority}
 
@@ -49,26 +78,7 @@ priority: u=0               // en yüksek aciliyet, artımlı olmayan
 priority: u=6, i=?0         // açık artımlı olmayan
 ```
 
-```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
-
-fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
-    let p = parse_header("u=0, i".as_bytes())?;
-    assert_eq(p.urgency(), 0_u8);
-    assert(p.is_incremental());
-
-    let hdr_value = encode_header(&p);
-    let reparsed = parse_header(hdr_value.as_slice())?;
-    assert_eq(reparsed.urgency(), 0_u8);
-    assert(reparsed.beats(&H3Priority.default()));
-    Result.Ok(hdr_value)
-}
-
-fn main() {
-    let encoded = roundtrip_priority().unwrap();
-    print(f"h3 priority ok: wire={encoded.len()}B\n");
-}
-```
+Başlık değerlerini gidiş-dönüş işlemek için `parse_header` ve `encode_header` işlevlerini kullanın (bkz. [Hızlı başlangıç](#quick-start)).
 
 ### Ayrıştırma kuralları (`parse_header`) {#parsing-rules-parseheader}
 

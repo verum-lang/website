@@ -6,13 +6,41 @@ status: partial
 status_detail: "core.net.http3.qpack 会话适配器在 core-tests/net/http3/qpack 中已稳定（stable），细粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 测试套件具备部分解释器覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "ebe332561a7c50c1"
+canonicalSha256: "070c2412975c5f2a"
 slug: "/zh/docs/stdlib/net/http3/qpack"
 ---
 
 # QPACK — RFC 9204 {#qpack-rfc-9204}
 
 QPACK 针对 HTTP/3 乱序的 QUIC 流对 HPACK 进行了改造。QPACK 不在请求标头块内部原地修改动态表，而是将表更新隔离到专用的单向*编码器*流和*解码器*流上，从而避免跨独立请求的队头阻塞。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // 查找 RFC 9204 附录 A 中的规范静态表项（:method: GET = 索引 17）。
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // 编解码无状态 QPACK 字段节（RIC = 0，Delta Base = 0）。
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
 
 ## 子模块布局（`core.net.h3.qpack`） {#submodule-layout-core-net-h3-qpack}
 
@@ -121,29 +149,6 @@ else:
 2. 将有序的编码器流字节喂入 `QpackDecoder.feed_encoder_stream`（跨调用会缓冲不完整指令），随后使用 `stream_id` 与完整的字段节调用 `decode`。
 3. 遇到 `DecodeOutput.Blocked` 时，保留已编码字段节并在收到更多编码器更新后重试，或者在放弃该流时调用 `cancel_stream`。超过协商的阻塞流上限会返回 `BlockedStreamLimitExceeded`。
 4. 使用 `take_decoder_stream` 排空解码器反馈，并将其喂给对端的 `feed_decoder_stream`，以便释放未决的动态表引用。
-
-## 无状态字段节示例 {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## 另见 {#see-also}
 

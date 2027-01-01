@@ -6,13 +6,46 @@ status: partial
 status_detail: "core.net.h3.{push, frame} の PushEmitter、PushReservation、およびプッシュフレームコーデックは core-tests/net/h3/push および core-tests/net/h3/frame で部分的なインタプリタ適合性カバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "432e449cc92a83cf"
+canonicalSha256: "6dd26eb50482c0cd"
 slug: "/ja/docs/stdlib/net/http3/server-push"
 ---
 
 # HTTP/3 サーバープッシュ — RFC 9114 §4.6 + §7.2.5 {#http-3-server-push-rfc-9114-4-6-7-2-5}
 
 HTTP/3 サーバープッシュは厳密にオプトイン方式です。クライアントが `MAX_PUSH_ID` を介してプッシュバジェットを通知し、サーバーは既存のリクエストストリーム上で `PUSH_PROMISE` を介してプッシュを予約・通知したうえで、専用の単方向プッシュストリーム（`0x01`）上でプッシュされたレスポンスを配信します。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK インデックス済み :method GET
+
+    // クライアントからの MAX_PUSH_ID 許可前は、予約は BudgetExhausted で失敗します。
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // 包含的なプッシュ ID 0..=1 を許可し、ID 0 を予約してその PUSH_PROMISE フレームをエンコードします。
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // CANCEL_PUSH およびクライアントの GOAWAY 上限を追跡します。
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
 
 ## ライフサイクル {#lifecycle}
 
@@ -45,34 +78,7 @@ CANCEL_PUSH(id) -------->                           // 未完了のプッシュ�
 
 - `PushEmitter.new()` はクライアントからの許可なしの状態から開始します。許可前に `reserve(headers)` を呼び出すと `PushError.BudgetExhausted { requested, limit }` を返します。
 - `grant(max_id)` は包含的な上限を設定します（`grant(0_u64)` はプッシュ ID `0` を許可します）。より低い、または重複する許可では、受信した最高上限が保持されます。
-- `reserve(encoded_headers)` は `Result<PushReservation, PushError>` を返し、`id(&self) -> UInt64` および `into_frame(self) -> H3Frame`（`H3Frame.PushPromiseFrame` を生成）を公開します。
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // QPACK インデックス済み :method GET
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+- `reserve(encoded_headers)` は `Result<PushReservation, PushError>` を返し、`id(&self) -> UInt64` および `into_frame(self) -> H3Frame`（`H3Frame.PushPromiseFrame` を生成。[クイックスタート](#quick-start) を参照）を公開します。
 - プッシュストリームを開く前に、`mark_cancelled(push_id)` でクライアントのキャンセルを記録し、`is_cancelled(push_id)` で確認してください。
 - 後続の `max_push_id` 以上の予約が `PushError.ClientGoneAway` を返すように、`mark_client_goneaway(max_push_id)` でクライアントの `GOAWAY` 制限を記録します。統合層のキャンセル強制向けに `PushError.AlreadyCancelled(UInt64)` も利用可能です。
 - `PushEmitter` はプッシュバジェット、キャンセル、および `GOAWAY` 上限をローカルで追跡します。現在 `H3Connection.on_control_frame` は `MAX_PUSH_ID` と `CANCEL_PUSH` をプッシュ状態を更新しない no-op として受け入れるため、`PushEmitter` の接続やプッシュ単方向ストリームをエンドツーエンドで開いて書き込む処理はサーバー統合層で扱われます。

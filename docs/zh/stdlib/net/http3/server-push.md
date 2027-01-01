@@ -6,13 +6,46 @@ status: partial
 status_detail: "core.net.h3.{push, frame} 中的 PushEmitter、PushReservation 与推送帧编解码器在 core-tests/net/h3/push 与 core-tests/net/h3/frame 中具备部分解释器一致性覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "432e449cc92a83cf"
+canonicalSha256: "6dd26eb50482c0cd"
 slug: "/zh/docs/stdlib/net/http3/server-push"
 ---
 
 # HTTP/3 服务器推送 —— RFC 9114 §4.6 + §7.2.5 {#http-3-server-push-rfc-9114-4-6-7-2-5}
 
 HTTP/3 服务器推送严格为显式启用（opt-in）：客户端通过 `MAX_PUSH_ID` 通告推送预算，服务器在现有请求流上通过 `PUSH_PROMISE` 预留并宣告推送，随后在专用的单向推送流（`0x01`）上交付被推送的响应。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.collections.List;
+mount core.net.h3.frame.{encode_frame};
+mount core.net.h3.push.{PushEmitter, PushError};
+
+fn main() {
+    let mut emitter = PushEmitter.new();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK 索引编码的 :method GET
+
+    // 在客户端通过 MAX_PUSH_ID 授权之前，预留会因 BudgetExhausted 而失败。
+    assert(emitter.reserve(headers.clone()) is Result.Err(PushError.BudgetExhausted { .. }));
+
+    // 授权包含端点在内的推送 ID 0..=1，预留 ID 0，并编码其 PUSH_PROMISE 帧。
+    emitter.grant(1_u64);
+    let reservation = emitter.reserve(headers.clone()).unwrap();
+    assert_eq(reservation.id(), 0_u64);
+
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    assert(wire.len() > 0);
+
+    // 追踪 CANCEL_PUSH 与客户端 GOAWAY 上限。
+    emitter.mark_cancelled(1_u64);
+    assert(emitter.is_cancelled(1_u64));
+    emitter.mark_client_goneaway(1_u64);
+    assert(emitter.reserve(headers) is Result.Err(PushError.ClientGoneAway));
+    print(f"h3 push ok: {wire.len()}B\n");
+}
+```
 
 ## 生命周期 {#lifecycle}
 
@@ -45,34 +78,7 @@ CANCEL_PUSH(id) -------->                           // 拒绝待处理的推送
 
 - `PushEmitter.new()` 初始无客户端授权；在授权之前调用 `reserve(headers)` 会返回 `PushError.BudgetExhausted { requested, limit }`。
 - `grant(max_id)` 设置包含式上限（`grant(0_u64)` 允许推送 ID `0`）。较低或重复的授权会保留已收到的最高上限。
-- `reserve(encoded_headers)` 返回 `Result<PushReservation, PushError>`，提供 `id(&self) -> UInt64` 与 `into_frame(self) -> H3Frame`（生成 `H3Frame.PushPromiseFrame`）。
-
-```verum
-mount core.collections.List;
-mount core.net.h3.frame.{encode_frame};
-mount core.net.h3.push.{PushEmitter, PushError};
-
-fn emit_push_promise() -> Result<List<Byte>, PushError> {
-    let mut emitter = PushEmitter.new();
-    emitter.grant(3_u64);
-
-    let headers: List<Byte> = [0xD1_u8]; // QPACK 索引编码的 :method GET
-    let reservation = emitter.reserve(headers)?;
-    let _push_id = reservation.id();
-
-    let promise = reservation.into_frame();
-    let mut wire: List<Byte> = List.new();
-    encode_frame(&promise, &mut wire);
-    Result.Ok(wire)
-}
-
-fn main() {
-    let wire = emit_push_promise().unwrap();
-    assert(wire.len() > 0);
-    print(f"h3 push ok: {wire.len()}B\n");
-}
-```
-
+- `reserve(encoded_headers)` 返回 `Result<PushReservation, PushError>`，提供 `id(&self) -> UInt64` 与 `into_frame(self) -> H3Frame`（生成 `H3Frame.PushPromiseFrame`；参见[快速开始](#quick-start)）。
 - 在打开推送流之前，使用 `mark_cancelled(push_id)` 记录客户端取消，并使用 `is_cancelled(push_id)` 进行检查。
 - 使用 `mark_client_goneaway(max_push_id)` 记录客户端的 `GOAWAY` 上限，使后续大于或等于 `max_push_id` 的预留请求返回 `PushError.ClientGoneAway`。`PushError.AlreadyCancelled(UInt64)` 可供集成层用于取消强制执行。
 - `PushEmitter` 在本地追踪推送预算、取消记录与 `GOAWAY` 上限；`H3Connection.on_control_frame` 当前将 `MAX_PUSH_ID` 与 `CANCEL_PUSH` 作为无操作（no-op）接收而不会更新推送状态，因此接入 `PushEmitter` 以及端到端打开/写入推送单向流由服务器集成层处理。

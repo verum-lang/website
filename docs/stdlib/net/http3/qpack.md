@@ -10,6 +10,34 @@ status_detail: "core.net.http3.qpack session adapters are stable in core-tests/n
 
 QPACK adapts HPACK for HTTP/3's out-of-order QUIC streams. Instead of mutating the dynamic table inline inside request header blocks, QPACK isolates table updates onto dedicated unidirectional *encoder* and *decoder* streams to avoid head-of-line blocking across independent requests.
 
+## Quick start {#quick-start}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+mount core.net.h3.qpack.static_table.{find as static_find};
+
+fn main() {
+    // Look up a canonical RFC 9204 Appendix A static entry (:method: GET = index 17).
+    assert_eq(static_find(&":method", &"GET"), Maybe.Some(17));
+
+    // Encode and decode a stateless QPACK field section (RIC = 0, Delta Base = 0).
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+    print(f"qpack stateless round-trip ok: {encoded.len()}B\n");
+}
+```
+
 ## Submodule layout (`core.net.h3.qpack`)
 
 | Module | Role |
@@ -117,29 +145,6 @@ Use `core.net.h3.qpack.{encode_field_section, decode_field_section}` for statele
 2. Feed ordered encoder-stream bytes into `QpackDecoder.feed_encoder_stream` (partial instructions are buffered across calls), then call `decode` with `stream_id` and the complete field section.
 3. On `DecodeOutput.Blocked`, retain the encoded section and retry after more encoder updates arrive, or call `cancel_stream` when abandoning the stream. Exceeding the negotiated blocked-stream limit returns `BlockedStreamLimitExceeded`.
 4. Drain decoder feedback with `take_decoder_stream` and feed it to the peer's `feed_decoder_stream` so outstanding dynamic-table references can be released.
-
-## Stateless field-section example {#stateless-field-section-example}
-
-```verum
-mount core.collections.list.{List};
-mount core.net.h3.qpack.{
-    QpackHeaderField, encode_field_section, decode_field_section,
-};
-
-fn main() {
-    let headers: List<QpackHeaderField> = [
-        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
-        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
-        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
-    ];
-
-    let encoded = encode_field_section(&headers);
-    let decoded = decode_field_section(encoded.as_slice()).unwrap();
-    assert_eq(decoded.len(), 3);
-    assert_eq(decoded[0].name, ":method");
-    assert_eq(decoded[0].value, "GET");
-}
-```
 
 ## See also
 

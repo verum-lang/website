@@ -6,7 +6,7 @@ status: partial
 status_detail: "Obejmuje Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bezpieczeństwo domenowe) oraz Ring 5.5 (klienci integracyjni). Zestawy testów zgodności w interpreterze przechodzą dla aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, prymitywów uwierzytelniania (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, podmodułów x509 (w tym ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa oraz encrypt.rsa_oaep, ze zmierzonym częściowym pokryciem w kdf.argon2 (szybkie zestawy), sigstore.rekor, util.zeroize i webauthn.types; x509 validity_test, zk.stark.verifier oraz parytet natywnego AOT wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "288d82962540b9a6"
+canonicalSha256: "70c27312c22b2e9e"
 slug: "/pl/docs/stdlib/security/overview"
 ---
 
@@ -166,7 +166,7 @@ Moduł zbiorczy `core.security` reeksportuje `Sha256`, `Sha1`, `Blake3`,
 | Tożsamość obciążeń (SVID-y SPIFFE / SPIRE) i chmurowe magazyny sekretów | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Sekrety](./secrets) |
 | Bramkowanie uprawnień w czasie wykonania, etykiety IFC i czasy życia regionów | `core.security.{permission, labels, regions}` | Ring 5 | [Zdolności](./capabilities) · [Etykiety](./labels) · [Regiony](./regions) |
 
-## Szybki przykład {#quick-example}
+## Szybki start {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -186,6 +186,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 

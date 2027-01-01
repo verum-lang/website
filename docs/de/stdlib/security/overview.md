@@ -6,7 +6,7 @@ status: partial
 status_detail: "Umspannt Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (Domänensicherheit) und Ring 5.5 (Integrations-Clients). Interpreter-Konformitätssuiten bestehen für aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, Auth-Primitive (jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509-Submodule (einschließlich ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa und encrypt.rsa_oaep, mit gemessener partieller Abdeckung für kdf.argon2 (schnelle Suiten), sigstore.rekor, util.zeroize und webauthn.types; x509 validity_test, zk.stark.verifier und native AOT-Parität erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "288d82962540b9a6"
+canonicalSha256: "70c27312c22b2e9e"
 slug: "/de/docs/stdlib/security/overview"
 ---
 
@@ -166,7 +166,7 @@ Das Umbrella-Modul `core.security` re-exportiert `Sha256`, `Sha1`, `Blake3`,
 | Workload-Identität (SPIFFE-/SPIRE-SVIDs) und Cloud-Secret-Stores | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [Secrets](./secrets) |
 | Laufzeit-Berechtigungsprüfungen, IFC-Labels und Regionen-Lebensdauern | `core.security.{permission, labels, regions}` | Ring 5 | [Capabilities](./capabilities) · [Labels](./labels) · [Regionen](./regions) |
 
-## Kurzes Beispiel {#quick-example}
+## Schnellstart {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -186,6 +186,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 1.5(aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5(도메인 보안) 및 Ring 5.5(통합 클라이언트)를 아우릅니다. aead, cipher, ecc, kdf.{hkdf, pbkdf2}, pq.{ml_kem, ml_dsa, sphincs_plus}, zk.{halo2, stark.air}, 인증 프리미티브(jwt, cose, otp, password_hash, token, hpke, merkle), transparency_log, x509 하위 모듈(ext/key_usage, name, ocsp, path_building, path_validation, sct, server_identity, spki, time, trust_store 포함), tuf.{canonical, repository, role_verify}, sigstore.{attestation, checkpoint, entry_id, fulcio, types, verify}, webauthn.{attestation, authenticator_data, cose_key}, oidc, provenance, spiffe.{id, svid}, secrets.{core_protocol, aws, gcp, vault}, aws_credentials, permission, labels, regions, sig.rsa 및 encrypt.rsa_oaep 전반에서 인터프리터 적합성 스위트가 통과하며, kdf.argon2(고속 스위트), sigstore.rekor, util.zeroize 및 webauthn.types에서 실측된 partial 커버리지를 보유합니다. x509 validity_test, zk.stark.verifier 및 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "288d82962540b9a6"
+canonicalSha256: "70c27312c22b2e9e"
 slug: "/ko/docs/stdlib/security/overview"
 ---
 
@@ -160,7 +160,7 @@ core/security/
 | 워크로드 신원 (SPIFFE / SPIRE SVID) 및 클라우드 비밀 저장소 | `core.security.spiffe`, `core.security.secrets` | Ring 5 / 5.5 | [SPIFFE](./spiffe) · [비밀 정보](./secrets) |
 | 런타임 권한 게이트, IFC 분류 태그 및 리전 수명 | `core.security.{permission, labels, regions}` | Ring 5 | [캐퍼빌리티](./capabilities) · [레이블](./labels) · [리전](./regions) |
 
-## 빠른 예제 {#quick-example}
+## 빠른 시작 {#quick-start}
 
 ```verum
 mount core.collections.list.{List};
@@ -180,6 +180,7 @@ fn main() {
     let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
     hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
     assert_eq(derived.len(), 32);
+    print(f"security quick start ok: {derived.len()}B\n");
 }
 ```
 
