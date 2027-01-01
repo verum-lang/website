@@ -4,15 +4,45 @@ title: レイアウト
 description: Rect、LayoutConstraint、FlexLayout、GridLayout — 相互補完的な 3 つのレイアウトエンジン。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/ja/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "core.term.layout の概念ガイドです。core-tests/term/layout/{constraint, rect} はインタプリタ下で通過しています（partial）が、専用の flex および grid スイートならびにネイティブ AOT パリティは別途扱われています。"
+status_detail: "core.term.layout の概念ガイドです。core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} はインタプリタ下で通過しており（partial）、core-tests/term/layout/constraint にも部分的なカバレッジがあります。ネイティブ AOT パリティは個別に追跡されています。"
 ---
 
 # レイアウト {#layout}
 
 `core.term.layout` には 3 つのレイアウトエンジンが含まれています。これらは代替関係にあるのではなく、それぞれ異なる形状の問題に適したツールです。3 つとも `Rect` 領域を出力する（`TermLayout` と `FlexLayout` は `List<Rect>`、`GridLayout` は `List<List<Rect>>`）ため、1 つのビュー内で自由にネストして組み合わせられます。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // 固定サイドバー＋伸縮するメインペインの 1 次元行レイアウト。
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // メインペイン内の 2 次元グリッド。
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -168,7 +198,7 @@ if !matches_breakpoint(area.width(), &DESKTOP) {
 
 端末リサイズには `Event.Resize(ResizeEvent)` で応答でき、定期更新には `Subscription.Interval`（`core.term.app.subscription.interval`）を使えます。
 
-## エンジンの選び方 {#choosing-an-engine}
+## エンジンの選び方 {#choosing-a-layout-engine}
 
 | 課題 | エンジン |
 |---|---|

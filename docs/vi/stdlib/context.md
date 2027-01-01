@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kiểm thử tuân thủ trên trình thông dịch bao phủ core.context.{scope,error,provider,random,standard,mod} (với các trường hợp provider và mod được chọn đã xác minh hai tầng); việc kết hợp tầng kết nối (layer) được hạ bậc bởi trình biên dịch và kiểm thử trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/context"
-canonicalSha256: "1d203b21399fdd75"
+canonicalSha256: "7549254c3448610e"
 slug: "/vi/docs/stdlib/context"
 ---
 
@@ -46,11 +46,13 @@ Một bộ cung cấp cũng có thể bị từ chối nếu trình biên dịch
 thời gian sống của các tham chiếu được lưu trữ sau một phép ghi. Hãy giữ các thao tác đọc qua
 `get_ref()` nằm gọn trong thời gian sống của giá trị đang được đệm hiện tại.
 
-## Ví dụ nhanh {#quick-example}
+## Bắt đầu nhanh {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -61,8 +63,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

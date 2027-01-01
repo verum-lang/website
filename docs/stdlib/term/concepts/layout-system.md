@@ -3,7 +3,7 @@ sidebar_position: 5
 title: Layout
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — three complementary layout engines.
 status: partial
-status_detail: "Conceptual guide to core.term.layout; core-tests/term/layout/{constraint, rect} pass under the interpreter (partial), while dedicated flex and grid suites and native AOT parity remain separate."
+status_detail: "Conceptual guide to core.term.layout; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} pass under the interpreter (partial) alongside partial coverage in core-tests/term/layout/constraint, while native AOT parity is tracked separately."
 ---
 
 # Layout
@@ -13,6 +13,36 @@ each is the right tool for a different shape of problem. All three output
 `Rect` areas (`List<Rect>` from `TermLayout` and `FlexLayout`,
 `List<List<Rect>>` from `GridLayout`), so you can freely nest and mix
 them inside a single view.
+
+## Quick start {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // 1-D row layout with fixed sidebar + growing main pane.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // 2-D grid inside the main pane.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect`
 
@@ -186,7 +216,7 @@ Respond to terminal resizes through `Event.Resize(ResizeEvent)`, or use
 `Subscription.Interval` (`core.term.app.subscription.interval`) for
 periodic updates.
 
-## Choosing an engine
+## Choosing an engine {#choosing-a-layout-engine}
 
 | Problem | Engine |
 |---|---|

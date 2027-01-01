@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformité dans l’interpréteur couvre core.context.{scope,error,provider,random,standard,mod} (avec certains cas de provider et mod vérifiés sur les deux niveaux) ; la composition de couches est abaissée par le compilateur et testée dans la suite de conformité du langage."
 locale: "fr"
 canonicalId: "stdlib/context"
-canonicalSha256: "1d203b21399fdd75"
+canonicalSha256: "7549254c3448610e"
 slug: "/fr/docs/stdlib/context"
 ---
 
@@ -46,11 +46,13 @@ la durée de vie des références stockées après une écriture. Conservez les
 lectures via `get_ref()` à l'intérieur de la durée de vie de la valeur en cache
 courante.
 
-## Exemple rapide {#quick-example}
+## Démarrage rapide {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -61,8 +63,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

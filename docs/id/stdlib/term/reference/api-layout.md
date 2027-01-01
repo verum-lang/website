@@ -4,16 +4,44 @@ title: "Referensi API — tata letak"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Responsif."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "2fd2c9021da17bf2"
+canonicalSha256: "e520753f07b3a8a6"
 slug: "/id/docs/stdlib/term/reference/api-layout"
 status: partial
-status_detail: "core-tests/term/layout/constraint memiliki cakupan parsial pada interpreter; suite rect, flex, dan grid masih belum terverifikasi."
+status_detail: "core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} lulus di bawah interpreter (partial) bersama cakupan parsial dalam core-tests/term/layout/constraint; paritas AOT native dilacak secara terpisah."
 ---
 
 # Referensi API — tata letak {#api-reference-layout}
 
 Semua tipe berada di `core.term.layout`. Lihat [halaman konsep tata
 letak](../concepts/layout-system.md) untuk penggunaan terpandu.
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.shortcuts.header_body_footer;
+mount core.term.layout.responsive.{current_breakpoint, matches_breakpoint, DESKTOP};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 120, 30);
+    assert(matches_breakpoint(screen.width(), &DESKTOP));
+    assert_eq(current_breakpoint(screen.width()).name, "desktop");
+
+    let (header, body, footer) = header_body_footer(screen, 3, 1);
+    assert_eq(header.height(), 3);
+    assert_eq(body.height(), 26);
+    assert_eq(footer.height(), 1);
+
+    let cols: List<GridTrack> = [GridTrack.Fixed(30), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).compute(&body);
+    assert_eq(cells[0][0].width(), 30);
+    assert_eq(cells[0][1].width(), 90);
+    print("term api-layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 

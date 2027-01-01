@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе покрывают core.context.{scope,error,provider,random,standard,mod} (при этом выбранные случаи provider и mod верифицированы на обоих уровнях); композиция слоёв понижается компилятором и тестируется в наборе тестов соответствия языка."
 locale: "ru"
 canonicalId: "stdlib/context"
-canonicalSha256: "1d203b21399fdd75"
+canonicalSha256: "7549254c3448610e"
 slug: "/ru/docs/stdlib/context"
 ---
 
@@ -45,11 +45,13 @@ slug: "/ru/docs/stdlib/context"
 время жизни сохранённых ссылок после записи. Удерживайте чтение через
 `get_ref()` в пределах времени жизни текущего кэшированного значения.
 
-## Быстрый пример {#quick-example}
+## Быстрый старт {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -60,8 +62,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

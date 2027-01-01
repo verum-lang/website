@@ -43,11 +43,13 @@ A provider can also be rejected if the compiler cannot establish the
 lifetime of stored references after a write. Keep reads through
 `get_ref()` inside the lifetime of the current cached value.
 
-## Quick example {#quick-example}
+## Quick start {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -58,8 +60,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

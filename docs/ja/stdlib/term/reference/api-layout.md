@@ -4,15 +4,43 @@ title: "API リファレンス — レイアウト"
 description: "Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout、レスポンシブ。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "2fd2c9021da17bf2"
+canonicalSha256: "e520753f07b3a8a6"
 slug: "/ja/docs/stdlib/term/reference/api-layout"
 status: partial
-status_detail: "インタプリタ環境下で core-tests/term/layout/constraint は部分的にカバーされていますが、rect、flex、grid スイートは未検証のままとなっています。"
+status_detail: "core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} はインタプリタ下で通過しており（partial）、core-tests/term/layout/constraint にも部分的なカバレッジがあります。ネイティブ AOT パリティは個別に追跡されています。"
 ---
 
 # API リファレンス — レイアウト {#api-reference-layout}
 
 すべての型は `core.term.layout` に定義されています。ガイド付きの説明については、[レイアウトのコンセプトページ](../concepts/layout-system.md)を参照してください。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.shortcuts.header_body_footer;
+mount core.term.layout.responsive.{current_breakpoint, matches_breakpoint, DESKTOP};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 120, 30);
+    assert(matches_breakpoint(screen.width(), &DESKTOP));
+    assert_eq(current_breakpoint(screen.width()).name, "desktop");
+
+    let (header, body, footer) = header_body_footer(screen, 3, 1);
+    assert_eq(header.height(), 3);
+    assert_eq(body.height(), 26);
+    assert_eq(footer.height(), 1);
+
+    let cols: List<GridTrack> = [GridTrack.Fixed(30), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).compute(&body);
+    assert_eq(cells[0][0].width(), 30);
+    assert_eq(cells[0][1].width(), 90);
+    print("term api-layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 

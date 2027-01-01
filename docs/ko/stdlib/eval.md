@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/eval/cbpv의 인터프리터 적합성 테스트는 CbpvTerm 대수, 카인드 분류, 정규 값 술어, 포획 회피 치환, 작은 단계 축약, 예산 제한 정규화 및 알파 동치를 다룹니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/eval"
-canonicalSha256: "2530b6db0d121b34"
+canonicalSha256: "bdf2b62c9f8fcfb1"
 slug: "/ko/docs/stdlib/eval"
 ---
 
@@ -50,16 +50,16 @@ CBPV는 지연성(laziness)과 엄격성(strictness)을 함께 추론할 때 선
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, 스마트 생성자, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
 
-## 빠른 예제 {#quick-example}
+## 빠른 시작 {#quick-start}
 
 ```verum
 mount core.eval.cbpv.{
     CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
-    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+    cbpv_return, cbpv_seq_to, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
 };
 
 fn main() {
-    // force (thunk (return x))는 return x로 축약됩니다
+    // 1. force (thunk (return x))는 한 단계 만에 return x로 축약됩니다
     let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
     assert(cbpv_kind_of(probe) is CbpvKind.Computation);
 
@@ -67,6 +67,13 @@ fn main() {
     let (nf, steps) = cbpv_normalise(term, 16);
     assert_eq(steps, 1);
     assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+
+    // 2. 순차 바인딩(sequence-bind): (return v) to y. return y -> return v
+    let seq = cbpv_seq_to(cbpv_return(cbpv_var("v")), "y", cbpv_return(cbpv_var("y")));
+    let (seq_nf, seq_steps) = cbpv_normalise(seq, 16);
+    assert_eq(seq_steps, 1);
+    assert(cbpv_alpha_eq(seq_nf, cbpv_return(cbpv_var("v"))));
+    print("eval quick start ok\n");
 }
 ```
 

@@ -4,15 +4,45 @@ title: Bố cục
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — ba bộ máy bố cục bổ trợ cho nhau."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/vi/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "Hướng dẫn khái niệm về core.term.layout; core-tests/term/layout/{constraint, rect} vượt qua dưới trình thông dịch (partial), trong khi các bộ kiểm thử flex và grid chuyên biệt cùng tính tương đương AOT gốc vẫn được theo dõi riêng."
+status_detail: "Hướng dẫn khái niệm về core.term.layout; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} vượt qua dưới trình thông dịch (partial) cùng với độ bao phủ một phần trong core-tests/term/layout/constraint, trong khi tính tương đương AOT gốc được theo dõi riêng."
 ---
 
 # Bố cục {#layout}
 
 `core.term.layout` cung cấp ba bộ máy bố cục. Chúng không phải các phương án thay thế lẫn nhau; mỗi bộ là công cụ đúng đắn cho một dạng bài toán khác nhau. Cả ba đều xuất ra các vùng `Rect` (`List<Rect>` từ `TermLayout` và `FlexLayout`, `List<List<Rect>>` từ `GridLayout`), nên bạn có thể tự do lồng ghép và kết hợp chúng trong cùng một giao diện.
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // Bố cục hàng 1 chiều với thanh bên cố định + khung chính giãn ra.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // Lưới 2 chiều bên trong khung chính.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -168,7 +198,7 @@ if !matches_breakpoint(area.width(), &DESKTOP) {
 
 Phản hồi sự kiện đổi kích thước terminal thông qua `Event.Resize(ResizeEvent)`, hoặc dùng `Subscription.Interval` (`core.term.app.subscription.interval`) cho các bản cập nhật định kỳ.
 
-## Chọn bộ máy bố cục {#choosing-an-engine}
+## Chọn bộ máy bố cục {#choosing-a-layout-engine}
 
 | Bài toán | Bộ máy |
 |---|---|

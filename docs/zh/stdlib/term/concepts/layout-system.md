@@ -4,15 +4,45 @@ title: 布局系统
 description: Rect、LayoutConstraint、FlexLayout、GridLayout——三种互补的布局引擎。
 locale: "zh"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/zh/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "core.term.layout 的概念指南；core-tests/term/layout/{constraint, rect} 已在解释器下通过（partial），而专用的 flex 与 grid 套件以及原生 AOT 对等性仍另行跟踪。"
+status_detail: "core.term.layout 的概念指南；core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} 已在解释器下通过（partial），同时 core-tests/term/layout/constraint 已有部分覆盖，而原生 AOT 对等性另行跟踪。"
 ---
 
 # 布局系统 {#layout}
 
 `core.term.layout` 内置三种布局引擎。它们并非互相替代，而是各自适用于不同形态的布局问题。三者均产出 `Rect` 区域（`TermLayout` 与 `FlexLayout` 返回 `List<Rect>`，`GridLayout` 返回 `List<List<Rect>>`），因此可以在同一视图中自由嵌套与混用。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // 一维行布局：固定宽度的侧边栏 + 自适应伸展的主面板。
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // 主面板内的二维网格。
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -168,7 +198,7 @@ if !matches_breakpoint(area.width(), &DESKTOP) {
 
 可通过 `Event.Resize(ResizeEvent)` 响应终端尺寸变化，或使用 `Subscription.Interval`（`core.term.app.subscription.interval`）驱动周期性刷新。
 
-## 引擎选型 {#choosing-an-engine}
+## 引擎选型 {#choosing-a-layout-engine}
 
 | 场景 | 推荐引擎 |
 |---|---|

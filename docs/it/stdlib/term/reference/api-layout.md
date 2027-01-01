@@ -4,16 +4,44 @@ title: "Riferimento API — layout"
 description: "API di layout: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout e layout reattivo."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "2fd2c9021da17bf2"
+canonicalSha256: "e520753f07b3a8a6"
 slug: "/it/docs/stdlib/term/reference/api-layout"
 status: partial
-status_detail: "core-tests/term/layout/constraint ha copertura parziale sotto l'interprete; le suite rect, flex e grid rimangono non verificate."
+status_detail: "core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} passano sotto l'interprete (partial) accanto alla copertura parziale in core-tests/term/layout/constraint; la parità AOT nativa è tracciata separatamente."
 ---
 
 # Riferimento API — layout {#api-reference-layout}
 
 Tutti i tipi risiedono in `core.term.layout`. Vedi [la pagina concettuale sul
 layout](../concepts/layout-system.md) per una guida all'uso.
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.shortcuts.header_body_footer;
+mount core.term.layout.responsive.{current_breakpoint, matches_breakpoint, DESKTOP};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 120, 30);
+    assert(matches_breakpoint(screen.width(), &DESKTOP));
+    assert_eq(current_breakpoint(screen.width()).name, "desktop");
+
+    let (header, body, footer) = header_body_footer(screen, 3, 1);
+    assert_eq(header.height(), 3);
+    assert_eq(body.height(), 26);
+    assert_eq(footer.height(), 1);
+
+    let cols: List<GridTrack> = [GridTrack.Fixed(30), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).compute(&body);
+    assert_eq(cells[0][0].width(), 30);
+    assert_eq(cells[0][1].width(), 90);
+    print("term api-layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 

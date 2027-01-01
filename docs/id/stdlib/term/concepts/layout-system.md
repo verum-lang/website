@@ -4,10 +4,10 @@ title: Tata letak
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — tiga mesin tata letak yang saling melengkapi."
 locale: "id"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/id/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "Panduan konseptual untuk core.term.layout; core-tests/term/layout/{constraint, rect} lulus di bawah interpreter (partial), sedangkan suite flex dan grid khusus serta paritas AOT native tetap terpisah."
+status_detail: "Panduan konseptual untuk core.term.layout; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} lulus di bawah interpreter (partial) bersama cakupan parsial dalam core-tests/term/layout/constraint, sedangkan paritas AOT native dilacak secara terpisah."
 ---
 
 # Tata letak {#layout}
@@ -17,6 +17,36 @@ masing-masing adalah alat yang tepat untuk bentuk masalah yang berbeda. Ketigany
 menghasilkan area `Rect` (`List<Rect>` dari `TermLayout` dan `FlexLayout`,
 `List<List<Rect>>` dari `GridLayout`), sehingga Anda dapat menyarangkan dan
 mencampurnya secara bebas di dalam satu tampilan.
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // Tata letak baris 1-D dengan bilah samping tetap + panel utama yang bertumbuh.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // Kisi 2-D di dalam panel utama.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -189,7 +219,7 @@ if !matches_breakpoint(area.width(), &DESKTOP) {
 Tanggapi pengubahan ukuran terminal melalui `Event.Resize(ResizeEvent)`, atau gunakan
 `Subscription.Interval` (`core.term.app.subscription.interval`) untuk pembaruan berkala.
 
-## Memilih mesin {#choosing-an-engine}
+## Memilih mesin {#choosing-a-layout-engine}
 
 | Masalah | Mesin |
 |---|---|

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformität deckt core.context.{scope,error,provider,random,standard,mod} ab (wobei ausgewählte provider- und mod-Fälle zweistufig verifiziert sind); Layer-Komposition wird vom Compiler abgesenkt und in der Sprachkonformitätssuite getestet."
 locale: "de"
 canonicalId: "stdlib/context"
-canonicalSha256: "1d203b21399fdd75"
+canonicalSha256: "7549254c3448610e"
 slug: "/de/docs/stdlib/context"
 ---
 
@@ -48,11 +48,13 @@ Schreibzugriff die Lebensdauer gespeicherter Referenzen nicht nachweisen kann.
 Halten Sie Lesezugriffe über `get_ref()` innerhalb der Lebensdauer des aktuell
 zwischengespeicherten Werts.
 
-## Kurzbeispiel {#quick-example}
+## Schnellstart {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -63,8 +65,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

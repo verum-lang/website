@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation 中的解释器一致性测试覆盖了 CcTerm 构造、自由变量分析、避免变量捕获的替换、小步归约、带预算的范式化以及 α-等价判断。跨一般求值上下文的 shift 提升与原生 AOT 一致性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/zh/docs/stdlib/control"
 ---
 
@@ -39,20 +39,27 @@ slug: "/zh/docs/stdlib/control"
 
 `core.control.continuation` 是编译器 `verum_types::continuation_calculus` 分析核心的源码级镜像，以纯 Verum 同时提供项代数与可执行的小步归约器。
 
-## 快速示例 {#quick-example}
+## 快速开始 {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // 归约：reset ((λx. x) "ok") -> "ok"
+    // 1. 在 reset 内部归约 β-可归约式：reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. 单次 shift 捕获：reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

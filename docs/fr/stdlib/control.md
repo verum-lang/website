@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité de l'interpréteur dans core-tests/control/continuation couvrent la construction de CcTerm, l'analyse des variables libres, la substitution évitant la capture, la réduction à petits pas, la normalisation à budget borné et l'alpha-équivalence. La remontée générale de shift à travers un contexte d'évaluation et la parité AOT native sont suivies séparément."
 locale: "fr"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/fr/docs/stdlib/control"
 ---
 
@@ -53,20 +53,27 @@ Utilisez ce module lorsque vous souhaitez :
 `verum_types::continuation_calculus` du compilateur, livrant à la fois
 l'algèbre de termes et un réducteur exécutable à petits pas en pur Verum.
 
-## Exemple rapide {#quick-example}
+## Démarrage rapide {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // Réduire : reset ((λx. x) "ok") -> "ok"
+    // 1. Réduire un β-rédex dans reset : reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. Capture shift à usage unique : reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

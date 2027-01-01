@@ -4,15 +4,43 @@ title: "API 参考 —— 布局"
 description: "Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout 及响应式断点。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "2fd2c9021da17bf2"
+canonicalSha256: "e520753f07b3a8a6"
 slug: "/zh/docs/stdlib/term/reference/api-layout"
 status: partial
-status_detail: "在解释器下，core-tests/term/layout/constraint 已有部分覆盖；rect、flex 和 grid 测试套件仍处于未验证状态。"
+status_detail: "core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} 已在解释器下通过（partial），同时 core-tests/term/layout/constraint 已有部分覆盖；原生 AOT 对等性另行跟踪。"
 ---
 
 # API 参考 —— 布局 {#api-reference-layout}
 
 所有类型均位于 `core.term.layout`。引导式用法请参阅[布局系统概念页](../concepts/layout-system.md)。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.shortcuts.header_body_footer;
+mount core.term.layout.responsive.{current_breakpoint, matches_breakpoint, DESKTOP};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 120, 30);
+    assert(matches_breakpoint(screen.width(), &DESKTOP));
+    assert_eq(current_breakpoint(screen.width()).name, "desktop");
+
+    let (header, body, footer) = header_body_footer(screen, 3, 1);
+    assert_eq(header.height(), 3);
+    assert_eq(body.height(), 26);
+    assert_eq(footer.height(), 1);
+
+    let cols: List<GridTrack> = [GridTrack.Fixed(30), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).compute(&body);
+    assert_eq(cells[0][0].width(), 30);
+    assert_eq(cells[0][1].width(), 90);
+    print("term api-layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 

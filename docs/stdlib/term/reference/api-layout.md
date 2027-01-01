@@ -3,13 +3,41 @@ sidebar_position: 3
 title: API reference — layout
 description: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Responsive.
 status: partial
-status_detail: "core-tests/term/layout/constraint has partial coverage under the interpreter; rect, flex, and grid suites remain unverified."
+status_detail: "core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} pass under the interpreter (partial) alongside partial coverage in core-tests/term/layout/constraint; native AOT parity is tracked separately."
 ---
 
 # API reference — layout
 
 All types live in `core.term.layout`. See [the layout concept
 page](../concepts/layout-system.md) for guided usage.
+
+## Quick start {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.shortcuts.header_body_footer;
+mount core.term.layout.responsive.{current_breakpoint, matches_breakpoint, DESKTOP};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 120, 30);
+    assert(matches_breakpoint(screen.width(), &DESKTOP));
+    assert_eq(current_breakpoint(screen.width()).name, "desktop");
+
+    let (header, body, footer) = header_body_footer(screen, 3, 1);
+    assert_eq(header.height(), 3);
+    assert_eq(body.height(), 26);
+    assert_eq(footer.height(), 1);
+
+    let cols: List<GridTrack> = [GridTrack.Fixed(30), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).compute(&body);
+    assert_eq(cells[0][0].width(), 30);
+    assert_eq(cells[0][1].width(), 90);
+    print("term api-layout quick start ok\n");
+}
+```
 
 ## `Rect`
 

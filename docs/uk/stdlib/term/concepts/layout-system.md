@@ -4,10 +4,10 @@ title: Компонування
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — три взаємодоповнювальні рушії компонування.
 locale: "uk"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/uk/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "Концептуальний посібник із core.term.layout; core-tests/term/layout/{constraint, rect} проходять в інтерпретаторі (partial), тоді як окремі набори тестів flex і grid та паритет нативного AOT відстежуються окремо."
+status_detail: "Концептуальний посібник із core.term.layout; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} проходять в інтерпретаторі (часткове покриття) поряд із частковим покриттям у core-tests/term/layout/constraint, тоді як паритет нативного AOT відстежується окремо."
 ---
 
 # Компонування {#layout}
@@ -17,6 +17,36 @@ status_detail: "Концептуальний посібник із core.term.lay
 повертають ділянки `Rect` (`List<Rect>` у `TermLayout` і `FlexLayout`,
 `List<List<Rect>>` у `GridLayout`), тож ви можете вільно вкладати й
 поєднувати їх в одному поданні.
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // Одновимірне рядкове компонування: фіксована бічна панель + основна область, що розтягується.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // Двовимірна сітка всередині основної області.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -194,7 +224,7 @@ if !matches_breakpoint(area.width(), &DESKTOP) {
 або використовуйте `Subscription.Interval`
 (`core.term.app.subscription.interval`) для періодичних оновлень.
 
-## Вибір рушія {#choosing-an-engine}
+## Вибір рушія {#choosing-a-layout-engine}
 
 | Задача | Рушій |
 |---|---|

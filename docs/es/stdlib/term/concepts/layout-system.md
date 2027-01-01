@@ -4,10 +4,10 @@ title: Disposición
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — tres motores de disposición complementarios.
 locale: "es"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/es/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "Guía conceptual de core.term.layout; core-tests/term/layout/{constraint, rect} pasan bajo el intérprete (partial), mientras que las suites dedicadas de flex y grid y la paridad nativa AOT se mantienen por separado."
+status_detail: "Guía conceptual de core.term.layout; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} pasan bajo el intérprete (cobertura parcial) junto con cobertura parcial en core-tests/term/layout/constraint, mientras que la paridad nativa AOT se sigue por separado."
 ---
 
 # Disposición {#layout}
@@ -17,6 +17,36 @@ alternativas entre sí; cada uno es la herramienta adecuada para una
 forma de problema distinta. Los tres producen áreas `Rect` (`List<Rect>`
 en `TermLayout` y `FlexLayout`, `List<List<Rect>>` en `GridLayout`), de
 modo que puedes anidarlos y combinarlos libremente en una misma vista.
+
+## Inicio rápido {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // Disposición de fila 1-D con barra lateral fija + panel principal extensible.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // Cuadrícula 2-D dentro del panel principal.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -197,7 +227,7 @@ Responde a los cambios de tamaño del terminal mediante
 `Event.Resize(ResizeEvent)` o utiliza `Subscription.Interval`
 (`core.term.app.subscription.interval`) para actualizaciones periódicas.
 
-## Elección del motor {#choosing-an-engine}
+## Elección del motor {#choosing-a-layout-engine}
 
 | Problema | Motor |
 |---|---|

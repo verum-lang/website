@@ -4,15 +4,43 @@ title: "API 레퍼런스 — 레이아웃"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Responsive 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "2fd2c9021da17bf2"
+canonicalSha256: "e520753f07b3a8a6"
 slug: "/ko/docs/stdlib/term/reference/api-layout"
 status: partial
-status_detail: "인터프리터 환경에서 core-tests/term/layout/constraint는 부분 커버리지를 갖추고 있으며, rect, flex, grid 스위트는 미검증 상태입니다."
+status_detail: "core-tests/term/layout/constraint의 부분 커버리지와 함께 core-tests/term/layout/{rect, flex, grid, responsive, shortcuts}가 인터프리터에서 통과하며(partial), 네이티브 AOT 동등성은 별도로 추적됩니다."
 ---
 
 # API 레퍼런스 — 레이아웃 {#api-reference-layout}
 
 모든 타입은 `core.term.layout`에 정의되어 있습니다. 단계별 사용 안내는 [레이아웃 개념 문서](../concepts/layout-system.md)를 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.shortcuts.header_body_footer;
+mount core.term.layout.responsive.{current_breakpoint, matches_breakpoint, DESKTOP};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 120, 30);
+    assert(matches_breakpoint(screen.width(), &DESKTOP));
+    assert_eq(current_breakpoint(screen.width()).name, "desktop");
+
+    let (header, body, footer) = header_body_footer(screen, 3, 1);
+    assert_eq(header.height(), 3);
+    assert_eq(body.height(), 26);
+    assert_eq(footer.height(), 1);
+
+    let cols: List<GridTrack> = [GridTrack.Fixed(30), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).compute(&body);
+    assert_eq(cells[0][0].width(), 30);
+    assert_eq(cells[0][1].width(), 90);
+    print("term api-layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 

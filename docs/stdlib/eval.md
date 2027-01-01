@@ -60,16 +60,16 @@ uses it to analyse `pure` functions, lower staged meta code, and check
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, smart constructors, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
 
-## Quick example {#quick-example}
+## Quick start {#quick-start}
 
 ```verum
 mount core.eval.cbpv.{
     CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
-    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+    cbpv_return, cbpv_seq_to, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
 };
 
 fn main() {
-    // force (thunk (return x)) reduces to return x
+    // 1. force (thunk (return x)) reduces in one step to return x
     let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
     assert(cbpv_kind_of(probe) is CbpvKind.Computation);
 
@@ -77,6 +77,13 @@ fn main() {
     let (nf, steps) = cbpv_normalise(term, 16);
     assert_eq(steps, 1);
     assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+
+    // 2. Sequence-bind: (return v) to y. return y -> return v
+    let seq = cbpv_seq_to(cbpv_return(cbpv_var("v")), "y", cbpv_return(cbpv_var("y")));
+    let (seq_nf, seq_steps) = cbpv_normalise(seq, 16);
+    assert_eq(seq_steps, 1);
+    assert(cbpv_alpha_eq(seq_nf, cbpv_return(cbpv_var("v"))));
+    print("eval quick start ok\n");
 }
 ```
 

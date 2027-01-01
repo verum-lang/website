@@ -48,20 +48,27 @@ Use this module when you want to:
 `verum_types::continuation_calculus` analysis core, shipping both the
 term algebra and an executable small-step reducer in pure Verum.
 
-## Quick example {#quick-example}
+## Quick start {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // Reduce: reset ((λx. x) "ok") -> "ok"
+    // 1. Reduce a β-redex inside reset: reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. One-shot shift capture: reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

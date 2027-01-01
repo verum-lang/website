@@ -4,15 +4,45 @@ title: "佈局"
 description: "Rect、LayoutConstraint、FlexLayout、GridLayout — 三種互補的佈局引擎。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/zh-tw/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "core.term.layout 的概念指南；core-tests/term/layout/{constraint, rect} 已於直譯器下通過（partial），而專用的 flex 與 grid 測試套件以及原生 AOT 一致性仍另行處理。"
+status_detail: "core.term.layout 的概念指南；core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} 已於直譯器下通過（partial），同時 core-tests/term/layout/constraint 具部分涵蓋率，而原生 AOT 一致性另行追蹤。"
 ---
 
 # 佈局 {#layout}
 
 `core.term.layout` 隨附三種佈局引擎。它們並非彼此互斥的替代方案，而是分別針對不同形態問題的合適工具。這三種引擎皆輸出 `Rect` 區域（`TermLayout` 與 `FlexLayout` 輸出 `List<Rect>`，`GridLayout` 輸出 `List<List<Rect>>`），因此你可以在單一檢視中自由巢狀與混用它們。
+
+## 快速開始 {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // 一維列佈局：固定側邊欄 + 可延伸的主窗格。
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // 主窗格內的二維格線。
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -169,7 +199,7 @@ if !matches_breakpoint(area.width(), &DESKTOP) {
 
 透過 `Event.Resize(ResizeEvent)` 回應終端機大小變更，或使用 `Subscription.Interval`（`core.term.app.subscription.interval`）進行週期性更新。
 
-## 選擇佈局引擎 {#choosing-an-engine}
+## 選擇佈局引擎 {#choosing-a-layout-engine}
 
 | 問題 | 引擎 |
 |---|---|

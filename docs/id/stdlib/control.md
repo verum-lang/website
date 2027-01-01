@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter dalam core-tests/control/continuation mencakup konstruksi CcTerm, analisis variabel bebas, substitusi penghindar penangkapan, reduksi langkah-kecil, normalisasi beranggaran, dan kesetaraan-alfa. Pengangkatan shift konteks evaluasi umum dan paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/id/docs/stdlib/control"
 ---
 
@@ -53,20 +53,27 @@ Gunakan modul ini ketika Anda ingin:
 aljabar suku sekaligus pereduksi langkah-kecil yang dapat dieksekusi dalam
 Verum murni.
 
-## Contoh singkat {#quick-example}
+## Mulai cepat {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // Reduksi: reset ((λx. x) "ok") -> "ok"
+    // 1. Reduksi β-redex di dalam reset: reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. Penangkapan shift satu kali: reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

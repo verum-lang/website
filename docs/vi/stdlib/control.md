@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/control/continuation bao phủ việc khởi tạo CcTerm, phân tích biến tự do, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa có ngân sách và tương đương alpha. Phép nâng shift tổng quát qua ngữ cảnh đánh giá và tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/vi/docs/stdlib/control"
 ---
 
@@ -52,20 +52,27 @@ Hãy sử dụng mô-đun này khi bạn muốn:
 `verum_types::continuation_calculus` trong trình biên dịch, cung cấp cả
 đại số hạng tử lẫn một bộ rút gọn từng bước nhỏ có thể thực thi viết bằng Verum thuần túy.
 
-## Ví dụ nhanh {#quick-example}
+## Bắt đầu nhanh {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // Rút gọn: reset ((λx. x) "ok") -> "ok"
+    // 1. Rút gọn một β-redex bên trong reset: reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. Bắt giữ shift một lần: reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

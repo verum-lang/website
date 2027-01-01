@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性は core.context.{scope,error,provider,random,standard,mod} をカバーしています（選択された provider および mod のケースはデュアルティア検証済み）。レイヤー合成はコンパイラによってローワリングされ、言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/context"
-canonicalSha256: "1d203b21399fdd75"
+canonicalSha256: "7549254c3448610e"
 slug: "/ja/docs/stdlib/context"
 ---
 
@@ -33,11 +33,13 @@ slug: "/ja/docs/stdlib/context"
 
 また、書き込み後の格納済み参照のライフタイムをコンパイラが確立できない場合、プロバイダが拒否されることがあります。`get_ref()` を通じた読み取りは、現在のキャッシュ値のライフタイム内に収めてください。
 
-## クイック例 {#quick-example}
+## クイックスタート {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -48,8 +50,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

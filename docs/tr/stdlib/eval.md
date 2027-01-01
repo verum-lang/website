@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/eval/cbpv içindeki yorumlayıcı uyumluluk testleri CbpvTerm cebirini, tür (kind) sınıflandırmasını, kanonik değer yüklemini, yakalamadan kaçınan ikameyi, küçük adımlı indirgemeyi, bütçeli normalleştirmeyi ve alfa-eşdeğerliğini kapsar. Yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/eval"
-canonicalSha256: "2530b6db0d121b34"
+canonicalSha256: "bdf2b62c9f8fcfb1"
 slug: "/tr/docs/stdlib/eval"
 ---
 
@@ -66,16 +66,16 @@ işlevleri analiz etmek, aşamalı meta kodu aşağı indirmek (lower) ve
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, akıllı kurucular, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
 
-## Hızlı örnek {#quick-example}
+## Hızlı başlangıç {#quick-start}
 
 ```verum
 mount core.eval.cbpv.{
     CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
-    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+    cbpv_return, cbpv_seq_to, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
 };
 
 fn main() {
-    // force (thunk (return x)), return x terimine indirgenir
+    // 1. force (thunk (return x)), tek adımda return x terimine indirgenir
     let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
     assert(cbpv_kind_of(probe) is CbpvKind.Computation);
 
@@ -83,6 +83,13 @@ fn main() {
     let (nf, steps) = cbpv_normalise(term, 16);
     assert_eq(steps, 1);
     assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+
+    // 2. Sıralı bağlama (sequence-bind): (return v) to y. return y -> return v
+    let seq = cbpv_seq_to(cbpv_return(cbpv_var("v")), "y", cbpv_return(cbpv_var("y")));
+    let (seq_nf, seq_steps) = cbpv_normalise(seq, 16);
+    assert_eq(seq_steps, 1);
+    assert(cbpv_alpha_eq(seq_nf, cbpv_return(cbpv_var("v"))));
+    print("eval quick start ok\n");
 }
 ```
 

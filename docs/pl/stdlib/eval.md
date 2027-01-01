@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze w core-tests/eval/cbpv obejmują algebrę CbpvTerm, klasyfikację rodzajów, predykat wartości kanonicznej, podstawienie unikające przechwytywania zmiennych, redukcję małokrokową, normalizację z budżetem kroków oraz alfa-równoważność. Parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/eval"
-canonicalSha256: "2530b6db0d121b34"
+canonicalSha256: "bdf2b62c9f8fcfb1"
 slug: "/pl/docs/stdlib/eval"
 ---
 
@@ -62,16 +62,16 @@ oraz sprawdzania separacji `Async` / `IO`.
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, inteligentne konstruktory, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
 
-## Szybki przykład {#quick-example}
+## Szybki start {#quick-start}
 
 ```verum
 mount core.eval.cbpv.{
     CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
-    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+    cbpv_return, cbpv_seq_to, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
 };
 
 fn main() {
-    // force (thunk (return x)) redukuje się do return x
+    // 1. force (thunk (return x)) redukuje się w jednym kroku do return x
     let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
     assert(cbpv_kind_of(probe) is CbpvKind.Computation);
 
@@ -79,6 +79,13 @@ fn main() {
     let (nf, steps) = cbpv_normalise(term, 16);
     assert_eq(steps, 1);
     assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+
+    // 2. Wiązanie sekwencyjne: (return v) to y. return y -> return v
+    let seq = cbpv_seq_to(cbpv_return(cbpv_var("v")), "y", cbpv_return(cbpv_var("y")));
+    let (seq_nf, seq_steps) = cbpv_normalise(seq, 16);
+    assert_eq(seq_steps, 1);
+    assert(cbpv_alpha_eq(seq_nf, cbpv_return(cbpv_var("v"))));
+    print("eval quick start ok\n");
 }
 ```
 

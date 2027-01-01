@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformidad del intérprete cubre core.context.{scope,error,provider,random,standard,mod} (con casos seleccionados de provider y mod verificados en ambos niveles); la composición de capas es reducida por el compilador y probada en la suite de conformidad del lenguaje."
 locale: "es"
 canonicalId: "stdlib/context"
-canonicalSha256: "1d203b21399fdd75"
+canonicalSha256: "7549254c3448610e"
 slug: "/es/docs/stdlib/context"
 ---
 
@@ -44,11 +44,13 @@ También se puede rechazar un proveedor si el compilador no puede establecer el 
 vida de las referencias almacenadas después de una escritura. Mantenga las lecturas mediante
 `get_ref()` dentro del tiempo de vida del valor actual en caché.
 
-## Ejemplo rápido {#quick-example}
+## Inicio rápido {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -59,8 +61,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

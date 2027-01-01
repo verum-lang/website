@@ -4,16 +4,44 @@ title: "Tham chiếu API — bố cục"
 description: "Các kiểu bố cục terminal: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout và Responsive."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "2fd2c9021da17bf2"
+canonicalSha256: "e520753f07b3a8a6"
 slug: "/vi/docs/stdlib/term/reference/api-layout"
 status: partial
-status_detail: "core-tests/term/layout/constraint có độ bao phủ một phần dưới trình thông dịch; các bộ kiểm thử rect, flex và grid vẫn chưa được xác minh."
+status_detail: "core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} vượt qua dưới trình thông dịch (partial) cùng với độ bao phủ một phần trong core-tests/term/layout/constraint; tính tương đương AOT gốc được theo dõi riêng."
 ---
 
 # Tham chiếu API — bố cục {#api-reference-layout}
 
 Tất cả các kiểu đều nằm trong `core.term.layout`. Xem [trang khái niệm bố
 cục](../concepts/layout-system.md) để biết hướng dẫn sử dụng.
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.shortcuts.header_body_footer;
+mount core.term.layout.responsive.{current_breakpoint, matches_breakpoint, DESKTOP};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 120, 30);
+    assert(matches_breakpoint(screen.width(), &DESKTOP));
+    assert_eq(current_breakpoint(screen.width()).name, "desktop");
+
+    let (header, body, footer) = header_body_footer(screen, 3, 1);
+    assert_eq(header.height(), 3);
+    assert_eq(body.height(), 26);
+    assert_eq(footer.height(), 1);
+
+    let cols: List<GridTrack> = [GridTrack.Fixed(30), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).compute(&body);
+    assert_eq(cells[0][0].width(), 30);
+    assert_eq(cells[0][1].width(), 90);
+    print("term api-layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 

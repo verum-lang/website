@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе в core-tests/control/continuation покрывают построение CcTerm, анализ свободных переменных, подстановку с предотвращением захвата, малошаговую редукцию, нормализацию с бюджетом шагов и альфа-эквивалентность. Обобщённый подъём shift через контекст вычисления и паритет нативного AOT отслеживаются отдельно."
 locale: "ru"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/ru/docs/stdlib/control"
 ---
 
@@ -39,20 +39,27 @@ slug: "/ru/docs/stdlib/control"
 
 Модуль `core.control.continuation` является отражением на уровне исходного кода аналитического ядра компилятора `verum_types::continuation_calculus`, поставляя как алгебру термов, так и исполняемый малошаговый редуктор на чистом Verum.
 
-## Быстрый пример {#quick-example}
+## Быстрый старт {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // Редукция: reset ((λx. x) "ok") -> "ok"
+    // 1. Редукция β-редекса внутри reset: reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. Однократный захват shift: reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uji kesesuaian interpreter mencakup core.context.{scope,error,provider,random,standard,mod} (dengan kasus provider dan mod terpilih terverifikasi dua-tingkat); komposisi lapisan diturunkan oleh kompilator dan diuji dalam rangkaian kesesuaian bahasa."
 locale: "id"
 canonicalId: "stdlib/context"
-canonicalSha256: "1d203b21399fdd75"
+canonicalSha256: "7549254c3448610e"
 slug: "/id/docs/stdlib/context"
 ---
 
@@ -48,11 +48,13 @@ Penyedia juga dapat ditolak jika kompilator tidak dapat memastikan masa
 hidup referensi yang disimpan setelah penulisan. Pertahankan pembacaan
 melalui `get_ref()` di dalam masa hidup nilai yang saat ini di-cache.
 
-## Contoh singkat {#quick-example}
+## Mulai cepat {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -63,8 +65,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation のインタプリタ適合性テストは CcTerm の構築、自由変数解析、変数捕獲を回避する代入、小ステップ簡約、ステップ上限付きの正規化、および α 同値性をカバーしています。一般的な評価文脈を越える shift の持ち上げおよびネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/ja/docs/stdlib/control"
 ---
 
@@ -39,20 +39,27 @@ slug: "/ja/docs/stdlib/control"
 
 `core.control.continuation` はコンパイラの `verum_types::continuation_calculus` 解析コアのソースレベルミラーであり、項代数と実行可能な小ステップ簡約器の両方を純粋 Verum で提供します。
 
-## クイック例 {#quick-example}
+## クイックスタート {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // 簡約: reset ((λx. x) "ok") -> "ok"
+    // 1. reset 内の β-redex を簡約: reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. ワンショットの shift 捕捉: reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

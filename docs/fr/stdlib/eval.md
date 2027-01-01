@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité de l'interpréteur dans core-tests/eval/cbpv couvrent l'algèbre CbpvTerm, la classification en catégories syntaxiques, le prédicat de valeur canonique, la substitution évitant la capture, la réduction à petits pas, la normalisation à budget borné et l'alpha-équivalence. La parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/eval"
-canonicalSha256: "2530b6db0d121b34"
+canonicalSha256: "bdf2b62c9f8fcfb1"
 slug: "/fr/docs/stdlib/eval"
 ---
 
@@ -66,16 +66,16 @@ méta-code étagé et vérifier la séparation `Async` / `IO`.
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, constructeurs intelligents, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
 
-## Exemple rapide {#quick-example}
+## Démarrage rapide {#quick-start}
 
 ```verum
 mount core.eval.cbpv.{
     CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
-    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+    cbpv_return, cbpv_seq_to, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
 };
 
 fn main() {
-    // force (thunk (return x)) se réduit en return x
+    // 1. force (thunk (return x)) se réduit en une étape en return x
     let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
     assert(cbpv_kind_of(probe) is CbpvKind.Computation);
 
@@ -83,6 +83,13 @@ fn main() {
     let (nf, steps) = cbpv_normalise(term, 16);
     assert_eq(steps, 1);
     assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+
+    // 2. Liaison séquentielle : (return v) to y. return y -> return v
+    let seq = cbpv_seq_to(cbpv_return(cbpv_var("v")), "y", cbpv_return(cbpv_var("y")));
+    let (seq_nf, seq_steps) = cbpv_normalise(seq, 16);
+    assert_eq(seq_steps, 1);
+    assert(cbpv_alpha_eq(seq_nf, cbpv_return(cbpv_var("v"))));
+    print("eval quick start ok\n");
 }
 ```
 

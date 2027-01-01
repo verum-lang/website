@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/eval/cbpv 中的解释器一致性测试覆盖了 CbpvTerm 代数、类别（kind）划分、规范值谓词、避免变量捕获的替换、小步归约、带预算的范式化以及 α-等价判断。原生 AOT 一致性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/eval"
-canonicalSha256: "2530b6db0d121b34"
+canonicalSha256: "bdf2b62c9f8fcfb1"
 slug: "/zh/docs/stdlib/eval"
 ---
 
@@ -50,16 +50,16 @@ CBPV 将语法划分为**值（values）**和**计算（computations）**：
 |---|---|
 | `cbpv.vr` | `CbpvKind`、`CbpvTerm`、`CbpvStep`、智能构造函数、`cbpv_kind_of`、`cbpv_is_canonical`、`cbpv_occurs_free`、`cbpv_substitute`、`cbpv_step`、`cbpv_normalise`、`cbpv_alpha_eq` |
 
-## 快速示例 {#quick-example}
+## 快速开始 {#quick-start}
 
 ```verum
 mount core.eval.cbpv.{
     CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
-    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+    cbpv_return, cbpv_seq_to, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
 };
 
 fn main() {
-    // force (thunk (return x)) 归约为 return x
+    // 1. force (thunk (return x)) 一步归约为 return x
     let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
     assert(cbpv_kind_of(probe) is CbpvKind.Computation);
 
@@ -67,6 +67,13 @@ fn main() {
     let (nf, steps) = cbpv_normalise(term, 16);
     assert_eq(steps, 1);
     assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+
+    // 2. 顺序绑定：(return v) to y. return y -> return v
+    let seq = cbpv_seq_to(cbpv_return(cbpv_var("v")), "y", cbpv_return(cbpv_var("y")));
+    let (seq_nf, seq_steps) = cbpv_normalise(seq, 16);
+    assert_eq(seq_steps, 1);
+    assert(cbpv_alpha_eq(seq_nf, cbpv_return(cbpv_var("v"))));
+    print("eval quick start ok\n");
 }
 ```
 

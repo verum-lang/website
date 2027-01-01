@@ -4,10 +4,10 @@ title: Mise en page
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — trois moteurs de mise en page complémentaires.
 locale: "fr"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/fr/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "Guide conceptuel de core.term.layout ; core-tests/term/layout/{constraint, rect} réussissent sous l'interpréteur (partial), tandis que les suites dédiées flex et grid ainsi que la parité AOT native restent suivies séparément."
+status_detail: "Guide conceptuel de core.term.layout ; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} réussissent sous l'interpréteur (partial) aux côtés d'une couverture partielle dans core-tests/term/layout/constraint, tandis que la parité AOT native est suivie séparément."
 ---
 
 # Mise en page {#layout}
@@ -17,6 +17,36 @@ remplacent pas ; chacun répond à une forme de problème différente. Tous
 trois produisent des zones `Rect` (`List<Rect>` pour `TermLayout` et
 `FlexLayout`, `List<List<Rect>>` pour `GridLayout`), ce qui vous permet
 de les imbriquer et de les combiner librement dans une même vue.
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // Mise en page en ligne 1D avec barre latérale fixe + panneau principal extensible.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // Grille 2D à l'intérieur du panneau principal.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -198,7 +228,7 @@ Réagissez aux redimensionnements du terminal via
 (`core.term.app.subscription.interval`) pour des mises à jour
 périodiques.
 
-## Choisir un moteur {#choosing-an-engine}
+## Choisir un moteur {#choosing-a-layout-engine}
 
 | Problème | Moteur |
 |---|---|

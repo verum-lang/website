@@ -4,10 +4,10 @@ title: 레이아웃
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — 상호 보완적인 세 가지 레이아웃 엔진입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/ko/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "core.term.layout 개념 가이드입니다. core-tests/term/layout/{constraint, rect}가 인터프리터에서 통과하며(partial), 전용 flex 및 grid 스위트와 네이티브 AOT 동등성은 별도로 다루어집니다."
+status_detail: "core.term.layout 개념 가이드입니다. core-tests/term/layout/constraint의 부분 커버리지와 함께 core-tests/term/layout/{rect, flex, grid, responsive, shortcuts}가 인터프리터에서 통과하며(partial), 네이티브 AOT 동등성은 별도로 추적됩니다."
 ---
 
 # 레이아웃 {#layout}
@@ -16,6 +16,36 @@ status_detail: "core.term.layout 개념 가이드입니다. core-tests/term/layo
 관계가 아니라, 각기 다른 형태의 문제에 적합한 도구입니다. 세 엔진 모두
 `Rect` 영역(`TermLayout`과 `FlexLayout`은 `List<Rect>`, `GridLayout`은 `List<List<Rect>>`)을
 출력하므로, 하나의 뷰 안에서 자유롭게 중첩하고 섞어 쓸 수 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // 고정 사이드바 + 늘어나는 주 창으로 구성된 1차원 행 레이아웃입니다.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // 주 창 내부의 2차원 그리드입니다.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -185,7 +215,7 @@ if !matches_breakpoint(area.width(), &DESKTOP) {
 터미널 크기 변경에는 `Event.Resize(ResizeEvent)`로 응답하고, 주기적인 갱신에는
 `Subscription.Interval`(`core.term.app.subscription.interval`)을 사용하십시오.
 
-## 엔진 선택 가이드 {#choosing-an-engine}
+## 엔진 선택 가이드 {#choosing-a-layout-engine}
 
 | 문제 | 엔진 |
 |---|---|

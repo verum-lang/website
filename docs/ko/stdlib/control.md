@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation의 인터프리터 적합성 테스트는 CcTerm 생성, 자유 변수 분석, 포획 회피 치환, 소단계 축약, 예산 제한 정규화 및 알파 동치를 다룹니다. 일반 평가 컨텍스트의 shift 끌어올리기와 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/ko/docs/stdlib/control"
 ---
 
@@ -40,20 +40,27 @@ Verum 자체의 동시성 프리미티브인 `async fn`, 제너레이터 함수(
 
 `core.control.continuation`은 컴파일러의 `verum_types::continuation_calculus` 분석 코어를 소스 수준에서 미러링한 것으로, 항 대수와 실행 가능한 소단계 축약기를 모두 순수 Verum으로 제공합니다.
 
-## 빠른 예제 {#quick-example}
+## 빠른 시작 {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // 축약: reset ((λx. x) "ok") -> "ok"
+    // 1. reset 내부의 β-redex 축약: reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. 원샷 shift 포획: reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

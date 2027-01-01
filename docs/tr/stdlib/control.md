@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/control/continuation içindeki yorumlayıcı uyumluluk testleri CcTerm oluşturma, serbest değişken çözümlemesi, yakalamadan kaçınan yerine koyma, küçük adımlı indirgeme, bütçeli normalleştirme ve alfa-denklik konularını kapsar. Genel değerlendirme bağlamında shift yükseltme ve yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/tr/docs/stdlib/control"
 ---
 
@@ -51,20 +51,27 @@ Bu modülü şu durumlarda kullanın:
 çözümleme çekirdeğinin kaynak düzeyindeki yansımasıdır ve hem terim cebirini
 hem de çalıştırılabilir küçük adımlı bir indirgeyiciyi saf Verum ile sunar.
 
-## Hızlı örnek {#quick-example}
+## Hızlı başlangıç {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // İndirge: reset ((λx. x) "ok") -> "ok"
+    // 1. reset içinde bir β-redex indirge: reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. Tek atımlık shift yakalama: reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

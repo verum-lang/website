@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze w core-tests/control/continuation obejmują konstruowanie CcTerm, analizę zmiennych wolnych, podstawienie unikające przechwytywania, redukcję małokrokową, normalizację z budżetem kroków oraz alfa-równoważność. Ogólne podnoszenie shift przez kontekst ewaluacyjny oraz parytet natywnego AOT są śledzone osobno."
 locale: "pl"
 canonicalId: "stdlib/control"
-canonicalSha256: "1e25f00df1e3df6b"
+canonicalSha256: "48a9c6456d5ee581"
 slug: "/pl/docs/stdlib/control"
 ---
 
@@ -53,20 +53,27 @@ rdzenia analizy `verum_types::continuation_calculus` kompilatora,
 dostarczając zarówno algebrę termów, jak i wykonywalny reduktor małokrokowy
 w czystym Verum.
 
-## Szybki przykład {#quick-example}
+## Szybki start {#quick-start}
 
 ```verum
 mount core.control.continuation.{
-    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_shift,
+    cc_normalise, cc_alpha_eq,
 };
 
 fn main() {
-    // Redukcja: reset ((λx. x) "ok") -> "ok"
+    // 1. Redukcja β-redeksu wewnątrz reset: reset ((λx. x) "ok") -> "ok"
     let id = cc_lam("x", cc_var("x"));
-    let term = cc_reset(cc_app(id, cc_const("ok")));
-    let (nf, steps) = cc_normalise(term, 16);
+    let beta_term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(beta_term, 16);
     assert(steps >= 1);
     assert(cc_alpha_eq(nf, cc_const("ok")));
+
+    // 2. Jednorazowe przechwycenie shift: reset (shift k. k "yielded") -> "yielded"
+    let shift_term = cc_reset(cc_shift("k", cc_app(cc_var("k"), cc_const("yielded"))));
+    let (shifted, _) = cc_normalise(shift_term, 32);
+    assert(cc_alpha_eq(shifted, cc_const("yielded")));
+    print("control quick start ok\n");
 }
 ```
 

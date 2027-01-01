@@ -4,10 +4,10 @@ title: Layout
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout: tre motori di layout complementari."
 locale: "it"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/it/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "Guida concettuale a core.term.layout; core-tests/term/layout/{constraint, rect} passano sotto l'interprete (partial), mentre le suite dedicate per flex e grid e la parità AOT nativa restano separate."
+status_detail: "Guida concettuale a core.term.layout; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} passano sotto l'interprete (partial) accanto alla copertura parziale in core-tests/term/layout/constraint, mentre la parità AOT nativa è tracciata separatamente."
 ---
 
 # Layout {#layout}
@@ -17,6 +17,36 @@ ciascuno è lo strumento giusto per un diverso tipo di problema. Tutti e tre pro
 aree `Rect` (`List<Rect>` da `TermLayout` e `FlexLayout`,
 `List<List<Rect>>` da `GridLayout`), quindi puoi annidarli e mescolarli
 liberamente all'interno di una singola vista.
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // Layout 1-D a riga con barra laterale fissa + pannello principale espandibile.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // Griglia 2-D all'interno del pannello principale.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -190,7 +220,7 @@ Rispondi ai ridimensionamenti del terminale tramite `Event.Resize(ResizeEvent)`,
 `Subscription.Interval` (`core.term.app.subscription.interval`) per
 aggiornamenti periodici.
 
-## Scegliere un motore {#choosing-an-engine}
+## Scegliere un motore {#choosing-a-layout-engine}
 
 | Problema | Motore |
 |---|---|

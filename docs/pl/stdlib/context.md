@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zgodność w interpreterze obejmuje core.context.{scope,error,provider,random,standard,mod} (przy czym wybrane przypadki provider i mod są zweryfikowane na obu poziomach); kompozycja warstw jest obniżana przez kompilator i testowana w zestawie zgodności języka."
 locale: "pl"
 canonicalId: "stdlib/context"
-canonicalSha256: "1d203b21399fdd75"
+canonicalSha256: "7549254c3448610e"
 slug: "/pl/docs/stdlib/context"
 ---
 
@@ -48,11 +48,13 @@ Dostawca może również zostać odrzucony, jeśli kompilator nie potrafi ustali
 czasu życia przechowywanych referencji po zapisie. Odczyty przez `get_ref()`
 należy utrzymywać w obrębie czasu życia bieżącej wartości w pamięci podręcznej.
 
-## Szybki przykład {#quick-example}
+## Szybki start {#quick-start}
 
 ```verum
 mount core.context.scope.{Scope, ContextScope};
 mount core.context.error.ContextError;
+mount core.context.provider.Provider;
+mount core.context.standard.ContextLogLevel;
 
 fn main() {
     assert(Scope.Request.can_depend_on(Scope.Singleton));
@@ -63,8 +65,13 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
+    let mut provider = Provider.of(42);
+    assert_eq(provider.get(), 42);
+    assert_eq(ContextLogLevel.from_severity(ContextLogLevel.Warn.severity()), Maybe.Some(ContextLogLevel.Warn));
+
     let err = ContextError.NotFound { context_name: "Database" };
     assert(err is ContextError.NotFound { .. });
+    print("context quick start ok\n");
 }
 ```
 

@@ -4,10 +4,10 @@ title: Yerleşim
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — üç tamamlayıcı yerleşim motoru."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "6302d4432ed90953"
+canonicalSha256: "98913873425fff36"
 slug: "/tr/docs/stdlib/term/concepts/layout-system"
 status: partial
-status_detail: "core.term.layout için kavramsal kılavuz; core-tests/term/layout/{constraint, rect} yorumlayıcı altında geçer (partial), özel flex ve grid paketleri ile yerel AOT denkliği ise ayrı tutulmaktadır."
+status_detail: "core.term.layout için kavramsal kılavuz; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} yorumlayıcı altında geçer (partial) ve buna core-tests/term/layout/constraint içindeki kısmi kapsam eşlik eder; yerel AOT denkliği ise ayrı olarak izlenmektedir."
 ---
 
 # Yerleşim {#layout}
@@ -17,6 +17,36 @@ alternatifi değildir; her biri farklı bir sorun biçimi için doğru araçtır
 Üçü de `Rect` alanları üretir (`TermLayout` ve `FlexLayout`'tan `List<Rect>`,
 `GridLayout`'tan `List<List<Rect>>`); bu sayede tek bir görünüm içinde
 bunları serbestçe iç içe geçirebilir ve bir arada kullanabilirsiniz.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.{Margin, Rect};
+mount core.term.layout.flex.{FlexLayout, FlexItem};
+mount core.term.layout.grid.{GridLayout, GridTrack};
+
+fn main() {
+    let screen = Rect.new(0, 0, 80, 24).inner(Margin.uniform(1));
+    assert_eq(screen.width(), 78);
+    assert_eq(screen.height(), 22);
+
+    // Sabit kenar çubuğu + büyüyen ana bölme ile 1-B satır yerleşimi.
+    let flex_items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(screen, &flex_items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 56);
+
+    // Ana bölme içinde 2-B ızgara.
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fixed(4), GridTrack.Auto];
+    let cells = GridLayout.new(cols, rows).gap(2).compute(&panes[1]);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0][0].width(), 27);
+    assert_eq(cells[1][0].height(), 16);
+    print("term layout quick start ok\n");
+}
+```
 
 ## `Rect` {#rect}
 
@@ -193,7 +223,7 @@ Terminal yeniden boyutlandırmalarına `Event.Resize(ResizeEvent)` üzerinden
 yanıt verin veya periyodik güncellemeler için `Subscription.Interval`
 (`core.term.app.subscription.interval`) kullanın.
 
-## Motor seçimi {#choosing-an-engine}
+## Motor seçimi {#choosing-a-layout-engine}
 
 | Sorun | Motor |
 |---|---|
