@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain)。core-tests/security/regions はインタプリタ下で合格しています。実行時世代別アリーナは core.mem.arena にあり、ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "ec15af1e8129db14"
+canonicalSha256: "fd5b0fb16dc1ee2c"
 slug: "/ja/docs/stdlib/security/regions"
 ---
 
@@ -30,6 +30,43 @@ slug: "/ja/docs/stdlib/security/regions"
 通常のアプリケーションコードを書いていてアリーナ割り当てされたスコープが必要な場合は、[`core.mem.arena`](/ja/docs/stdlib/mem) または [Weft の `arena_pool`](/ja/docs/stdlib/net/weft/overview) にある実行時アロケーターを使用してください。
 
 リージョン型付きの値をモデル化し、エスケープ条件を明示的にチェックする静的解析ツール、DSL、またはテストハーネスを構築している場合、このモジュールがそれらのデータ構造を提供します。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // 呼び出し元の環境はリージョン ρ と σ で始まり、次に内側のリージョン τ に入る。
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // 複合値は ρ と τ の両方に依存する。
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // inner_env 内では安全（τ はまだ生存している）だが、outer_env への戻り値としては拒否される。
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
 
 ## Tofte-Talpin 計算 — 30 秒で振り返る {#tofte-talpin-calculus-30-second-refresher}
 
@@ -123,39 +160,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## クイック例 — エスケープチェックのモデル化 {#quick-example-modelling-an-escape-check}
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // 呼び出し元の環境にはリージョン ρ と σ が含まれています。
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // 返される値はリージョン τ に依存しています — これは
-    // 呼び出し元の環境には含まれていません。
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-`region_env_push` と `region_set_union` を組み合わせて、ネストしたスコープへの出入りをモデル化したり、直積型のリージョン集合を各コンポーネントのリージョン集合の和集合として計算したりできます。
+`region_env_push` と `region_set_union` を組み合わせて（[クイックスタート](#quick-start)を参照）、ネストしたスコープへの出入りをモデル化したり、直積型のリージョン集合を各コンポーネントのリージョン集合の和集合として計算したりできます。
 
 ---
 

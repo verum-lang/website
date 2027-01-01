@@ -10,6 +10,38 @@ status_detail: "Packet header codecs, coalescing, and TX/RX/Retry pipelines carr
 
 The plaintext packet codec lives in `core.net.quic.packet` and exposes the `Packet` sum type (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`) along with `parse_long`, `parse_short`, `encode_packet_number_len`, and `decode_packet_number` (all fields on `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader`, and `Packet.VersionNegotiation` are private to `core.net.quic.packet`). The protected TX, RX, coalescing, and Retry pipelines combining AEAD sealing and header protection live in `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
+## Quick start {#quick-start}
+
+```verum
+mount core.net.quic.version.{is_supported, is_greased};
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Check QUIC v1 support and RFC 8701 greased version detection.
+    assert(is_supported(0x00000001_u32));
+    assert(is_greased(0x0A1A2A3A_u32));
+
+    // Truncate packet number 0x0001_0005 given largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Decode a plaintext Initial packet (1-byte PN, 4-byte DCID, empty SCID/token).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+    print(f"quic packet decode ok: pn={recovered}\n");
+}
+```
+
 ## Long-header packets (§17.2)
 
 ```text
@@ -127,32 +159,6 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` and `ShortPacketInput.new` borrow CIDs, frames, and directional `QuicSpaceKeys`, then pass to `build_long_packet` or `build_short_packet`. Short payloads (such as a 1-byte PN plus a 1-byte `PING`) are automatically padded by `encode_frames` to at least `4 - pn_len` bytes so the 16-byte header-protection sample is available without manually adding `PADDING`. Packet numbers `>= 2⁶²` fail with `TxError.InvalidPacketNumber`; passing `LongPacketType.Retry` returns `TxError.InvalidLongPacketType`.
 - **Coalescing (`core.net.quic.connection_sm.coalesce`)**: pass `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` entries into `CoalescePlan.new(version, dcid, scid, packets, pad_to)` and call `assemble(&plan)`. At most one short-header packet may appear, and only last (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` sets minimum datagram length up to `MAX_PLPMTU` by appending `PADDING` inside the final packet's authenticated payload (an empty plan with nonzero `pad_to` returns `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` and `parse_short_packet` return `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` reports wire bytes consumed across all variants; `InboundLongPacket` and `InboundShortPacket` expose `packet_number()` and `payload()`. Tag verification failures return `RxError.AeadFailure`.
-
-## Packet-number and header example {#packet-number-and-header-example}
-
-```verum
-mount core.net.quic.packet.{
-    Packet, parse_long, encode_packet_number_len, decode_packet_number,
-};
-
-fn main() {
-    // Truncate packet number 0x0001_0005 given largest_acked = 0x0001_0000.
-    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
-    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
-    assert_eq(recovered, 65541_u64);
-
-    // Decode a plaintext Initial packet (1-byte PN, 4-byte DCID, empty SCID/token).
-    let raw: [Byte; 17] = [
-        0xC0_u8,
-        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
-        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
-        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
-        0x01_u8, 0x02_u8, 0x03_u8,
-    ];
-    let packet = parse_long(&raw[..]).unwrap();
-    assert(packet is Packet.Long(_));
-}
-```
 
 ## See also
 

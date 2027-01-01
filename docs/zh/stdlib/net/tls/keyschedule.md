@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/tls13/keyschedule 及专用子模块测试套件 keyschedule/{hkdf_label, derive_secret, schedule} 在解释器下通过，覆盖 SHA-256 与 SHA-384 下的 HKDF-Expand-Label 编码、Derive-Secret、EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 派生、derive_keys、finished_key 与 KeyUpdate 轮换；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "4175920701b5a0a0"
+canonicalSha256: "2956b3d9563d5f60"
 slug: "/zh/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -27,6 +27,38 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
 ```
 
 阶段转换均作为当前阶段类型上的显式方法提供：通过 `EarlySecret.to_handshake_input()` 获取传给 `HandshakeSecret.derive(...)` 的转发盐值，通过 `HandshakeSecret.to_master_input()` 获取传给 `MasterSecret.derive(...)` 的转发盐值。`SecretBytes` 将 `List<Byte>` 包装为类型化密钥载体；编译器尚未生成释放时的自动清零逻辑，因此在需要时调用方应显式覆写敏感缓冲区。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{HashKind};
+mount core.net.tls13.keyschedule.schedule.{
+    EarlySecret, HandshakeSecret, MasterSecret,
+};
+
+fn main() {
+    let sh_hash: [Byte; 32] = [0x20_u8; 32];
+    let sf_hash: [Byte; 32] = [0x30_u8; 32];
+    let dhe_shared: [Byte; 32] = [0x50_u8; 32];
+
+    // 1. Early -> Handshake -> Master 密钥链（SHA-256）。
+    let early = EarlySecret.derive_no_psk(HashKind.Sha256).unwrap();
+    let hs_in = early.to_handshake_input().unwrap();
+    let hs = HandshakeSecret.derive(HashKind.Sha256, hs_in.as_slice(), &dhe_shared[..]).unwrap();
+    let c_hs = hs.client_traffic(&sh_hash[..]).unwrap();
+    assert_eq(c_hs.finished_key().unwrap().len(), 32);
+
+    let master_in = hs.to_master_input().unwrap();
+    let master = MasterSecret.derive(HashKind.Sha256, master_in.as_slice()).unwrap();
+    let c_ap = master.client_traffic(&sf_hash[..]).unwrap();
+
+    // 2. 派生 AES-128-GCM 密钥（16B）与 IV（12B），然后通过 KeyUpdate 轮换。
+    assert(c_ap.derive_keys(16, 12).is_ok());
+    let next_gen = c_ap.next_generation().unwrap();
+    assert(next_gen.derive_keys(16, 12).is_ok());
+    print("tls13 full key schedule ok\n");
+}
+```
 
 ## `HKDF-Expand-Label`（§7.1） {#hkdf-expand-label-7-1}
 

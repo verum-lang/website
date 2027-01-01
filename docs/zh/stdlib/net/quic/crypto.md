@@ -6,13 +6,46 @@ status: partial
 status_detail: "QUIC 密码标签、Initial 密钥派生、标头保护、Retry 完整性标签、密钥更新与 CRYPTO 流重组在 core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}} 中具备部分解释器一致性覆盖；core-tests/net/quic/connection_sm/aead 仍未验证。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f5b8f2d596ce26fa"
+canonicalSha256: "4bb4c98c5f3b6c2e"
 slug: "/zh/docs/stdlib/net/quic/crypto"
 ---
 
 # QUIC 密码学 —— RFC 9001 {#quic-cryptography-rfc-9001}
 
 `core.net.quic.crypto` 与 `core.net.quic.connection_sm.keys` 为每个加密级别和流量方向派生独立的包保护密钥与标头保护密钥，并通过不透明的 `QuicSpaceKeys` 句柄暴露。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.net.quic.crypto.initial.{derive_initial_secrets};
+mount core.net.quic.crypto.retry.{
+    compute_retry_integrity_tag, verify_retry_integrity_tag,
+};
+
+fn main() {
+    // 1. 从 RFC 9001 §A.1 DCID 派生 QUIC v1 Initial 客户端与服务端密钥。
+    let dcid: [Byte; 8] = [
+        0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8,
+        0x3e_u8, 0x51_u8, 0x57_u8, 0x08_u8,
+    ];
+    let secrets = derive_initial_secrets(&dcid[..]).unwrap();
+    assert(secrets.client_packet_keys().is_ok());
+    assert(secrets.server_packet_keys().is_ok());
+
+    // 2. 计算并校验 Retry 完整性标签，随后拒绝 1 比特篡改。
+    let pseudo: [Byte; 16] = [
+        0x08_u8, 0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8, 0x3e_u8, 0x51_u8, 0x57_u8,
+        0x08_u8, 0xf0_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8,
+    ];
+    let tag = compute_retry_integrity_tag(&pseudo[..]);
+    assert(verify_retry_integrity_tag(&pseudo[..], &tag));
+
+    let mut bad = tag;
+    bad[0] = bad[0] ^ 0x01_u8;
+    assert(!verify_retry_integrity_tag(&pseudo[..], &bad));
+    print("quic initial keys + retry tag ok\n");
+}
+```
 
 ## 初始密钥派生 (§5.2) {#initial-secret-derivation-5-2}
 

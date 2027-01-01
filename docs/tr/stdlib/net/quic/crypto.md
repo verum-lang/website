@@ -6,13 +6,46 @@ status: partial
 status_detail: "QUIC kripto etiketleri, Initial anahtar türetme, başlık koruması, Retry bütünlük etiketi, anahtar güncelleme ve CRYPTO akışı yeniden birleştirme core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}} içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; core-tests/net/quic/connection_sm/aead doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f5b8f2d596ce26fa"
+canonicalSha256: "4bb4c98c5f3b6c2e"
 slug: "/tr/docs/stdlib/net/quic/crypto"
 ---
 
 # QUIC kriptografisi — RFC 9001 {#quic-cryptography-rfc-9001}
 
 `core.net.quic.crypto` ve `core.net.quic.connection_sm.keys`, her şifreleme düzeyi ve trafik yönü için opak `QuicSpaceKeys` tutamacı aracılığıyla sunulan ayrı paket koruma ve başlık koruma anahtarları türetir.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.net.quic.crypto.initial.{derive_initial_secrets};
+mount core.net.quic.crypto.retry.{
+    compute_retry_integrity_tag, verify_retry_integrity_tag,
+};
+
+fn main() {
+    // 1. RFC 9001 §A.1 DCID değerinden QUIC v1 Initial istemci ve sunucu anahtarlarını türet.
+    let dcid: [Byte; 8] = [
+        0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8,
+        0x3e_u8, 0x51_u8, 0x57_u8, 0x08_u8,
+    ];
+    let secrets = derive_initial_secrets(&dcid[..]).unwrap();
+    assert(secrets.client_packet_keys().is_ok());
+    assert(secrets.server_packet_keys().is_ok());
+
+    // 2. Bir Retry bütünlük etiketi hesaplayıp doğrula, ardından 1 bitlik tahrifatı reddet.
+    let pseudo: [Byte; 16] = [
+        0x08_u8, 0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8, 0x3e_u8, 0x51_u8, 0x57_u8,
+        0x08_u8, 0xf0_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8,
+    ];
+    let tag = compute_retry_integrity_tag(&pseudo[..]);
+    assert(verify_retry_integrity_tag(&pseudo[..], &tag));
+
+    let mut bad = tag;
+    bad[0] = bad[0] ^ 0x01_u8;
+    assert(!verify_retry_integrity_tag(&pseudo[..], &bad));
+    print("quic initial keys + retry tag ok\n");
+}
+```
 
 ## Initial sırrı türetme (§5.2) {#initial-secret-derivation-5-2}
 

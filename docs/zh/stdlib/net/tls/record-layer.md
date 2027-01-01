@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} 全部测试套件与伞形 core-tests/net/tls13 测试套件在解释器下通过，覆盖 TlsPlaintext/TLSInnerPlaintext 分帧、AES-128-GCM 与 ChaCha20-Poly1305 的 AeadState 封装/解封及篡改拒绝、seal_all 以及 HandshakeReassembler；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "c1cdace1152df286"
+canonicalSha256: "65742cf8bb819f56"
 slug: "/zh/docs/stdlib/net/tls/record-layer"
 ---
 
@@ -16,6 +16,45 @@ slug: "/zh/docs/stdlib/net/tls/record-layer"
 
 - **`TlsPlaintext`** — 加密前的记录（初始握手轮次与传统的 `ChangeCipherSpec` 兼容性记录）。
 - **`TLSCiphertext`** — 安装流量密钥后由 `AeadState` 封装与解封的受 AEAD 保护记录。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{AeadKind};
+mount core.net.tls13.keyschedule.schedule.{SecretBytes};
+mount core.net.tls13.record.content_type.{ContentType};
+mount core.net.tls13.record.aead.{AeadState, Tls13RecordError};
+
+fn main() {
+    let key: List<Byte> = [
+        0x01_u8, 0x02_u8, 0x03_u8, 0x04_u8, 0x05_u8, 0x06_u8, 0x07_u8, 0x08_u8,
+        0x09_u8, 0x0A_u8, 0x0B_u8, 0x0C_u8, 0x0D_u8, 0x0E_u8, 0x0F_u8, 0x10_u8,
+    ];
+    let iv: [Byte; 12] = [0xAA_u8; 12];
+
+    let mut tx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key.clone()), iv);
+    let mut rx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key), iv);
+
+    // 使用 3 字节内层填充进行封装；外层内容类型始终为 23（ApplicationData）。
+    let mut rec = tx.seal(b"hello tls13", ContentType.ApplicationData, 3).unwrap();
+    assert_eq(rec[0], 23_u8);
+    assert_eq(tx.seq(), 1_u64);
+
+    // 被篡改的标签会返回 AeadFailure，且不推进 rx.seq()。
+    let last = rec.len() - 1;
+    rec[last] = rec[last] ^ 0x01_u8;
+    assert(rx.open(rec.as_slice()) is Result.Err(Tls13RecordError.AeadFailure));
+    assert_eq(rx.seq(), 0_u64);
+
+    // 恢复标签后即可认证内层明文并推进 rx.seq()。
+    rec[last] = rec[last] ^ 0x01_u8;
+    let (inner_ct, plain) = rx.open(rec.as_slice()).unwrap();
+    assert(inner_ct is ContentType.ApplicationData);
+    assert_eq(plain.len(), 11);
+    assert_eq(rx.seq(), 1_u64);
+    print(f"tls13 aead round-trip ok: {plain.len()}B\n");
+}
+```
 
 ## 外层记录（`TlsPlaintext`，§5.1） {#outer-record-tlsplaintext-5-1}
 

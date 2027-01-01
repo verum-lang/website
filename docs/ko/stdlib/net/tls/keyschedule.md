@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/tls13/keyschedule 및 전용 하위 모듈 스위트 keyschedule/{hkdf_label, derive_secret, schedule}은 SHA-256 및 SHA-384 전반에서 HKDF-Expand-Label 인코딩, Derive-Secret, EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 파생, derive_keys, finished_key 및 KeyUpdate 순환을 다루며 인터프리터에서 통과합니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "4175920701b5a0a0"
+canonicalSha256: "2956b3d9563d5f60"
 slug: "/ko/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -27,6 +27,38 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
 ```
 
 단계 전이는 현재 단계 타입의 명시적 메서드로 수행됩니다: `HandshakeSecret.derive(...)`에 전달할 포워딩 솔트는 `EarlySecret.to_handshake_input()`으로, `MasterSecret.derive(...)`에 전달할 솔트는 `HandshakeSecret.to_master_input()`으로 얻습니다. `SecretBytes`는 `List<Byte>`를 타입이 지정된 비밀 운반체로 감쌉니다. 드롭 시 자동 제로화(zeroization)는 아직 컴파일러가 방출하지 않으므로, 필요한 경우 호출자가 민감한 버퍼를 명시적으로 덮어써야 합니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{HashKind};
+mount core.net.tls13.keyschedule.schedule.{
+    EarlySecret, HandshakeSecret, MasterSecret,
+};
+
+fn main() {
+    let sh_hash: [Byte; 32] = [0x20_u8; 32];
+    let sf_hash: [Byte; 32] = [0x30_u8; 32];
+    let dhe_shared: [Byte; 32] = [0x50_u8; 32];
+
+    // 1. Early -> Handshake -> Master 비밀 체인 (SHA-256).
+    let early = EarlySecret.derive_no_psk(HashKind.Sha256).unwrap();
+    let hs_in = early.to_handshake_input().unwrap();
+    let hs = HandshakeSecret.derive(HashKind.Sha256, hs_in.as_slice(), &dhe_shared[..]).unwrap();
+    let c_hs = hs.client_traffic(&sh_hash[..]).unwrap();
+    assert_eq(c_hs.finished_key().unwrap().len(), 32);
+
+    let master_in = hs.to_master_input().unwrap();
+    let master = MasterSecret.derive(HashKind.Sha256, master_in.as_slice()).unwrap();
+    let c_ap = master.client_traffic(&sf_hash[..]).unwrap();
+
+    // 2. AES-128-GCM 키(16B) + IV(12B)를 파생한 뒤 KeyUpdate로 순환합니다.
+    assert(c_ap.derive_keys(16, 12).is_ok());
+    let next_gen = c_ap.next_generation().unwrap();
+    assert(next_gen.derive_keys(16, 12).is_ok());
+    print("tls13 full key schedule ok\n");
+}
+```
 
 ## `HKDF-Expand-Label` (§7.1) {#hkdf-expand-label-7-1}
 

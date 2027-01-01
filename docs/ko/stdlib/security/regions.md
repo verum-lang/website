@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (도메인). core-tests/security/regions가 인터프리터에서 통과합니다. 런타임 세대 아레나는 core.mem.arena에 있으며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "ec15af1e8129db14"
+canonicalSha256: "fd5b0fb16dc1ee2c"
 slug: "/ko/docs/stdlib/security/regions"
 ---
 
@@ -30,6 +30,43 @@ slug: "/ko/docs/stdlib/security/regions"
 일반 애플리케이션 코드를 작성 중이고 아레나 할당 스코프가 필요하다면, [`core.mem.arena`](/ko/docs/stdlib/mem)의 런타임 할당기나 [Weft의 `arena_pool`](/ko/docs/stdlib/net/weft/overview)을 사용하십시오.
 
 리전 타입이 지정된 값을 모델링하고 이스케이프 조건을 명시적으로 검사하는 정적 분석기, DSL 또는 테스트 하네스를 구축하고 있다면, 이 모듈이 해당 데이터 구조를 제공합니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // 호출자 환경은 리전 ρ와 σ로 시작하여 내부 리전 τ로 진입합니다.
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // 복합 값은 ρ와 τ 모두에 의존합니다.
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // inner_env 내부에서는 안전하지만(τ가 여전히 활성 상태), outer_env로 반환하면 거부됩니다.
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
 
 ## Tofte-Talpin 계산법 — 30초 요약 {#tofte-talpin-calculus-30-second-refresher}
 
@@ -123,39 +160,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## 빠른 예제 — 이스케이프 검사 모델링 {#quick-example-modelling-an-escape-check}
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // 호출자의 환경에는 리전 ρ와 σ가 포함됩니다.
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // 반환되는 값은 리전 τ에 의존하지만, τ는
-    // 호출자의 환경에 존재하지 않습니다.
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-`region_env_push`와 `region_set_union`을 결합하여 중첩 스코프의 진입과 이탈을 모델링하거나, 곱 타입(product type)의 리전 집합을 구성 요소 리전 집합들의 합집합으로 계산할 수 있습니다.
+`region_env_push`와 `region_set_union`을 결합하여([빠른 시작](#quick-start)에 표시된 것처럼) 중첩 스코프의 진입과 이탈을 모델링하거나, 곱 타입(product type)의 리전 집합을 구성 요소 리전 집합들의 합집합으로 계산할 수 있습니다.
 
 ---
 

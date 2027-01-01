@@ -42,6 +42,43 @@ If you are building a static analyser, DSL, or test harness that models
 region-typed values and checks escape conditions explicitly, this
 module provides those data structures.
 
+## Quick start {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // Caller environment starts with regions ρ and σ, then enters inner region τ.
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // A composite value depends on both ρ and τ.
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // Safe inside inner_env (τ is still live), but rejected as a return to outer_env.
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
+
 ## Tofte-Talpin calculus — 30-second refresher
 
 In a region calculus, every allocation is tagged with a *region* name
@@ -144,41 +181,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## Quick example — modelling an escape check
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // Caller's environment contains regions ρ and σ.
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // The value being returned depends on region τ — which is NOT
-    // in the caller's environment.
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-Combine `region_env_push` with `region_set_union` to model entering
-and leaving nested scopes, or compute the region set of a product type
-as the union of its component region sets.
+Combine `region_env_push` with `region_set_union` (as shown in the [Quick start](#quick-start)) to model entering and leaving nested scopes, or compute the region set of a product type as the union of its component region sets.
 
 ---
 

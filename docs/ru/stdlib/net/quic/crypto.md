@@ -6,7 +6,7 @@ status: partial
 status_detail: "Метки криптографии QUIC, выработка ключей Initial, защита заголовка, тег целостности Retry, обновление ключей и сборка потока CRYPTO имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}; набор core-tests/net/quic/connection_sm/aead остаётся непроверенным."
 locale: "ru"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f5b8f2d596ce26fa"
+canonicalSha256: "4bb4c98c5f3b6c2e"
 slug: "/ru/docs/stdlib/net/quic/crypto"
 ---
 
@@ -16,6 +16,39 @@ slug: "/ru/docs/stdlib/net/quic/crypto"
 отдельные ключи защиты пакетов и защиты заголовка для каждого уровня шифрования
 и направления трафика, предоставляемые через непрозрачный дескриптор
 `QuicSpaceKeys`.
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.net.quic.crypto.initial.{derive_initial_secrets};
+mount core.net.quic.crypto.retry.{
+    compute_retry_integrity_tag, verify_retry_integrity_tag,
+};
+
+fn main() {
+    // 1. Вывести клиентские и серверные ключи Initial QUIC v1 из DCID по RFC 9001 §A.1.
+    let dcid: [Byte; 8] = [
+        0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8,
+        0x3e_u8, 0x51_u8, 0x57_u8, 0x08_u8,
+    ];
+    let secrets = derive_initial_secrets(&dcid[..]).unwrap();
+    assert(secrets.client_packet_keys().is_ok());
+    assert(secrets.server_packet_keys().is_ok());
+
+    // 2. Вычислить и проверить тег целостности Retry, затем отклонить искажение в 1 бит.
+    let pseudo: [Byte; 16] = [
+        0x08_u8, 0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8, 0x3e_u8, 0x51_u8, 0x57_u8,
+        0x08_u8, 0xf0_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8,
+    ];
+    let tag = compute_retry_integrity_tag(&pseudo[..]);
+    assert(verify_retry_integrity_tag(&pseudo[..], &tag));
+
+    let mut bad = tag;
+    bad[0] = bad[0] ^ 0x01_u8;
+    assert(!verify_retry_integrity_tag(&pseudo[..], &bad));
+    print("quic initial keys + retry tag ok\n");
+}
+```
 
 ## Выработка начальных секретов (§5.2) {#initial-secret-derivation-5-2}
 

@@ -13,6 +13,45 @@ status_detail: "All core-tests/net/tls13/record/{aead, content_type, fragment, p
 - **`TlsPlaintext`** — pre-encryption records (initial handshake flights and legacy `ChangeCipherSpec` compatibility records).
 - **`TLSCiphertext`** — AEAD-protected records sealed and opened by `AeadState` after traffic keys are installed.
 
+## Quick start {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{AeadKind};
+mount core.net.tls13.keyschedule.schedule.{SecretBytes};
+mount core.net.tls13.record.content_type.{ContentType};
+mount core.net.tls13.record.aead.{AeadState, Tls13RecordError};
+
+fn main() {
+    let key: List<Byte> = [
+        0x01_u8, 0x02_u8, 0x03_u8, 0x04_u8, 0x05_u8, 0x06_u8, 0x07_u8, 0x08_u8,
+        0x09_u8, 0x0A_u8, 0x0B_u8, 0x0C_u8, 0x0D_u8, 0x0E_u8, 0x0F_u8, 0x10_u8,
+    ];
+    let iv: [Byte; 12] = [0xAA_u8; 12];
+
+    let mut tx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key.clone()), iv);
+    let mut rx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key), iv);
+
+    // Seal with 3 bytes of inner padding; outer content type is always 23 (ApplicationData).
+    let mut rec = tx.seal(b"hello tls13", ContentType.ApplicationData, 3).unwrap();
+    assert_eq(rec[0], 23_u8);
+    assert_eq(tx.seq(), 1_u64);
+
+    // Tampered tag fails with AeadFailure and does not advance rx.seq().
+    let last = rec.len() - 1;
+    rec[last] = rec[last] ^ 0x01_u8;
+    assert(rx.open(rec.as_slice()) is Result.Err(Tls13RecordError.AeadFailure));
+    assert_eq(rx.seq(), 0_u64);
+
+    // Restoring the tag authenticates the inner plaintext and advances rx.seq().
+    rec[last] = rec[last] ^ 0x01_u8;
+    let (inner_ct, plain) = rx.open(rec.as_slice()).unwrap();
+    assert(inner_ct is ContentType.ApplicationData);
+    assert_eq(plain.len(), 11);
+    assert_eq(rx.seq(), 1_u64);
+    print(f"tls13 aead round-trip ok: {plain.len()}B\n");
+}
+```
+
 ## Outer record (`TlsPlaintext`, §5.1)
 
 ```text

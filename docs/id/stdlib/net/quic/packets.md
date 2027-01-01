@@ -6,13 +6,45 @@ status: partial
 status_detail: "Kodek header paket, penggabungan (coalescing), dan alur TX/RX/Retry memiliki cakupan kesesuaian interpreter parsial di seluruh core-tests/net/quic/packet dan core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "531298fdd4efb679"
+canonicalSha256: "40f566b52b8d963b"
 slug: "/id/docs/stdlib/net/quic/packets"
 ---
 
 # Paket QUIC — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
 Kodek paket teks polos berada di `core.net.quic.packet` dan memaparkan tipe jumlah `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`) beserta `parse_long`, `parse_short`, `encode_packet_number_len`, dan `decode_packet_number` (seluruh bidang pada `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader`, dan `Packet.VersionNegotiation` bersifat privat untuk `core.net.quic.packet`). Alur TX, RX, penggabungan (coalescing), dan Retry terproteksi yang memadukan penyegelan AEAD dan perlindungan header berada di `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.net.quic.version.{is_supported, is_greased};
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Periksa dukungan QUIC v1 dan deteksi versi greased RFC 8701.
+    assert(is_supported(0x00000001_u32));
+    assert(is_greased(0x0A1A2A3A_u32));
+
+    // Potong nomor paket 0x0001_0005 dengan largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Dekode paket Initial teks polos (PN 1-byte, DCID 4-byte, SCID/token kosong).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+    print(f"quic packet decode ok: pn={recovered}\n");
+}
+```
 
 ## Paket header panjang (§17.2) {#long-header-packets-17-2}
 
@@ -131,32 +163,6 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` dan `ShortPacketInput.new` meminjam CID, bingkai, dan `QuicSpaceKeys` terarah, lalu meneruskannya ke `build_long_packet` atau `build_short_packet`. Payload pendek (seperti PN 1-byte ditambah `PING` 1-byte) secara otomatis diisi oleh `encode_frames` hingga setidaknya `4 - pn_len` byte agar sampel perlindungan header 16-byte tersedia tanpa menambahkan `PADDING` secara manual. Nomor paket `>= 2⁶²` gagal dengan `TxError.InvalidPacketNumber`; meneruskan `LongPacketType.Retry` mengembalikan `TxError.InvalidLongPacketType`.
 - **Penggabungan (`core.net.quic.connection_sm.coalesce`)**: teruskan entri `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` ke `CoalescePlan.new(version, dcid, scid, packets, pad_to)` dan panggil `assemble(&plan)`. Paling banyak satu paket header pendek boleh muncul, dan hanya di posisi terakhir (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` menetapkan panjang datagram minimum hingga `MAX_PLPMTU` dengan menambahkan `PADDING` di dalam payload terautentikasi milik paket terakhir (rencana kosong dengan `pad_to` bukan nol mengembalikan `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` dan `parse_short_packet` mengembalikan `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` melaporkan byte wire yang dikonsumsi di semua varian; `InboundLongPacket` dan `InboundShortPacket` memaparkan `packet_number()` dan `payload()`. Kegagalan verifikasi tag mengembalikan `RxError.AeadFailure`.
-
-## Contoh nomor paket dan header {#packet-number-and-header-example}
-
-```verum
-mount core.net.quic.packet.{
-    Packet, parse_long, encode_packet_number_len, decode_packet_number,
-};
-
-fn main() {
-    // Potong nomor paket 0x0001_0005 dengan largest_acked = 0x0001_0000.
-    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
-    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
-    assert_eq(recovered, 65541_u64);
-
-    // Dekode paket Initial teks polos (PN 1-byte, DCID 4-byte, SCID/token kosong).
-    let raw: [Byte; 17] = [
-        0xC0_u8,
-        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
-        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
-        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
-        0x01_u8, 0x02_u8, 0x03_u8,
-    ];
-    let packet = parse_long(&raw[..]).unwrap();
-    assert(packet is Packet.Long(_));
-}
-```
 
 ## Lihat juga {#see-also}
 

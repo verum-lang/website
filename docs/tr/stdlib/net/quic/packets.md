@@ -6,7 +6,7 @@ status: partial
 status_detail: "Paket başlığı kodekleri, birleştirme ve TX/RX/Retry ardışık düzenleri core-tests/net/quic/packet ve core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry} genelinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "531298fdd4efb679"
+canonicalSha256: "40f566b52b8d963b"
 slug: "/tr/docs/stdlib/net/quic/packets"
 ---
 
@@ -21,6 +21,38 @@ Düz metin paket kodeği `core.net.quic.packet` içinde yer alır ve `parse_long
 korumasını birleştiren korumalı TX, RX, birleştirme ve Retry ardışık
 düzenleri `core.net.quic.connection_sm.{tx, rx, coalesce, retry}` içinde
 yer alır.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.net.quic.version.{is_supported, is_greased};
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // QUIC v1 desteğini ve RFC 8701 greased sürüm algılamasını denetle.
+    assert(is_supported(0x00000001_u32));
+    assert(is_greased(0x0A1A2A3A_u32));
+
+    // largest_acked = 0x0001_0000 verildiğinde 0x0001_0005 paket numarasını kısalt.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Düz metin bir Initial paketinin kodunu çöz (1 baytlık PN, 4 baytlık DCID, boş SCID/belirteç).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+    print(f"quic packet decode ok: pn={recovered}\n");
+}
+```
 
 ## Uzun başlıklı paketler (§17.2) {#long-header-packets-17-2}
 
@@ -163,32 +195,6 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` ve `ShortPacketInput.new`, CID'leri, çerçeveleri ve yönlü `QuicSpaceKeys` değerlerini ödünç alır, ardından `build_long_packet` veya `build_short_packet` işlevine geçirir. Kısa yükler (1 baytlık PN artı 1 baytlık `PING` gibi), elle `PADDING` eklemeye gerek kalmadan 16 baytlık başlık koruma örneğinin mevcut olması için `encode_frames` tarafından otomatik olarak en az `4 - pn_len` bayta doldurulur. `>= 2⁶²` paket numaraları `TxError.InvalidPacketNumber` ile başarısız olur; `LongPacketType.Retry` geçirmek `TxError.InvalidLongPacketType` döndürür.
 - **Birleştirme (`core.net.quic.connection_sm.coalesce`)**: `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` girdilerini `CoalescePlan.new(version, dcid, scid, packets, pad_to)` içine geçirin ve `assemble(&plan)` çağırın. En fazla bir kısa başlıklı paket görünebilir ve yalnızca en sonda olmalıdır (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to`, son paketin kimliği doğrulanmış yükünün içine `PADDING` ekleyerek `MAX_PLPMTU` değerine kadar en az datagram uzunluğunu ayarlar (sıfır olmayan `pad_to` ile boş bir plan `CoalesceError.InvalidDatagramSize` döndürür).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` ve `parse_short_packet`, `Result<InboundPacket, RxError>` döndürür. `InboundPacket.consumed()` tüm varyantlar genelinde tüketilen iletim baytlarını bildirir; `InboundLongPacket` ve `InboundShortPacket` `packet_number()` ve `payload()` yöntemlerini açığa çıkarır. Etiket doğrulama hataları `RxError.AeadFailure` döndürür.
-
-## Paket numarası ve başlık örneği {#packet-number-and-header-example}
-
-```verum
-mount core.net.quic.packet.{
-    Packet, parse_long, encode_packet_number_len, decode_packet_number,
-};
-
-fn main() {
-    // largest_acked = 0x0001_0000 verildiğinde 0x0001_0005 paket numarasını kısalt.
-    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
-    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
-    assert_eq(recovered, 65541_u64);
-
-    // Düz metin bir Initial paketinin kodunu çöz (1 baytlık PN, 4 baytlık DCID, boş SCID/belirteç).
-    let raw: [Byte; 17] = [
-        0xC0_u8,
-        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
-        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
-        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
-        0x01_u8, 0x02_u8, 0x03_u8,
-    ];
-    let packet = parse_long(&raw[..]).unwrap();
-    assert(packet is Packet.Long(_));
-}
-```
 
 ## Ayrıca bkz. {#see-also}
 

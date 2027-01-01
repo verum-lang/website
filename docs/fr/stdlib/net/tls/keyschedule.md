@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/tls13/keyschedule et les suites de sous-modules dédiées keyschedule/{hkdf_label, derive_secret, schedule} réussissent sous l’interpréteur et couvrent l’encodage HKDF-Expand-Label, Derive-Secret, la dérivation EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret, derive_keys, finished_key et la rotation KeyUpdate sur SHA-256 et SHA-384 ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "4175920701b5a0a0"
+canonicalSha256: "2956b3d9563d5f60"
 slug: "/fr/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -27,6 +27,38 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
 ```
 
 Les transitions d’étape sont des méthodes explicites sur le type de l’étape courante : obtenez le sel de transmission pour `HandshakeSecret.derive(...)` via `EarlySecret.to_handshake_input()` et pour `MasterSecret.derive(...)` via `HandshakeSecret.to_master_input()`. `SecretBytes` encapsule `List<Byte>` en tant que porteur de secret typé ; l’effacement automatique à la destruction n’est pas encore émis par le compilateur, les appelants doivent donc écraser explicitement les tampons sensibles lorsque cela est requis.
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{HashKind};
+mount core.net.tls13.keyschedule.schedule.{
+    EarlySecret, HandshakeSecret, MasterSecret,
+};
+
+fn main() {
+    let sh_hash: [Byte; 32] = [0x20_u8; 32];
+    let sf_hash: [Byte; 32] = [0x30_u8; 32];
+    let dhe_shared: [Byte; 32] = [0x50_u8; 32];
+
+    // 1. Chaîne de secrets Early -> Handshake -> Master (SHA-256).
+    let early = EarlySecret.derive_no_psk(HashKind.Sha256).unwrap();
+    let hs_in = early.to_handshake_input().unwrap();
+    let hs = HandshakeSecret.derive(HashKind.Sha256, hs_in.as_slice(), &dhe_shared[..]).unwrap();
+    let c_hs = hs.client_traffic(&sh_hash[..]).unwrap();
+    assert_eq(c_hs.finished_key().unwrap().len(), 32);
+
+    let master_in = hs.to_master_input().unwrap();
+    let master = MasterSecret.derive(HashKind.Sha256, master_in.as_slice()).unwrap();
+    let c_ap = master.client_traffic(&sf_hash[..]).unwrap();
+
+    // 2. Dérive la clé AES-128-GCM (16 octets) + l'IV (12 octets), puis effectue une rotation via KeyUpdate.
+    assert(c_ap.derive_keys(16, 12).is_ok());
+    let next_gen = c_ap.next_generation().unwrap();
+    assert(next_gen.derive_keys(16, 12).is_ok());
+    print("tls13 full key schedule ok\n");
+}
+```
 
 ## `HKDF-Expand-Label` (§7.1) {#hkdf-expand-label-7-1}
 

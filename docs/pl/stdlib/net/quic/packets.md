@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kodeki nagłówków pakietów, łączenie (coalescing) oraz potoki TX/RX/Retry mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/quic/packet oraz core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "531298fdd4efb679"
+canonicalSha256: "40f566b52b8d963b"
 slug: "/pl/docs/stdlib/net/quic/packets"
 ---
 
@@ -21,6 +21,38 @@ pola w `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` i
 Chronione potoki TX, RX, łączenia (coalescing) i obsługi Retry, łączące
 pieczętowanie AEAD z ochroną nagłówka, znajdują się w
 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.net.quic.version.{is_supported, is_greased};
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Sprawdź obsługę QUIC v1 oraz wykrywanie wersji GREASE z RFC 8701.
+    assert(is_supported(0x00000001_u32));
+    assert(is_greased(0x0A1A2A3A_u32));
+
+    // Obetnij numer pakietu 0x0001_0005 przy largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Zdekoduj jawny pakiet Initial (1-bajtowy PN, 4-bajtowy DCID, pusty SCID/token).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+    print(f"quic packet decode ok: pn={recovered}\n");
+}
+```
 
 ## Pakiety z długim nagłówkiem (§17.2) {#long-header-packets-17-2}
 
@@ -181,32 +213,6 @@ frames: List<QuicFrame>
   we wszystkich wariantach; `InboundLongPacket` i `InboundShortPacket`
   udostępniają `packet_number()` oraz `payload()`. Niepowodzenie weryfikacji
   znacznika zwraca `RxError.AeadFailure`.
-
-## Przykład numeru pakietu i nagłówka {#packet-number-and-header-example}
-
-```verum
-mount core.net.quic.packet.{
-    Packet, parse_long, encode_packet_number_len, decode_packet_number,
-};
-
-fn main() {
-    // Obetnij numer pakietu 0x0001_0005 przy largest_acked = 0x0001_0000.
-    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
-    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
-    assert_eq(recovered, 65541_u64);
-
-    // Zdekoduj jawny pakiet Initial (1-bajtowy PN, 4-bajtowy DCID, pusty SCID/token).
-    let raw: [Byte; 17] = [
-        0xC0_u8,
-        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
-        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
-        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
-        0x01_u8, 0x02_u8, 0x03_u8,
-    ];
-    let packet = parse_long(&raw[..]).unwrap();
-    assert(packet is Packet.Long(_));
-}
-```
 
 ## Zobacz także {#see-also}
 

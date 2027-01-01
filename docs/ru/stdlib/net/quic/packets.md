@@ -6,13 +6,45 @@ status: partial
 status_detail: "Кодеки заголовков пакетов, объединение пакетов и конвейеры TX/RX/Retry имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/quic/packet и core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "531298fdd4efb679"
+canonicalSha256: "40f566b52b8d963b"
 slug: "/ru/docs/stdlib/net/quic/packets"
 ---
 
 # Пакеты QUIC — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
 Кодек открытых пакетов находится в `core.net.quic.packet` и предоставляет тип-сумму `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`) наряду с `parse_long`, `parse_short`, `encode_packet_number_len` и `decode_packet_number` (все поля типов `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` и `Packet.VersionNegotiation` являются приватными для `core.net.quic.packet`). Защищённые конвейеры TX, RX, объединения пакетов и обработки Retry, сочетающие герметизацию AEAD и защиту заголовков, находятся в `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.net.quic.version.{is_supported, is_greased};
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Проверка поддержки QUIC v1 и обнаружения GREASE-версий по RFC 8701.
+    assert(is_supported(0x00000001_u32));
+    assert(is_greased(0x0A1A2A3A_u32));
+
+    // Усечение номера пакета 0x0001_0005 при largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Декодирование открытого пакета Initial (1-байтовый PN, 4-байтовый DCID, пустые SCID и токен).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+    print(f"quic packet decode ok: pn={recovered}\n");
+}
+```
 
 ## Пакеты с длинным заголовком (§17.2) {#long-header-packets-17-2}
 
@@ -131,32 +163,6 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` и `ShortPacketInput.new` заимствуют CID, кадры и направленные ключи `QuicSpaceKeys`, а затем передаются в `build_long_packet` или `build_short_packet`. Короткие полезные нагрузки (например, 1-байтовый PN и 1-байтовый `PING`) автоматически дополняются функцией `encode_frames` как минимум до `4 - pn_len` байт, чтобы 16-байтовая выборка для защиты заголовка была доступна без ручного добавления `PADDING`. Номера пакетов `>= 2⁶²` завершаются ошибкой `TxError.InvalidPacketNumber`; передача `LongPacketType.Retry` возвращает `TxError.InvalidLongPacketType`.
 - **Объединение (`core.net.quic.connection_sm.coalesce`)**: передавайте записи `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` в `CoalescePlan.new(version, dcid, scid, packets, pad_to)` и вызывайте `assemble(&plan)`. Может присутствовать не более одного пакета с коротким заголовком, и только последним (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` задаёт минимальную длину дейтаграммы вплоть до `MAX_PLPMTU`, добавляя `PADDING` внутрь аутентифицированной полезной нагрузки последнего пакета (пустой план с ненулевым `pad_to` возвращает `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` и `parse_short_packet` возвращают `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` сообщает число потреблённых сетевых байтов для всех вариантов; `InboundLongPacket` и `InboundShortPacket` предоставляют `packet_number()` и `payload()`. Ошибки проверки тега возвращают `RxError.AeadFailure`.
-
-## Пример работы с номером пакета и заголовком {#packet-number-and-header-example}
-
-```verum
-mount core.net.quic.packet.{
-    Packet, parse_long, encode_packet_number_len, decode_packet_number,
-};
-
-fn main() {
-    // Усечение номера пакета 0x0001_0005 при largest_acked = 0x0001_0000.
-    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
-    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
-    assert_eq(recovered, 65541_u64);
-
-    // Декодирование открытого пакета Initial (1-байтовый PN, 4-байтовый DCID, пустые SCID и токен).
-    let raw: [Byte; 17] = [
-        0xC0_u8,
-        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
-        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
-        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
-        0x01_u8, 0x02_u8, 0x03_u8,
-    ];
-    let packet = parse_long(&raw[..]).unwrap();
-    assert(packet is Packet.Long(_));
-}
-```
 
 ## См. также {#see-also}
 

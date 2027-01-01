@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). core-tests/security/regions besteht im Interpreter; Laufzeit-Generationen-Arenen befinden sich in core.mem.arena, und die native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "ec15af1e8129db14"
+canonicalSha256: "fd5b0fb16dc1ee2c"
 slug: "/de/docs/stdlib/security/regions"
 ---
 
@@ -45,6 +45,43 @@ Gültigkeitsbereich wünschen, verwenden Sie die Laufzeitallokatoren in
 Wenn Sie einen statischen Analysator, eine DSL oder eine Testumgebung
 entwickeln, die regionstypisierte Werte modelliert und Escape-Bedingungen
 explizit prüft, stellt dieses Modul die entsprechenden Datenstrukturen bereit.
+
+## Schnellstart {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // Die Umgebung der aufrufenden Stelle beginnt mit den Regionen ρ und σ und betritt dann die innere Region τ.
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // Ein zusammengesetzter Wert hängt sowohl von ρ als auch von τ ab.
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // Sicher innerhalb von inner_env (τ lebt noch), wird aber bei Rückgabe an outer_env abgelehnt.
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
 
 ## Tofte-Talpin-Kalkül — 30-Sekunden-Auffrischung {#tofte-talpin-calculus-30-second-refresher}
 
@@ -149,42 +186,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## Schnellbeispiel — Modellierung einer Escape-Prüfung {#quick-example-modelling-an-escape-check}
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // Die Umgebung der aufrufenden Stelle enthält die Regionen ρ und σ.
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // Der zurückgegebene Wert hängt von Region τ ab — die sich NICHT
-    // in der Umgebung der aufrufenden Stelle befindet.
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-Kombinieren Sie `region_env_push` mit `region_set_union`, um das Betreten und
-Verlassen verschachtelter Gültigkeitsbereiche zu modellieren oder die
-Regionenmenge eines Produkttyps als Vereinigung der Regionenmengen seiner
-Komponenten zu berechnen.
+Kombinieren Sie `region_env_push` mit `region_set_union` (wie im [Schnellstart](#quick-start) gezeigt), um das Betreten und Verlassen verschachtelter Gültigkeitsbereiche zu modellieren oder die Regionenmenge eines Produkttyps als Vereinigung der Regionenmengen seiner Komponenten zu berechnen.
 
 ---
 

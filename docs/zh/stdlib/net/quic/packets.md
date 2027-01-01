@@ -6,13 +6,45 @@ status: partial
 status_detail: "数据包标头编解码器、合并以及 TX/RX/Retry 流水线在 core-tests/net/quic/packet 与 core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry} 中具备部分解释器一致性覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "531298fdd4efb679"
+canonicalSha256: "40f566b52b8d963b"
 slug: "/zh/docs/stdlib/net/quic/packets"
 ---
 
 # QUIC 数据包 — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
 明文数据包编解码器位于 `core.net.quic.packet`，暴露了 `Packet` 和类型（`Long(LongPacket)`、`Short(ShortHeader)`、`VersionNegotiation { .. }`），以及 `parse_long`、`parse_short`、`encode_packet_number_len` 与 `decode_packet_number`（`LongHeader`、`LongBody`、`LongPacket`、`ShortHeader` 与 `Packet.VersionNegotiation` 上的所有字段均对 `core.net.quic.packet` 私有）。将 AEAD 封装与标头保护结合在一起的受保护 TX、RX、合并（coalescing）和 Retry 流水线位于 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.net.quic.version.{is_supported, is_greased};
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // 检查 QUIC v1 支持以及 RFC 8701 GREASE 版本检测。
+    assert(is_supported(0x00000001_u32));
+    assert(is_greased(0x0A1A2A3A_u32));
+
+    // 在 largest_acked = 0x0001_0000 的条件下截断数据包编号 0x0001_0005。
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // 解码明文 Initial 数据包（1 字节 PN、4 字节 DCID、空 SCID 与空令牌）。
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+    print(f"quic packet decode ok: pn={recovered}\n");
+}
+```
 
 ## 长标头数据包（§17.2） {#long-header-packets-17-2}
 
@@ -131,32 +163,6 @@ frames: List<QuicFrame>
 - **TX（`core.net.quic.connection_sm.tx`）**：`LongPacketInput.new` 与 `ShortPacketInput.new` 借用 CID、帧与定向 `QuicSpaceKeys`，随后传入 `build_long_packet` 或 `build_short_packet`。极短载荷（例如 1 字节 PN 加 1 字节 `PING`）会由 `encode_frames` 自动填充至至少 `4 - pn_len` 字节，从而无需手动添加 `PADDING` 即可提供 16 字节标头保护采样样本。数据包编号 `>= 2⁶²` 会以 `TxError.InvalidPacketNumber` 失败；传入 `LongPacketType.Retry` 返回 `TxError.InvalidLongPacketType`。
 - **合并（`core.net.quic.connection_sm.coalesce`）**：将 `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` 条目传入 `CoalescePlan.new(version, dcid, scid, packets, pad_to)` 并调用 `assemble(&plan)`。最多只能出现一个短标头数据包，且只能位于末尾（`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`）。`pad_to` 通过在最后一个数据包的已认证载荷内部追加 `PADDING` 来设置至多不超过 `MAX_PLPMTU` 的最小数据报长度（非零 `pad_to` 的空计划返回 `CoalesceError.InvalidDatagramSize`）。
 - **RX（`core.net.quic.connection_sm.rx`）**：`parse_long_packet` 与 `parse_short_packet` 返回 `Result<InboundPacket, RxError>`。`InboundPacket.consumed()` 报告所有变体消耗的线协议字节数；`InboundLongPacket` 与 `InboundShortPacket` 暴露 `packet_number()` 与 `payload()`。标签验证失败返回 `RxError.AeadFailure`。
-
-## 数据包编号与标头示例 {#packet-number-and-header-example}
-
-```verum
-mount core.net.quic.packet.{
-    Packet, parse_long, encode_packet_number_len, decode_packet_number,
-};
-
-fn main() {
-    // 在 largest_acked = 0x0001_0000 的条件下截断数据包编号 0x0001_0005。
-    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
-    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
-    assert_eq(recovered, 65541_u64);
-
-    // 解码明文 Initial 数据包（1 字节 PN、4 字节 DCID、空 SCID 与空令牌）。
-    let raw: [Byte; 17] = [
-        0xC0_u8,
-        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
-        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
-        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
-        0x01_u8, 0x02_u8, 0x03_u8,
-    ];
-    let packet = parse_long(&raw[..]).unwrap();
-    assert(packet is Packet.Long(_));
-}
-```
 
 ## 另请参阅 {#see-also}
 

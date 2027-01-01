@@ -6,7 +6,7 @@ status: partial
 status_detail: "Halka 5 (alan). core-tests/security/regions yorumlayıcı altında geçer; çalışma zamanı nesilsel arenaları core.mem.arena içinde yer alır ve yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "ec15af1e8129db14"
+canonicalSha256: "fd5b0fb16dc1ee2c"
 slug: "/tr/docs/stdlib/security/regions"
 ---
 
@@ -44,6 +44,43 @@ kullanın.
 Bölge türüne sahip değerleri modelleyen ve kaçış koşullarını açıkça denetleyen
 bir statik analizci, DSL veya test düzeneği geliştiriyorsanız, bu modül bu veri
 yapılarını sağlar.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // Çağıran ortamı ρ ve σ bölgeleriyle başlar, ardından iç τ bölgesine girer.
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // Bileşik bir değer hem ρ hem de τ bölgesine bağımlıdır.
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // inner_env içinde güvenlidir (τ hâlâ canlıdır), ancak outer_env ortamına dönüşte reddedilir.
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
 
 ## Tofte-Talpin kalkülüsü — 30 saniyelik hatırlatma {#tofte-talpin-calculus-30-second-refresher}
 
@@ -146,40 +183,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## Hızlı örnek — bir kaçış denetimini modelleme {#quick-example-modelling-an-escape-check}
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // Çağıranın ortamı ρ ve σ bölgelerini içerir.
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // Döndürülen değer, çağıranın ortamında OLMAYAN τ bölgesine bağımlıdır.
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-İç içe kapsamlara giriş ve çıkışı modellemek için `region_env_push` ile
-`region_set_union` işlevlerini birleştirin ya da bir çarpım türünün bölge
-kümesini bileşen bölge kümelerinin birleşimi olarak hesaplayın.
+İç içe kapsamlara giriş ve çıkışı modellemek için `region_env_push` ile `region_set_union` işlevlerini ([Hızlı başlangıç](#quick-start) bölümünde gösterildiği gibi) birleştirin ya da bir çarpım türünün bölge kümesini bileşen bölge kümelerinin birleşimi olarak hesaplayın.
 
 ---
 

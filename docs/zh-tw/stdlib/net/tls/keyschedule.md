@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/tls13/keyschedule 及專用子模組測試套件 keyschedule/{hkdf_label, derive_secret, schedule} 皆已在直譯器下通過，涵蓋跨 SHA-256 與 SHA-384 的 HKDF-Expand-Label 編碼、Derive-Secret、EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 衍生、derive_keys、finished_key 與 KeyUpdate 輪替；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "4175920701b5a0a0"
+canonicalSha256: "2956b3d9563d5f60"
 slug: "/zh-tw/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -27,6 +27,38 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
 ```
 
 階段轉換是當前階段型別上的明確方法：可透過 `EarlySecret.to_handshake_input()` 取得供 `HandshakeSecret.derive(...)` 使用的轉發鹽值（forwarding salt），並透過 `HandshakeSecret.to_master_input()` 取得供 `MasterSecret.derive(...)` 使用的鹽值。`SecretBytes` 將 `List<Byte>` 包裝為具型別密鑰載體；編譯器目前尚未於卸除（drop）時自動產生歸零（zeroization）程式碼，因此呼叫端在有需要時應明確覆寫機敏緩衝區。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{HashKind};
+mount core.net.tls13.keyschedule.schedule.{
+    EarlySecret, HandshakeSecret, MasterSecret,
+};
+
+fn main() {
+    let sh_hash: [Byte; 32] = [0x20_u8; 32];
+    let sf_hash: [Byte; 32] = [0x30_u8; 32];
+    let dhe_shared: [Byte; 32] = [0x50_u8; 32];
+
+    // 1. Early -> Handshake -> Master 密鑰鏈（SHA-256）。
+    let early = EarlySecret.derive_no_psk(HashKind.Sha256).unwrap();
+    let hs_in = early.to_handshake_input().unwrap();
+    let hs = HandshakeSecret.derive(HashKind.Sha256, hs_in.as_slice(), &dhe_shared[..]).unwrap();
+    let c_hs = hs.client_traffic(&sh_hash[..]).unwrap();
+    assert_eq(c_hs.finished_key().unwrap().len(), 32);
+
+    let master_in = hs.to_master_input().unwrap();
+    let master = MasterSecret.derive(HashKind.Sha256, master_in.as_slice()).unwrap();
+    let c_ap = master.client_traffic(&sf_hash[..]).unwrap();
+
+    // 2. 衍生 AES-128-GCM 金鑰（16B）與 IV（12B），接著透過 KeyUpdate 輪替。
+    assert(c_ap.derive_keys(16, 12).is_ok());
+    let next_gen = c_ap.next_generation().unwrap();
+    assert(next_gen.derive_keys(16, 12).is_ok());
+    print("tls13 full key schedule ok\n");
+}
+```
 
 ## `HKDF-Expand-Label`（§7.1） {#hkdf-expand-label-7-1}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cincin 5 (domain). core-tests/security/regions lulus di bawah interpreter; arena generasional runtime berada di core.mem.arena, dan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "ec15af1e8129db14"
+canonicalSha256: "fd5b0fb16dc1ee2c"
 slug: "/id/docs/stdlib/security/regions"
 ---
 
@@ -45,6 +45,43 @@ arena, gunakan pengalokasi runtime di
 Jika Anda membangun penganalisis statis, DSL, atau rangkaian pengujian yang memodelkan
 nilai bertipe wilayah dan memeriksa kondisi pelolosan secara eksplisit, modul
 ini menyediakan struktur data tersebut.
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // Lingkungan pemanggil dimulai dengan wilayah ρ dan σ, lalu masuk ke wilayah dalam τ.
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // Nilai komposit bergantung pada ρ maupun τ.
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // Aman di dalam inner_env (τ masih hidup), tetapi ditolak saat dikembalikan ke outer_env.
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
 
 ## Kalkulus Tofte-Talpin — penyegaran 30 detik {#tofte-talpin-calculus-30-second-refresher}
 
@@ -148,41 +185,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## Contoh cepat — memodelkan pemeriksaan pelolosan {#quick-example-modelling-an-escape-check}
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // Lingkungan pemanggil berisi wilayah ρ dan σ.
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // Nilai yang dikembalikan bergantung pada wilayah τ — yang TIDAK
-    // ada di lingkungan pemanggil.
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-Gabungkan `region_env_push` dengan `region_set_union` untuk memodelkan masuk
-dan keluarnya cakupan bersarang, atau hitung himpunan wilayah dari tipe produk
-sebagai gabungan himpunan wilayah komponennya.
+Gabungkan `region_env_push` dengan `region_set_union` (seperti ditunjukkan pada [Mulai cepat](#quick-start)) untuk memodelkan masuk dan keluarnya cakupan bersarang, atau hitung himpunan wilayah dari tipe produk sebagai gabungan himpunan wilayah komponennya.
 
 ---
 

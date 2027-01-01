@@ -10,6 +10,39 @@ status_detail: "QUIC crypto labels, Initial key derivation, header protection, R
 
 `core.net.quic.crypto` and `core.net.quic.connection_sm.keys` derive separate packet-protection and header-protection keys for each encryption level and traffic direction, exposed through the opaque `QuicSpaceKeys` handle.
 
+## Quick start {#quick-start}
+
+```verum
+mount core.net.quic.crypto.initial.{derive_initial_secrets};
+mount core.net.quic.crypto.retry.{
+    compute_retry_integrity_tag, verify_retry_integrity_tag,
+};
+
+fn main() {
+    // 1. Derive QUIC v1 Initial client & server keys from the RFC 9001 §A.1 DCID.
+    let dcid: [Byte; 8] = [
+        0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8,
+        0x3e_u8, 0x51_u8, 0x57_u8, 0x08_u8,
+    ];
+    let secrets = derive_initial_secrets(&dcid[..]).unwrap();
+    assert(secrets.client_packet_keys().is_ok());
+    assert(secrets.server_packet_keys().is_ok());
+
+    // 2. Compute and verify a Retry integrity tag, then reject a 1-bit tamper.
+    let pseudo: [Byte; 16] = [
+        0x08_u8, 0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8, 0x3e_u8, 0x51_u8, 0x57_u8,
+        0x08_u8, 0xf0_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8,
+    ];
+    let tag = compute_retry_integrity_tag(&pseudo[..]);
+    assert(verify_retry_integrity_tag(&pseudo[..], &tag));
+
+    let mut bad = tag;
+    bad[0] = bad[0] ^ 0x01_u8;
+    assert(!verify_retry_integrity_tag(&pseudo[..], &bad));
+    print("quic initial keys + retry tag ok\n");
+}
+```
+
 ## Initial secret derivation (§5.2)
 
 The client's original destination connection ID seeds the QUIC v1 Initial key schedule:

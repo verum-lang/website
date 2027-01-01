@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кольцо 5 (domain). Набор core-tests/security/regions проходит в интерпретаторе; арены с поколениями времени выполнения находятся в core.mem.arena, а паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "ec15af1e8129db14"
+canonicalSha256: "fd5b0fb16dc1ee2c"
 slug: "/ru/docs/stdlib/security/regions"
 ---
 
@@ -46,6 +46,43 @@ slug: "/ru/docs/stdlib/security/regions"
 Если вы создаёте статический анализатор, DSL или тестовый стенд, который
 моделирует значения с типизацией по регионам и явно проверяет условия
 ускользания, этот модуль предоставляет нужные структуры данных.
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // Окружение вызывающего начинается с регионов ρ и σ, затем входит во внутренний регион τ.
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // Составное значение зависит от обоих регионов — ρ и τ.
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // Безопасно внутри inner_env (τ ещё жив), но отклоняется при возврате в outer_env.
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
 
 ## Исчисление Тофте–Талпина — краткое введение за 30 секунд {#tofte-talpin-calculus-30-second-refresher}
 
@@ -150,41 +187,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## Быстрый пример — моделирование проверки ускользания {#quick-example-modelling-an-escape-check}
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // Окружение вызывающего содержит регионы ρ и σ.
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // Возвращаемое значение зависит от региона τ, которого НЕТ
-    // в окружении вызывающего.
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-Комбинируйте `region_env_push` с `region_set_union`, чтобы моделировать вход во
-вложенные области видимости и выход из них, либо вычислять множество регионов
-произведения типов как объединение множеств регионов его компонентов.
+Комбинируйте `region_env_push` с `region_set_union` (как показано в разделе [Быстрый старт](#quick-start)), чтобы моделировать вход во вложенные области видимости и выход из них, либо вычислять множество регионов произведения типов как объединение множеств регионов его компонентов.
 
 ---
 

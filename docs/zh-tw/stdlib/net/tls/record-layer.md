@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} 所有測試套件與傘狀 core-tests/net/tls13 測試套件皆已在直譯器下通過，涵蓋 TlsPlaintext/TLSInnerPlaintext 分幀、AES-128-GCM 與 ChaCha20-Poly1305 的 AeadState 封裝／解封與竄改拒絕、seal_all 以及 HandshakeReassembler；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "c1cdace1152df286"
+canonicalSha256: "65742cf8bb819f56"
 slug: "/zh-tw/docs/stdlib/net/tls/record-layer"
 ---
 
@@ -16,6 +16,45 @@ slug: "/zh-tw/docs/stdlib/net/tls/record-layer"
 
 - **`TlsPlaintext`** — 加密前的記錄（初始交握訊息與舊版 `ChangeCipherSpec` 相容性記錄）。
 - **`TLSCiphertext`** — 在安裝流量金鑰後由 `AeadState` 封裝與解封的受 AEAD 保護記錄。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{AeadKind};
+mount core.net.tls13.keyschedule.schedule.{SecretBytes};
+mount core.net.tls13.record.content_type.{ContentType};
+mount core.net.tls13.record.aead.{AeadState, Tls13RecordError};
+
+fn main() {
+    let key: List<Byte> = [
+        0x01_u8, 0x02_u8, 0x03_u8, 0x04_u8, 0x05_u8, 0x06_u8, 0x07_u8, 0x08_u8,
+        0x09_u8, 0x0A_u8, 0x0B_u8, 0x0C_u8, 0x0D_u8, 0x0E_u8, 0x0F_u8, 0x10_u8,
+    ];
+    let iv: [Byte; 12] = [0xAA_u8; 12];
+
+    let mut tx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key.clone()), iv);
+    let mut rx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key), iv);
+
+    // 以 3 位元組內層填補進行封裝；外層內容型別恆為 23（ApplicationData）。
+    let mut rec = tx.seal(b"hello tls13", ContentType.ApplicationData, 3).unwrap();
+    assert_eq(rec[0], 23_u8);
+    assert_eq(tx.seq(), 1_u64);
+
+    // 遭到竄改的標籤會以 AeadFailure 失敗，且不會推進 rx.seq()。
+    let last = rec.len() - 1;
+    rec[last] = rec[last] ^ 0x01_u8;
+    assert(rx.open(rec.as_slice()) is Result.Err(Tls13RecordError.AeadFailure));
+    assert_eq(rx.seq(), 0_u64);
+
+    // 還原標籤即可鑑別內層明文並推進 rx.seq()。
+    rec[last] = rec[last] ^ 0x01_u8;
+    let (inner_ct, plain) = rx.open(rec.as_slice()).unwrap();
+    assert(inner_ct is ContentType.ApplicationData);
+    assert_eq(plain.len(), 11);
+    assert_eq(rx.seq(), 1_u64);
+    print(f"tls13 aead round-trip ok: {plain.len()}B\n");
+}
+```
 
 ## 外層記錄（`TlsPlaintext`，§5.1） {#outer-record-tlsplaintext-5-1}
 

@@ -6,13 +6,45 @@ status: partial
 status_detail: "Los códecs de cabeceras de paquetes, la coalescencia y las canalizaciones TX/RX/Retry cuentan con cobertura parcial de pruebas de conformidad del intérprete en core-tests/net/quic/packet y core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; la paridad AOT nativa se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "531298fdd4efb679"
+canonicalSha256: "40f566b52b8d963b"
 slug: "/es/docs/stdlib/net/quic/packets"
 ---
 
 # Paquetes QUIC — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
 El códec de paquetes en texto claro reside en `core.net.quic.packet` y expone el tipo suma `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`) junto con `parse_long`, `parse_short`, `encode_packet_number_len` y `decode_packet_number` (todos los campos de `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` y `Packet.VersionNegotiation` son privados para `core.net.quic.packet`). Las canalizaciones protegidas de TX, RX, coalescencia y Retry que combinan sellado AEAD y protección de cabecera residen en `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
+
+## Inicio rápido {#quick-start}
+
+```verum
+mount core.net.quic.version.{is_supported, is_greased};
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Comprueba el soporte de QUIC v1 y la detección de versiones greased de RFC 8701.
+    assert(is_supported(0x00000001_u32));
+    assert(is_greased(0x0A1A2A3A_u32));
+
+    // Trunca el número de paquete 0x0001_0005 dado largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Decodifica un paquete Initial en texto claro (PN de 1 byte, DCID de 4 bytes, SCID/token vacíos).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+    print(f"quic packet decode ok: pn={recovered}\n");
+}
+```
 
 ## Paquetes con cabecera larga (§17.2) {#long-header-packets-17-2}
 
@@ -131,32 +163,6 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` y `ShortPacketInput.new` toman prestados los CID, las tramas y las claves direccionales `QuicSpaceKeys`, y luego los pasan a `build_long_packet` o `build_short_packet`. Las cargas útiles cortas (como un PN de 1 byte más un `PING` de 1 byte) se rellenan automáticamente mediante `encode_frames` hasta al menos `4 - pn_len` bytes para que la muestra de protección de cabecera de 16 bytes esté disponible sin añadir manualmente `PADDING`. Los números de paquete `>= 2⁶²` fallan con `TxError.InvalidPacketNumber`; pasar `LongPacketType.Retry` devuelve `TxError.InvalidLongPacketType`.
 - **Coalescencia (`core.net.quic.connection_sm.coalesce`)**: pasa entradas `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` a `CoalescePlan.new(version, dcid, scid, packets, pad_to)` y llama a `assemble(&plan)`. Como máximo puede aparecer un paquete de cabecera corta, y únicamente al final (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` fija la longitud mínima del datagrama hasta `MAX_PLPMTU` añadiendo `PADDING` dentro de la carga útil autenticada del paquete final (un plan vacío con `pad_to` distinto de cero devuelve `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` y `parse_short_packet` devuelven `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` informa los bytes de cable consumidos entre todas las variantes; `InboundLongPacket` e `InboundShortPacket` exponen `packet_number()` y `payload()`. Los fallos de verificación de etiqueta devuelven `RxError.AeadFailure`.
-
-## Ejemplo de número de paquete y cabecera {#packet-number-and-header-example}
-
-```verum
-mount core.net.quic.packet.{
-    Packet, parse_long, encode_packet_number_len, decode_packet_number,
-};
-
-fn main() {
-    // Trunca el número de paquete 0x0001_0005 dado largest_acked = 0x0001_0000.
-    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
-    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
-    assert_eq(recovered, 65541_u64);
-
-    // Decodifica un paquete Initial en texto claro (PN de 1 byte, DCID de 4 bytes, SCID/token vacíos).
-    let raw: [Byte; 17] = [
-        0xC0_u8,
-        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
-        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
-        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
-        0x01_u8, 0x02_u8, 0x03_u8,
-    ];
-    let packet = parse_long(&raw[..]).unwrap();
-    assert(packet is Packet.Long(_));
-}
-```
 
 ## Véase también {#see-also}
 

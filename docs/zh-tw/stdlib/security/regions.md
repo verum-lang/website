@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（領域層）。core-tests/security/regions 已在直譯器下通過；執行期世代區域池位於 core.mem.arena，且原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "ec15af1e8129db14"
+canonicalSha256: "fd5b0fb16dc1ee2c"
 slug: "/zh-tw/docs/stdlib/security/regions"
 ---
 
@@ -30,6 +30,43 @@ slug: "/zh-tw/docs/stdlib/security/regions"
 如果您正在撰寫一般的應用程式碼，並需要一個基於記憶體池配置的 scoped 空間，請使用 [`core.mem.arena`](/zh-tw/docs/stdlib/mem) 或 [Weft 的 `arena_pool`](/zh-tw/docs/stdlib/net/weft/overview) 中的執行期配置器。
 
 如果您正在建構靜態分析器、DSL 或測試框架，需要為帶區域型別的數值建立模型並顯式檢查逃逸條件，本模組即提供了所需的資料結構。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // 呼叫端環境初始包含區域 ρ 與 σ，接著進入內層區域 τ。
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // 複合值同時相依於 ρ 與 τ。
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // 在 inner_env 內安全（τ 仍存活），但作為回傳至 outer_env 的值時會被拒絕。
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
 
 ## Tofte-Talpin 演算——30 秒快速回顧 {#tofte-talpin-calculus-30-second-refresher}
 
@@ -123,38 +160,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## 快速範例——建立逃逸檢查模型 {#quick-example-modelling-an-escape-check}
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // 呼叫端的環境包含區域 ρ 與 σ。
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // 準備回傳的值相依於區域 τ——但 τ 並不存在於呼叫端環境中。
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-結合 `region_env_push` 與 `region_set_union`，即可模擬進入與離開巢狀作用域的過程，或是將乘積型別的區域集合計算為其各組成元件區域集合的聯集。
+結合 `region_env_push` 與 `region_set_union`（如[快速入門](#quick-start)所示），即可模擬進入與離開巢狀作用域的過程，或是將乘積型別的區域集合計算為其各組成元件區域集合的聯集。
 
 ---
 

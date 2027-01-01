@@ -6,7 +6,7 @@ status: partial
 status_detail: "Etykiety kryptograficzne QUIC, wyprowadzanie kluczy Initial, ochrona nagłówka, znacznik integralności Retry, aktualizacja kluczy oraz składanie strumienia CRYPTO mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}; zestaw core-tests/net/quic/connection_sm/aead pozostaje niezweryfikowany."
 locale: "pl"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f5b8f2d596ce26fa"
+canonicalSha256: "4bb4c98c5f3b6c2e"
 slug: "/pl/docs/stdlib/net/quic/crypto"
 ---
 
@@ -16,6 +16,39 @@ slug: "/pl/docs/stdlib/net/quic/crypto"
 odrębne klucze ochrony pakietów i ochrony nagłówków dla każdego poziomu
 szyfrowania oraz kierunku ruchu, udostępniane poprzez nieprzezroczysty uchwyt
 `QuicSpaceKeys`.
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.net.quic.crypto.initial.{derive_initial_secrets};
+mount core.net.quic.crypto.retry.{
+    compute_retry_integrity_tag, verify_retry_integrity_tag,
+};
+
+fn main() {
+    // 1. Wyprowadź klucze Initial klienta i serwera QUIC v1 z DCID z RFC 9001 §A.1.
+    let dcid: [Byte; 8] = [
+        0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8,
+        0x3e_u8, 0x51_u8, 0x57_u8, 0x08_u8,
+    ];
+    let secrets = derive_initial_secrets(&dcid[..]).unwrap();
+    assert(secrets.client_packet_keys().is_ok());
+    assert(secrets.server_packet_keys().is_ok());
+
+    // 2. Oblicz i zweryfikuj znacznik integralności Retry, a następnie odrzuć 1-bitową manipulację.
+    let pseudo: [Byte; 16] = [
+        0x08_u8, 0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8, 0x3e_u8, 0x51_u8, 0x57_u8,
+        0x08_u8, 0xf0_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8,
+    ];
+    let tag = compute_retry_integrity_tag(&pseudo[..]);
+    assert(verify_retry_integrity_tag(&pseudo[..], &tag));
+
+    let mut bad = tag;
+    bad[0] = bad[0] ^ 0x01_u8;
+    assert(!verify_retry_integrity_tag(&pseudo[..], &bad));
+    print("quic initial keys + retry tag ok\n");
+}
+```
 
 ## Wyprowadzanie sekretu początkowego (§5.2) {#initial-secret-derivation-5-2}
 

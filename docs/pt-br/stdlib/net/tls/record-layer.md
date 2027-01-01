@@ -6,7 +6,7 @@ status: partial
 status_detail: "Todas as suítes core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} e a suíte guarda-chuva core-tests/net/tls13 passam sob o interpretador cobrindo enquadramento TlsPlaintext/TLSInnerPlaintext, selagem/abertura e rejeição de adulteração de AeadState para AES-128-GCM e ChaCha20-Poly1305, seal_all e HandshakeReassembler; a paridade com AOT nativo é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "c1cdace1152df286"
+canonicalSha256: "65742cf8bb819f56"
 slug: "/pt-br/docs/stdlib/net/tls/record-layer"
 ---
 
@@ -20,6 +20,45 @@ modela dois portadores da RFC 8446:
   handshake e registros legados de compatibilidade `ChangeCipherSpec`).
 - **`TLSCiphertext`** — registros protegidos por AEAD selados e abertos por
   `AeadState` após a instalação das chaves de tráfego.
+
+## Início rápido {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{AeadKind};
+mount core.net.tls13.keyschedule.schedule.{SecretBytes};
+mount core.net.tls13.record.content_type.{ContentType};
+mount core.net.tls13.record.aead.{AeadState, Tls13RecordError};
+
+fn main() {
+    let key: List<Byte> = [
+        0x01_u8, 0x02_u8, 0x03_u8, 0x04_u8, 0x05_u8, 0x06_u8, 0x07_u8, 0x08_u8,
+        0x09_u8, 0x0A_u8, 0x0B_u8, 0x0C_u8, 0x0D_u8, 0x0E_u8, 0x0F_u8, 0x10_u8,
+    ];
+    let iv: [Byte; 12] = [0xAA_u8; 12];
+
+    let mut tx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key.clone()), iv);
+    let mut rx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key), iv);
+
+    // Sela com 3 bytes de preenchimento interno; o tipo de conteúdo externo é sempre 23 (ApplicationData).
+    let mut rec = tx.seal(b"hello tls13", ContentType.ApplicationData, 3).unwrap();
+    assert_eq(rec[0], 23_u8);
+    assert_eq(tx.seq(), 1_u64);
+
+    // Uma tag adulterada falha com AeadFailure e não avança rx.seq().
+    let last = rec.len() - 1;
+    rec[last] = rec[last] ^ 0x01_u8;
+    assert(rx.open(rec.as_slice()) is Result.Err(Tls13RecordError.AeadFailure));
+    assert_eq(rx.seq(), 0_u64);
+
+    // Restaurar a tag autentica o texto simples interno e avança rx.seq().
+    rec[last] = rec[last] ^ 0x01_u8;
+    let (inner_ct, plain) = rx.open(rec.as_slice()).unwrap();
+    assert(inner_ct is ContentType.ApplicationData);
+    assert_eq(plain.len(), 11);
+    assert_eq(rx.seq(), 1_u64);
+    print(f"tls13 aead round-trip ok: {plain.len()}B\n");
+}
+```
 
 ## Registro externo (`TlsPlaintext`, §5.1) {#outer-record-tlsplaintext-5-1}
 

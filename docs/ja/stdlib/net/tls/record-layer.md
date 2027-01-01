@@ -6,7 +6,7 @@ status: partial
 status_detail: "すべての core-tests/net/tls13/record/{aead, content_type, fragment, plaintext} スイートおよびアンブレラの core-tests/net/tls13 スイートはインタープリタ環境で合格しており、TlsPlaintext/TLSInnerPlaintext フレーミング、AES-128-GCM および ChaCha20-Poly1305 における AeadState のシール／オープンと改ざん拒否、seal_all、ならびに HandshakeReassembler を網羅しています。ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "c1cdace1152df286"
+canonicalSha256: "65742cf8bb819f56"
 slug: "/ja/docs/stdlib/net/tls/record-layer"
 ---
 
@@ -16,6 +16,45 @@ slug: "/ja/docs/stdlib/net/tls/record-layer"
 
 - **`TlsPlaintext`** — 暗号化前のレコード（初期ハンドシェイクフライトおよびレガシーな `ChangeCipherSpec` 互換レコード）。
 - **`TLSCiphertext`** — トラフィック鍵のインストール後に `AeadState` によってシールおよびオープンされる AEAD 保護済みレコード。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.net.tls13.cipher_suite.{AeadKind};
+mount core.net.tls13.keyschedule.schedule.{SecretBytes};
+mount core.net.tls13.record.content_type.{ContentType};
+mount core.net.tls13.record.aead.{AeadState, Tls13RecordError};
+
+fn main() {
+    let key: List<Byte> = [
+        0x01_u8, 0x02_u8, 0x03_u8, 0x04_u8, 0x05_u8, 0x06_u8, 0x07_u8, 0x08_u8,
+        0x09_u8, 0x0A_u8, 0x0B_u8, 0x0C_u8, 0x0D_u8, 0x0E_u8, 0x0F_u8, 0x10_u8,
+    ];
+    let iv: [Byte; 12] = [0xAA_u8; 12];
+
+    let mut tx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key.clone()), iv);
+    let mut rx = AeadState.new(AeadKind.Aes128Gcm, SecretBytes.from(key), iv);
+
+    // 3 バイトの内側パディング付きでシールする。外側コンテンツタイプは常に 23（ApplicationData）。
+    let mut rec = tx.seal(b"hello tls13", ContentType.ApplicationData, 3).unwrap();
+    assert_eq(rec[0], 23_u8);
+    assert_eq(tx.seq(), 1_u64);
+
+    // 改ざんされたタグは AeadFailure で失敗し、rx.seq() を進めない。
+    let last = rec.len() - 1;
+    rec[last] = rec[last] ^ 0x01_u8;
+    assert(rx.open(rec.as_slice()) is Result.Err(Tls13RecordError.AeadFailure));
+    assert_eq(rx.seq(), 0_u64);
+
+    // タグを元に戻すと内側平文が認証され、rx.seq() が進む。
+    rec[last] = rec[last] ^ 0x01_u8;
+    let (inner_ct, plain) = rx.open(rec.as_slice()).unwrap();
+    assert(inner_ct is ContentType.ApplicationData);
+    assert_eq(plain.len(), 11);
+    assert_eq(rx.seq(), 1_u64);
+    print(f"tls13 aead round-trip ok: {plain.len()}B\n");
+}
+```
 
 ## 外側レコード (`TlsPlaintext`, §5.1) {#outer-record-tlsplaintext-5-1}
 

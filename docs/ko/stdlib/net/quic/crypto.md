@@ -6,7 +6,7 @@ status: partial
 status_detail: "QUIC 암호화 레이블, Initial 키 파생, 헤더 보호, Retry 무결성 태그, 키 업데이트 및 CRYPTO 스트림 재조립은 core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있으며, core-tests/net/quic/connection_sm/aead는 여전히 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f5b8f2d596ce26fa"
+canonicalSha256: "4bb4c98c5f3b6c2e"
 slug: "/ko/docs/stdlib/net/quic/crypto"
 ---
 
@@ -15,6 +15,39 @@ slug: "/ko/docs/stdlib/net/quic/crypto"
 `core.net.quic.crypto`와 `core.net.quic.connection_sm.keys`는 각 암호화 수준과
 트래픽 방향에 대해 별도의 패킷 보호 키와 헤더 보호 키를 파생하며, 불투명한
 `QuicSpaceKeys` 핸들을 통해 이를 노출합니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.net.quic.crypto.initial.{derive_initial_secrets};
+mount core.net.quic.crypto.retry.{
+    compute_retry_integrity_tag, verify_retry_integrity_tag,
+};
+
+fn main() {
+    // 1. RFC 9001 §A.1 DCID로부터 QUIC v1 Initial 클라이언트 및 서버 키를 파생합니다.
+    let dcid: [Byte; 8] = [
+        0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8,
+        0x3e_u8, 0x51_u8, 0x57_u8, 0x08_u8,
+    ];
+    let secrets = derive_initial_secrets(&dcid[..]).unwrap();
+    assert(secrets.client_packet_keys().is_ok());
+    assert(secrets.server_packet_keys().is_ok());
+
+    // 2. Retry 무결성 태그를 계산 및 검증한 뒤 1비트 변조를 거부합니다.
+    let pseudo: [Byte; 16] = [
+        0x08_u8, 0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8, 0x3e_u8, 0x51_u8, 0x57_u8,
+        0x08_u8, 0xf0_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8,
+    ];
+    let tag = compute_retry_integrity_tag(&pseudo[..]);
+    assert(verify_retry_integrity_tag(&pseudo[..], &tag));
+
+    let mut bad = tag;
+    bad[0] = bad[0] ^ 0x01_u8;
+    assert(!verify_retry_integrity_tag(&pseudo[..], &bad));
+    print("quic initial keys + retry tag ok\n");
+}
+```
 
 ## 초기 비밀키 파생 (§5.2) {#initial-secret-derivation-5-2}
 

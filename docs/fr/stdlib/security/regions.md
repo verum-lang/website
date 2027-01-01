@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). core-tests/security/regions réussit sous l'interpréteur ; les arènes générationnelles d'exécution résident dans core.mem.arena, et la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "ec15af1e8129db14"
+canonicalSha256: "fd5b0fb16dc1ee2c"
 slug: "/fr/docs/stdlib/security/regions"
 ---
 
@@ -45,6 +45,43 @@ portée allouée sur arène, utilisez les allocateurs à l’exécution dans
 Si vous construisez un analyseur statique, un DSL ou un harnais de test qui modélise
 des valeurs typées par région et vérifie explicitement les conditions d’échappement, ce
 module fournit ces structures de données.
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.security.regions.{
+    Lifetime, EscapeVerdict,
+    region, region_set, region_set_union, region_set_is_subset_of,
+    region_env, region_env_push, region_type, check_no_escape,
+};
+
+fn main() {
+    // L'environnement de l'appelant commence avec les régions ρ et σ, puis entre dans la région interne τ.
+    let base: List<Lifetime> = [region("ρ"), region("σ")];
+    let outer_env = region_env(base);
+    let inner_env = region_env_push(outer_env, region("τ"));
+
+    // Une valeur composite dépend à la fois de ρ et de τ.
+    let set_rho = region_set([region("ρ")]);
+    let set_tau = region_set([region("τ")]);
+    let combined = region_set_union(set_rho, set_tau);
+    assert(region_set_is_subset_of(combined, inner_env.in_scope));
+
+    // Sûre dans inner_env (τ est encore vivante), mais rejetée comme valeur de retour vers outer_env.
+    let val = region_type("List<Int>", combined);
+    assert(check_no_escape(val, inner_env) is EscapeVerdict.Ok);
+
+    let outer_check = region_env([region("ρ"), region("σ")]);
+    let escaped = region_type("List<Int>", region_set([region("τ")]));
+    match check_no_escape(escaped, outer_check) {
+        EscapeVerdict.Ok => panic("expected escape rejection"),
+        EscapeVerdict.Escape { region: _, returned_type } => {
+            assert_eq(returned_type, "List<Int>");
+            print(f"escape blocked for {returned_type}\n");
+        }
+    }
+}
+```
 
 ## Calcul de Tofte-Talpin — rappel en 30 secondes {#tofte-talpin-calculus-30-second-refresher}
 
@@ -149,41 +186,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## Exemple rapide — modéliser une vérification d’échappement {#quick-example-modelling-an-escape-check}
-
-```verum
-mount core.security.regions.{
-    region, region_set, region_env, region_type,
-    check_no_escape, EscapeVerdict,
-};
-
-fn main() {
-    // L'environnement de l'appelant contient les régions ρ et σ.
-    let env = region_env([
-        region("ρ"),
-        region("σ"),
-    ]);
-
-    // La valeur retournée dépend de la région τ — qui N'EST PAS
-    // dans l'environnement de l'appelant.
-    let returned = region_type(
-        "List<Int>",
-        region_set([region("τ")]),
-    );
-
-    match check_no_escape(returned, env) {
-        EscapeVerdict.Ok =>
-            print("safe: no escape"),
-        EscapeVerdict.Escape { region: _, returned_type: t } =>
-            print(f"ERROR: {t} would carry an out-of-scope region"),
-    }
-}
-// → ERROR: List<Int> would carry an out-of-scope region
-```
-
-Combinez `region_env_push` avec `region_set_union` pour modéliser l’entrée
-et la sortie de portées imbriquées, ou calculez l’ensemble de régions d’un type produit
-comme l’union des ensembles de régions de ses composantes.
+Combinez `region_env_push` avec `region_set_union` (comme illustré dans le [Démarrage rapide](#quick-start)) pour modéliser l’entrée et la sortie de portées imbriquées, ou calculez l’ensemble de régions d’un type produit comme l’union des ensembles de régions de ses composantes.
 
 ---
 

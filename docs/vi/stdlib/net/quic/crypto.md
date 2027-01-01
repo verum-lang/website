@@ -6,7 +6,7 @@ status: partial
 status_detail: "Nhãn mật mã QUIC, dẫn xuất khóa Initial, bảo vệ tiêu đề, thẻ toàn vẹn Retry, cập nhật khóa và lắp ráp lại luồng CRYPTO có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}; core-tests/net/quic/connection_sm/aead vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f5b8f2d596ce26fa"
+canonicalSha256: "4bb4c98c5f3b6c2e"
 slug: "/vi/docs/stdlib/net/quic/crypto"
 ---
 
@@ -15,6 +15,39 @@ slug: "/vi/docs/stdlib/net/quic/crypto"
 `core.net.quic.crypto` và `core.net.quic.connection_sm.keys` dẫn xuất các khóa
 bảo vệ gói tin và bảo vệ tiêu đề riêng biệt cho từng mức mã hóa và từng chiều
 lưu lượng, được phơi bày qua handle mờ đục `QuicSpaceKeys`.
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.net.quic.crypto.initial.{derive_initial_secrets};
+mount core.net.quic.crypto.retry.{
+    compute_retry_integrity_tag, verify_retry_integrity_tag,
+};
+
+fn main() {
+    // 1. Dẫn xuất các khóa Initial cho máy khách và máy chủ QUIC v1 từ DCID theo RFC 9001 §A.1.
+    let dcid: [Byte; 8] = [
+        0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8,
+        0x3e_u8, 0x51_u8, 0x57_u8, 0x08_u8,
+    ];
+    let secrets = derive_initial_secrets(&dcid[..]).unwrap();
+    assert(secrets.client_packet_keys().is_ok());
+    assert(secrets.server_packet_keys().is_ok());
+
+    // 2. Tính toán và xác minh thẻ toàn vẹn Retry, sau đó từ chối trường hợp bị sửa đổi 1 bit.
+    let pseudo: [Byte; 16] = [
+        0x08_u8, 0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8, 0x3e_u8, 0x51_u8, 0x57_u8,
+        0x08_u8, 0xf0_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8,
+    ];
+    let tag = compute_retry_integrity_tag(&pseudo[..]);
+    assert(verify_retry_integrity_tag(&pseudo[..], &tag));
+
+    let mut bad = tag;
+    bad[0] = bad[0] ^ 0x01_u8;
+    assert(!verify_retry_integrity_tag(&pseudo[..], &bad));
+    print("quic initial keys + retry tag ok\n");
+}
+```
 
 ## Dẫn xuất bí mật Initial (§5.2) {#initial-secret-derivation-5-2}
 

@@ -6,13 +6,46 @@ status: partial
 status_detail: "Le etichette crittografiche QUIC, la derivazione delle chiavi Initial, la protezione dell'header, il tag di integrità Retry, l'aggiornamento delle chiavi e il riassemblaggio dello stream CRYPTO dispongono di copertura parziale di conformità nell'interprete in core-tests/net/quic/{crypto/{labels, initial, header_protection, retry}, key_update, connection_sm/{keys, handshake_driver}}; core-tests/net/quic/connection_sm/aead resta non verificato."
 locale: "it"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f5b8f2d596ce26fa"
+canonicalSha256: "4bb4c98c5f3b6c2e"
 slug: "/it/docs/stdlib/net/quic/crypto"
 ---
 
 # Crittografia QUIC — RFC 9001 {#quic-cryptography-rfc-9001}
 
 `core.net.quic.crypto` e `core.net.quic.connection_sm.keys` derivano chiavi distinte di protezione dei pacchetti e protezione dell'header per ciascun livello di cifratura e direzione del traffico, esposte tramite l'handle opaco `QuicSpaceKeys`.
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.net.quic.crypto.initial.{derive_initial_secrets};
+mount core.net.quic.crypto.retry.{
+    compute_retry_integrity_tag, verify_retry_integrity_tag,
+};
+
+fn main() {
+    // 1. Deriva le chiavi Initial client e server di QUIC v1 dal DCID RFC 9001 §A.1.
+    let dcid: [Byte; 8] = [
+        0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8,
+        0x3e_u8, 0x51_u8, 0x57_u8, 0x08_u8,
+    ];
+    let secrets = derive_initial_secrets(&dcid[..]).unwrap();
+    assert(secrets.client_packet_keys().is_ok());
+    assert(secrets.server_packet_keys().is_ok());
+
+    // 2. Calcola e verifica un tag di integrità Retry, poi rifiuta una manomissione di 1 bit.
+    let pseudo: [Byte; 16] = [
+        0x08_u8, 0x83_u8, 0x94_u8, 0xc8_u8, 0xf0_u8, 0x3e_u8, 0x51_u8, 0x57_u8,
+        0x08_u8, 0xf0_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8,
+    ];
+    let tag = compute_retry_integrity_tag(&pseudo[..]);
+    assert(verify_retry_integrity_tag(&pseudo[..], &tag));
+
+    let mut bad = tag;
+    bad[0] = bad[0] ^ 0x01_u8;
+    assert(!verify_retry_integrity_tag(&pseudo[..], &bad));
+    print("quic initial keys + retry tag ok\n");
+}
+```
 
 ## Derivazione del segreto iniziale (§5.2) {#initial-secret-derivation-5-2}
 
