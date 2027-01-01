@@ -4,10 +4,10 @@ title: Dashboard
 description: Dashboard delle metriche in tempo reale con grafici, flussi di sottoscrizione asincroni e pannelli divisi.
 locale: "it"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "c8aaab00aa748064"
+canonicalSha256: "02d99bb00779e1ab"
 slug: "/it/docs/stdlib/term/examples/dashboard"
 status: partial
-status_detail: "Esempio guidato con layout, widget e subscription di core.term; core-tests/term/app/command è stable, layout/{constraint, rect} e 18 suite di widget su 19 passano sotto l'interprete, mentre l'esecuzione dal vivo delle subscription e del ciclo degli eventi su TTY richiede una validazione separata."
+status_detail: "Esempio guidato con layout, widget e subscription di core.term; core-tests/term/app/command è stable, layout/{rect, flex, grid, responsive, shortcuts} e 18 suite di widget su 19 passano sotto l'interprete insieme a una copertura parziale in layout/constraint, mentre l'esecuzione dal vivo delle subscription e del ciclo degli eventi su TTY richiede una validazione separata."
 ---
 
 # Dashboard {#dashboard}
@@ -20,6 +20,44 @@ Una dashboard di sistema in tempo reale che mostra:
 * `TermSplit` (`Split`) con una barra laterale ridimensionabile che mostra l'elenco dei processi
 * `Subscription.Interval` (`core.term.app.subscription.interval`) per scandire il tempo
   a intervalli regolari e raccogliere nuovi campioni
+
+## Avvio rapido {#quick-start}
+
+Calcola la divisione ridimensionabile della dashboard + il `GridLayout` 2×2 per i grafici e renderizza uno `Sparkline` in un `Buffer` fuori schermo senza un TTY reale:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.grid.{GridLayout, GridTrack};
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Block, Borders};
+mount core.term.widget.sparkline.Sparkline;
+mount core.term.widget.split.{TermSplit, SplitState};
+mount core.term.widget.protocol.Widget;
+
+fn main() {
+    let screen = Rect.new(0, 0, 100, 30);
+    let split = TermSplit.horizontal().min_first(20);
+    let state = SplitState.ratio(0.25);
+    let (sidebar, _div, main_pane) = split.layout(screen, &state);
+    assert(sidebar.width() >= 20);
+
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).gap(1).compute(&main_pane);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0].len(), 2);
+
+    let mut buf = Buffer.new(100, 30);
+    let samples: List<Float> = [12.0, 45.0, 68.0, 52.0, 80.0];
+    let chart = Sparkline.new(samples)
+        .block(Block.new().title(" CPU % ").borders(Borders.ALL));
+    chart.render(cells[0][0], &mut buf);
+    print(f"dashboard headless ok: pane={main_pane.width()}x{main_pane.height()}\n");
+}
+```
+
+## Programma interattivo completo {#full-interactive-program}
 
 ```verum
 mount core.base.memory.Heap;

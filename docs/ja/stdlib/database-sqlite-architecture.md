@@ -6,7 +6,7 @@ status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイ�
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6dd3e22f6af44c73"
+canonicalSha256: "d1e042254458a10c"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -80,6 +80,41 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 
 「公開面は何か」を知るには上から下へ、「INSERT
 は実際に何をするのか」を知るには下から上へ読み進めてください。本ドキュメントの残りの部分では、保証が積み上がる順序に沿って、下位レイヤーから上位レイヤーへと順に解説します。
+
+## クイックスタート {#quick-start}
+
+L0 インメモリ VFS（`memdb_vfs`）を L2 varint エンコーディング（`varint`）および SQLite §3.1 型親和性推論（`affinity`）と組み合わせて直接試せます：
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: 64 ビット rowid の varint をエンコードし、SQLite のカラム親和性を推論する。
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: エンコードした varint をインメモリ VFS ファイルへ書き込み、読み戻す。
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
 
 ## L0 — 仮想ファイルシステム {#l0-virtual-filesystem}
 

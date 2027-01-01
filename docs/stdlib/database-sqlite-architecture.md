@@ -82,6 +82,41 @@ Read top-down for "what is the public surface", read bottom-up for
 the layers bottom-up because that's the order in which guarantees
 compose.
 
+## Quick start {#quick-start}
+
+Exercise the L0 in-memory VFS (`memdb_vfs`) together with L2 varint encoding (`varint`) and SQLite §3.1 type-affinity inference (`affinity`) directly:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: encode a 64-bit rowid varint and infer SQLite column affinities.
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: write the encoded varint into an in-memory VFS file and read it back.
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
+
 ## L0 — virtual filesystem
 
 **Responsibility.** Hide the operating system behind a minimal

@@ -4,10 +4,10 @@ title: 대시보드
 description: 차트, 비동기 구독 스트림, 분할 창을 갖춘 실시간 지표 대시보드입니다.
 locale: "ko"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "c8aaab00aa748064"
+canonicalSha256: "02d99bb00779e1ab"
 slug: "/ko/docs/stdlib/term/examples/dashboard"
 status: partial
-status_detail: "core.term 레이아웃, 위젯 및 구독을 사용하는 단계별 예제입니다. core-tests/term/app/command는 stable 상태이고 layout/{constraint, rect}와 19개 위젯 스위트 중 18개가 인터프리터에서 통과하며, 실시간 구독 및 TTY 이벤트 루프 실행은 별도의 검증이 필요합니다."
+status_detail: "core.term 레이아웃, 위젯 및 구독을 사용하는 단계별 예제입니다. core-tests/term/app/command는 stable 상태이고 layout/{rect, flex, grid, responsive, shortcuts}와 19개 위젯 스위트 중 18개가 인터프리터에서 통과하며 layout/constraint는 부분적으로 커버됩니다. 실시간 구독 및 TTY 이벤트 루프 실행은 별도의 검증이 필요합니다."
 ---
 
 # 대시보드 {#dashboard}
@@ -19,6 +19,44 @@ status_detail: "core.term 레이아웃, 위젯 및 구독을 사용하는 단계
 * 네트워크 처리량의 점자(Braille) 선형 차트를 그리는 `Canvas`
 * 프로세스 목록을 보여주는 크기 조절 가능한 사이드바용 `TermSplit` (`Split`)
 * 일정한 주기로 틱을 발생시켜 최신 샘플을 가져오는 `Subscription.Interval` (`core.term.app.subscription.interval`)
+
+## 빠른 시작 {#quick-start}
+
+실시간 TTY 없이 대시보드의 크기 조절 가능한 분할 레이아웃과 2×2 차트 `GridLayout`을 계산하고, 오프스크린 `Buffer`에 `Sparkline`을 렌더링합니다:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.grid.{GridLayout, GridTrack};
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Block, Borders};
+mount core.term.widget.sparkline.Sparkline;
+mount core.term.widget.split.{TermSplit, SplitState};
+mount core.term.widget.protocol.Widget;
+
+fn main() {
+    let screen = Rect.new(0, 0, 100, 30);
+    let split = TermSplit.horizontal().min_first(20);
+    let state = SplitState.ratio(0.25);
+    let (sidebar, _div, main_pane) = split.layout(screen, &state);
+    assert(sidebar.width() >= 20);
+
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).gap(1).compute(&main_pane);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0].len(), 2);
+
+    let mut buf = Buffer.new(100, 30);
+    let samples: List<Float> = [12.0, 45.0, 68.0, 52.0, 80.0];
+    let chart = Sparkline.new(samples)
+        .block(Block.new().title(" CPU % ").borders(Borders.ALL));
+    chart.render(cells[0][0], &mut buf);
+    print(f"dashboard headless ok: pane={main_pane.width()}x{main_pane.height()}\n");
+}
+```
+
+## 전체 대화형 프로그램 {#full-interactive-program}
 
 ```verum
 mount core.base.memory.Heap;

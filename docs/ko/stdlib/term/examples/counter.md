@@ -4,13 +4,62 @@ title: 카운터
 description: "TEA의 \"Hello World\" — 대화형 증감 카운터 예제입니다."
 locale: "ko"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "a970e3a6f63a2fc7"
+canonicalSha256: "349d0b996d3e499c"
 slug: "/ko/docs/stdlib/term/examples/counter"
 status: partial
 status_detail: "core.term.app 및 core.term.widget을 사용하는 단계별 예제입니다. core-tests/term/app/command는 stable 상태이며 19개 위젯 스위트 중 18개가 인터프리터에서 통과하고, 실시간 TTY 이벤트 루프 실행은 별도의 검증이 필요합니다."
 ---
 
 # 카운터 {#counter}
+
+## 빠른 시작 {#quick-start}
+
+실시간 TTY 없이 카운터의 순수 상태 전이와 `Buffer`로의 헤드리스 `Block` + `Paragraph` 렌더링을 검증합니다:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Alignment, Block, Borders, BorderType};
+mount core.term.widget.paragraph.{Line, Paragraph};
+mount core.term.widget.protocol.Widget;
+
+type CounterState is { count: Int };
+type StepMsg is Increment | Decrement | Reset;
+
+implement CounterState {
+    fn apply(&mut self, msg: StepMsg) {
+        match msg {
+            StepMsg.Increment => { self.count = self.count + 1; }
+            StepMsg.Decrement => { self.count = self.count - 1; }
+            StepMsg.Reset     => { self.count = 0; }
+        }
+    }
+}
+
+fn main() {
+    let mut state = CounterState { count: 0 };
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Decrement);
+    assert_eq(state.count, 1);
+
+    let area = Rect.new(0, 0, 40, 5);
+    let mut buf = Buffer.new(40, 5);
+    let block = Block.new()
+        .title(f" Counter: {state.count} ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded);
+    block.render(area, &mut buf);
+    let hint = Paragraph.new()
+        .text([Line.raw("up/down/r/q")])
+        .alignment(Alignment.Center);
+    hint.render(block.inner(area), &mut buf);
+    assert_eq(buf.width(), 40);
+    print(f"counter headless ok: count={state.count}\n");
+}
+```
+
+## 전체 대화형 프로그램 {#full-interactive-program}
 
 ```verum
 mount core.io.IoResult;

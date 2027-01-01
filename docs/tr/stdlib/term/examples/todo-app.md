@@ -4,7 +4,7 @@ title: TODO uygulaması
 description: "Girdi, liste, klavye gezintisi, async kalıcılık — eksiksiz bir TODO uygulaması."
 locale: "tr"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "3bec7b522d25adca"
+canonicalSha256: "7a311199194838ce"
 slug: "/tr/docs/stdlib/term/examples/todo-app"
 status: partial
 status_detail: "core.term widget'ları ile asenkron komutları birleştiren adım adım örnek; core-tests/term/app/command stable durumundadır ve 19 bileşen paketinden 18'i (list, input, block, paragraph dahil) yorumlayıcı altında geçer, canlı TTY olay döngüsü yürütmesi ise ayrı doğrulama gerektirir."
@@ -18,6 +18,41 @@ status_detail: "core.term widget'ları ile asenkron komutları birleştiren adı
 * Klavye gezintili `SelectableList`
 * Diske kalıcılık için `Command.Async` (`AppFuture<Msg>`)
 * Tümünü temizlemede `DialogState` onaylı `Dialog`
+
+## Hızlı başlangıç {#quick-start}
+
+Bir TTY açmadan `ListState`, `DialogState` ve başsız `SelectableList` bileşeninin bir `Buffer` içine çizimini deneyin:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## Tam etkileşimli program {#full-interactive-program}
 
 ```verum
 mount core.async.poll.Poll;

@@ -4,10 +4,10 @@ title: ダッシュボード
 description: チャート、非同期サブスクリプションストリーム、分割ペインを備えたライブメトリクスダッシュボード。
 locale: "ja"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "c8aaab00aa748064"
+canonicalSha256: "02d99bb00779e1ab"
 slug: "/ja/docs/stdlib/term/examples/dashboard"
 status: partial
-status_detail: "core.term のレイアウト、ウィジェット、サブスクリプションを使用したウォークスルー例です。core-tests/term/app/command は stable であり、layout/{constraint, rect} および 19 個中 18 個のウィジェットスイートがインタプリタ下で通過していますが、ライブサブスクリプションおよび TTY イベントループの実行には個別の検証が必要です。"
+status_detail: "core.term のレイアウト、ウィジェット、サブスクリプションを使用したウォークスルー例です。core-tests/term/app/command は stable であり、layout/{rect, flex, grid, responsive, shortcuts} および 19 個中 18 個のウィジェットスイートがインタプリタ下で通過しているほか layout/constraint にも部分的なカバレッジがありますが、ライブサブスクリプションおよび TTY イベントループの実行には個別の検証が必要です。"
 ---
 
 # ダッシュボード {#dashboard}
@@ -19,6 +19,44 @@ status_detail: "core.term のレイアウト、ウィジェット、サブスク
 * ネットワークスループットを点字折れ線グラフで描く `Canvas`
 * プロセス一覧を表示するリサイズ可能なサイドバーを持つ `TermSplit`（`Split`）
 * 一定間隔でティックを発生させ新しいサンプルを取得する `Subscription.Interval`（`core.term.app.subscription.interval`）
+
+## クイックスタート {#quick-start}
+
+ライブ TTY なしで、ダッシュボードのリサイズ可能な分割と 2×2 チャートの `GridLayout` を計算し、`Sparkline` をオフスクリーン `Buffer` に描画します：
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.grid.{GridLayout, GridTrack};
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Block, Borders};
+mount core.term.widget.sparkline.Sparkline;
+mount core.term.widget.split.{TermSplit, SplitState};
+mount core.term.widget.protocol.Widget;
+
+fn main() {
+    let screen = Rect.new(0, 0, 100, 30);
+    let split = TermSplit.horizontal().min_first(20);
+    let state = SplitState.ratio(0.25);
+    let (sidebar, _div, main_pane) = split.layout(screen, &state);
+    assert(sidebar.width() >= 20);
+
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).gap(1).compute(&main_pane);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0].len(), 2);
+
+    let mut buf = Buffer.new(100, 30);
+    let samples: List<Float> = [12.0, 45.0, 68.0, 52.0, 80.0];
+    let chart = Sparkline.new(samples)
+        .block(Block.new().title(" CPU % ").borders(Borders.ALL));
+    chart.render(cells[0][0], &mut buf);
+    print(f"dashboard headless ok: pane={main_pane.width()}x{main_pane.height()}\n");
+}
+```
+
+## 完全な対話型プログラム {#full-interactive-program}
 
 ```verum
 mount core.base.memory.Heap;

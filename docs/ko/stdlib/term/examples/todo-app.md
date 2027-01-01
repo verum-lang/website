@@ -4,7 +4,7 @@ title: TODO 앱
 description: 입력, 목록, 키보드 탐색, 비동기 영속성을 갖춘 완전한 TODO 앱입니다.
 locale: "ko"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "3bec7b522d25adca"
+canonicalSha256: "7a311199194838ce"
 slug: "/ko/docs/stdlib/term/examples/todo-app"
 status: partial
 status_detail: "core.term 위젯과 비동기 커맨드를 결합한 단계별 예제입니다. core-tests/term/app/command는 stable 상태이며 19개 위젯 스위트 중 18개(list, input, block, paragraph 포함)가 인터프리터에서 통과하고, 실시간 TTY 이벤트 루프 실행은 별도의 검증이 필요합니다."
@@ -18,6 +18,41 @@ status_detail: "core.term 위젯과 비동기 커맨드를 결합한 단계별 �
 * 키보드 탐색을 지원하는 `SelectableList`
 * 디스크 영속성을 위한 `Command.Async` (`AppFuture<Msg>`)
 * 전체 삭제 시 확인을 받는 `Dialog`와 `DialogState`
+
+## 빠른 시작 {#quick-start}
+
+TTY를 열지 않고 `ListState`, `DialogState`, 그리고 `Buffer`로의 헤드리스 `SelectableList` 렌더링을 실행해 봅니다:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## 전체 대화형 프로그램 {#full-interactive-program}
 
 ```verum
 mount core.async.poll.Poll;

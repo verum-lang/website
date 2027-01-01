@@ -15,6 +15,41 @@ A compact TODO app with:
 * `Command.Async` (`AppFuture<Msg>`) persistence to disk
 * `Dialog` with `DialogState` confirmation on clear-all
 
+## Quick start {#quick-start}
+
+Exercise `ListState`, `DialogState`, and headless `SelectableList` rendering into a `Buffer` without opening a TTY:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## Full interactive program {#full-interactive-program}
+
 ```verum
 mount core.async.poll.Poll;
 mount core.async.waker.Context;

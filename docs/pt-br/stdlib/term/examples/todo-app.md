@@ -4,7 +4,7 @@ title: Aplicação TODO
 description: Entrada de texto, lista, navegação por teclado, persistência assíncrona — uma aplicação TODO completa.
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "3bec7b522d25adca"
+canonicalSha256: "7a311199194838ce"
 slug: "/pt-br/docs/stdlib/term/examples/todo-app"
 status: partial
 status_detail: "Exemplo guiado combinando widgets e comandos assíncronos de core.term; core-tests/term/app/command é stable e 18 das 19 suítes de widgets (incluindo list, input, block, paragraph) passam no interpretador, enquanto a execução do loop de eventos em TTY ao vivo exige validação separada."
@@ -18,6 +18,41 @@ Uma aplicação TODO compacta com:
 * `SelectableList` com navegação por teclado
 * `Command.Async` (`AppFuture<Msg>`) para persistência em disco
 * `Dialog` com confirmação `DialogState` ao limpar tudo
+
+## Início rápido {#quick-start}
+
+Exercite `ListState`, `DialogState` e a renderização headless de `SelectableList` em um `Buffer` sem abrir um TTY:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## Programa interativo completo {#full-interactive-program}
 
 ```verum
 mount core.async.poll.Poll;

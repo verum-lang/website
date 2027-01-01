@@ -6,7 +6,7 @@ status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 dispon
 sidebar_position: 2
 locale: "it"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6dd3e22f6af44c73"
+canonicalSha256: "d1e042254458a10c"
 slug: "/it/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -85,6 +85,41 @@ Leggi dall'alto verso il basso per «qual è la superficie pubblica», leggi dal
 verso l'alto per «cosa fa effettivamente una INSERT». Il resto di questo documento
 percorre gli strati dal basso verso l'alto perché è l'ordine in cui le garanzie
 si compongono.
+
+## Avvio rapido {#quick-start}
+
+Esercita direttamente il VFS in memoria dello strato L0 (`memdb_vfs`) insieme alla codifica varint dello strato L2 (`varint`) e all'inferenza dell'affinità di tipo §3.1 di SQLite (`affinity`):
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: codifica un rowid varint a 64 bit e inferisce le affinità di colonna di SQLite.
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: scrive il varint codificato in un file VFS in memoria e lo rilegge.
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
 
 ## L0 — filesystem virtuale {#l0-virtual-filesystem}
 

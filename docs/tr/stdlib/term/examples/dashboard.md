@@ -4,10 +4,10 @@ title: Gösterge Paneli
 description: "Grafikler, async abonelik akışları ve bölünmüş panellerle canlı metrik gösterge paneli."
 locale: "tr"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "c8aaab00aa748064"
+canonicalSha256: "02d99bb00779e1ab"
 slug: "/tr/docs/stdlib/term/examples/dashboard"
 status: partial
-status_detail: "core.term düzen, widget ve aboneliklerini kullanan adım adım örnek; core-tests/term/app/command stable durumundadır, layout/{constraint, rect} ve 19 bileşen paketinden 18'i yorumlayıcı altında geçer, canlı abonelik ve TTY olay döngüsü yürütmesi ise ayrı doğrulama gerektirir."
+status_detail: "core.term düzen, widget ve aboneliklerini kullanan adım adım örnek; core-tests/term/app/command stable durumundadır, layout/{rect, flex, grid, responsive, shortcuts} ve 19 bileşen paketinden 18'i yorumlayıcı altında geçerken layout/constraint kısmi kapsama sahiptir; canlı abonelik ve TTY olay döngüsü yürütmesi ise ayrı doğrulama gerektirir."
 ---
 
 # Gösterge Paneli {#dashboard}
@@ -19,6 +19,44 @@ status_detail: "core.term düzen, widget ve aboneliklerini kullanan adım adım 
 * Ağ aktarım hızının Braille çizgi grafiği için `Canvas`
 * İşlem listesini gösteren yeniden boyutlandırılabilir bir kenar çubuğuyla `TermSplit` (`Split`)
 * Bir zaman çizelgesine göre tik üretmek ve yeni örnekler çekmek için `Subscription.Interval` (`core.term.app.subscription.interval`)
+
+## Hızlı başlangıç {#quick-start}
+
+Canlı bir TTY olmadan gösterge panelinin yeniden boyutlandırılabilir bölünmüş düzenini + 2×2 grafik `GridLayout` yerleşimini hesaplayın ve bir `Sparkline` bileşenini ekran dışı bir `Buffer` içine çizin:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.grid.{GridLayout, GridTrack};
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Block, Borders};
+mount core.term.widget.sparkline.Sparkline;
+mount core.term.widget.split.{TermSplit, SplitState};
+mount core.term.widget.protocol.Widget;
+
+fn main() {
+    let screen = Rect.new(0, 0, 100, 30);
+    let split = TermSplit.horizontal().min_first(20);
+    let state = SplitState.ratio(0.25);
+    let (sidebar, _div, main_pane) = split.layout(screen, &state);
+    assert(sidebar.width() >= 20);
+
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).gap(1).compute(&main_pane);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0].len(), 2);
+
+    let mut buf = Buffer.new(100, 30);
+    let samples: List<Float> = [12.0, 45.0, 68.0, 52.0, 80.0];
+    let chart = Sparkline.new(samples)
+        .block(Block.new().title(" CPU % ").borders(Borders.ALL));
+    chart.render(cells[0][0], &mut buf);
+    print(f"dashboard headless ok: pane={main_pane.width()}x{main_pane.height()}\n");
+}
+```
+
+## Tam etkileşimli program {#full-interactive-program}
 
 ```verum
 mount core.base.memory.Heap;

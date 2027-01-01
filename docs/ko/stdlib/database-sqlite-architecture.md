@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6dd3e22f6af44c73"
+canonicalSha256: "d1e042254458a10c"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -85,6 +85,41 @@ slug: "/ko/docs/stdlib/database-sqlite-architecture"
 INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에서 위로(bottom-up)
 읽으시기 바랍니다. 이 문서의 나머지 부분은 보장이 합성되는 순서에 따라
 계층을 아래에서 위로 살펴봅니다.
+
+## 빠른 시작 {#quick-start}
+
+L0 인메모리 VFS(`memdb_vfs`)와 함께 L2 varint 인코딩(`varint`) 및 SQLite §3.1 타입 친화도 추론(`affinity`)을 직접 실행해 봅니다:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: 64비트 rowid varint를 인코딩하고 SQLite 컬럼 친화도를 추론합니다.
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: 인코딩된 varint를 인메모리 VFS 파일에 기록한 뒤 다시 읽어옵니다.
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
 
 ## L0 — 가상 파일 시스템 {#l0-virtual-filesystem}
 

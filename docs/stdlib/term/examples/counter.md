@@ -8,6 +8,55 @@ status_detail: "Walkthrough example using core.term.app and core.term.widget; co
 
 # Counter
 
+## Quick start {#quick-start}
+
+Verify the counter's pure state transitions and headless `Block` + `Paragraph` rendering into a `Buffer` without requiring a live TTY:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Alignment, Block, Borders, BorderType};
+mount core.term.widget.paragraph.{Line, Paragraph};
+mount core.term.widget.protocol.Widget;
+
+type CounterState is { count: Int };
+type StepMsg is Increment | Decrement | Reset;
+
+implement CounterState {
+    fn apply(&mut self, msg: StepMsg) {
+        match msg {
+            StepMsg.Increment => { self.count = self.count + 1; }
+            StepMsg.Decrement => { self.count = self.count - 1; }
+            StepMsg.Reset     => { self.count = 0; }
+        }
+    }
+}
+
+fn main() {
+    let mut state = CounterState { count: 0 };
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Decrement);
+    assert_eq(state.count, 1);
+
+    let area = Rect.new(0, 0, 40, 5);
+    let mut buf = Buffer.new(40, 5);
+    let block = Block.new()
+        .title(f" Counter: {state.count} ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded);
+    block.render(area, &mut buf);
+    let hint = Paragraph.new()
+        .text([Line.raw("up/down/r/q")])
+        .alignment(Alignment.Center);
+    hint.render(block.inner(area), &mut buf);
+    assert_eq(buf.width(), 40);
+    print(f"counter headless ok: count={state.count}\n");
+}
+```
+
+## Full interactive program {#full-interactive-program}
+
 ```verum
 mount core.io.IoResult;
 mount core.term.*;

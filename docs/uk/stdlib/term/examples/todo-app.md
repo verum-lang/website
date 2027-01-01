@@ -4,7 +4,7 @@ title: "Застосунок TODO"
 description: "Поле вводу, список, навігація з клавіатури, асинхронне збереження — повноцінний TODO."
 locale: "uk"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "3bec7b522d25adca"
+canonicalSha256: "7a311199194838ce"
 slug: "/uk/docs/stdlib/term/examples/todo-app"
 status: partial
 status_detail: "Покроковий приклад поєднання віджетів та асинхронних команд у core.term; core-tests/term/app/command має статус stable і 18 із 19 наборів віджетів (включно з list, input, block, paragraph) проходять в інтерпретаторі, тоді як виконання циклу подій у живому TTY потребує окремої валідації."
@@ -18,6 +18,41 @@ status_detail: "Покроковий приклад поєднання відж�
 * `SelectableList` із навігацією з клавіатури
 * `Command.Async` (`AppFuture<Msg>`) для збереження на диск
 * `Dialog` із `DialogState` для підтвердження повного очищення
+
+## Швидкий старт {#quick-start}
+
+Випробуйте `ListState`, `DialogState` та headless-рендеринг `SelectableList` у `Buffer` без відкриття TTY:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## Повна інтерактивна програма {#full-interactive-program}
 
 ```verum
 mount core.async.poll.Poll;

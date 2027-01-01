@@ -4,13 +4,62 @@ title: Contador
 description: "O 'olá, mundo' da TEA — um contador incremental interativo."
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "a970e3a6f63a2fc7"
+canonicalSha256: "349d0b996d3e499c"
 slug: "/pt-br/docs/stdlib/term/examples/counter"
 status: partial
 status_detail: "Exemplo guiado usando core.term.app e core.term.widget; core-tests/term/app/command é stable e 18 das 19 suítes de widgets passam no interpretador, enquanto a execução do loop de eventos em TTY ao vivo exige validação separada."
 ---
 
 # Contador {#counter}
+
+## Início rápido {#quick-start}
+
+Verifique as transições puras de estado do contador e a renderização headless de `Block` + `Paragraph` em um `Buffer` sem exigir um TTY ao vivo:
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Alignment, Block, Borders, BorderType};
+mount core.term.widget.paragraph.{Line, Paragraph};
+mount core.term.widget.protocol.Widget;
+
+type CounterState is { count: Int };
+type StepMsg is Increment | Decrement | Reset;
+
+implement CounterState {
+    fn apply(&mut self, msg: StepMsg) {
+        match msg {
+            StepMsg.Increment => { self.count = self.count + 1; }
+            StepMsg.Decrement => { self.count = self.count - 1; }
+            StepMsg.Reset     => { self.count = 0; }
+        }
+    }
+}
+
+fn main() {
+    let mut state = CounterState { count: 0 };
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Decrement);
+    assert_eq(state.count, 1);
+
+    let area = Rect.new(0, 0, 40, 5);
+    let mut buf = Buffer.new(40, 5);
+    let block = Block.new()
+        .title(f" Counter: {state.count} ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded);
+    block.render(area, &mut buf);
+    let hint = Paragraph.new()
+        .text([Line.raw("up/down/r/q")])
+        .alignment(Alignment.Center);
+    hint.render(block.inner(area), &mut buf);
+    assert_eq(buf.width(), 40);
+    print(f"counter headless ok: count={state.count}\n");
+}
+```
+
+## Programa interativo completo {#full-interactive-program}
 
 ```verum
 mount core.io.IoResult;

@@ -6,7 +6,7 @@ status_detail: "Кільце 5 (domain). Нативні шари SQLite від L
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6dd3e22f6af44c73"
+canonicalSha256: "d1e042254458a10c"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -84,6 +84,41 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
 Читайте зверху вниз, щоб зрозуміти «що становить публічна поверхня», і знизу вгору,
 щоб зрозуміти «що насправді виконує INSERT». Решта цього документа розглядає
 шари знизу вгору, адже саме в такому порядку компонуються гарантії.
+
+## Швидкий старт {#quick-start}
+
+Випробуйте в роботі VFS рівня L0 у пам'яті (`memdb_vfs`) разом із кодуванням varint рівня L2 (`varint`) та виведенням спорідненості типів SQLite §3.1 (`affinity`):
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: кодуємо 64-бітний varint ідентифікатора rowid і визначаємо спорідненість стовпців SQLite.
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: записуємо закодований varint у файл VFS у пам'яті та зчитуємо його назад.
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
 
 ## L0 — віртуальна файлова система {#l0-virtual-filesystem}
 

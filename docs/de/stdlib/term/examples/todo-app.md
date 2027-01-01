@@ -4,7 +4,7 @@ title: TODO-App
 description: "Eingabe, Liste, Tastaturnavigation, asynchrone Persistenz — eine vollständige TODO-App."
 locale: "de"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "3bec7b522d25adca"
+canonicalSha256: "7a311199194838ce"
 slug: "/de/docs/stdlib/term/examples/todo-app"
 status: partial
 status_detail: "Praxisbeispiel, das Widgets aus core.term und asynchrone Befehle kombiniert; core-tests/term/app/command ist stable und 18 von 19 Widget-Suiten (einschließlich list, input, block, paragraph) bestehen unter dem Interpreter, während die Ausführung der Live-TTY-Ereignisschleife eine gesonderte Validierung erfordert."
@@ -18,6 +18,41 @@ Eine kompakte TODO-App mit:
 * `SelectableList` mit Tastaturnavigation
 * `Command.Async` (`AppFuture<Msg>`) für Persistenz auf der Festplatte
 * `Dialog` mit `DialogState` als Bestätigung beim Leeren aller Einträge
+
+## Schnellstart {#quick-start}
+
+Testen Sie `ListState`, `DialogState` und das Headless-Rendering von `SelectableList` in einen `Buffer`, ohne ein TTY zu öffnen:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## Vollständiges interaktives Programm {#full-interactive-program}
 
 ```verum
 mount core.async.poll.Poll;

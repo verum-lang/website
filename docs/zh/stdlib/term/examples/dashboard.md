@@ -4,10 +4,10 @@ title: "仪表盘"
 description: "包含图表、异步订阅流和分割窗格的实时指标仪表盘。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "c8aaab00aa748064"
+canonicalSha256: "02d99bb00779e1ab"
 slug: "/zh/docs/stdlib/term/examples/dashboard"
 status: partial
-status_detail: "使用 core.term 布局、组件与订阅的分步示例；core-tests/term/app/command 为 stable，layout/{constraint, rect} 以及 19 个组件套件中的 18 个已在解释器下通过，而实时订阅与 TTY 事件循环执行需要单独验证。"
+status_detail: "使用 core.term 布局、组件与订阅的分步示例；core-tests/term/app/command 为 stable，layout/{rect, flex, grid, responsive, shortcuts} 以及 19 个组件套件中的 18 个已在解释器下通过，同时 layout/constraint 具备部分覆盖，而实时订阅与 TTY 事件循环执行需要单独验证。"
 ---
 
 # 仪表盘 {#dashboard}
@@ -19,6 +19,44 @@ status_detail: "使用 core.term 布局、组件与订阅的分步示例；core-
 * 用 `Canvas` 的盲文点阵绘制网络吞吐量折线图
 * 用 `TermSplit`（`Split`）构建可调整宽度的进程列表侧边栏
 * 用 `Subscription.Interval`（`core.term.app.subscription.interval`）定时触发采样并拉取新指标
+
+## 快速开始 {#quick-start}
+
+无需实时 TTY，计算仪表盘的可调整分割布局与 2×2 图表 `GridLayout`，并将 `Sparkline` 渲染到离屏 `Buffer`：
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.layout.grid.{GridLayout, GridTrack};
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Block, Borders};
+mount core.term.widget.sparkline.Sparkline;
+mount core.term.widget.split.{TermSplit, SplitState};
+mount core.term.widget.protocol.Widget;
+
+fn main() {
+    let screen = Rect.new(0, 0, 100, 30);
+    let split = TermSplit.horizontal().min_first(20);
+    let state = SplitState.ratio(0.25);
+    let (sidebar, _div, main_pane) = split.layout(screen, &state);
+    assert(sidebar.width() >= 20);
+
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cells = GridLayout.new(cols, rows).gap(1).compute(&main_pane);
+    assert_eq(cells.len(), 2);
+    assert_eq(cells[0].len(), 2);
+
+    let mut buf = Buffer.new(100, 30);
+    let samples: List<Float> = [12.0, 45.0, 68.0, 52.0, 80.0];
+    let chart = Sparkline.new(samples)
+        .block(Block.new().title(" CPU % ").borders(Borders.ALL));
+    chart.render(cells[0][0], &mut buf);
+    print(f"dashboard headless ok: pane={main_pane.width()}x{main_pane.height()}\n");
+}
+```
+
+## 完整交互式程序 {#full-interactive-program}
 
 ```verum
 mount core.base.memory.Heap;

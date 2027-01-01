@@ -4,13 +4,62 @@ title: "计数器"
 description: "TEA 的“Hello World”——一个交互式增减计数器。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "a970e3a6f63a2fc7"
+canonicalSha256: "349d0b996d3e499c"
 slug: "/zh/docs/stdlib/term/examples/counter"
 status: partial
 status_detail: "使用 core.term.app 与 core.term.widget 的分步示例；core-tests/term/app/command 为 stable，19 个组件套件中有 18 个已在解释器下通过，而实时 TTY 事件循环执行需要单独验证。"
 ---
 
 # 计数器 {#counter}
+
+## 快速开始 {#quick-start}
+
+无需实时 TTY，直接验证计数器的纯状态迁移以及将 `Block` 与 `Paragraph` 无头渲染到 `Buffer`：
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Alignment, Block, Borders, BorderType};
+mount core.term.widget.paragraph.{Line, Paragraph};
+mount core.term.widget.protocol.Widget;
+
+type CounterState is { count: Int };
+type StepMsg is Increment | Decrement | Reset;
+
+implement CounterState {
+    fn apply(&mut self, msg: StepMsg) {
+        match msg {
+            StepMsg.Increment => { self.count = self.count + 1; }
+            StepMsg.Decrement => { self.count = self.count - 1; }
+            StepMsg.Reset     => { self.count = 0; }
+        }
+    }
+}
+
+fn main() {
+    let mut state = CounterState { count: 0 };
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Decrement);
+    assert_eq(state.count, 1);
+
+    let area = Rect.new(0, 0, 40, 5);
+    let mut buf = Buffer.new(40, 5);
+    let block = Block.new()
+        .title(f" Counter: {state.count} ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded);
+    block.render(area, &mut buf);
+    let hint = Paragraph.new()
+        .text([Line.raw("up/down/r/q")])
+        .alignment(Alignment.Center);
+    hint.render(block.inner(area), &mut buf);
+    assert_eq(buf.width(), 40);
+    print(f"counter headless ok: count={state.count}\n");
+}
+```
+
+## 完整交互式程序 {#full-interactive-program}
 
 ```verum
 mount core.io.IoResult;

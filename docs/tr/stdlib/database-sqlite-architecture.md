@@ -6,7 +6,7 @@ status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar l0
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6dd3e22f6af44c73"
+canonicalSha256: "d1e042254458a10c"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -86,6 +86,41 @@ Katman ayrımı (harici bir kaynağa ihtiyaç duymamanız için burada
 gerçekte ne yapar?" sorusu için aşağıdan yukarıya okuyun. Bu belgenin
 geri kalanı katmanları aşağıdan yukarıya doğru inceler; çünkü garantilerin
 birbirinin üzerine inşa edilme sırası budur.
+
+## Hızlı başlangıç {#quick-start}
+
+L0 bellek içi VFS'yi (`memdb_vfs`), L2 varint kodlaması (`varint`) ve SQLite §3.1 tür yakınlığı çıkarımıyla (`affinity`) doğrudan deneyin:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: 64 bitlik bir rowid varint kodlayın ve SQLite sütun yakınlıklarını çıkarın.
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: kodlanmış varint değerini bellek içi bir VFS dosyasına yazın ve geri okuyun.
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
 
 ## L0 — sanal dosya sistemi {#l0-virtual-filesystem}
 

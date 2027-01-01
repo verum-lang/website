@@ -4,10 +4,10 @@ title: 布局食谱
 description: 使用 TermLayout、FlexLayout 与 GridLayout 解决常见布局模式。
 locale: "zh"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "985e477725afec53"
+canonicalSha256: "a47a5edd6daf84e5"
 slug: "/zh/docs/stdlib/term/guides/layout-guide"
 status: partial
-status_detail: "core.term.layout 常用布局方案指南；core-tests/term/layout/{constraint, rect} 已在解释器下通过（partial），而专用的 flex 与 grid 套件以及原生 AOT 对等性仍另行跟踪。"
+status_detail: "core.term.layout 常用布局方案指南；core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} 已在解释器下通过（partial），同时 core-tests/term/layout/constraint 具备部分覆盖，而原生 AOT 对等性仍另行跟踪。"
 ---
 
 # 布局食谱 {#layout-recipes}
@@ -16,10 +16,14 @@ status_detail: "core.term.layout 常用布局方案指南；core-tests/term/layo
 
 ## 快速开始 {#quick-start}
 
-使用 `TermLayout` 将一个 80×24 的终端矩形拆分为固定高度页眉、自适应主体与 1 行页脚：
+使用 `TermLayout` 将一个 80×24 的终端矩形拆分为页眉、主体与页脚，再使用 `FlexLayout` 与 `GridLayout` 细分主体区域：
 
 ```verum
-mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+mount core.collections.list.List;
+mount core.term.layout.{
+    LayoutConstraint, Rect, TermLayout,
+    FlexLayout, FlexItem, GridLayout, GridTrack,
+};
 
 fn main() {
     let area = Rect.new(0, 0, 80, 24);
@@ -30,11 +34,20 @@ fn main() {
             LayoutConstraint.Length(1),
         ])
         .split(area);
-    assert_eq(chunks.len(), 3);
     assert_eq(chunks[0].height(), 3);
     assert_eq(chunks[1].height(), 20);
     assert_eq(chunks[2].height(), 1);
-    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+
+    let items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(chunks[1], &items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 58);
+
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cards = GridLayout.new(cols, rows).compute(&panes[1]);
+    assert_eq(cards[0][0].width(), 29);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}\n");
 }
 ```
 

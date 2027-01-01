@@ -4,7 +4,7 @@ title: "待辦事項應用程式"
 description: "輸入、清單、鍵盤導覽、非同步持久化 — 一個完整的待辦事項應用程式。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "3bec7b522d25adca"
+canonicalSha256: "7a311199194838ce"
 slug: "/zh-tw/docs/stdlib/term/examples/todo-app"
 status: partial
 status_detail: "結合 core.term 元件與非同步命令的步驟教學範例；core-tests/term/app/command 為 stable，且 19 個元件測試套件中的 18 個（包含 list、input、block、paragraph）已於直譯器下通過，而即時 TTY 事件迴圈執行需另行驗證。"
@@ -18,6 +18,41 @@ status_detail: "結合 core.term 元件與非同步命令的步驟教學範例�
 * 支援鍵盤導覽的 `SelectableList`
 * 透過 `Command.Async`（`AppFuture<Msg>`）持久化至磁碟
 * 全部清除時搭配 `DialogState` 確認的 `Dialog`
+
+## 快速開始 {#quick-start}
+
+無需開啟 TTY，直接演練 `ListState`、`DialogState` 以及將 `SelectableList` 無頭繪製至 `Buffer`：
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## 完整互動式程式 {#full-interactive-program}
 
 ```verum
 mount core.async.poll.Poll;

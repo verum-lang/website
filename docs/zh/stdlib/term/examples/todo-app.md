@@ -4,7 +4,7 @@ title: "TODO 应用"
 description: "输入、列表、键盘导航、异步持久化——一个完整的 TODO 应用。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "3bec7b522d25adca"
+canonicalSha256: "7a311199194838ce"
 slug: "/zh/docs/stdlib/term/examples/todo-app"
 status: partial
 status_detail: "结合 core.term 组件与异步命令的分步示例；core-tests/term/app/command 为 stable，且 19 个组件套件中的 18 个（包括 list、input、block、paragraph）已在解释器下通过，而实时 TTY 事件循环执行需要单独验证。"
@@ -18,6 +18,41 @@ status_detail: "结合 core.term 组件与异步命令的分步示例；core-tes
 * 支持键盘导航的 `SelectableList`
 * 使用 `Command.Async`（`AppFuture<Msg>`）持久化到磁盘
 * 清空全部时使用 `Dialog` 与 `DialogState` 弹出确认框
+
+## 快速开始 {#quick-start}
+
+无需打开 TTY，直接演练 `ListState`、`DialogState` 以及将 `SelectableList` 无头渲染到 `Buffer`：
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## 完整交互式程序 {#full-interactive-program}
 
 ```verum
 mount core.async.poll.Poll;

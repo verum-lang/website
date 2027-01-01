@@ -4,13 +4,62 @@ title: カウンタ
 description: "TEA の「Hello World」— 対話型のインクリメントカウンタ。"
 locale: "ja"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "a970e3a6f63a2fc7"
+canonicalSha256: "349d0b996d3e499c"
 slug: "/ja/docs/stdlib/term/examples/counter"
 status: partial
 status_detail: "core.term.app と core.term.widget を使用したウォークスルー例です。core-tests/term/app/command は stable であり、19 個中 18 個のウィジェットスイートがインタプリタ下で通過していますが、ライブ TTY イベントループの実行には個別の検証が必要です。"
 ---
 
 # カウンタ {#counter}
+
+## クイックスタート {#quick-start}
+
+ライブ TTY を必要とせず、カウンタの純粋な状態遷移と `Buffer` へのヘッドレスな `Block` + `Paragraph` 描画を検証します：
+
+```verum
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.widget.block.{Alignment, Block, Borders, BorderType};
+mount core.term.widget.paragraph.{Line, Paragraph};
+mount core.term.widget.protocol.Widget;
+
+type CounterState is { count: Int };
+type StepMsg is Increment | Decrement | Reset;
+
+implement CounterState {
+    fn apply(&mut self, msg: StepMsg) {
+        match msg {
+            StepMsg.Increment => { self.count = self.count + 1; }
+            StepMsg.Decrement => { self.count = self.count - 1; }
+            StepMsg.Reset     => { self.count = 0; }
+        }
+    }
+}
+
+fn main() {
+    let mut state = CounterState { count: 0 };
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Increment);
+    state.apply(StepMsg.Decrement);
+    assert_eq(state.count, 1);
+
+    let area = Rect.new(0, 0, 40, 5);
+    let mut buf = Buffer.new(40, 5);
+    let block = Block.new()
+        .title(f" Counter: {state.count} ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded);
+    block.render(area, &mut buf);
+    let hint = Paragraph.new()
+        .text([Line.raw("up/down/r/q")])
+        .alignment(Alignment.Center);
+    hint.render(block.inner(area), &mut buf);
+    assert_eq(buf.width(), 40);
+    print(f"counter headless ok: count={state.count}\n");
+}
+```
+
+## 完全な対話型プログラム {#full-interactive-program}
 
 ```verum
 mount core.io.IoResult;

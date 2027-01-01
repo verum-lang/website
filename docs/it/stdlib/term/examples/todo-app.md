@@ -4,7 +4,7 @@ title: App TODO
 description: Input, elenco, navigazione da tastiera, persistenza asincrona — un'app TODO completa.
 locale: "it"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "3bec7b522d25adca"
+canonicalSha256: "7a311199194838ce"
 slug: "/it/docs/stdlib/term/examples/todo-app"
 status: partial
 status_detail: "Esempio guidato che combina widget di core.term e comandi asincroni; core-tests/term/app/command è stable e 18 suite di widget su 19 (tra cui list, input, block, paragraph) passano sotto l'interprete, mentre l'esecuzione del ciclo degli eventi su TTY reale richiede una validazione separata."
@@ -18,6 +18,41 @@ Una compatta app TODO con:
 * `SelectableList` con navigazione da tastiera
 * `Command.Async` (`AppFuture<Msg>`) per la persistenza su disco
 * `Dialog` con conferma tramite `DialogState` prima di svuotare tutto
+
+## Avvio rapido {#quick-start}
+
+Esercita `ListState`, `DialogState` e il rendering headless di `SelectableList` in un `Buffer` senza aprire un TTY:
+
+```verum
+mount core.collections.list.List;
+mount core.term.layout.rect.Rect;
+mount core.term.render.buffer.Buffer;
+mount core.term.style.style.Style;
+mount core.term.widget.dialog.DialogState;
+mount core.term.widget.list.{ListState, SelectableList};
+mount core.term.widget.paragraph.Line;
+mount core.term.widget.protocol.StatefulWidget;
+
+fn main() {
+    let mut list_state = ListState.with_selected(1);
+    let items: List<Line> = [
+        Line.raw("[x] Write docs"),
+        Line.raw("[ ] Ship release"),
+    ];
+    let mut buf = Buffer.new(32, 6);
+    SelectableList.new(items)
+        .highlight_style(Style.new().reversed())
+        .highlight_symbol("> ")
+        .render(Rect.new(0, 0, 32, 6), &mut buf, &mut list_state);
+
+    let confirm = DialogState.with_focus(0);
+    assert_eq(confirm.focused(), 0);
+    assert_eq(buf.height(), 6);
+    print("todo headless ok\n");
+}
+```
+
+## Programma interattivo completo {#full-interactive-program}
 
 ```verum
 mount core.async.poll.Poll;

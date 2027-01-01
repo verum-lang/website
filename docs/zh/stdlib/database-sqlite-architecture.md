@@ -6,7 +6,7 @@ status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层在 l0_vfs/{
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6dd3e22f6af44c73"
+canonicalSha256: "d1e042254458a10c"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -77,6 +77,41 @@ slug: "/zh/docs/stdlib/database-sqlite-architecture"
 
 自顶向下阅读可了解“公共接口是什么”，自底向上阅读可了解“一条 INSERT 实际上做了什么”。
 本文档其余部分采用自底向上的顺序讲解各层，因为这正是各类保证逐层组合的顺序。
+
+## 快速开始 {#quick-start}
+
+直接演练 L0 内存 VFS（`memdb_vfs`）以及 L2 varint 编码（`varint`）与 SQLite §3.1 类型亲和性推断（`affinity`）：
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: 编码一个 64 位 rowid varint 并推断 SQLite 列亲和性。
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: 将编码后的 varint 写入内存 VFS 文件并读回。
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
 
 ## L0 — 虚拟文件系统 {#l0-virtual-filesystem}
 

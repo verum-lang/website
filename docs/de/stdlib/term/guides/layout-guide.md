@@ -4,10 +4,10 @@ title: Layout-Rezepte
 description: "Häufige Layout-Muster gelöst mit TermLayout, FlexLayout und GridLayout."
 locale: "de"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "985e477725afec53"
+canonicalSha256: "a47a5edd6daf84e5"
 slug: "/de/docs/stdlib/term/guides/layout-guide"
 status: partial
-status_detail: "Leitfaden zu Layout-Rezepten für core.term.layout; core-tests/term/layout/{constraint, rect} bestehen unter dem Interpreter (partial), während dedizierte Flex- und Grid-Suiten sowie native AOT-Parität gesondert bleiben."
+status_detail: "Leitfaden zu Layout-Rezepten für core.term.layout; core-tests/term/layout/{rect, flex, grid, responsive, shortcuts} bestehen unter dem Interpreter (partial) neben partieller Abdeckung in core-tests/term/layout/constraint, während die native AOT-Parität gesondert verfolgt wird."
 ---
 
 # Layout-Rezepte {#layout-recipes}
@@ -16,10 +16,14 @@ Zehn Layouts, zu denen Sie immer wieder greifen werden.
 
 ## Schnellstart {#quick-start}
 
-Teilen Sie ein 80×24-Terminal-Rechteck mit `TermLayout` in eine feste Kopfzeile, einen flexiblen Hauptbereich und eine einzeilige Fußzeile auf:
+Teilen Sie ein 80×24-Terminal-Rechteck mit `TermLayout` in Kopfzeile, Hauptbereich und Fußzeile auf und unterteilen Sie den Hauptbereich anschließend mit `FlexLayout` und `GridLayout`:
 
 ```verum
-mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+mount core.collections.list.List;
+mount core.term.layout.{
+    LayoutConstraint, Rect, TermLayout,
+    FlexLayout, FlexItem, GridLayout, GridTrack,
+};
 
 fn main() {
     let area = Rect.new(0, 0, 80, 24);
@@ -30,11 +34,20 @@ fn main() {
             LayoutConstraint.Length(1),
         ])
         .split(area);
-    assert_eq(chunks.len(), 3);
     assert_eq(chunks[0].height(), 3);
     assert_eq(chunks[1].height(), 20);
     assert_eq(chunks[2].height(), 1);
-    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+
+    let items: List<FlexItem> = [FlexItem.new().fixed(20), FlexItem.new().grow(1.0)];
+    let panes = FlexLayout.row().gap(2).compute(chunks[1], &items);
+    assert_eq(panes[0].width(), 20);
+    assert_eq(panes[1].width(), 58);
+
+    let cols: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let rows: List<GridTrack> = [GridTrack.Fr(1.0), GridTrack.Fr(1.0)];
+    let cards = GridLayout.new(cols, rows).compute(&panes[1]);
+    assert_eq(cards[0][0].width(), 29);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}\n");
 }
 ```
 

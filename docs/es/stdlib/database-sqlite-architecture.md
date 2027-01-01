@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). Las capas nativas de SQLite L0 a L7 cuentan con
 sidebar_position: 2
 locale: "es"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6dd3e22f6af44c73"
+canonicalSha256: "d1e042254458a10c"
 slug: "/es/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -85,6 +85,41 @@ Lea de arriba hacia abajo para saber «cuál es la superficie pública» y de ab
 «qué hace realmente un INSERT». El resto de este documento recorre
 las capas de abajo hacia arriba porque ese es el orden en que se componen
 las garantías.
+
+## Inicio rápido {#quick-start}
+
+Pruebe directamente el VFS en memoria de L0 (`memdb_vfs`) junto con la codificación varint de L2 (`varint`) y la inferencia de afinidad de tipos de SQLite §3.1 (`affinity`):
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: codifica un varint de rowid de 64 bits e infiere afinidades de columna de SQLite.
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: escribe el varint codificado en un archivo VFS en memoria y vuelve a leerlo.
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
 
 ## L0 — sistema de archivos virtual {#l0-virtual-filesystem}
 

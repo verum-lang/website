@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 verfüge
 sidebar_position: 2
 locale: "de"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6dd3e22f6af44c73"
+canonicalSha256: "d1e042254458a10c"
 slug: "/de/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -85,6 +85,41 @@ Lesen Sie von oben nach unten für die Frage „Was ist die öffentliche Schnitt
 und lesen Sie von unten nach oben für „Was tut ein `INSERT` eigentlich?“. Der Rest
 dieses Dokuments durchläuft die Schichten von unten nach oben, weil sich die Garantien
 in dieser Reihenfolge zusammensetzen.
+
+## Schnellstart {#quick-start}
+
+Probieren Sie das L0-In-Memory-VFS (`memdb_vfs`) zusammen mit der L2-Varint-Codierung (`varint`) und der SQLite-§3.1-Typaffinitätsinferenz (`affinity`) direkt aus:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l0_vfs.memdb_vfs.{
+    open_memory_rwc, memdb_write, memdb_read, memdb_size, memdb_close,
+};
+mount core.database.sqlite.native.l2_record.varint.{encode, decode};
+mount core.database.sqlite.native.l2_record.affinity.{Affinity, infer_affinity};
+
+fn main() {
+    // L2: Ein 64-Bit-Rowid-Varint codieren und SQLite-Spaltenaffinitäten ableiten.
+    let wire = encode(16384_i64);
+    let (decoded, consumed) = decode(wire.as_slice(), 0).unwrap();
+    assert_eq(decoded, 16384_i64);
+    assert_eq(consumed, wire.len());
+    assert(infer_affinity("VARCHAR(255)") is Affinity.Text);
+    assert(infer_affinity("BIGINT") is Affinity.Integer);
+
+    // L0: Das codierte Varint in eine In-Memory-VFS-Datei schreiben und wieder auslesen.
+    let mut file = open_memory_rwc("loom_demo").unwrap();
+    memdb_write(&mut file, wire.as_slice(), 0).unwrap();
+    assert_eq(memdb_size(&file).unwrap(), wire.len());
+
+    let mut back: List<Byte> = [0_u8, 0_u8, 0_u8].to_list();
+    memdb_read(&file, &mut back, 0).unwrap();
+    let (roundtrip, _) = decode(back.as_slice(), 0).unwrap();
+    assert_eq(roundtrip, 16384_i64);
+    memdb_close(&mut file).unwrap();
+    print(f"loom quick start ok: rowid={roundtrip}\n");
+}
+```
 
 ## L0 — Virtuelles Dateisystem {#l0-virtual-filesystem}
 
