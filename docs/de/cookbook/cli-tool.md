@@ -3,7 +3,7 @@ title: Ein CLI-Werkzeug bauen
 description: Argumente, Unterbefehle mit core.cli, Konfigurationsdateien, Fehlerketten, Exit-Codes und Spinner.
 locale: "de"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "f917f92eb89f133e"
+canonicalSha256: "2233fc31fa4f037a"
 slug: "/de/docs/cookbook/cli-tool"
 ---
 
@@ -65,10 +65,8 @@ Anwendungsbeispielen und `--help`- / `--version`-Ausgabe verwenden Sie
 `core.cli`:
 
 ```verum
-mount core.cli.{
-    App, AppBuilder, ArgBuilder, CommandSpec, ExitCode,
-    FlagBuilder, HandlerContext, HandlerRef,
-};
+mount core.cli.prelude.*;
+mount core.cli.parser.{ParseOutcome, parse_argv};
 mount core.io.stdio;
 
 fn build_spec() -> CommandSpec {
@@ -80,7 +78,6 @@ fn build_spec() -> CommandSpec {
     let build_cmd = AppBuilder.new("build", "Build the project")
         .arg(ArgBuilder.new("target", "Build target name").build())
         .flag(FlagBuilder.switch("release", "Build with optimisations").build())
-        .handler(HandlerRef.NamedHandler("build_handler"))
         .build();
 
     let test_cmd = AppBuilder.new("test", "Run tests")
@@ -89,7 +86,6 @@ fn build_spec() -> CommandSpec {
                 .env("MYTOOL_TEST_FILTER")
                 .build(),
         )
-        .handler(HandlerRef.NamedHandler("test_handler"))
         .build();
 
     AppBuilder.new("mytool", "Project automation CLI")
@@ -101,35 +97,52 @@ fn build_spec() -> CommandSpec {
         .build()
 }
 
-fn build_handler(ctx: &HandlerContext) -> ExitCode {
-    let target = ctx.arg_value(&"target").unwrap_or("default");
-    let release = ctx.switch_set(&"release");
-    if ctx.switch_set(&"verbose") {
-        stdio.println(&f"[mytool] building {target} (release={release})");
+fn dispatch(outcome: &ParseOutcome) -> ExitCode {
+    let path = outcome.command_path();
+    let sub = if path.len() >= 2 { path[1].clone() } else { "".clone() };
+    if sub == "build" {
+        let args = outcome.args();
+        let target = if args.len() > 0 && args[0].values().len() > 0 {
+            args[0].values()[0].clone()
+        } else {
+            "default".clone()
+        };
+        stdio.println(&f"Built {target}");
+        return ExitCode.ok();
     }
-    stdio.println(&f"Built {target}");
-    ExitCode.ok()
-}
-
-fn test_handler(ctx: &HandlerContext) -> ExitCode {
-    let filter = ctx.flag_value(&"filter").unwrap_or("all");
-    stdio.println(&f"Running tests: {filter}");
-    ExitCode.ok()
+    if sub == "test" {
+        stdio.println(&"Running tests");
+        return ExitCode.ok();
+    }
+    ExitCode.usage()
 }
 
 fn main() {
-    App.from_spec(build_spec())
-        .register("build_handler", build_handler)
-        .register("test_handler", test_handler)
-        .run_or_exit();
+    let spec = build_spec();
+
+    // Parse argv and dispatch directly on the matched subcommand.
+    let argv: List<Text> = ["mytool", "-v", "build", "app", "--release"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let code = dispatch(&outcome);
+    assert_eq(code.code(), 0);
+
+    // `App.try_run` handles `--help` and `--version` without exiting the process.
+    let ver_argv: List<Text> = ["mytool", "--version"];
+    let ver_code = App.from_spec(spec).try_run(ver_argv).unwrap();
+    assert_eq(ver_code.code(), 0);
 }
 ```
 
-`App.run_or_exit()` parst `env.args()`, behandelt `--help` und `--version`,
-stellt Parse-Fehler mit „Meinten-Sie“-Diagnosen dar, delegiert an den passenden
-Handler und beendet mit dem zurückgegebenen `ExitCode`. Verwenden Sie in Tests
-`app.try_run(argv)`, um `Result<ExitCode, ParseError>` zu prüfen, ohne den
-Prozess zu beenden.
+`parse_argv` validiert Flags, Argumente, Umgebungs-Fallbacks und
+Unterbefehle gegen `CommandSpec` und liefert ein `ParseOutcome` zurück, das
+Sie direkt an eine beliebige Funktion weiterleiten können.
+`App.from_spec(spec).try_run(argv)` verarbeitet `--help`, `--version` und
+strukturierte Parse-Diagnosen, ohne den Prozess zu beenden (und
+`App.run_or_exit()` beendet eigenständige Binärprogramme mit dem
+resultierenden `ExitCode`; die Übergabe benutzerdefinierter
+Funktionszeiger an `App.register` stößt derzeit auf die modulübergreifende
+Sync-Callable-Bound-Prüfung, sodass Sie im Anwendungscode direkt anhand von
+`ParseOutcome` verzweigen sollten).
 
 ### Manuelles Parsen von Unterbefehlen {#hand-rolled-subcommand-parsing}
 

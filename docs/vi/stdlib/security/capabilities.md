@@ -6,7 +6,7 @@ status: partial
 status_detail: "Vòng 5 (domain). core-tests/security/permission đạt dưới trình thông dịch; các ràng buộc năng lực mức giá trị và chú thích phân loại của trình biên dịch vận hành như các cơ chế tách biệt, và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/vi/docs/stdlib/security/capabilities"
 ---
 
@@ -33,7 +33,7 @@ Verum tách biệt bốn cơ chế thường bị gộp chung trong các đợt 
 
 `core.security.permission` phơi bày cầu nối của thư viện chuẩn tới `PermissionRouter` tại runtime. Các thao tác hệ thống có cổng kiểm soát — syscall thô, truy cập hệ thống tệp, bind/connect mạng, điều khiển tiến trình, thao tác bộ nhớ thô, lời gọi host-RNG/HSM mật mã và đồng hồ đặc quyền — định tuyến các cặp `(scope, target_id)` qua bộ định tuyến này trước khi thực thi. Quyết định `Deny` đoản mạch thao tác thành lỗi có cấu trúc `PermissionDenied`.
 
-### Bắt đầu nhanh — kiểm soát thao tác hệ thống tệp và mạng {#quick-start-gating-filesystem-and-network-operations}
+### Bắt đầu nhanh — kiểm soát thao tác hệ thống tệp và mạng {#quick-start}
 
 ```verum
 mount core.security.permission.{

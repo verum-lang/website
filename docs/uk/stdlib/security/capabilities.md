@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кільце 5 (domain). Набір core-tests/security/permission проходить під інтерпретатором; обмеження повноважень на рівні значень і анотації класифікації компілятора працюють як окремі механізми, а паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/uk/docs/stdlib/security/capabilities"
 ---
 
@@ -46,7 +46,7 @@ Verum розмежовує чотири механізми, які часто з
 `(scope, target_id)` крізь цей маршрутизатор перед виконанням. Рішення
 `Deny` перериває операцію структурованою помилкою `PermissionDenied`.
 
-### Швидкий старт — контроль операцій із файловою системою та мережею {#quick-start-gating-filesystem-and-network-operations}
+### Швидкий старт — контроль операцій із файловою системою та мережею {#quick-start}
 
 ```verum
 mount core.security.permission.{

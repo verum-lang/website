@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). core-tests/security/permission besteht im Interpreter; wertbezogene Capability-Einschränkungen und Compiler-Klassifizierungsannotationen arbeiten als getrennte Mechanismen, und die native AOT-Parität wird separat nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/de/docs/stdlib/security/capabilities"
 ---
 
@@ -47,7 +47,7 @@ Uhren — leiten `(scope, target_id)`-Paare vor der Ausführung durch diesen
 Router. Eine `Deny`-Entscheidung bricht die Operation sofort mit einem
 strukturierten `PermissionDenied`-Fehler ab.
 
-### Schnellstart — Dateisystem- und Netzwerkoperationen absichern {#quick-start-gating-filesystem-and-network-operations}
+### Schnellstart — Dateisystem- und Netzwerkoperationen absichern {#quick-start}
 
 ```verum
 mount core.security.permission.{

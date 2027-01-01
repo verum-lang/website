@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cincin 5 (domain). core-tests/security/permission lulus di bawah interpreter; pembatasan kapabilitas tingkat nilai dan anotasi klasifikasi kompilator beroperasi sebagai mekanisme yang terpisah, dan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/id/docs/stdlib/security/capabilities"
 ---
 
@@ -46,7 +46,7 @@ istimewa — merutekan pasangan `(scope, target_id)` melalui router ini sebelum
 dieksekusi. Keputusan `Deny` memutus operasi menjadi galat `PermissionDenied`
 yang terstruktur.
 
-### Mulai cepat — membatasi operasi sistem berkas dan jaringan {#quick-start-gating-filesystem-and-network-operations}
+### Mulai cepat — membatasi operasi sistem berkas dan jaringan {#quick-start}
 
 ```verum
 mount core.security.permission.{

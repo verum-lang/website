@@ -3,16 +3,27 @@ sidebar_position: 1
 title: core.net.quic — QUIC v1 传输
 description: RFC 9000、RFC 9001 与 RFC 9002 的纯 Verum 实现，具备类型化连接阶段、可感知取消的 UDP 泵与可插拔拥塞控制。
 status: partial
-status_detail: "版本、连接 ID 与错误模块在解释器下已稳定；QUIC 伞形测试套件以及 ack_ranges、connection、frame、packet、stream、transport_params、recovery、recovery.{rtt, cc.new_reno}、stream_sm、stream_sm.flow_control、crypto.{labels, initial, header_protection, retry}、cid_pool、key_update、lb_cid、multipath、pacer、path、path_mtu、idle_timeout、address_token、stateless_reset、stats、stats_prometheus、transport.{abstraction, batch_io, listener, pump}、api.{client, server, stream} 与 connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} 具备部分覆盖，而 connection_sm.aead 仍未验证。"
+status_detail: "版本、连接 ID 与错误模块在解释器下已稳定；QUIC 伞形测试套件以及 ack_ranges、connection、frame、packet、stream、transport_params、recovery、recovery.{rtt, cc.{new_reno, cubic, bbr}}、stream_sm、stream_sm.flow_control、crypto.{labels, initial, header_protection, retry}、cid_pool、key_update、lb_cid、multipath、pacer、path、path_mtu、idle_timeout、address_token、stateless_reset、stats、stats_prometheus、transport.{abstraction, batch_io, listener, pump}、api.{client, server, stream} 与 connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} 具备部分覆盖，而 connection_sm.aead 仍未验证。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "1b2fc85e00bb8eb5"
+canonicalSha256: "bb1af4708729d5b1"
 slug: "/zh/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — QUIC v1 传输 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` 是 Verum 纯 Verum 实现的 QUIC 第 1 版传输协议栈（`core/rings.toml` 中的 **Ring 5 — domain**），构建时不依赖任何外部 C QUIC 库。它将高层异步运行时外观（`QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`）与模块化的无 I/O（sans-I/O）协议引擎（`packet`、`frame`、`crypto`、`recovery`、`stream_sm`、`connection_sm`、`transport`）相结合。
+
+## 选择 QUIC 层级 {#choosing-a-quic-layer}
+
+| 需求 | 模块 | 主要类型与入口点 |
+| --- | --- | --- |
+| 高层异步 QUIC 客户端/服务端连接与流 | `core.net.quic`、`core.net.quic.api` | `QuicConfig`、`QuicConnection`、`QuicListener`、`QuicStream`、`QuicClient`、`QuicServer` |
+| 无 I/O（sans-I/O）数据包解析、24 变体帧编解码器与传输参数 | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`、`QuicFrame`、`TransportParams`、`VERSION_1`、`ConnectionId` |
+| 类型化连接状态机、流重组与 UDP 泵 | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`、`SendStream`、`RecvStream`、`ConnectionPump`、`SimNetwork` |
+| 丢包检测、RTT 估计、调速与拥塞控制 | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`、`RttEstimator`、`NewReno`、`Cubic`、`Bbr`、`Pacer` |
+| 数据包保护、头部保护、密钥更新与 Retry/地址令牌 | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`、`AddressTokenKey`、`StatelessResetKey` |
+| 路径验证、DPLPMTUD、QUIC-LB CID 与多路径调度 | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`、`PmtuTracker`、`CidGenerator`、`WeightedScheduler` |
 
 ## 快速开始 {#quick-start}
 

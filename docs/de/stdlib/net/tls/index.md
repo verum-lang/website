@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "Reine Verum-Implementierung von RFC 8446, RFC 8449 und RFC 8879 mit typisierten Handshake-Phasen, linearem HKDF-Schlüsselplan sowie X25519-/Ed25519-Primitiven in reinem Verum."
 status: partial
-status_detail: "Codepunkt-Submodule (alert, cipher_suite, named_group, sig_scheme, version) sind im Interpreter stable; die Dach-Suite tls13 sowie die Suiten cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} und session.state bestehen im Interpreter (partial), während handshake.client_sm unverifiziert bleibt."
+status_detail: "Codepunkt-Submodule (alert, cipher_suite, named_group, sig_scheme, version) sind im Interpreter stable; die Dach-Suite tls13 sowie die Suiten cert_compress, error, handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} und session.state verfügen über partielle Interpreter-Abdeckung; native AOT-Parität erfordert eine separate Validierung."
 locale: "de"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/de/docs/stdlib/net/tls"
 ---
 
@@ -17,6 +17,17 @@ slug: "/de/docs/stdlib/net/tls"
 [`core.net.tls`](/de/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`,
 `TlsConnector`, `TlsAcceptor` und `SystemCerts` mit Laden von `SSL_CERT_FILE`
 und Plattform-CA-Bundles), ohne externe C-TLS-Bibliotheken zu benötigen.
+
+## Eine TLS-1.3-Schicht auswählen {#choosing-a-tls13-layer}
+
+| Bedarf | Modul(e) | Zentrale Typen & Einstiegspunkte |
+| --- | --- | --- |
+| High-Level-TLS-Client-/Server-Sockets mit System-Root-CAs | [`core.net.tls`](/de/docs/stdlib/net#tls-transport) | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Typisierte Sans-I/O-Client-/Server-Sitzungen (`Handshaking` → `Established` → `Closed`) | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress`, `ServerProgress` |
+| Direkte RFC-8446-Handshake-Zustandsautomaten, Erweiterungen und SNI-Routing | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `ExactMatchResolver` |
+| Linearer HKDF-Schlüsselplan und Transkript-Hashing | `core.net.tls13.keyschedule` | `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| Record-Schutz, Framing und Cipher-/Group-/Signatur-Aushandlung | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`, `TlsPlaintext`, `CipherSuite`, `NamedGroup`, `SignatureScheme` |
+| 0-RTT-Early-Data, Sitzungstickets und Replay-Schutz | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`, `ClientSession`, `ReplayCache`, `ReplayGuard` |
 
 ## Schnellstart {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). Halo2 + KZG10- und STARK + FRI-Engines in reinem Verum; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} und core-tests/security/zk/stark/{air, prover} bestehen im Interpreter, während core-tests/security/zk/stark/verifier unverifiziert bleibt und die native AOT-Parität separat nachverfolgt wird."
 locale: "de"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/de/docs/stdlib/security/zk"
 ---
 
@@ -34,7 +34,7 @@ Zeugeneingaben (Witnesses) auf. Verifiziererseitige Artefakte (`VerifyingKey` /
 
 ---
 
-## Wann welches System wählen {#when-to-choose-which}
+## Wann welches System wählen {#choosing-a-proof-system}
 
 ### Halo2 wählen, wenn {#choose-halo2-if}
 
@@ -68,6 +68,8 @@ unabhängig voneinander fortlaufende Indizes zu. `build(k)` konsumiert die
 Konfiguration und liefert deren Spalten, Selectors, Gates und Lookups in
 Deklarationsreihenfolge zurück. Die Zeilenanzahl beträgt `2^k` und muss in ein
 vorzeichenbehaftetes `Int` passen.
+
+### Schnellstart {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

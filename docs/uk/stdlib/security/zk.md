@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кільце 5 (domain). Рушії Halo2 + KZG10 та STARK + FRI чистою мовою Verum; набори core-tests/security/zk/halo2/{circuit, prover, srs, verifier} і core-tests/security/zk/stark/{air, prover} проходять під інтерпретатором, тоді як core-tests/security/zk/stark/verifier залишається неверифікованим, а паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/uk/docs/stdlib/security/zk"
 ---
 
@@ -33,7 +33,7 @@ slug: "/uk/docs/stdlib/security/zk"
 
 ---
 
-## Коли що обирати {#when-to-choose-which}
+## Коли що обирати {#choosing-a-proof-system}
 
 ### Обирайте Halo2, якщо {#choose-halo2-if}
 
@@ -66,6 +66,8 @@ Halo2 використовують для гарячих шляхів rollup, а
 instance, fixed та selector. `build(k)` поглинає конфігурацію й
 повертає її стовпці, селектори, вентилі (gates) та таблиці пошуку (lookups) у порядку оголошення.
 Кількість рядків дорівнює `2^k` і має вміщуватися у знаковий `Int`.
+
+### Швидкий старт {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

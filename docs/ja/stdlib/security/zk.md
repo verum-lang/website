@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。純粋 Verum による Halo2 + KZG10 および STARK + FRI エンジン。core-tests/security/zk/halo2/{circuit, prover, srs, verifier} および core-tests/security/zk/stark/{air, prover} はインタプリタ下で合格している一方、core-tests/security/zk/stark/verifier は未検証のままであり、ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/ja/docs/stdlib/security/zk"
 ---
 
@@ -25,7 +25,7 @@ slug: "/ja/docs/stdlib/security/zk"
 
 ---
 
-## どちらをいつ選ぶべきか {#when-to-choose-which}
+## どちらをいつ選ぶべきか {#choosing-a-proof-system}
 
 ### Halo2 を選ぶ場合 {#choose-halo2-if}
 
@@ -48,6 +48,8 @@ slug: "/ja/docs/stdlib/security/zk"
 ## Halo2 回路レイアウト {#halo2-circuit-layout}
 
 `core.security.zk.halo2` は `CircuitColumnType`、`GateConstraint`、`ConfigureContext`、`Circuit`、`ProvingKey`、`VerifyingKey`、および `precompute` をエクスポートします。この構成では、advice、instance、fixed、selector の各列に連続したインデックスが独立して割り当てられます。`build(k)` は構成を消費し、その列、セレクタ、ゲート、およびルックアップを宣言順で返します。行数は `2^k` であり、符号付き `Int` に収まる必要があります。
+
+### クイックスタート {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

@@ -3,16 +3,27 @@ sidebar_position: 1
 title: "core.net.quic — транспорт QUIC v1"
 description: "Реалізація RFC 9000, RFC 9001 та RFC 9002 чистою мовою Verum із типізованими фазами з’єднання, UDP-помпами з підтримкою скасування та змінним керуванням перевантаженням."
 status: partial
-status_detail: "Модулі версіонування, ідентифікаторів з’єднання та помилок стабільні під інтерпретатором; парасольковий набір QUIC разом із ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} і connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} мають часткове покриття, тоді як connection_sm.aead залишається неперевіреним."
+status_detail: "Модулі версіонування, ідентифікаторів з’єднання та помилок стабільні під інтерпретатором; парасольковий набір QUIC разом із ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.{new_reno, cubic, bbr}}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} і connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} мають часткове покриття, тоді як connection_sm.aead залишається неперевіреним."
 locale: "uk"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "1b2fc85e00bb8eb5"
+canonicalSha256: "bb1af4708729d5b1"
 slug: "/uk/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — транспорт QUIC v1 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` — це транспортний стек QUIC версії 1 чистою мовою Verum (**Кільце 5 — `domain`** у `core/rings.toml`), побудований без зовнішніх залежностей від бібліотек QUIC мовою C. Він поєднує високорівневий асинхронний фасад часу виконання (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) із модульним sans-I/O рушієм протоколу (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Вибір рівня QUIC {#choosing-a-quic-layer}
+
+| Потреба | Модулі | Основні типи та точки входу |
+| --- | --- | --- |
+| Високорівневі асинхронні клієнтські/серверні QUIC-з’єднання та потоки | `core.net.quic`, `core.net.quic.api` | `QuicConfig`, `QuicConnection`, `QuicListener`, `QuicStream`, `QuicClient`, `QuicServer` |
+| Sans-I/O розбір пакетів, кодек фреймів із 24 варіантів і параметри транспорту | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`, `QuicFrame`, `TransportParams`, `VERSION_1`, `ConnectionId` |
+| Типізований скінченний автомат з’єднання, збирання потоків і UDP-помпа | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`, `SendStream`, `RecvStream`, `ConnectionPump`, `SimNetwork` |
+| Виявлення втрат, оцінка RTT, формування темпу та керування перевантаженням | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`, `RttEstimator`, `NewReno`, `Cubic`, `Bbr`, `Pacer` |
+| Захист пакетів і заголовків, оновлення ключів, Retry і токени адрес | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`, `AddressTokenKey`, `StatelessResetKey` |
+| Перевірка шляху, DPLPMTUD, QUIC-LB CID і багатошляхове планування | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`, `PmtuTracker`, `CidGenerator`, `WeightedScheduler` |
 
 ## Швидкий старт {#quick-start}
 

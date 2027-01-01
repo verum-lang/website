@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кольцо 5 (domain). Движки Halo2 + KZG10 и STARK + FRI на чистом Verum; наборы core-tests/security/zk/halo2/{circuit, prover, srs, verifier} и core-tests/security/zk/stark/{air, prover} проходят в интерпретаторе, тогда как core-tests/security/zk/stark/verifier остаётся непроверенным, а паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/ru/docs/stdlib/security/zk"
 ---
 
@@ -34,7 +34,7 @@ Halo2, `Air` для STARK), затем вызывает доказывающую
 
 ---
 
-## Когда что выбирать {#when-to-choose-which}
+## Когда что выбирать {#choosing-a-proof-system}
 
 ### Выбирайте Halo2, если {#choose-halo2-if}
 
@@ -68,6 +68,8 @@ Halo2, `Air` для STARK), затем вызывает доказывающую
 instance, fixed и selector. `build(k)` поглощает конфигурацию и возвращает её
 столбцы, селекторы, вентили (gates) и таблицы поиска (lookups) в порядке
 объявления. Число строк равно `2^k` и должно помещаться в знаковый `Int`.
+
+### Быстрый старт {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

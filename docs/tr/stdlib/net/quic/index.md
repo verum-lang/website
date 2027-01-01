@@ -3,16 +3,27 @@ sidebar_position: 1
 title: "core.net.quic — QUIC v1 aktarım katmanı"
 description: "Türlendirilmiş bağlantı evreleri, iptal duyarlı UDP pompaları ve takılabilir tıkanıklık denetimi ile RFC 9000, RFC 9001 ve RFC 9002 belirtimlerinin saf Verum uyarlaması."
 status: partial
-status_detail: "Sürüm, bağlantı kimliği ve hata modülleri yorumlayıcı altında kararlıdır; şemsiye QUIC paketi ile ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} ve connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} kısmi kapsama sahiptir, connection_sm.aead ise doğrulanmamış durumdadır."
+status_detail: "Sürüm, bağlantı kimliği ve hata modülleri yorumlayıcı altında kararlıdır; şemsiye QUIC paketi ile ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.{new_reno, cubic, bbr}}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} ve connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} kısmi kapsama sahiptir, connection_sm.aead ise doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "1b2fc85e00bb8eb5"
+canonicalSha256: "bb1af4708729d5b1"
 slug: "/tr/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — QUIC v1 aktarım katmanı {#core-net-quic-quic-v1-transport}
 
 `core.net.quic`, harici C QUIC kütüphanesi bağımlılıkları olmadan inşa edilmiş Verum'un saf Verum QUIC sürüm 1 aktarım yığınıdır (`core/rings.toml` içinde **Halka 5 — domain**). Yüksek düzeyli bir asenkron çalışma zamanı ön yüzünü (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) modüler bir sans-I/O protokol motoruyla (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`) eşleştirir.
+
+## QUIC katmanı seçme {#choosing-a-quic-layer}
+
+| Gereksinim | Modül(ler) | Temel türler ve giriş noktaları |
+| --- | --- | --- |
+| Yüksek düzeyli asenkron QUIC istemci/sunucu bağlantıları ve akışları | `core.net.quic`, `core.net.quic.api` | `QuicConfig`, `QuicConnection`, `QuicListener`, `QuicStream`, `QuicClient`, `QuicServer` |
+| Sans-I/O paket ayrıştırma, 24 varyantlı çerçeve kodeği ve aktarım parametreleri | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`, `QuicFrame`, `TransportParams`, `VERSION_1`, `ConnectionId` |
+| Türlendirilmiş bağlantı durum makinesi, akış birleştirme ve UDP pompası | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`, `SendStream`, `RecvStream`, `ConnectionPump`, `SimNetwork` |
+| Kayıp algılama, RTT tahmini, hız düzenleme ve tıkanıklık denetimi | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`, `RttEstimator`, `NewReno`, `Cubic`, `Bbr`, `Pacer` |
+| Paket koruması, başlık koruması, anahtar güncellemeleri ve Retry/adres belirteçleri | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`, `AddressTokenKey`, `StatelessResetKey` |
+| Yol doğrulaması, DPLPMTUD, QUIC-LB CID'leri ve çoklu yol zamanlaması | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`, `PmtuTracker`, `CidGenerator`, `WeightedScheduler` |
 
 ## Hızlı başlangıç {#quick-start}
 

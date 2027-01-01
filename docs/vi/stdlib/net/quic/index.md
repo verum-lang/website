@@ -3,16 +3,27 @@ sidebar_position: 1
 title: core.net.quic — Giao vận QUIC v1
 description: "Triển khai thuần Verum cho RFC 9000, RFC 9001 và RFC 9002 với các pha kết nối định kiểu, bơm UDP nhận biết hủy bỏ và điều khiển tắc nghẽn có thể cắm ghép."
 status: partial
-status_detail: "Các mô-đun version, connection_id và error đã ổn định dưới trình thông dịch; bộ kiểm thử bao quát QUIC cùng ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} và connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} có độ bao phủ một phần, trong khi connection_sm.aead vẫn chưa được kiểm chứng."
+status_detail: "Các mô-đun version, connection_id và error đã ổn định dưới trình thông dịch; bộ kiểm thử bao quát QUIC cùng ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.{new_reno, cubic, bbr}}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} và connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} có độ bao phủ một phần, trong khi connection_sm.aead vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "1b2fc85e00bb8eb5"
+canonicalSha256: "bb1af4708729d5b1"
 slug: "/vi/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — Giao vận QUIC v1 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` là ngăn xếp giao vận QUIC phiên bản 1 thuần Verum (**Vòng 5 — domain** trong `core/rings.toml`), được xây dựng không phụ thuộc vào thư viện C QUIC bên ngoài. Ngăn xếp kết hợp mặt tiền runtime bất đồng bộ cấp cao (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) với một động cơ giao thức mô-đun hóa không phụ thuộc I/O (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Chọn tầng QUIC {#choosing-a-quic-layer}
+
+| Nhu cầu | Mô-đun | Các kiểu & điểm vào chính |
+| --- | --- | --- |
+| Kết nối và luồng QUIC máy khách/máy chủ bất đồng bộ cấp cao | `core.net.quic`, `core.net.quic.api` | `QuicConfig`, `QuicConnection`, `QuicListener`, `QuicStream`, `QuicClient`, `QuicServer` |
+| Phân tích gói tin sans-I/O, bộ mã hóa/giải mã khung 24 biến thể và tham số giao vận | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`, `QuicFrame`, `TransportParams`, `VERSION_1`, `ConnectionId` |
+| Máy trạng thái kết nối định kiểu, lắp ghép luồng và bơm UDP | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`, `SendStream`, `RecvStream`, `ConnectionPump`, `SimNetwork` |
+| Phát hiện mất mát, ước lượng RTT, điều tốc và điều khiển tắc nghẽn | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`, `RttEstimator`, `NewReno`, `Cubic`, `Bbr`, `Pacer` |
+| Bảo vệ gói tin, bảo vệ header, cập nhật khóa và token Retry/địa chỉ | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`, `AddressTokenKey`, `StatelessResetKey` |
+| Xác thực đường dẫn, DPLPMTUD, CID QUIC-LB và lập lịch đa đường | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`, `PmtuTracker`, `CidGenerator`, `WeightedScheduler` |
 
 ## Bắt đầu nhanh {#quick-start}
 

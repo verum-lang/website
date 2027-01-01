@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（领域层）。纯 Verum 实现的 Halo2 + KZG10 与 STARK + FRI 引擎；core-tests/security/zk/halo2/{circuit, prover, srs, verifier} 与 core-tests/security/zk/stark/{air, prover} 在解释器下通过，而 core-tests/security/zk/stark/verifier 仍处于未验证状态，原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/zh/docs/stdlib/security/zk"
 ---
 
@@ -25,7 +25,7 @@ slug: "/zh/docs/stdlib/security/zk"
 
 ---
 
-## 何时选择哪一种 {#when-to-choose-which}
+## 何时选择哪一种 {#choosing-a-proof-system}
 
 ### 在以下场景选择 Halo2 {#choose-halo2-if}
 
@@ -48,6 +48,8 @@ slug: "/zh/docs/stdlib/security/zk"
 ## Halo2 电路布局 {#halo2-circuit-layout}
 
 `core.security.zk.halo2` 导出了 `CircuitColumnType`、`GateConstraint`、`ConfigureContext`、`Circuit`、`ProvingKey`、`VerifyingKey` 和 `precompute`。配置阶段会独立地为 advice、instance、fixed 和 selector 列分配连续索引。`build(k)` 会消费该配置，并按声明顺序返回其列、选择器、门和查找表（lookup）。行数为 `2^k`，且必须能装入有符号 `Int`。
+
+### 快速开始 {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

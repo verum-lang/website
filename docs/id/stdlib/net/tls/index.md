@@ -3,16 +3,27 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "Implementasi Verum murni dari RFC 8446, RFC 8449, dan RFC 8879 dengan fase jabat tangan bertipe, jadwal kunci HKDF linear, dan primitif X25519/Ed25519 Verum murni."
 status: partial
-status_detail: "Submodul codepoint (alert, cipher_suite, named_group, sig_scheme, version) berstatus stable di bawah interpreter; rangkaian payung tls13, cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext}, dan session.state lulus di bawah interpreter (partial), sementara handshake.client_sm masih belum terverifikasi."
+status_detail: "Submodul codepoint (alert, cipher_suite, named_group, sig_scheme, version) berstatus stable di bawah interpreter; rangkaian payung tls13, cert_compress, error, handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext}, dan session.state memiliki cakupan interpreter partial; kesetaraan AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/id/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` adalah mesin protokol TLS 1.3 Verum murni milik Verum (**Ring 5 — domain** di `core/rings.toml`). Modul ini menopang fasad aliran [`core.net.tls`](/id/docs/stdlib/net#tls-transport) tingkat tinggi (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, dan `SystemCerts` dengan `SSL_CERT_FILE` serta pemuatan bundel CA platform) tanpa memerlukan pustaka TLS C eksternal.
+
+## Memilih lapisan TLS 1.3 {#choosing-a-tls13-layer}
+
+| Kebutuhan | Modul | Tipe & titik masuk utama |
+| --- | --- | --- |
+| Soket TLS klien/server tingkat tinggi dengan CA akar sistem | [`core.net.tls`](/id/docs/stdlib/net#tls-transport) | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Sesi klien/server sans-I/O bertipe (`Handshaking` → `Established` → `Closed`) | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress`, `ServerProgress` |
+| Mesin status jabat tangan RFC 8446 langsung, ekstensi, dan perutean SNI | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `ExactMatchResolver` |
+| Jadwal kunci HKDF linear dan hashing transkrip | `core.net.tls13.keyschedule` | `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| Perlindungan rekaman, pembingkaian, dan negosiasi penyandi/grup/tanda tangan | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`, `TlsPlaintext`, `CipherSuite`, `NamedGroup`, `SignatureScheme` |
+| Data awal 0-RTT, tiket sesi, dan perlindungan replay | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`, `ClientSession`, `ReplayCache`, `ReplayGuard` |
 
 ## Mulai cepat {#quick-start}
 

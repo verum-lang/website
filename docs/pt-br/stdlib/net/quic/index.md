@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.quic — Transporte QUIC v1"
 description: "Implementação em Verum puro das RFCs 9000, 9001 e 9002 com fases de conexão tipadas, bombeamentos UDP sensíveis a cancelamento e controle de congestionamento conectável."
 status: partial
-status_detail: "Os módulos de versão, ID de conexão e erro são estáveis sob o interpretador; a suíte agregadora QUIC, além de ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} e connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx}, possuem cobertura parcial, enquanto connection_sm.aead permanece não verificado."
+status_detail: "Os módulos de versão, ID de conexão e erro são estáveis sob o interpretador; a suíte agregadora QUIC, além de ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.{new_reno, cubic, bbr}}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} e connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx}, possuem cobertura parcial, enquanto connection_sm.aead permanece não verificado."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "1b2fc85e00bb8eb5"
+canonicalSha256: "bb1af4708729d5b1"
 slug: "/pt-br/docs/stdlib/net/quic"
 ---
 
@@ -18,6 +18,17 @@ bibliotecas QUIC externas em C. Ela combina uma fachada assíncrona de alto
 nível (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) com um
 motor de protocolo modular sans-I/O (`packet`, `frame`, `crypto`, `recovery`,
 `stream_sm`, `connection_sm`, `transport`).
+
+## Escolhendo uma camada QUIC {#choosing-a-quic-layer}
+
+| Necessidade | Módulo(s) | Tipos e pontos de entrada principais |
+| --- | --- | --- |
+| Conexões e streams QUIC cliente/servidor assíncronos de alto nível | `core.net.quic`, `core.net.quic.api` | `QuicConfig`, `QuicConnection`, `QuicListener`, `QuicStream`, `QuicClient`, `QuicServer` |
+| Análise de pacotes sans-I/O, codec de quadros com 24 variantes e parâmetros de transporte | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`, `QuicFrame`, `TransportParams`, `VERSION_1`, `ConnectionId` |
+| Máquina de estados de conexão tipada, montagem de streams e bombeamento UDP | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`, `SendStream`, `RecvStream`, `ConnectionPump`, `SimNetwork` |
+| Detecção de perdas, estimativa de RTT, pacing e controle de congestionamento | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`, `RttEstimator`, `NewReno`, `Cubic`, `Bbr`, `Pacer` |
+| Proteção de pacotes, proteção de cabeçalho, atualizações de chaves e tokens Retry/de endereço | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`, `AddressTokenKey`, `StatelessResetKey` |
+| Validação de caminho, DPLPMTUD, CIDs QUIC-LB e escalonamento multicaminho | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`, `PmtuTracker`, `CidGenerator`, `WeightedScheduler` |
 
 ## Início rápido {#quick-start}
 

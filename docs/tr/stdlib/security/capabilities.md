@@ -6,7 +6,7 @@ status: partial
 status_detail: "Halka 5 (alan). core-tests/security/permission yorumlayıcı altında geçer; değer düzeyinde yetki kısıtlamaları ve derleyici sınıflandırma ek açıklamaları ayrı mekanizmalar olarak çalışır ve yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/tr/docs/stdlib/security/capabilities"
 ---
 
@@ -46,7 +46,7 @@ ayrıcalıklı saatler — yürütülmeden önce `(scope, target_id)` çiftlerin
 yönlendiriciden geçirir. Bir `Deny` kararı işlemi yapılandırılmış bir
 `PermissionDenied` hatasına kısa devre yaptırır.
 
-### Hızlı başlangıç — dosya sistemi ve ağ işlemlerini kapılama {#quick-start-gating-filesystem-and-network-operations}
+### Hızlı başlangıç — dosya sistemi ve ağ işlemlerini kapılama {#quick-start}
 
 ```verum
 mount core.security.permission.{

@@ -3,16 +3,27 @@ sidebar_position: 1
 title: core.net.tls13 — TLS 1.3
 description: "Implémentation en Verum pur des RFC 8446, RFC 8449 et RFC 8879 avec phases de poignée de main typées, calendrier de clés HKDF linéaire et primitives X25519/Ed25519 en Verum pur."
 status: partial
-status_detail: "Les sous-modules de points de code (alert, cipher_suite, named_group, sig_scheme, version) sont stables sous l’interpréteur ; la suite chapeau tls13 et les suites cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} et session.state réussissent sous l’interpréteur (partiel), tandis que handshake.client_sm reste non vérifié."
+status_detail: "Les sous-modules de points de code (alert, cipher_suite, named_group, sig_scheme, version) sont stables sous l’interpréteur ; la suite chapeau tls13 et les suites cert_compress, error, handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} et session.state bénéficient d’une couverture partielle sous l’interpréteur ; la parité AOT native nécessite une validation séparée."
 locale: "fr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/fr/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` est le moteur de protocole TLS 1.3 en Verum pur de Verum (**Anneau 5 — domain** dans `core/rings.toml`). Il sous-tend la façade de flux de haut niveau [`core.net.tls`](/fr/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` et `SystemCerts` avec chargement de `SSL_CERT_FILE` et des paquets CA de la plateforme) sans nécessiter de bibliothèques TLS C externes.
+
+## Choisir une couche TLS 1.3 {#choosing-a-tls13-layer}
+
+| Besoin | Module(s) | Types principaux et points d’entrée |
+| --- | --- | --- |
+| Sockets client/serveur TLS de haut niveau avec CA racines du système | [`core.net.tls`](/fr/docs/stdlib/net#tls-transport) | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Sessions client/serveur sans E/S typées (`Handshaking` → `Established` → `Closed`) | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress`, `ServerProgress` |
+| Machines à états de poignée de main RFC 8446 directes, extensions et routage SNI | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `ExactMatchResolver` |
+| Calendrier de clés HKDF linéaire et hachage de transcription | `core.net.tls13.keyschedule` | `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| Protection d’enregistrements, tramage et négociation de chiffrement/groupe/signature | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`, `TlsPlaintext`, `CipherSuite`, `NamedGroup`, `SignatureScheme` |
+| Données précoces 0-RTT, tickets de session et protection anti-rejeu | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`, `ClientSession`, `ReplayCache`, `ReplayGuard` |
 
 ## Démarrage rapide {#quick-start}
 

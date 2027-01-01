@@ -6,7 +6,7 @@ status: partial
 status_detail: "Halka 5 (alan). Saf Verum Halo2 + KZG10 ve STARK + FRI motorları; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} ve core-tests/security/zk/stark/{air, prover} yorumlayıcı altında geçer, core-tests/security/zk/stark/verifier ise doğrulanmamış durumdadır ve yerel AOT eşliği ayrı olarak takip edilir."
 locale: "tr"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/tr/docs/stdlib/security/zk"
 ---
 
@@ -34,7 +34,7 @@ adreslidir.
 
 ---
 
-## Hangisini ne zaman seçmeli {#when-to-choose-which}
+## Hangisini ne zaman seçmeli {#choosing-a-proof-system}
 
 ### Şu durumlarda Halo2'yu seçin {#choose-halo2-if}
 
@@ -67,6 +67,8 @@ sabit (`fixed`) ve seçici (`selector`) sütunlarına bağımsız olarak ardış
 dizinler atar. `build(k)` yapılandırmayı tüketir ve sütunlarını, seçicilerini,
 kapılarını ve aramalarını bildirim sırasıyla döndürür. Satır sayısı `2^k`
 olup işaretli bir `Int` içine sığmalıdır.
+
+### Hızlı başlangıç {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

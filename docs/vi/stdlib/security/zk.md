@@ -6,7 +6,7 @@ status: partial
 status_detail: "Vòng 5 (domain). Bộ xử lý Halo2 + KZG10 và STARK + FRI thuần Verum; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} và core-tests/security/zk/stark/{air, prover} đạt dưới trình thông dịch, trong khi core-tests/security/zk/stark/verifier vẫn chưa được xác minh và mức tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/vi/docs/stdlib/security/zk"
 ---
 
@@ -32,7 +32,7 @@ tác phía bộ xác minh (`VerifyingKey` / `AirVk`) được định địa ch�
 
 ---
 
-## Khi nào chọn hệ thống nào {#when-to-choose-which}
+## Khi nào chọn hệ thống nào {#choosing-a-proof-system}
 
 ### Chọn Halo2 nếu {#choose-halo2-if}
 
@@ -64,6 +64,8 @@ Cấu hình gán các chỉ số liên tiếp một cách độc lập cho các 
 instance, fixed và selector. `build(k)` tiêu thụ cấu hình và trả về các cột,
 selector, cổng (gate) và bảng tra cứu (lookup) theo thứ tự khai báo. Số hàng
 là `2^k` và phải vừa trong một `Int` có dấu.
+
+### Bắt đầu nhanh {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

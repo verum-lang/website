@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain)。core-tests/security/permission はインタプリタ下で合格しています。値レベルのケイパビリティ制限およびコンパイラの分類アノテーションは別個のメカニズムとして動作し、ネイティブ AOT パリティは個別に追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/ja/docs/stdlib/security/capabilities"
 ---
 
@@ -33,7 +33,7 @@ Verum は、セキュリティレビューで混同されがちな 4 つのメ�
 
 `core.security.permission` は実行時の `PermissionRouter` への標準ライブラリブリッジを公開します。ゲートされたシステム操作 — 生のシステムコール、ファイルシステムアクセス、ネットワークの bind/connect、プロセス制御、生メモリ操作、暗号学的ホスト RNG / HSM 呼び出し、および特権クロック — は実行前に `(scope, target_id)` ペアをこのルータ経由でルーティングします。`Deny` 判定は操作を短絡終了させ、構造化された `PermissionDenied` エラーを返します。
 
-### クイックスタート — ファイルシステムおよびネットワーク操作のゲーティング {#quick-start-gating-filesystem-and-network-operations}
+### クイックスタート — ファイルシステムおよびネットワーク操作のゲーティング {#quick-start}
 
 ```verum
 mount core.security.permission.{

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кольцо 5 (domain). Набор core-tests/security/permission проходит в интерпретаторе; ограничения возможностей на уровне значений и аннотации классификации компилятора работают как отдельные механизмы, а паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/ru/docs/stdlib/security/capabilities"
 ---
 
@@ -48,7 +48,7 @@ Verum разделяет четыре механизма, которые нер�
 `Deny` немедленно прерывает операцию со структурированной ошибкой
 `PermissionDenied`.
 
-### Быстрый старт — контроль операций с файловой системой и сетью {#quick-start-gating-filesystem-and-network-operations}
+### Быстрый старт — контроль операций с файловой системой и сетью {#quick-start}
 
 ```verum
 mount core.security.permission.{

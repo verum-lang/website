@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（領域層）。core-tests/security/permission 已在直譯器下通過；值層級權能限制與編譯器分類註解分別作為獨立機制運作，且原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/zh-tw/docs/stdlib/security/capabilities"
 ---
 
@@ -33,7 +33,7 @@ Verum 將安全性審查中常被混淆的四種機制明確區分開來。了�
 
 `core.security.permission` 公開連接至執行時期 `PermissionRouter` 的標準程式庫橋接介面。受閘控的系統操作——原始系統呼叫、檔案系統存取、網路繫結／連線、行程控制、原始記憶體操作、密碼學主機 RNG／HSM 呼叫與特權時鐘——在執行前會先將 `(scope, target_id)` 配對送經此路由器。`Deny` 決策會將該操作短路為結構化的 `PermissionDenied` 錯誤。
 
-### 快速入門 — 閘控檔案系統與網路操作 {#quick-start-gating-filesystem-and-network-operations}
+### 快速入門 — 閘控檔案系統與網路操作 {#quick-start}
 
 ```verum
 mount core.security.permission.{

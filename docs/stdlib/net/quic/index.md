@@ -3,12 +3,23 @@ sidebar_position: 1
 title: core.net.quic — QUIC v1 transport
 description: Pure-Verum implementation of RFC 9000, RFC 9001, and RFC 9002 with typed connection phases, cancellation-aware UDP pumps, and pluggable congestion control.
 status: partial
-status_detail: "Version, connection-ID, and error modules are stable under the interpreter; the umbrella QUIC suite plus ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream}, and connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} carry partial coverage, while connection_sm.aead remains unverified."
+status_detail: "Version, connection-ID, and error modules are stable under the interpreter; the umbrella QUIC suite plus ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.{new_reno, cubic, bbr}}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream}, and connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} carry partial coverage, while connection_sm.aead remains unverified."
 ---
 
 # `core.net.quic` — QUIC v1 transport
 
 `core.net.quic` is Verum's pure-Verum QUIC version 1 transport stack (**Ring 5 — domain** in `core/rings.toml`), built without external C QUIC library dependencies. It pairs a high-level async runtime facade (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) with a modular sans-I/O protocol engine (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Choosing a QUIC layer {#choosing-a-quic-layer}
+
+| Need | Module(s) | Primary types & entry points |
+| --- | --- | --- |
+| High-level async QUIC client/server connections and streams | `core.net.quic`, `core.net.quic.api` | `QuicConfig`, `QuicConnection`, `QuicListener`, `QuicStream`, `QuicClient`, `QuicServer` |
+| Sans-I/O packet parsing, 24-variant frame codec, and transport params | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`, `QuicFrame`, `TransportParams`, `VERSION_1`, `ConnectionId` |
+| Typed connection state machine, stream assembly, and UDP pump | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`, `SendStream`, `RecvStream`, `ConnectionPump`, `SimNetwork` |
+| Loss detection, RTT estimation, pacing, and congestion control | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`, `RttEstimator`, `NewReno`, `Cubic`, `Bbr`, `Pacer` |
+| Packet protection, header protection, key updates, and Retry/address tokens | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`, `AddressTokenKey`, `StatelessResetKey` |
+| Path validation, DPLPMTUD, QUIC-LB CIDs, and multipath scheduling | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`, `PmtuTracker`, `CidGenerator`, `WeightedScheduler` |
 
 ## Quick start {#quick-start}
 

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "타입 지정 핸드셰이크 단계, 선형 HKDF 키 스케줄 및 순수 Verum X25519/Ed25519 프리미티브를 갖춘 RFC 8446, RFC 8449 및 RFC 8879 순수 Verum 구현."
 status: partial
-status_detail: "코드포인트 하위 모듈(alert, cipher_suite, named_group, sig_scheme, version)은 인터프리터에서 stable 상태이며, 통합 tls13, cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} 및 session.state 스위트는 인터프리터에서 통과합니다(partial). 반면 handshake.client_sm은 아직 미검증(unverified) 상태로 남아 있습니다."
+status_detail: "코드포인트 하위 모듈(alert, cipher_suite, named_group, sig_scheme, version)은 인터프리터에서 stable 상태이며, 통합 tls13, cert_compress, error, handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} 및 session.state 스위트는 인터프리터 부분 커버리지(partial)를 갖추고 있습니다. 네이티브 AOT 동등성은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/ko/docs/stdlib/net/tls"
 ---
 
@@ -17,6 +17,17 @@ slug: "/ko/docs/stdlib/net/tls"
 [`core.net.tls`](/ko/docs/stdlib/net#tls-transport) 스트림 퍼사드(`TlsStream`,
 `TlsConfig`, `TlsConnector`, `TlsAcceptor` 및 `SSL_CERT_FILE`과 플랫폼 CA 번들
 로딩을 지원하는 `SystemCerts`)를 뒷받침합니다.
+
+## TLS 1.3 계층 선택 {#choosing-a-tls13-layer}
+
+| 요구 사항 | 모듈 | 주요 타입 및 진입점 |
+| --- | --- | --- |
+| 시스템 루트 CA를 사용하는 고수준 TLS 클라이언트/서버 소켓 | [`core.net.tls`](/ko/docs/stdlib/net#tls-transport) | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| 타입 지정 sans-I/O 클라이언트/서버 세션(`Handshaking` → `Established` → `Closed`) | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress`, `ServerProgress` |
+| 직접 RFC 8446 핸드셰이크 상태 머신, 확장 및 SNI 라우팅 | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `ExactMatchResolver` |
+| 선형 HKDF 키 스케줄 및 트랜스크립트 해싱 | `core.net.tls13.keyschedule` | `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| 레코드 보호, 프레이밍 및 암호 스위트/그룹/서명 협상 | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`, `TlsPlaintext`, `CipherSuite`, `NamedGroup`, `SignatureScheme` |
+| 0-RTT 초기 데이터, 세션 티켓 및 재전송 방지 | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`, `ClientSession`, `ReplayCache`, `ReplayGuard` |
 
 ## 빠른 시작 {#quick-start}
 

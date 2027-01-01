@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). core-tests/security/permission réussit sous l'interpréteur ; les restrictions de capacités au niveau des valeurs et les annotations de classification du compilateur opèrent comme des mécanismes distincts, et la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/fr/docs/stdlib/security/capabilities"
 ---
 
@@ -46,7 +46,7 @@ l’hôte et horloges privilégiées — acheminent des paires `(scope, target_i
 travers ce routeur avant de s’exécuter. Une décision `Deny` court-circuite
 l’opération vers une erreur structurée `PermissionDenied`.
 
-### Démarrage rapide — contrôler les opérations sur le système de fichiers et le réseau {#quick-start-gating-filesystem-and-network-operations}
+### Démarrage rapide — contrôler les opérations sur le système de fichiers et le réseau {#quick-start}
 
 ```verum
 mount core.security.permission.{

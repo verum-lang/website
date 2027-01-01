@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anel 5 (domínio). core-tests/security/permission passa sob o interpretador; restrições de capacidade em nível de valor e anotações de classificação do compilador operam como mecanismos distintos, e a paridade com AOT nativo é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/pt-br/docs/stdlib/security/capabilities"
 ---
 
@@ -46,7 +46,7 @@ RNG/HSM do hospedeiro e relógios privilegiados — roteiam pares
 `(scope, target_id)` por esse roteador antes da execução. Uma decisão `Deny`
 interrompe a operação com um erro estruturado `PermissionDenied`.
 
-### Início rápido — protegendo operações de sistema de arquivos e rede {#quick-start-gating-filesystem-and-network-operations}
+### Início rápido — protegendo operações de sistema de arquivos e rede {#quick-start}
 
 ```verum
 mount core.security.permission.{

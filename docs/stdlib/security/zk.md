@@ -29,7 +29,7 @@ with witness inputs. Verifier-side artifacts (`VerifyingKey` /
 
 ---
 
-## When to choose which
+## When to choose which {#choosing-a-proof-system}
 
 ### Choose Halo2 if
 
@@ -62,6 +62,8 @@ The configuration assigns consecutive indices independently to advice,
 instance, fixed and selector columns. `build(k)` consumes the configuration and
 returns its columns, selectors, gates and lookups in declaration order. The
 row count is `2^k` and must fit in a signed `Int`.
+
+### Quick start {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

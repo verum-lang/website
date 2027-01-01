@@ -3,7 +3,7 @@ title: "建置 CLI 工具"
 description: "引數、使用 core.cli 建置子命令、設定檔、錯誤鏈、結束代碼與旋轉指示器。"
 locale: "zh-tw"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "f917f92eb89f133e"
+canonicalSha256: "2233fc31fa4f037a"
 slug: "/zh-tw/docs/cookbook/cli-tool"
 ---
 
@@ -58,10 +58,8 @@ fn print_help() {
 針對包含子命令、旗標、環境變數後備、使用範例以及 `--help` / `--version` 渲染的工具，請使用 `core.cli`：
 
 ```verum
-mount core.cli.{
-    App, AppBuilder, ArgBuilder, CommandSpec, ExitCode,
-    FlagBuilder, HandlerContext, HandlerRef,
-};
+mount core.cli.prelude.*;
+mount core.cli.parser.{ParseOutcome, parse_argv};
 mount core.io.stdio;
 
 fn build_spec() -> CommandSpec {
@@ -73,7 +71,6 @@ fn build_spec() -> CommandSpec {
     let build_cmd = AppBuilder.new("build", "Build the project")
         .arg(ArgBuilder.new("target", "Build target name").build())
         .flag(FlagBuilder.switch("release", "Build with optimisations").build())
-        .handler(HandlerRef.NamedHandler("build_handler"))
         .build();
 
     let test_cmd = AppBuilder.new("test", "Run tests")
@@ -82,7 +79,6 @@ fn build_spec() -> CommandSpec {
                 .env("MYTOOL_TEST_FILTER")
                 .build(),
         )
-        .handler(HandlerRef.NamedHandler("test_handler"))
         .build();
 
     AppBuilder.new("mytool", "Project automation CLI")
@@ -94,31 +90,43 @@ fn build_spec() -> CommandSpec {
         .build()
 }
 
-fn build_handler(ctx: &HandlerContext) -> ExitCode {
-    let target = ctx.arg_value(&"target").unwrap_or("default");
-    let release = ctx.switch_set(&"release");
-    if ctx.switch_set(&"verbose") {
-        stdio.println(&f"[mytool] building {target} (release={release})");
+fn dispatch(outcome: &ParseOutcome) -> ExitCode {
+    let path = outcome.command_path();
+    let sub = if path.len() >= 2 { path[1].clone() } else { "".clone() };
+    if sub == "build" {
+        let args = outcome.args();
+        let target = if args.len() > 0 && args[0].values().len() > 0 {
+            args[0].values()[0].clone()
+        } else {
+            "default".clone()
+        };
+        stdio.println(&f"Built {target}");
+        return ExitCode.ok();
     }
-    stdio.println(&f"Built {target}");
-    ExitCode.ok()
-}
-
-fn test_handler(ctx: &HandlerContext) -> ExitCode {
-    let filter = ctx.flag_value(&"filter").unwrap_or("all");
-    stdio.println(&f"Running tests: {filter}");
-    ExitCode.ok()
+    if sub == "test" {
+        stdio.println(&"Running tests");
+        return ExitCode.ok();
+    }
+    ExitCode.usage()
 }
 
 fn main() {
-    App.from_spec(build_spec())
-        .register("build_handler", build_handler)
-        .register("test_handler", test_handler)
-        .run_or_exit();
+    let spec = build_spec();
+
+    // Parse argv and dispatch directly on the matched subcommand.
+    let argv: List<Text> = ["mytool", "-v", "build", "app", "--release"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let code = dispatch(&outcome);
+    assert_eq(code.code(), 0);
+
+    // `App.try_run` handles `--help` and `--version` without exiting the process.
+    let ver_argv: List<Text> = ["mytool", "--version"];
+    let ver_code = App.from_spec(spec).try_run(ver_argv).unwrap();
+    assert_eq(ver_code.code(), 0);
 }
 ```
 
-`App.run_or_exit()` 會剖析 `env.args()`、處理 `--help` 與 `--version`、以「您是否是指（did-you-mean）」診斷訊息呈現剖析錯誤、分派至相符的處理常式，並以回傳的 `ExitCode` 結束程式。在測試中可使用 `app.try_run(argv)` 來檢查 `Result<ExitCode, ParseError>`，而不會直接結束處理程序。
+`parse_argv` 會依據 `CommandSpec` 驗證旗標、引數、環境變數後備與子命令，並回傳一個可直接分派至任意函式的 `ParseOutcome`。`App.from_spec(spec).try_run(argv)` 會在不結束處理程序的情況下處理 `--help`、`--version` 與結構化剖析診斷訊息（在獨立二進位檔中，`App.run_or_exit()` 會以產生的 `ExitCode` 結束；目前將使用者定義的函式指標傳遞給 `App.register` 會觸發跨模組同步可呼叫約束檢查，因此在應用程式碼中請直接依據 `ParseOutcome` 進行分派）。
 
 ### 手動解析子命令 {#hand-rolled-subcommand-parsing}
 

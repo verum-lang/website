@@ -3,16 +3,27 @@ sidebar_position: 1
 title: core.net.tls13 — TLS 1.3
 description: "Cài đặt thuần Verum của RFC 8446, RFC 8449 và RFC 8879 với các pha bắt tay định kiểu, lịch trình khóa HKDF tuyến tính và các nguyên thủy X25519/Ed25519 thuần Verum."
 status: partial
-status_detail: "Các mô-đun con về codepoint (alert, cipher_suite, named_group, sig_scheme, version) ổn định dưới trình thông dịch; các bộ kiểm thử tổng thể tls13, cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} và session.state đạt dưới trình thông dịch (partial), trong khi handshake.client_sm vẫn chưa được xác minh."
+status_detail: "Các mô-đun con về codepoint (alert, cipher_suite, named_group, sig_scheme, version) ổn định dưới trình thông dịch; các bộ kiểm thử tổng thể tls13, cert_compress, error, handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} và session.state có độ bao phủ một phần dưới trình thông dịch; mức tương đương AOT gốc cần được kiểm chứng riêng."
 locale: "vi"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/vi/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` là bộ máy giao thức TLS 1.3 bằng Verum thuần túy (**Ring 5 — domain** trong `core/rings.toml`). Mô-đun này làm nền tảng cho mặt tiền luồng cấp cao [`core.net.tls`](/vi/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` và `SystemCerts` với khả năng nạp `SSL_CERT_FILE` và gói CA của nền tảng) mà không cần các thư viện TLS C bên ngoài.
+
+## Chọn tầng TLS 1.3 {#choosing-a-tls13-layer}
+
+| Nhu cầu | Mô-đun | Các kiểu & điểm vào chính |
+| --- | --- | --- |
+| Socket TLS client/server cấp cao với CA gốc của hệ thống | [`core.net.tls`](/vi/docs/stdlib/net#tls-transport) | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Phiên client/server sans-I/O định kiểu (`Handshaking` → `Established` → `Closed`) | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress`, `ServerProgress` |
+| Máy trạng thái bắt tay RFC 8446 trực tiếp, phần mở rộng và định tuyến SNI | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `ExactMatchResolver` |
+| Lịch trình khóa HKDF tuyến tính và băm bản ghi phiên (transcript) | `core.net.tls13.keyschedule` | `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| Bảo vệ bản ghi, đóng khung và thương lượng mã hóa/nhóm/chữ ký | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`, `TlsPlaintext`, `CipherSuite`, `NamedGroup`, `SignatureScheme` |
+| Dữ liệu sớm 0-RTT, ticket phiên và chống phát lại | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`, `ClientSession`, `ReplayCache`, `ReplayGuard` |
 
 ## Bắt đầu nhanh {#quick-start}
 

@@ -42,7 +42,7 @@ clocks — route `(scope, target_id)` pairs through this router before
 executing. A `Deny` decision short-circuits the operation into a
 structured `PermissionDenied` error.
 
-### Quick start — gating filesystem and network operations
+### Quick start — gating filesystem and network operations {#quick-start}
 
 ```verum
 mount core.security.permission.{

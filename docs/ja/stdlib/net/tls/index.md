@@ -3,16 +3,27 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "型付きハンドシェイクフェーズ、線形 HKDF キースケジュール、および純粋 Verum 製 X25519/Ed25519 プリミティブを備えた、RFC 8446、RFC 8449、および RFC 8879 の純粋 Verum 実装。"
 status: partial
-status_detail: "コードポイントサブモジュール（alert、cipher_suite、named_group、sig_scheme、version）はインタープリタ環境で stable です。アンブレラの tls13、cert_compress、error、handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}、keyschedule.{derive_secret, hkdf_label, schedule}、record.{aead, content_type, fragment, plaintext}、および session.state スイートはインタープリタ環境で合格しています（partial）が、handshake.client_sm は unverified のままです。"
+status_detail: "コードポイントサブモジュール（alert、cipher_suite、named_group、sig_scheme、version）はインタープリタ環境で stable です。アンブレラの tls13、cert_compress、error、handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}、keyschedule.{derive_secret, hkdf_label, schedule}、record.{aead, content_type, fragment, plaintext}、および session.state スイートはインタープリタ環境で部分的なカバレッジを備えており、ネイティブ AOT パリティには別途検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/ja/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` は Verum の純粋 Verum 製 TLS 1.3 プロトコルエンジンです（`core/rings.toml` の **Ring 5 — domain**）。外部 C 製 TLS ライブラリを必要とせず、高レベルの [`core.net.tls`](/ja/docs/stdlib/net#tls-transport) ストリームファサード（`TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor`、および `SSL_CERT_FILE` とプラットフォームの CA バンドル読み込みを備えた `SystemCerts`）を支えています。
+
+## TLS 1.3 層の選択 {#choosing-a-tls13-layer}
+
+| 用途 | モジュール | 主な型とエントリポイント |
+| --- | --- | --- |
+| システムのルート CA を使用する高レベル TLS クライアント／サーバーソケット | [`core.net.tls`](/ja/docs/stdlib/net#tls-transport) | `TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor`、`SystemCerts` |
+| 型付き sans-I/O クライアント／サーバーセッション（`Handshaking` → `Established` → `Closed`） | `core.net.tls13.session` | `TlsClient<Phase>`、`TlsServer<Phase>`、`Progress`、`ServerProgress` |
+| 直接的な RFC 8446 ハンドシェイクステートマシン、拡張機能、および SNI ルーティング | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`Tls13ClientConfig`、`ServerConfig`、`ExactMatchResolver` |
+| 線形 HKDF キースケジュールおよびトランスクリプトハッシュ計算 | `core.net.tls13.keyschedule` | `EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`、`TrafficKeys` |
+| レコード保護、フレーミング、および暗号スイート／グループ／署名のネゴシエーション | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`、`TlsPlaintext`、`CipherSuite`、`NamedGroup`、`SignatureScheme` |
+| 0-RTT アーリーデータ、セッションチケット、およびリプレイ防止 | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`、`ClientSession`、`ReplayCache`、`ReplayGuard` |
 
 ## クイックスタート {#quick-start}
 

@@ -3,16 +3,27 @@ sidebar_position: 1
 title: "core.net.quic — QUIC v1 トランスポート"
 description: "型付き接続フェーズ、キャンセル対応 UDP ポンプ、およびプラガブルな輻輳制御を備えた RFC 9000、RFC 9001、および RFC 9002 の純粋 Verum 実装。"
 status: partial
-status_detail: "version、connection-ID、および error モジュールはインタプリタ下で stable です。アンブレラ QUIC スイートに加えて ack_ranges、connection、frame、packet、stream、transport_params、recovery、recovery.{rtt, cc.new_reno}、stream_sm、stream_sm.flow_control、crypto.{labels, initial, header_protection, retry}、cid_pool、key_update、lb_cid、multipath、pacer、path、path_mtu、idle_timeout、address_token、stateless_reset、stats、stats_prometheus、transport.{abstraction, batch_io, listener, pump}、api.{client, server, stream}、および connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} は部分的なカバレッジを備えており、connection_sm.aead は未検証のままです。"
+status_detail: "version、connection-ID、および error モジュールはインタプリタ下で stable です。アンブレラ QUIC スイートに加えて ack_ranges、connection、frame、packet、stream、transport_params、recovery、recovery.{rtt, cc.{new_reno, cubic, bbr}}、stream_sm、stream_sm.flow_control、crypto.{labels, initial, header_protection, retry}、cid_pool、key_update、lb_cid、multipath、pacer、path、path_mtu、idle_timeout、address_token、stateless_reset、stats、stats_prometheus、transport.{abstraction, batch_io, listener, pump}、api.{client, server, stream}、および connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} は部分的なカバレッジを備えており、connection_sm.aead は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "1b2fc85e00bb8eb5"
+canonicalSha256: "bb1af4708729d5b1"
 slug: "/ja/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — QUIC v1 トランスポート {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` は、外部の C 製 QUIC ライブラリに一切依存しない Verum の純粋 Verum QUIC バージョン 1 トランスポートスタック（`core/rings.toml` における **Ring 5 — domain**）です。高水準の非同期ランタイムファサード（`QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`）とモジュール化された sans-I/O プロトコルエンジン（`packet`、`frame`、`crypto`、`recovery`、`stream_sm`、`connection_sm`、`transport`）を組み合わせています。
+
+## QUIC 層の選択 {#choosing-a-quic-layer}
+
+| 用途 | モジュール | 主な型とエントリポイント |
+| --- | --- | --- |
+| 高水準の非同期 QUIC クライアント／サーバー接続およびストリーム | `core.net.quic`, `core.net.quic.api` | `QuicConfig`, `QuicConnection`, `QuicListener`, `QuicStream`, `QuicClient`, `QuicServer` |
+| sans-I/O パケットパース、24 バリアントのフレームコーデック、およびトランスポートパラメータ | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`, `QuicFrame`, `TransportParams`, `VERSION_1`, `ConnectionId` |
+| 型付き接続状態機械、ストリーム組み立て、および UDP ポンプ | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`, `SendStream`, `RecvStream`, `ConnectionPump`, `SimNetwork` |
+| 損失検出、RTT 推定、ペーシング、および輻輳制御 | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`, `RttEstimator`, `NewReno`, `Cubic`, `Bbr`, `Pacer` |
+| パケット保護、ヘッダ保護、鍵更新、および Retry／アドレストークン | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`, `AddressTokenKey`, `StatelessResetKey` |
+| パス検証、DPLPMTUD、QUIC-LB CID、およびマルチパススケジューリング | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`, `PmtuTracker`, `CidGenerator`, `WeightedScheduler` |
 
 ## クイックスタート {#quick-start}
 

@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "Implementacja RFC 8446, RFC 8449 oraz RFC 8879 w czystym języku Verum z typowanymi fazami uzgadniania, liniowym harmonogramem kluczy HKDF oraz prymitywami X25519/Ed25519 w czystym Verum."
 status: partial
-status_detail: "Podmoduły kodów (alert, cipher_suite, named_group, sig_scheme, version) są stabilne w interpreterze; zbiorczy zestaw tls13 oraz zestawy cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} i session.state przechodzą w interpreterze (partial), natomiast handshake.client_sm pozostaje niezweryfikowany."
+status_detail: "Podmoduły kodów (alert, cipher_suite, named_group, sig_scheme, version) są stabilne w interpreterze; zbiorczy zestaw tls13 oraz zestawy cert_compress, error, handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} i session.state mają częściowe pokrycie w interpreterze; parytet natywnego AOT wymaga osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/pl/docs/stdlib/net/tls"
 ---
 
@@ -18,6 +18,17 @@ strumieniowej [`core.net.tls`](/pl/docs/stdlib/net#tls-transport) (`TlsStream`,
 `TlsConfig`, `TlsConnector`, `TlsAcceptor` oraz `SystemCerts` z obsługą
 `SSL_CERT_FILE` i ładowaniem systemowego pakietu CA) bez konieczności używania
 zewnętrznych bibliotek TLS w języku C.
+
+## Wybór warstwy TLS 1.3 {#choosing-a-tls13-layer}
+
+| Potrzeba | Moduł(y) | Główne typy i punkty wejścia |
+| --- | --- | --- |
+| Wysokopoziomowe gniazda TLS klienta/serwera z głównymi urzędami CA systemu | [`core.net.tls`](/pl/docs/stdlib/net#tls-transport) | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Typowane sesje klienta/serwera sans-I/O (`Handshaking` → `Established` → `Closed`) | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress`, `ServerProgress` |
+| Bezpośrednie maszyny stanowe uzgadniania RFC 8446, rozszerzenia i trasowanie SNI | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `ExactMatchResolver` |
+| Liniowy harmonogram kluczy HKDF i skrót transkryptu | `core.net.tls13.keyschedule` | `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| Ochrona rekordów, ramkowanie oraz negocjacja szyfrów/grup/podpisów | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`, `TlsPlaintext`, `CipherSuite`, `NamedGroup`, `SignatureScheme` |
+| Wczesne dane 0-RTT, bilety sesji i ochrona przed powtórzeniami | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`, `ClientSession`, `ReplayCache`, `ReplayGuard` |
 
 ## Szybki start {#quick-start}
 

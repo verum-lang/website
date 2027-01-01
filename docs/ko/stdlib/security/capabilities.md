@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (도메인). core-tests/security/permission이 인터프리터에서 통과합니다. 값 수준 역량 제한과 컴파일러 분류 애너테이션은 서로 별개의 메커니즘으로 동작하며, 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/ko/docs/stdlib/security/capabilities"
 ---
 
@@ -33,7 +33,7 @@ Verum은 보안 검토에서 종종 혼동되는 네 가지 메커니즘을 명�
 
 `core.security.permission`은 런타임 `PermissionRouter`로 연결되는 표준 라이브러리 브리지를 노출합니다. 게이팅된 시스템 연산—원시 시스템 호출, 파일시스템 접근, 네트워크 바인드/연결, 프로세스 제어, 원시 메모리 연산, 암호화 호스트 RNG/HSM 호출, 특권 시계—은 실행 전에 `(scope, target_id)` 쌍을 이 라우터로 보냅니다. `Deny` 판정이 나오면 연산이 단락 평가되어 구조화된 `PermissionDenied` 오류로 종료됩니다.
 
-### 빠른 시작 — 파일시스템 및 네트워크 연산 게이팅 {#quick-start-gating-filesystem-and-network-operations}
+### 빠른 시작 — 파일시스템 및 네트워크 연산 게이팅 {#quick-start}
 
 ```verum
 mount core.security.permission.{

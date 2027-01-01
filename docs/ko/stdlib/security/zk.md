@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). 순수 Verum Halo2 + KZG10 및 STARK + FRI 엔진입니다. core-tests/security/zk/halo2/{circuit, prover, srs, verifier}와 core-tests/security/zk/stark/{air, prover}가 인터프리터에서 통과하며, core-tests/security/zk/stark/verifier는 미검증 상태로 남아 있고 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/ko/docs/stdlib/security/zk"
 ---
 
@@ -25,7 +25,7 @@ slug: "/ko/docs/stdlib/security/zk"
 
 ---
 
-## 선택 기준 {#when-to-choose-which}
+## 선택 기준 {#choosing-a-proof-system}
 
 ### Halo2를 선택해야 하는 경우 {#choose-halo2-if}
 
@@ -48,6 +48,8 @@ slug: "/ko/docs/stdlib/security/zk"
 ## Halo2 회로 레이아웃 {#halo2-circuit-layout}
 
 `core.security.zk.halo2`는 `CircuitColumnType`, `GateConstraint`, `ConfigureContext`, `Circuit`, `ProvingKey`, `VerifyingKey`, `precompute`를 내보냅니다. 구성 컨텍스트는 advice, instance, fixed 및 selector 열에 독립적으로 연속적인 인덱스를 할당합니다. `build(k)`는 구성을 소비하고 선언 순서대로 열, 셀렉터, 게이트 및 룩업(lookup)을 반환합니다. 행 개수는 `2^k`이며 부호 있는 `Int` 범위에 들어가야 합니다.
+
+### 빠른 시작 {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

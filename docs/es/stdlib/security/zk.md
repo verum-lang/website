@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anillo 5 (domain). Motores Halo2 + KZG10 y STARK + FRI en Verum puro; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} y core-tests/security/zk/stark/{air, prover} pasan bajo el intérprete, mientras que core-tests/security/zk/stark/verifier permanece sin verificar y la paridad con AOT nativo se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/es/docs/stdlib/security/zk"
 ---
 
@@ -25,7 +25,7 @@ Ambos sistemas comparten el **patrón de diseño DSL de circuitos**: el usuario 
 
 ---
 
-## Cuándo elegir cuál {#when-to-choose-which}
+## Cuándo elegir cuál {#choosing-a-proof-system}
 
 ### Elija Halo2 si {#choose-halo2-if}
 
@@ -48,6 +48,8 @@ Los dos sistemas no son mutuamente excluyentes: un despliegue híbrido utiliza H
 ## Disposición de circuitos Halo2 {#halo2-circuit-layout}
 
 `core.security.zk.halo2` exporta `CircuitColumnType`, `GateConstraint`, `ConfigureContext`, `Circuit`, `ProvingKey`, `VerifyingKey` y `precompute`. La configuración asigna índices consecutivos de manera independiente a columnas `advice`, `instance`, `fixed` y `selector`. `build(k)` consume la configuración y devuelve sus columnas, selectores, compuertas y búsquedas en orden de declaración. El número de filas es `2^k` y debe caber en un `Int` con signo.
+
+### Inicio rápido {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

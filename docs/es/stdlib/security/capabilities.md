@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anillo 5 (dominio). core-tests/security/permission pasa bajo el intérprete; las restricciones de capacidad a nivel de valor y las anotaciones de clasificación del compilador operan como mecanismos distintos, y la paridad con AOT nativo se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/es/docs/stdlib/security/capabilities"
 ---
 
@@ -47,7 +47,7 @@ privilegiados— enrutan pares `(scope, target_id)` a través de este enrutador
 antes de ejecutarse. Una decisión `Deny` cortocircuita la operación produciendo
 un error estructurado `PermissionDenied`.
 
-### Inicio rápido — control de operaciones de sistema de archivos y red {#quick-start-gating-filesystem-and-network-operations}
+### Inicio rápido — control de operaciones de sistema de archivos y red {#quick-start}
 
 ```verum
 mount core.security.permission.{

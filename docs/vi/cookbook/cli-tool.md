@@ -3,7 +3,7 @@ title: "Xây dựng công cụ CLI"
 description: "Tham số dòng lệnh, lệnh con với core.cli, tệp cấu hình, chuỗi lỗi, mã thoát và con quay tiến trình."
 locale: "vi"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "f917f92eb89f133e"
+canonicalSha256: "2233fc31fa4f037a"
 slug: "/vi/docs/cookbook/cli-tool"
 ---
 
@@ -64,10 +64,8 @@ fn print_help() {
 ví dụ sử dụng và kết xuất `--help` / `--version`, hãy sử dụng `core.cli`:
 
 ```verum
-mount core.cli.{
-    App, AppBuilder, ArgBuilder, CommandSpec, ExitCode,
-    FlagBuilder, HandlerContext, HandlerRef,
-};
+mount core.cli.prelude.*;
+mount core.cli.parser.{ParseOutcome, parse_argv};
 mount core.io.stdio;
 
 fn build_spec() -> CommandSpec {
@@ -79,7 +77,6 @@ fn build_spec() -> CommandSpec {
     let build_cmd = AppBuilder.new("build", "Build the project")
         .arg(ArgBuilder.new("target", "Build target name").build())
         .flag(FlagBuilder.switch("release", "Build with optimisations").build())
-        .handler(HandlerRef.NamedHandler("build_handler"))
         .build();
 
     let test_cmd = AppBuilder.new("test", "Run tests")
@@ -88,7 +85,6 @@ fn build_spec() -> CommandSpec {
                 .env("MYTOOL_TEST_FILTER")
                 .build(),
         )
-        .handler(HandlerRef.NamedHandler("test_handler"))
         .build();
 
     AppBuilder.new("mytool", "Project automation CLI")
@@ -100,34 +96,50 @@ fn build_spec() -> CommandSpec {
         .build()
 }
 
-fn build_handler(ctx: &HandlerContext) -> ExitCode {
-    let target = ctx.arg_value(&"target").unwrap_or("default");
-    let release = ctx.switch_set(&"release");
-    if ctx.switch_set(&"verbose") {
-        stdio.println(&f"[mytool] building {target} (release={release})");
+fn dispatch(outcome: &ParseOutcome) -> ExitCode {
+    let path = outcome.command_path();
+    let sub = if path.len() >= 2 { path[1].clone() } else { "".clone() };
+    if sub == "build" {
+        let args = outcome.args();
+        let target = if args.len() > 0 && args[0].values().len() > 0 {
+            args[0].values()[0].clone()
+        } else {
+            "default".clone()
+        };
+        stdio.println(&f"Built {target}");
+        return ExitCode.ok();
     }
-    stdio.println(&f"Built {target}");
-    ExitCode.ok()
-}
-
-fn test_handler(ctx: &HandlerContext) -> ExitCode {
-    let filter = ctx.flag_value(&"filter").unwrap_or("all");
-    stdio.println(&f"Running tests: {filter}");
-    ExitCode.ok()
+    if sub == "test" {
+        stdio.println(&"Running tests");
+        return ExitCode.ok();
+    }
+    ExitCode.usage()
 }
 
 fn main() {
-    App.from_spec(build_spec())
-        .register("build_handler", build_handler)
-        .register("test_handler", test_handler)
-        .run_or_exit();
+    let spec = build_spec();
+
+    // Parse argv and dispatch directly on the matched subcommand.
+    let argv: List<Text> = ["mytool", "-v", "build", "app", "--release"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let code = dispatch(&outcome);
+    assert_eq(code.code(), 0);
+
+    // `App.try_run` handles `--help` and `--version` without exiting the process.
+    let ver_argv: List<Text> = ["mytool", "--version"];
+    let ver_code = App.from_spec(spec).try_run(ver_argv).unwrap();
+    assert_eq(ver_code.code(), 0);
 }
 ```
 
-`App.run_or_exit()` phân tích `env.args()`, xử lý `--help` và `--version`,
-kết xuất lỗi phân tích kèm gợi ý «có phải bạn muốn nói...» (did-you-mean),
-điều phối tới handler khớp và thoát với `ExitCode` trả về. Dùng `app.try_run(argv)`
-trong kiểm thử để kiểm tra `Result<ExitCode, ParseError>` mà không thoát tiến trình.
+`parse_argv` kiểm tra hợp lệ các cờ, tham số, giá trị dự phòng từ biến môi
+trường và lệnh con theo `CommandSpec`, trả về một `ParseOutcome` mà bạn có thể
+điều phối trực tiếp tới bất kỳ hàm nào. `App.from_spec(spec).try_run(argv)` xử
+lý `--help`, `--version` và các chẩn đoán phân tích có cấu trúc mà không thoát
+tiến trình (còn `App.run_or_exit()` thoát với `ExitCode` kết quả trong các tệp
+nhị phân độc lập; việc truyền con trỏ hàm do người dùng định nghĩa vào
+`App.register` hiện vướng kiểm tra ràng buộc gọi đồng bộ (sync-callable) xuyên
+mô-đun, vì vậy hãy điều phối trực tiếp trên `ParseOutcome` trong mã ứng dụng).
 
 ### Phân tích lệnh con thủ công {#hand-rolled-subcommand-parsing}
 

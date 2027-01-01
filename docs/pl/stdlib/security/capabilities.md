@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pierścień 5 (domain). core-tests/security/permission przechodzi w interpreterze; ograniczenia uprawnień na poziomie wartości oraz adnotacje klasyfikacji kompilatora działają jako odrębne mechanizmy, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/pl/docs/stdlib/security/capabilities"
 ---
 
@@ -46,7 +46,7 @@ wywołania RNG/HSM hosta oraz uprzywilejowane zegary — kierują pary
 `(scope, target_id)` przez ten ruter przed wykonaniem. Decyzja `Deny`
 natychmiast przerywa operację ustrukturyzowanym błędem `PermissionDenied`.
 
-### Szybki start — bramkowanie operacji systemu plików i sieciowych {#quick-start-gating-filesystem-and-network-operations}
+### Szybki start — bramkowanie operacji systemu plików i sieciowych {#quick-start}
 
 ```verum
 mount core.security.permission.{

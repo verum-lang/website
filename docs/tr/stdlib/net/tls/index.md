@@ -3,16 +3,27 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "Türlenmiş el sıkışma aşamaları, doğrusal HKDF anahtar çizelgesi ve saf Verum X25519/Ed25519 ilkelleriyle RFC 8446, RFC 8449 ve RFC 8879'un saf Verum uygulaması."
 status: partial
-status_detail: "Kod noktası alt modülleri (alert, cipher_suite, named_group, sig_scheme, version) yorumlayıcı altında kararlıdır (stable); şemsiye tls13, cert_compress, error, handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} ve session.state paketleri yorumlayıcı altında geçer (partial), handshake.client_sm ise doğrulanmamış (unverified) durumdadır."
+status_detail: "Kod noktası alt modülleri (alert, cipher_suite, named_group, sig_scheme, version) yorumlayıcı altında kararlıdır (stable); şemsiye tls13, cert_compress, error, handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}, keyschedule.{derive_secret, hkdf_label, schedule}, record.{aead, content_type, fragment, plaintext} ve session.state paketleri kısmi yorumlayıcı kapsamına sahiptir; yerel AOT eşliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/tr/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13`, Verum'un saf Verum TLS 1.3 protokol motorudur (`core/rings.toml` içinde **Katman 5 — domain**). Harici C TLS kütüphanelerine gereksinim duymadan üst düzey [`core.net.tls`](/tr/docs/stdlib/net#tls-transport) akış ön yüzünü (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` ve `SSL_CERT_FILE` ile platform CA paketi yüklemeli `SystemCerts`) destekler.
+
+## TLS 1.3 katmanı seçme {#choosing-a-tls13-layer}
+
+| Gereksinim | Modül(ler) | Temel türler ve giriş noktaları |
+| --- | --- | --- |
+| Sistem kök CA'larına sahip üst düzey TLS istemci/sunucu soketleri | [`core.net.tls`](/tr/docs/stdlib/net#tls-transport) | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Türlenmiş sans-I/O istemci/sunucu oturumları (`Handshaking` → `Established` → `Closed`) | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress`, `ServerProgress` |
+| Doğrudan RFC 8446 el sıkışma durum makineleri, eklentiler ve SNI yönlendirme | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `ExactMatchResolver` |
+| Doğrusal HKDF anahtar çizelgesi ve döküm özetleme | `core.net.tls13.keyschedule` | `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| Kayıt koruması, çerçeveleme ve şifre/grup/imza müzakeresi | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`, `TlsPlaintext`, `CipherSuite`, `NamedGroup`, `SignatureScheme` |
+| 0-RTT erken veri, oturum biletleri ve tekrar oynatma koruması | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`, `ClientSession`, `ReplayCache`, `ReplayGuard` |
 
 ## Hızlı başlangıç {#quick-start}
 

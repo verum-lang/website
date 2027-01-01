@@ -3,16 +3,27 @@ sidebar_position: 1
 title: "core.net.quic — QUIC v1 전송 계층"
 description: "타입 지정 연결 단계, 취소 인식 UDP 펌프 및 교체 가능한 혼잡 제어를 갖춘 RFC 9000, RFC 9001, RFC 9002의 순수 Verum 구현."
 status: partial
-status_detail: "버전, 연결 ID 및 오류 모듈은 인터프리터에서 stable 상태입니다. 엄브렐러 QUIC 스위트와 ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} 및 connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx}는 partial 커버리지를 갖추고 있으며, connection_sm.aead는 여전히 미검증(unverified) 상태입니다."
+status_detail: "버전, 연결 ID 및 오류 모듈은 인터프리터에서 stable 상태입니다. 엄브렐러 QUIC 스위트와 ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.{new_reno, cubic, bbr}}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream} 및 connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx}는 partial 커버리지를 갖추고 있으며, connection_sm.aead는 여전히 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "1b2fc85e00bb8eb5"
+canonicalSha256: "bb1af4708729d5b1"
 slug: "/ko/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — QUIC v1 전송 계층 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic`은 외부 C QUIC 라이브러리 의존성 없이 구축된 Verum의 순수 Verum QUIC 버전 1 전송 스택(`core/rings.toml`의 **Ring 5 — domain**)입니다. 고수준 비동기 런타임 파사드(`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`)와 모듈형 sans-I/O 프로토콜 엔진(`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`)을 결합합니다.
+
+## QUIC 계층 선택 {#choosing-a-quic-layer}
+
+| 요구 사항 | 모듈 | 주요 타입 및 진입점 |
+| --- | --- | --- |
+| 고수준 비동기 QUIC 클라이언트/서버 연결 및 스트림 | `core.net.quic`, `core.net.quic.api` | `QuicConfig`, `QuicConnection`, `QuicListener`, `QuicStream`, `QuicClient`, `QuicServer` |
+| sans-I/O 패킷 파싱, 24개 배리언트 프레임 코덱 및 전송 매개변수 | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`, `QuicFrame`, `TransportParams`, `VERSION_1`, `ConnectionId` |
+| 타입 지정 연결 상태 머신, 스트림 조립 및 UDP 펌프 | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`, `SendStream`, `RecvStream`, `ConnectionPump`, `SimNetwork` |
+| 손실 탐지, RTT 추정, 페이싱 및 혼잡 제어 | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`, `RttEstimator`, `NewReno`, `Cubic`, `Bbr`, `Pacer` |
+| 패킷 보호, 헤더 보호, 키 갱신 및 Retry/주소 토큰 | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`, `AddressTokenKey`, `StatelessResetKey` |
+| 경로 검증, DPLPMTUD, QUIC-LB CID 및 다중 경로 스케줄링 | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`, `PmtuTracker`, `CidGenerator`, `WeightedScheduler` |
 
 ## 빠른 시작 {#quick-start}
 

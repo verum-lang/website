@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain)。純 Verum 實作的 Halo2 + KZG10 與 STARK + FRI 引擎；core-tests/security/zk/halo2/{circuit, prover, srs, verifier} 與 core-tests/security/zk/stark/{air, prover} 已在直譯器下通過，而 core-tests/security/zk/stark/verifier 仍為未驗證，原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/zh-tw/docs/stdlib/security/zk"
 ---
 
@@ -30,7 +30,7 @@ slug: "/zh-tw/docs/stdlib/security/zk"
 
 ---
 
-## 如何選擇 {#when-to-choose-which}
+## 如何選擇 {#choosing-a-proof-system}
 
 ### 選擇 Halo2 的情境 {#choose-halo2-if}
 
@@ -57,6 +57,8 @@ slug: "/zh-tw/docs/stdlib/security/zk"
 此設定會分別為 advice、instance、fixed 與 selector 欄（column）指派連續索引。
 `build(k)` 會消耗該設定，並依宣告順序傳回其欄、selector、邏輯閘（gate）與查表（lookup）。
 列（row）數為 `2^k`，且必須能容納於有號 `Int` 中。
+
+### 快速入門 {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

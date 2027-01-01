@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anello 5 (domain). core-tests/security/permission passa sotto l'interprete; le restrizioni di capability a livello di valore e le annotazioni di classificazione del compilatore operano come meccanismi distinti, e la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "e7e7ba01fe532c4d"
+canonicalSha256: "771a70a0b1ef2de9"
 slug: "/it/docs/stdlib/security/capabilities"
 ---
 
@@ -46,7 +46,7 @@ privilegiati — instradano le coppie `(scope, target_id)` attraverso questo
 router prima di essere eseguite. Una decisione `Deny` interrompe l'operazione
 producendo un errore strutturato `PermissionDenied`.
 
-### Avvio rapido — controllo di operazioni su filesystem e rete {#quick-start-gating-filesystem-and-network-operations}
+### Avvio rapido — controllo di operazioni su filesystem e rete {#quick-start}
 
 ```verum
 mount core.security.permission.{

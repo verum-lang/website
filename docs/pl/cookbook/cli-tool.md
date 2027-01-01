@@ -3,7 +3,7 @@ title: "Tworzenie narzędzia CLI"
 description: "Argumenty, podpolecenia za pomocą core.cli, pliki konfiguracyjne, łańcuchy błędów, kody wyjścia oraz wskaźniki postępu."
 locale: "pl"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "f917f92eb89f133e"
+canonicalSha256: "2233fc31fa4f037a"
 slug: "/pl/docs/cookbook/cli-tool"
 ---
 
@@ -66,10 +66,8 @@ Dla narzędzi z podpoleceniami, flagami, wartościami zapasowymi ze zmiennych
 użyj `core.cli`:
 
 ```verum
-mount core.cli.{
-    App, AppBuilder, ArgBuilder, CommandSpec, ExitCode,
-    FlagBuilder, HandlerContext, HandlerRef,
-};
+mount core.cli.prelude.*;
+mount core.cli.parser.{ParseOutcome, parse_argv};
 mount core.io.stdio;
 
 fn build_spec() -> CommandSpec {
@@ -81,7 +79,6 @@ fn build_spec() -> CommandSpec {
     let build_cmd = AppBuilder.new("build", "Build the project")
         .arg(ArgBuilder.new("target", "Build target name").build())
         .flag(FlagBuilder.switch("release", "Build with optimisations").build())
-        .handler(HandlerRef.NamedHandler("build_handler"))
         .build();
 
     let test_cmd = AppBuilder.new("test", "Run tests")
@@ -90,7 +87,6 @@ fn build_spec() -> CommandSpec {
                 .env("MYTOOL_TEST_FILTER")
                 .build(),
         )
-        .handler(HandlerRef.NamedHandler("test_handler"))
         .build();
 
     AppBuilder.new("mytool", "Project automation CLI")
@@ -102,35 +98,52 @@ fn build_spec() -> CommandSpec {
         .build()
 }
 
-fn build_handler(ctx: &HandlerContext) -> ExitCode {
-    let target = ctx.arg_value(&"target").unwrap_or("default");
-    let release = ctx.switch_set(&"release");
-    if ctx.switch_set(&"verbose") {
-        stdio.println(&f"[mytool] building {target} (release={release})");
+fn dispatch(outcome: &ParseOutcome) -> ExitCode {
+    let path = outcome.command_path();
+    let sub = if path.len() >= 2 { path[1].clone() } else { "".clone() };
+    if sub == "build" {
+        let args = outcome.args();
+        let target = if args.len() > 0 && args[0].values().len() > 0 {
+            args[0].values()[0].clone()
+        } else {
+            "default".clone()
+        };
+        stdio.println(&f"Built {target}");
+        return ExitCode.ok();
     }
-    stdio.println(&f"Built {target}");
-    ExitCode.ok()
-}
-
-fn test_handler(ctx: &HandlerContext) -> ExitCode {
-    let filter = ctx.flag_value(&"filter").unwrap_or("all");
-    stdio.println(&f"Running tests: {filter}");
-    ExitCode.ok()
+    if sub == "test" {
+        stdio.println(&"Running tests");
+        return ExitCode.ok();
+    }
+    ExitCode.usage()
 }
 
 fn main() {
-    App.from_spec(build_spec())
-        .register("build_handler", build_handler)
-        .register("test_handler", test_handler)
-        .run_or_exit();
+    let spec = build_spec();
+
+    // Parse argv and dispatch directly on the matched subcommand.
+    let argv: List<Text> = ["mytool", "-v", "build", "app", "--release"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let code = dispatch(&outcome);
+    assert_eq(code.code(), 0);
+
+    // `App.try_run` handles `--help` and `--version` without exiting the process.
+    let ver_argv: List<Text> = ["mytool", "--version"];
+    let ver_code = App.from_spec(spec).try_run(ver_argv).unwrap();
+    assert_eq(ver_code.code(), 0);
 }
 ```
 
-`App.run_or_exit()` parsuje `env.args()`, obsługuje `--help` i `--version`,
-renderuje błędy parsowania z podpowiedziami „czy chodziło o” (did-you-mean),
-kieruje wywołanie do pasującego handlera i kończy proces ze zwróconym
-`ExitCode`. W testach użyj `app.try_run(argv)`, aby zbadać
-`Result<ExitCode, ParseError>` bez kończenia procesu.
+`parse_argv` waliduje flagi, argumenty, wartości zapasowe ze zmiennych
+środowiskowych oraz podpolecenia względem `CommandSpec`, zwracając
+`ParseOutcome`, na podstawie którego można bezpośrednio kierować wywołania do
+dowolnej funkcji. `App.from_spec(spec).try_run(argv)` obsługuje `--help`,
+`--version` oraz ustrukturyzowaną diagnostykę parsowania bez kończenia procesu
+(natomiast `App.run_or_exit()` kończy proces wynikowym `ExitCode` w
+samodzielnych plikach binarnych; przekazywanie zdefiniowanych przez użytkownika
+wskaźników do funkcji do `App.register` napotyka obecnie międzymodułowe
+sprawdzanie ograniczenia sync-callable, dlatego w kodzie aplikacji należy
+kierować wywołania bezpośrednio na podstawie `ParseOutcome`).
 
 ### Ręczne parsowanie podpoleceń {#hand-rolled-subcommand-parsing}
 

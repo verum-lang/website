@@ -3,16 +3,27 @@ sidebar_position: 1
 title: core.net.quic — transpor QUIC v1
 description: Implementasi Verum murni untuk RFC 9000, RFC 9001, dan RFC 9002 dengan fase koneksi bertipe, pompa UDP sadar-pembatalan, dan pengendalian kemacetan yang dapat dipasang.
 status: partial
-status_detail: "Modul versi, ID koneksi, dan galat berstatus stable di bawah interpreter; rangkaian payung QUIC beserta ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.new_reno}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream}, dan connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} memiliki cakupan partial, sedangkan connection_sm.aead tetap berstatus unverified."
+status_detail: "Modul versi, ID koneksi, dan galat berstatus stable di bawah interpreter; rangkaian payung QUIC beserta ack_ranges, connection, frame, packet, stream, transport_params, recovery, recovery.{rtt, cc.{new_reno, cubic, bbr}}, stream_sm, stream_sm.flow_control, crypto.{labels, initial, header_protection, retry}, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset, stats, stats_prometheus, transport.{abstraction, batch_io, listener, pump}, api.{client, server, stream}, dan connection_sm.{coalesce, dispatch, handshake_driver, keys, path_control, retry, rx, state, stream_assembler, tx} memiliki cakupan partial, sedangkan connection_sm.aead tetap berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "1b2fc85e00bb8eb5"
+canonicalSha256: "bb1af4708729d5b1"
 slug: "/id/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — transpor QUIC v1 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` adalah tumpukan transpor QUIC versi 1 Verum murni milik Verum (**Cincin 5 — domain** di `core/rings.toml`), yang dibangun tanpa ketergantungan pustaka C QUIC eksternal. Modul ini memasangkan fasad runtime asinkron tingkat tinggi (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) dengan mesin protokol sans-I/O modular (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Memilih lapisan QUIC {#choosing-a-quic-layer}
+
+| Kebutuhan | Modul | Tipe & titik masuk utama |
+| --- | --- | --- |
+| Koneksi dan aliran QUIC klien/server asinkron tingkat tinggi | `core.net.quic`, `core.net.quic.api` | `QuicConfig`, `QuicConnection`, `QuicListener`, `QuicStream`, `QuicClient`, `QuicServer` |
+| Penguraian paket sans-I/O, kodek bingkai 24 varian, dan parameter transpor | `core.net.quic.{packet, frame, transport_params, version, connection_id}` | `Packet`, `QuicFrame`, `TransportParams`, `VERSION_1`, `ConnectionId` |
+| Mesin status koneksi bertipe, perakitan aliran, dan pompa UDP | `core.net.quic.{connection_sm, stream_sm, transport}` | `HandshakeDriver`, `SendStream`, `RecvStream`, `ConnectionPump`, `SimNetwork` |
+| Deteksi kehilangan, estimasi RTT, pacing, dan kontrol kemacetan | `core.net.quic.{recovery, recovery.cc, pacer}` | `LossDetection`, `RttEstimator`, `NewReno`, `Cubic`, `Bbr`, `Pacer` |
+| Perlindungan paket, perlindungan header, pembaruan kunci, dan token Retry/alamat | `core.net.quic.{crypto, key_update, address_token, stateless_reset}` | `KeyUpdateSm`, `AddressTokenKey`, `StatelessResetKey` |
+| Validasi jalur, DPLPMTUD, CID QUIC-LB, dan penjadwalan multipath | `core.net.quic.{path, path_mtu, lb_cid, multipath}` | `PathManager`, `PmtuTracker`, `CidGenerator`, `WeightedScheduler` |
 
 ## Mulai cepat {#quick-start}
 

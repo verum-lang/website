@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). Mesin Halo2 + KZG10 dan STARK + FRI murni-Verum; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} dan core-tests/security/zk/stark/{air, prover} lulus di bawah interpreter, sementara core-tests/security/zk/stark/verifier tetap belum terverifikasi dan kesetaraan AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/id/docs/stdlib/security/zk"
 ---
 
@@ -33,7 +33,7 @@ dengan masukan saksi (witness). Artefak di sisi verifikator (`VerifyingKey` /
 
 ---
 
-## Kapan memilih yang mana {#when-to-choose-which}
+## Kapan memilih yang mana {#choosing-a-proof-system}
 
 ### Pilih Halo2 jika {#choose-halo2-if}
 
@@ -66,6 +66,8 @@ Konfigurasi menetapkan indeks berurutan secara independen untuk kolom advice,
 instance, fixed, dan selector. `build(k)` mengonsumsi konfigurasi tersebut dan
 mengembalikan kolom, selector, gerbang (gate), serta lookup sesuai urutan deklarasinya.
 Jumlah baris adalah `2^k` dan harus muat dalam tipe `Int` bertanda.
+
+### Mulai cepat {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};

@@ -3,7 +3,7 @@ title: "CLI 도구 만들기"
 description: "core.cli를 사용한 인자와 하위 명령, 설정 파일, 오류 체인, 종료 코드 및 스피너를 다룹니다."
 locale: "ko"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "f917f92eb89f133e"
+canonicalSha256: "2233fc31fa4f037a"
 slug: "/ko/docs/cookbook/cli-tool"
 ---
 
@@ -63,10 +63,8 @@ fn print_help() {
 필요한 도구에는 `core.cli`를 사용하십시오:
 
 ```verum
-mount core.cli.{
-    App, AppBuilder, ArgBuilder, CommandSpec, ExitCode,
-    FlagBuilder, HandlerContext, HandlerRef,
-};
+mount core.cli.prelude.*;
+mount core.cli.parser.{ParseOutcome, parse_argv};
 mount core.io.stdio;
 
 fn build_spec() -> CommandSpec {
@@ -78,7 +76,6 @@ fn build_spec() -> CommandSpec {
     let build_cmd = AppBuilder.new("build", "Build the project")
         .arg(ArgBuilder.new("target", "Build target name").build())
         .flag(FlagBuilder.switch("release", "Build with optimisations").build())
-        .handler(HandlerRef.NamedHandler("build_handler"))
         .build();
 
     let test_cmd = AppBuilder.new("test", "Run tests")
@@ -87,7 +84,6 @@ fn build_spec() -> CommandSpec {
                 .env("MYTOOL_TEST_FILTER")
                 .build(),
         )
-        .handler(HandlerRef.NamedHandler("test_handler"))
         .build();
 
     AppBuilder.new("mytool", "Project automation CLI")
@@ -99,35 +95,49 @@ fn build_spec() -> CommandSpec {
         .build()
 }
 
-fn build_handler(ctx: &HandlerContext) -> ExitCode {
-    let target = ctx.arg_value(&"target").unwrap_or("default");
-    let release = ctx.switch_set(&"release");
-    if ctx.switch_set(&"verbose") {
-        stdio.println(&f"[mytool] building {target} (release={release})");
+fn dispatch(outcome: &ParseOutcome) -> ExitCode {
+    let path = outcome.command_path();
+    let sub = if path.len() >= 2 { path[1].clone() } else { "".clone() };
+    if sub == "build" {
+        let args = outcome.args();
+        let target = if args.len() > 0 && args[0].values().len() > 0 {
+            args[0].values()[0].clone()
+        } else {
+            "default".clone()
+        };
+        stdio.println(&f"Built {target}");
+        return ExitCode.ok();
     }
-    stdio.println(&f"Built {target}");
-    ExitCode.ok()
-}
-
-fn test_handler(ctx: &HandlerContext) -> ExitCode {
-    let filter = ctx.flag_value(&"filter").unwrap_or("all");
-    stdio.println(&f"Running tests: {filter}");
-    ExitCode.ok()
+    if sub == "test" {
+        stdio.println(&"Running tests");
+        return ExitCode.ok();
+    }
+    ExitCode.usage()
 }
 
 fn main() {
-    App.from_spec(build_spec())
-        .register("build_handler", build_handler)
-        .register("test_handler", test_handler)
-        .run_or_exit();
+    let spec = build_spec();
+
+    // Parse argv and dispatch directly on the matched subcommand.
+    let argv: List<Text> = ["mytool", "-v", "build", "app", "--release"];
+    let outcome = parse_argv(&spec, argv.clone()).unwrap();
+    let code = dispatch(&outcome);
+    assert_eq(code.code(), 0);
+
+    // `App.try_run` handles `--help` and `--version` without exiting the process.
+    let ver_argv: List<Text> = ["mytool", "--version"];
+    let ver_code = App.from_spec(spec).try_run(ver_argv).unwrap();
+    assert_eq(ver_code.code(), 0);
 }
 ```
 
-`App.run_or_exit()`는 `env.args()`를 파싱하고, `--help`와 `--version`을
-처리하며, 유사 제안(did-you-mean) 진단을 포함한 파싱 오류를 렌더링하고,
-일치하는 핸들러로 디스패치한 뒤 반환된 `ExitCode`로 종료합니다. 테스트에서
-프로세스를 종료하지 않고 `Result<ExitCode, ParseError>`를 검사하려면
-`app.try_run(argv)`를 사용하십시오.
+`parse_argv`는 `CommandSpec`에 따라 플래그, 인자, 환경 변수 폴백 및 하위 명령을
+검증하고, 원하는 어떤 함수로도 직접 디스패치할 수 있는 `ParseOutcome`을 반환합니다.
+`App.from_spec(spec).try_run(argv)`는 프로세스를 종료하지 않고 `--help`,
+`--version` 및 구조화된 파싱 진단을 처리합니다(단독 실행 바이너리에서는
+`App.run_or_exit()`가 결과 `ExitCode`로 종료합니다. 현재 사용자 정의 함수 포인터를
+`App.register`에 전달하면 모듈 간 동기 호출 가능(sync-callable) 바운드 검사에
+걸리므로, 애플리케이션 코드에서는 `ParseOutcome`을 기준으로 직접 디스패치하십시오).
 
 ### 직접 구현하는 하위 명령 파싱 {#hand-rolled-subcommand-parsing}
 

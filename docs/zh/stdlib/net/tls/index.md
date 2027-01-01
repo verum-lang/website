@@ -3,16 +3,27 @@ sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
 description: "纯 Verum 实现的 RFC 8446、RFC 8449 与 RFC 8879，具有类型化握手阶段、线性 HKDF 密钥编排以及纯 Verum X25519/Ed25519 原语。"
 status: partial
-status_detail: "码点子模块（alert、cipher_suite、named_group、sig_scheme、version）在解释器下已稳定（stable）；伞形 tls13、cert_compress、error、handshake.{codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}、keyschedule.{derive_secret, hkdf_label, schedule}、record.{aead, content_type, fragment, plaintext} 与 session.state 测试套件均在解释器下通过（partial），而 handshake.client_sm 仍处于未验证（unverified）状态。"
+status_detail: "码点子模块（alert、cipher_suite、named_group、sig_scheme、version）在解释器下已稳定（stable）；伞形 tls13、cert_compress、error、handshake.{client_sm, codec, dhe_pool, early_data, extension, grease, messages, psk, resume_verify, resumption, sni_resolver, ticket_issuer, transcript, zero_rtt_antireplay}、keyschedule.{derive_secret, hkdf_label, schedule}、record.{aead, content_type, fragment, plaintext} 与 session.state 测试套件具备解释器部分覆盖（partial）；原生 AOT 对等性需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "547f1b3d1aff5551"
+canonicalSha256: "7571ed08390bb4f3"
 slug: "/zh/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` 是 Verum 的纯 Verum TLS 1.3 协议引擎（位于 `core/rings.toml` 的 **Ring 5 — domain**）。它无需外部 C TLS 库即可支撑高层的 [`core.net.tls`](/zh/docs/stdlib/net#tls-transport) 流门面（`TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor` 以及支持 `SSL_CERT_FILE` 和平台 CA 证书包加载的 `SystemCerts`）。
+
+## 选择 TLS 1.3 层级 {#choosing-a-tls13-layer}
+
+| 需求 | 模块 | 主要类型与入口点 |
+| --- | --- | --- |
+| 带系统根 CA 的高层 TLS 客户端/服务端套接字 | [`core.net.tls`](/zh/docs/stdlib/net#tls-transport) | `TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor`、`SystemCerts` |
+| 类型化的无 I/O（sans-I/O）客户端/服务端会话（`Handshaking` → `Established` → `Closed`） | `core.net.tls13.session` | `TlsClient<Phase>`、`TlsServer<Phase>`、`Progress`、`ServerProgress` |
+| 直接访问 RFC 8446 握手状态机、扩展与 SNI 路由 | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`Tls13ClientConfig`、`ServerConfig`、`ExactMatchResolver` |
+| 线性 HKDF 密钥编排与交互记录哈希 | `core.net.tls13.keyschedule` | `EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`、`TrafficKeys` |
+| 记录保护、成帧与密码套件/命名组/签名协商 | `core.net.tls13.{record, cipher_suite, named_group, sig_scheme}` | `AeadState`、`TlsPlaintext`、`CipherSuite`、`NamedGroup`、`SignatureScheme` |
+| 0-RTT 早期数据、会话票据与防重放保护 | `core.net.tls13.handshake.{early_data, psk, resumption, zero_rtt_antireplay}` | `EarlyKeys`、`ClientSession`、`ReplayCache`、`ReplayGuard` |
 
 ## 快速开始 {#quick-start}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). Silniki Halo2 + KZG10 oraz STARK + FRI w czystym Verum; core-tests/security/zk/halo2/{circuit, prover, srs, verifier} oraz core-tests/security/zk/stark/{air, prover} przechodzą w interpreterze, natomiast core-tests/security/zk/stark/verifier pozostaje niezweryfikowany, a parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "454540325b0286db"
+canonicalSha256: "8234ff952a254806"
 slug: "/pl/docs/stdlib/security/zk"
 ---
 
@@ -33,7 +33,7 @@ z danymi świadka (witness). Artefakty po stronie weryfikatora (`VerifyingKey` /
 
 ---
 
-## Kiedy wybrać który system {#when-to-choose-which}
+## Kiedy wybrać który system {#choosing-a-proof-system}
 
 ### Wybierz Halo2, jeśli {#choose-halo2-if}
 
@@ -66,6 +66,8 @@ Konfiguracja przypisuje kolejne indeksy niezależnie kolumnom typu advice,
 instance, fixed oraz selector. `build(k)` konsumuje konfigurację i
 zwraca jej kolumny, selektory, bramki oraz tabele lookup w kolejności deklaracji. Liczba
 wierszy wynosi `2^k` i musi mieścić się w typie `Int` ze znakiem.
+
+### Szybki start {#quick-start}
 
 ```verum
 mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};
