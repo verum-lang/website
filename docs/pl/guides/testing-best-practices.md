@@ -4,7 +4,7 @@ title: Najlepsze praktyki testowania
 description: "Dokumentacja Verum: Najlepsze praktyki testowania."
 locale: "pl"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/pl/docs/guides/testing-best-practices"
 ---
 
@@ -357,12 +357,10 @@ parallel     = true        # domyślnie: true (ustaw false, aby wykonywać sekwe
 timeout_secs = 60          # domyślnie: 60; 0 = brak limitu czasu na test
 ```
 
-Nadpisanie liczby wątków z poziomu CLI, gdy `parallel = true` (domyślnie `--aot`
-używa 2 workerów, aby ograniczyć równoległe zużycie pamięci przez LLVM, natomiast
-`--interp` używa liczby rdzeni CPU hosta):
+Uruchomienia z tym samym katalogiem stanu współdzielą dwa miejsca dla `--interp` i `--aot`. Opcja `--test-threads 1` uruchamia zestaw testów sekwencyjnie.
 
 ```bash
-verum test --test-threads 4    # limit do 4 workerów
+verum test --test-threads 2
 verum test --test-threads 1    # wykonanie sekwencyjne mimo [test].parallel
 ```
 

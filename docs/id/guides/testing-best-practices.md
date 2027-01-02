@@ -4,7 +4,7 @@ title: Praktik terbaik pengujian
 description: "Dokumentasi Verum: Praktik terbaik pengujian."
 locale: "id"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/id/docs/guides/testing-best-practices"
 ---
 
@@ -367,12 +367,10 @@ parallel     = true        # bawaan: true (atur false untuk eksekusi serial)
 timeout_secs = 60          # bawaan: 60; 0 = tanpa batas waktu per pengujian
 ```
 
-Pengesampingan CLI untuk jumlah thread saat `parallel = true` (secara bawaan,
-`--aot` menggunakan 2 worker untuk membatasi memori LLVM bersamaan sementara
-`--interp` menggunakan jumlah CPU host):
+Eksekusi `--interp` dan `--aot` dengan direktori status yang sama berbagi dua slot pekerja. Gunakan `--test-threads 1` untuk menjalankan rangkaian pengujian secara berurutan.
 
 ```bash
-verum test --test-threads 4    # batasi hingga 4 worker
+verum test --test-threads 2
 verum test --test-threads 1    # jalankan serial meskipun [test].parallel aktif
 ```
 

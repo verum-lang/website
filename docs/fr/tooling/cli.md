@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "7910ba8d91afa6c3"
+canonicalSha256: "c0f543a9ad0b272e"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -264,7 +264,7 @@ verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|depen
 verum verify FILE --lsp-mode
 verum verify --check-smt-formula FILE
 verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
-             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--verify-profile NAME] [--budget DURATION] [--export PATH] [--diff GIT_REF] \
              [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
              [--compare-modes] [--interactive] [--interactive-tactic] \
              [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
@@ -444,20 +444,20 @@ Le mode par défaut est `--mode proof`. `thorough` et `certified` sélectionnent
 |------------|------|
 | `--profile` | Affiche la durée de l’analyse, de la préparation des preuves et de la vérification. |
 | `--profile-obligation` | Active `--profile` et affiche jusqu’à dix des vérifications les plus lentes, y compris celles qui ont échoué. |
-| `--budget DURATION` | Fixe le budget du projet (`120s`, `2m`, `1h` ou un nombre de secondes). Avec `FILE`, la commande signale que ce budget sera ignoré. |
-| `--export PATH` | Active `--profile` et enregistre un rapport JSON. Pour un seul fichier, utilisez `verum verify src/main.vr --export report.json`. |
+| `--budget DURATION` | Fixe le budget du projet (`120s`, `2m`, `1h` ou un nombre de secondes). Avec `FILE`, la commande signale que ce budget sera ignoré. Pour un projet, `--mode runtime` sans comparaison produit du texte brut et ignore `--budget` et `--export`. |
+| `--export PATH` | Active `--profile` et enregistre un rapport JSON. Pour un seul fichier, utilisez `verum verify src/main.vr --export report.json`. Le rapport du projet indique le résultat de chaque fichier dans `files[].status`. La stratégie de preuve figure dans `mode`, sauf si `mode` vaut `compare`. Elle figure alors dans `comparison_strategy`. |
 | `--distributed-cache URL` | Cache de preuves partagé S3 / Redis (par ex. `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | Sélectionne un profil du projet dans `[verify.profiles]` du fichier `verum.toml`. |
 | `--diff GIT_REF` | La liste des fichiers modifiés obtenue par `--diff` ne garantit pas que la vérification se limite à ces fichiers. Pour isoler un fichier, donnez son chemin. |
 | `--dump-smt DIR` | Exporte chaque requête SMT-LIB vers `DIR/<function>-<idx>.smt2`. |
 | `--check-smt-formula FILE` | Envoie un fichier `.smt2` brut au solveur configuré ; affiche `sat/unsat/unknown`. Ignore l'argument `FILE`. |
 | `--solver-protocol` | Journalise chaque envoi/réception du solveur sur stderr, préfixé par `[→]` / `[←]`. |
-| `--lsp-mode` | `--lsp-mode` émet les diagnostics ligne par ligne et rend la main avant l’export du rapport et l’évaluation habituelle du résultat. En CI, omettez cette option et retirez `VERUM_LSP_MODE` de l’environnement. |
+| `--lsp-mode` | `--lsp-mode` ou `VERUM_LSP_MODE` produit un diagnostic JSON par ligne. `--export` et les codes de sortie habituels restent actifs. |
 | `--interactive-tactic` | Ouvre la même session de projet que `--interactive`. Omettez `FILE`. |
 | `--smt-proof-preference FORMAT` | Valide le format (`verum-native` par défaut, `canonical` ou `alethe`). N’écrit aucun certificat. |
 | `--closure-cache` | Pour les projets, `--closure-cache` demande la mise en cache des résultats de théorèmes. `--closure-cache-root PATH` précise aussi le répertoire. Comparez les mêmes [entrées](../tooling/incremental-cache.md) et vérifiez les accès réussis au cache avant de lui attribuer un gain de temps. |
 | `--closure-cache-root PATH` | Choisit le répertoire du cache de théorèmes du projet et implique `--closure-cache`. |
-| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) exécute séparément le répartiteur de stratégies du projet. Dans `theorems[].verdict`, `open` et `timeout` signalent un échec. `dispatch_pending` est un échec pour `thorough` et `certified` et un simple avis sinon. Seul `closed` indique que le répartiteur a clos l’obligation. |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) exécute séparément le répartiteur de stratégies du projet. Dans `theorems[].verdict`, `open` et `timeout` signalent un échec. `dispatch_pending` est un échec pour `thorough` et `certified` et un simple avis sinon. Seul `closed` indique que le répartiteur a clos l’obligation. Un théorème en attente compte une fois dans `pending_strict` si au moins une stratégie déclarée est `thorough` ou `certified`. Dans `totals`, `dispatch_pending` inclut `pending_strict`. Une valeur positive de `hard_failures` donne le code de sortie `105`. `hard_failures = open + timeout + pending_strict`. |
 | `--ladder-format plain\|json` | Format de sortie pour `--ladder`. JSON adapté à une consommation CI / IDE. |
 
 Équivalents dans le manifeste sous `[verify]` : `total_budget`, `slow_threshold`,

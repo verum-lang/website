@@ -4,7 +4,7 @@ title: CLI
 description: "Tài liệu Verum: CLI."
 locale: "vi"
 canonicalId: "tooling/cli"
-canonicalSha256: "7910ba8d91afa6c3"
+canonicalSha256: "c0f543a9ad0b272e"
 slug: "/vi/docs/tooling/cli"
 ---
 
@@ -177,7 +177,7 @@ verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|depen
 verum verify FILE --lsp-mode
 verum verify --check-smt-formula FILE
 verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
-             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--verify-profile NAME] [--budget DURATION] [--export PATH] [--diff GIT_REF] \
              [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
              [--compare-modes] [--interactive] [--interactive-tactic] \
              [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
@@ -333,20 +333,20 @@ Mặc định là `--mode proof`. Dùng `thorough` hoặc `certified` để ch�
 |----|----------|
 | `--profile` | Hiển thị thời gian dành cho phân tích, chuẩn bị chứng minh và kiểm chứng. |
 | `--profile-obligation` | Bật `--profile` và liệt kê tối đa mười phép kiểm tra chậm nhất, bao gồm cả các lần thử thất bại. |
-| `--budget DURATION` | Đặt ngân sách thời gian cho dự án (`120s`, `2m`, `1h` hoặc số giây). Khi chạy với `FILE`, CLI sẽ cảnh báo và bỏ qua ngân sách. |
-| `--export PATH` | Bật `--profile` và lưu báo cáo JSON. Đối với một tệp đơn lẻ, dùng `verum verify src/main.vr --export report.json`. |
+| `--budget DURATION` | Đặt ngân sách thời gian cho dự án (`120s`, `2m`, `1h` hoặc số giây). Khi chạy với `FILE`, CLI sẽ cảnh báo và bỏ qua ngân sách. Khi kiểm tra dự án bằng `--mode runtime` mà không so sánh, CLI xuất văn bản thuần và bỏ qua `--budget` và `--export`. |
+| `--export PATH` | Bật `--profile` và lưu báo cáo JSON. Đối với một tệp đơn lẻ, dùng `verum verify src/main.vr --export report.json`. Báo cáo dự án ghi kết quả của từng tệp trong `files[].status`. Chiến lược chứng minh nằm trong `mode`. Nếu `mode` là `compare`, chiến lược nằm trong `comparison_strategy`. |
 | `--distributed-cache URL` | Bộ nhớ đệm chứng minh dùng chung trên S3 / Redis (ví dụ `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | Đối với dự án, chọn một hồ sơ cấu hình từ `[verify.profiles]` trong `verum.toml`. |
 | `--diff GIT_REF` | Danh sách tệp thay đổi từ `--diff` không đảm bảo chỉ những tệp đó được kiểm chứng. Hãy truyền một đường dẫn cụ thể cho lệnh khi cần cô lập. |
 | `--dump-smt DIR` | Xuất mọi truy vấn SMT-LIB vào `DIR/<function>-<idx>.smt2`. |
 | `--check-smt-formula FILE` | Gửi trực tiếp một tệp `.smt2` thô tới bộ giải đã cấu hình; in ra `sat/unsat/unknown`. Bỏ qua đối số `FILE`. |
 | `--solver-protocol` | Ghi nhật ký mọi gói gửi/nhận của bộ giải ra stderr, có tiền tố `[→]` / `[←]`. |
-| `--lsp-mode` | `--lsp-mode` xuất ra các dòng chẩn đoán và kết thúc trước khi xuất báo cáo hoặc đánh giá mã thoát thông thường. Trong CI, hãy bỏ cờ này và hủy đặt biến `VERUM_LSP_MODE`. |
+| `--lsp-mode` | `--lsp-mode` hoặc `VERUM_LSP_MODE` xuất mỗi chẩn đoán JSON trên một dòng. `--export` và các mã thoát thông thường vẫn có hiệu lực. |
 | `--interactive-tactic` | Mở cùng phiên dự án như `--interactive`. Bỏ qua `FILE`. |
 | `--smt-proof-preference FORMAT` | Xác thực định dạng được chọn (`verum-native` theo mặc định, `canonical` hoặc `alethe`). Cờ này không ghi ra chứng chỉ. |
 | `--closure-cache` | Trong chế độ dự án, `--closure-cache` yêu cầu bật bộ nhớ đệm định lý. `--closure-cache-root PATH` chọn thư mục và đồng thời kích hoạt bộ nhớ đệm. Hãy so sánh các lần chạy với cùng [đầu vào](../tooling/incremental-cache.md) và kiểm tra số lần trúng bộ nhớ đệm thực tế trước khi quy kết tăng tốc là nhờ tái sử dụng. |
 | `--closure-cache-root PATH` | Chỉ định thư mục cho bộ nhớ đệm định lý của dự án và ngầm bật `--closure-cache`. |
-| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) chạy riêng bộ điều phối của dự án. Đọc trường `theorems[].verdict`. `open` và `timeout` làm lần chạy thất bại. `dispatch_pending` là lỗi đối với `thorough` và `certified`, và là thông báo tham khảo ở các chế độ khác. Chỉ `closed` mới có nghĩa là bộ điều phối đã đóng được nghĩa vụ. |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) chạy riêng bộ điều phối của dự án. Đọc trường `theorems[].verdict`. `open` và `timeout` làm lần chạy thất bại. `dispatch_pending` là lỗi đối với `thorough` và `certified`, và là thông báo tham khảo ở các chế độ khác. Chỉ `closed` mới có nghĩa là bộ điều phối đã đóng được nghĩa vụ. Mỗi định lý đang chờ chỉ được tính một lần vào `pending_strict` nếu có ít nhất một chiến lược đã khai báo là `thorough` hoặc `certified`. Trong `totals`, `dispatch_pending` bao gồm `pending_strict`. Nếu `hard_failures` dương, mã thoát là `105`. `hard_failures = open + timeout + pending_strict`. |
 | `--ladder-format plain\|json` | Định dạng đầu ra cho `--ladder`. JSON phù hợp cho CI / IDE tiêu thụ. |
 
 Các khóa tương đương trong tệp kê khai `[verify]`: `total_budget`, `slow_threshold`, `distributed_cache`, `cache_dir`, `cache_max_size`, `cache_ttl`, `profile_slow_functions`, `profile_threshold`, `profiles.<name>.*`. Các cờ CLI luôn ghi đè tệp kê khai.

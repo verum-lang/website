@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "cd544ac95470a88f"
+canonicalSha256: "871bee634414414e"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -53,7 +53,9 @@ fn main() {
 
 ## Testsuche {#discovery}
 
-`verum test` durchsucht `tests/*.vr` (rekursiv) und sammelt ein:
+Nur bei einem Paket namens `core` in einem Verzeichnis `core/` mit der Datei `mod.vr` wird auch `../core-tests/` durchsucht.
+
+`verum test` durchsucht `tests/*.vr` und `core-tests/*.vr` (rekursiv) und sammelt ein:
 
 | Attribut | Was daraus wird |
 |---|---|
@@ -86,20 +88,20 @@ Wie `verum run` kann der Test-Runner entweder den VBC-Interpreter oder die AOT-k
 
 |  | Interpreter (`--interp`) | AOT (`--aot`, Standard) |
 |---|---|---|
-| Wie ein Test läuft | geprüften Quelltext kompilieren → VBC → in-process ausführen | Datei kompilieren → native Binärdatei → Prozess starten |
-| Startzeit | ~0 ms | LLVM-Pfad + Prozessstart (~200 ms beim ersten Mal) |
+| Wie ein Test läuft | geprüften Quelltext kompilieren → VBC | Datei kompilieren → native Binärdatei → Prozess starten |
 | Panic-Berichterstattung | Verum-Enum `Panic`, vollständige Interpreter-Diagnosen | Exit-Code + abgefangene stdout/stderr |
 | `@property` | Unterstützt (die einzige Stufe, die PBT unterstützt — Argumentinjektion pro Iteration erfordert In-Process-Konstruktion von `Value`) | schaltet automatisch auf den Interpreter zurück |
 | Abdeckung (`--coverage`) | n. v. | funktionsbezogene Eintrittszähler-Instrumentierung (nur im Arbeitsspeicher; kein Profilexport auf die Festplatte) |
 | Typischer Einsatz | schnelle lokale Iteration, Reproduktion sporadischer Fehler | CI, Release-Validierung |
 
+`--interp` — Bei mehreren ausgewählten Testdateien startet Verum üblicherweise einen eigenen Prozess pro Datei.
+
 Sowohl `--interp` als auch `--aot` laufen direkt gegen das im `verum`-Binary
 eingebettete vorkompilierte Standardbibliotheksarchiv (`runtime.vbca` und
 `runtime.core_metadata`), sodass eigenständige SDK-Binaries Tests ohne
-angrenzendes `core/`-Quellverzeichnis ausführen. Bei `[test].parallel = true`
-ist `--test-threads` standardmäßig `2` unter `--aot` (zur Begrenzung des
-parallelen LLVM-Speicherbedarfs) und entspricht unter `--interp` der
-Host-CPU-Anzahl.
+angrenzendes `core/`-Quellverzeichnis ausführen.
+
+Läufe mit demselben Zustandsverzeichnis teilen sich zwei Plätze für `--interp` und `--aot`. Mit `--test-threads 1` läuft eine Testsuite seriell. Jede Platzanfrage kann bis zu 120 Sekunden warten. Sperrdateien liegen standardmäßig in `~/.verum/state/test-workers`. Mit einem absoluten Pfad in `VERUM_STATE_DIR` ändern Sie das Zustandsverzeichnis.
 
 `verum test --interp` typprüft und kompiliert die ausgewählte Testdatei, das Cog-Wurzelmodul (`src/lib.vr` oder `src/main.vr`, sofern vorhanden) sowie die importierten Geschwistermodule unter `src`. Eine Wurzelfunktion kann einen Geschwistertyp in ihrer Signatur verwenden, eine Geschwisterfunktion aufrufen oder einen mit `@const` berechneten Wert zurückgeben. Eine Typunverträglichkeit verweist auf die fehlerhafte Zeile, selbst in einer Geschwisterfunktion, die der Test niemals aufruft. Ein fehlerhaftes Wurzelmodul stoppt den Test ebenfalls vor der Ausführung. Ignorierte Tests, die mit `--ignored` oder `--include-ignored` ausgewählt werden, durchlaufen dieselbe Prüfung.
 

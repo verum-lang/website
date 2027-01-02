@@ -4,7 +4,7 @@ title: "Alur Kerja CLI"
 description: "Periksa kontrak Verum, diagnosis bukti yang gagal, dan gunakan laporan JSON secara aman di CI."
 locale: "id"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "92ea9c0eb30b62fd"
+canonicalSha256: "6bc2a89d98c5f460"
 slug: "/id/docs/verification/cli-workflow"
 ---
 
@@ -88,6 +88,8 @@ Hasil `failed` dapat menyertakan model tekstual dalam `counterexample`. Periksa 
 
 `verum verify FILE --export report.json` menulis laporan verifikasi. Gunakan jalur baru untuk setiap eksekusi, terpisah dari berkas sumber. Galat awal dapat membiarkan laporan sebelumnya tetap tidak tersentuh.
 
+Laporan proyek mencatat hasil setiap berkas dalam `files[].status`. Strategi pembuktian tercantum dalam `mode`. Jika `mode` bernilai `compare`, strategi tercantum dalam `comparison_strategy`. `budget_status` bernilai `exhausted` jika batas waktu menyebabkan berkas atau tahap perbandingan (`runtime_check`) dilewati dengan status `skipped_budget`. Nilainya `exceeded` jika seluruh pekerjaan selesai setelah tenggat tanpa melewati satu langkah pun. Keduanya menghasilkan kode keluar `105`.
+
 `verum export` dan aliasnya `verum export-proofs` mendukung `typed-ir` dan `owl2-fs`. Permintaan sertifikat bukti Lean, Coq, Agda, Dedukti, atau Metamath mengembalikan `106` sebelum menulis keluaran. Lihat [ekspor bukti](./proof-export.md).
 
 ### Mode perbandingan dan interaktif {#comparison-and-interactive-modes}
@@ -97,6 +99,8 @@ Untuk proyek, `--compare-modes` membandingkan verifikasi bukti dengan pemeriksaa
 ### Pengiriman tangga (`--ladder`) {#ladder-dispatch-ladder}
 
 `verum verify --ladder --ladder-format json` menjalankan pengirim proyek secara terpisah. Baca `theorems[].verdict`. `open` dan `timeout` menggagalkan eksekusi. `dispatch_pending` adalah kegagalan untuk `thorough` dan `certified` dan bersifat saran untuk lainnya. Hanya `closed` yang berarti pengirim telah menutup kewajiban.
+
+Teorema yang tertunda dihitung sekali dalam `pending_strict` jika ada strategi yang dideklarasikan sebagai `thorough` atau `certified`. Dalam `totals`, `dispatch_pending` mencakup `pending_strict`. Jika `hard_failures` positif, kode keluar bernilai `105`. `hard_failures = open + timeout + pending_strict`.
 
 ### Verifikasi inkremental cache-penutupan (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
@@ -213,11 +217,11 @@ Total `failed` mencakup tiga hasil. Periksa `results[].status` untuk setiap dekl
 
 ### 10.2 Baca format JSON yang sesuai {#10-2-json-schema-stability}
 
-`verify --export` menghasilkan `results` dan hitungan agregat. `verify --ladder --ladder-format json` menghasilkan `theorems` dan `totals`. `audit --format json` memiliki formatnya sendiri. `verum verify` tidak memiliki flag `--json` umum.
+`verify FILE --export PATH` menghasilkan `results` dan hitungan agregat. `verify --ladder --ladder-format json` menghasilkan `theorems` dan `totals`. `audit --format json` memiliki formatnya sendiri. `verum verify` tidak memiliki flag `--json` umum.
 
 ### 10.3 LSP dan Studio {#10-3-lsp}
 
-`--lsp-mode` mengeluarkan baris diagnostik dan kembali sebelum mengekspor laporan atau mengevaluasi status keluar biasa. Untuk CI, hilangkan dan hapus setelan `VERUM_LSP_MODE`.
+`--lsp-mode` atau `VERUM_LSP_MODE` menghasilkan satu diagnostik JSON per baris. `--export` dan kode keluar biasa tetap berlaku. Saat memeriksa proyek dengan `--mode runtime` tanpa perbandingan, CLI menghasilkan teks biasa dan mengabaikan `--budget` dan `--export`.
 
 [Studio](../tooling/studio.md) menggunakan `verum-source-replay` untuk pemeriksaan bukti individual. Catat deklarasi dan profil yang dipilih bersama laporan CLI terpisah mana pun.
 

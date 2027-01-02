@@ -55,7 +55,9 @@ fn main() {
 
 ## Discovery
 
-`verum test` walks `tests/*.vr` (recursively) and collects:
+Only a package named `core` in a `core/` directory containing `mod.vr` also searches `../core-tests/`.
+
+`verum test` walks `tests/*.vr` and `core-tests/*.vr` (recursively) and collects:
 
 | Attribute | What it becomes |
 |-----------|-----------------|
@@ -107,19 +109,20 @@ tests; differences are in failure-mode reporting and performance:
 
 |  | Interpreter (`--interp`) | AOT (`--aot`, default) |
 |--|--------------------------|------------------------|
-| How a test runs | compile checked source → VBC → execute in-process | compile file → native binary → spawn |
-| Startup | ~0 ms | LLVM path + process spawn (~200 ms first time) |
+| How a test runs | compile checked source → VBC | compile file → native binary → spawn |
 | Panic reporting | Verum `Panic` enum, full interpreter diagnostics | exit code + captured stdout/stderr |
 | `@property` | Supported (the only tier that supports PBT — per-iteration argument injection requires in-process Value construction) | downgrades to interpreter automatically |
 | Coverage (`--coverage`) | n/a | per-function entry counter instrumentation (in-memory only; no disk profile export) |
 | Typical use | fast local iteration, flaky-test reproduction | CI, release validation |
 
+`--interp` — When several test files are selected, Verum normally starts a separate process for each file.
+
 Both `--interp` and `--aot` run directly against the `verum` binary's embedded
 precompiled standard-library archive (`runtime.vbca` and `runtime.core_metadata`),
 so standalone SDK binaries execute tests without requiring an adjacent `core/`
-source directory. When `[test].parallel = true`, `--test-threads` defaults to
-`2` under `--aot` (bounding concurrent LLVM memory) and to the host CPU count
-under `--interp`.
+source directory.
+
+Runs using the same state directory share two worker slots across `--interp` and `--aot`. Use `--test-threads 1` to run a suite serially. Each request for a slot can wait up to 120 seconds. Locks live in `~/.verum/state/test-workers` by default. Set `VERUM_STATE_DIR` to an absolute path to change the state directory.
 
 `verum test --interp` type-checks and compiles the selected test file, the
 cog root (`src/lib.vr` or `src/main.vr`, when present), and the sibling

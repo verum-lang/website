@@ -4,7 +4,7 @@ title: CLI
 description: "Verum 문서: CLI."
 locale: "ko"
 canonicalId: "tooling/cli"
-canonicalSha256: "7910ba8d91afa6c3"
+canonicalSha256: "c0f543a9ad0b272e"
 slug: "/ko/docs/tooling/cli"
 ---
 
@@ -177,7 +177,7 @@ verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|depen
 verum verify FILE --lsp-mode
 verum verify --check-smt-formula FILE
 verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
-             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--verify-profile NAME] [--budget DURATION] [--export PATH] [--diff GIT_REF] \
              [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
              [--compare-modes] [--interactive] [--interactive-tactic] \
              [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
@@ -335,20 +335,20 @@ verum fmt [--check]
 |---|---|
 | `--profile` | 분석, 증명 준비, 검증에 각각 소요된 시간을 표시합니다. |
 | `--profile-obligation` | `--profile`을 활성화하고 실패한 시도를 포함해 가장 느린 검사 최대 10개를 나열합니다. |
-| `--budget DURATION` | 프로젝트 시간 예산(`120s`, `2m`, `1h` 또는 초 단위 숫자)을 설정합니다. `FILE`과 함께 지정하면 CLI가 경고를 출력하고 예산을 무시합니다. |
-| `--export PATH` | `--profile`을 활성화하고 JSON 보고서를 저장합니다. 단일 파일의 경우 `verum verify src/main.vr --export report.json`을 사용하십시오. |
+| `--budget DURATION` | 프로젝트 시간 예산(`120s`, `2m`, `1h` 또는 초 단위 숫자)을 설정합니다. `FILE`과 함께 지정하면 CLI가 경고를 출력하고 예산을 무시합니다. 프로젝트 검사에서 비교 없이 `--mode runtime`만 사용하면 CLI는 일반 텍스트를 출력하고 `--budget`과 `--export`를 무시합니다. |
+| `--export PATH` | `--profile`을 활성화하고 JSON 보고서를 저장합니다. 단일 파일의 경우 `verum verify src/main.vr --export report.json`을 사용하십시오. 프로젝트 보고서는 각 파일의 결과를 `files[].status`에 기록합니다. 증명 전략은 보통 `mode`에 기록하지만, `mode`가 `compare`이면 `comparison_strategy`에 기록합니다. |
 | `--distributed-cache URL` | S3 / Redis 공유 증명 캐시(예: `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | 프로젝트에서 `verum.toml`의 `[verify.profiles]`에 정의된 프로파일을 선택합니다. |
 | `--diff GIT_REF` | `--diff`에서 얻은 변경 파일 목록이 해당 파일들만 검증된다는 것을 보장하지는 않습니다. 격리가 중요할 때는 명령에 특정 경로를 지정하십시오. |
 | `--dump-smt DIR` | 모든 SMT-LIB 질의를 `DIR/<function>-<idx>.smt2`에 덤프합니다. |
 | `--check-smt-formula FILE` | 원시 `.smt2` 파일을 구성된 솔버로 디스패치하고 `sat/unsat/unknown`을 출력합니다. `FILE` 인수는 무시합니다. |
 | `--solver-protocol` | `[→]` / `[←]` 접두사와 함께 모든 솔버 송수신 내용을 표준 오류에 기록합니다. |
-| `--lsp-mode` | `--lsp-mode`는 진단 줄을 출력하고 보고서를 내보내거나 일반 종료 상태를 평가하기 전에 반환합니다. CI에서는 이 플래그를 생략하고 `VERUM_LSP_MODE`를 해제하십시오. |
+| `--lsp-mode` | `--lsp-mode` 또는 `VERUM_LSP_MODE`를 지정하면 진단이 한 줄에 한 건씩 JSON으로 출력됩니다. `--export`와 일반 종료 코드도 그대로 적용됩니다. |
 | `--interactive-tactic` | `--interactive`와 동일한 프로젝트 세션을 엽니다. `FILE`은 생략하십시오. |
 | `--smt-proof-preference FORMAT` | 선택한 형식(기본값 `verum-native`, 또는 `canonical`, `alethe`)을 검증합니다. 인증서를 기록하지는 않습니다. |
 | `--closure-cache` | 프로젝트 모드에서 `--closure-cache`는 정리 캐싱을 요청합니다. `--closure-cache-root PATH`는 디렉터리를 선택하면서 동시에 캐싱을 요청합니다. 속도 향상을 재사용의 결과로 판단하기 전에 동일한 [입력](../tooling/incremental-cache.md)으로 실행을 비교하고 실제 캐시 적중 여부를 확인하십시오. |
 | `--closure-cache-root PATH` | 프로젝트의 정리 캐시 디렉터리를 지정하며 `--closure-cache`를 암시적으로 활성화합니다. |
-| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder)는 프로젝트 디스패처를 별도로 실행합니다. `theorems[].verdict`를 읽으십시오. `open`과 `timeout`은 실행을 실패 처리합니다. `dispatch_pending`은 `thorough`와 `certified`에서는 실패로 처리되고 그 외에는 권고로 처리됩니다. 오직 `closed`만 디스패처가 의무를 닫았음을 의미합니다. |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder)는 프로젝트 디스패처를 별도로 실행합니다. `theorems[].verdict`를 읽으십시오. `open`과 `timeout`은 실행을 실패 처리합니다. `dispatch_pending`은 `thorough`와 `certified`에서는 실패로 처리되고 그 외에는 권고로 처리됩니다. 오직 `closed`만 디스패처가 의무를 닫았음을 의미합니다. 선언된 전략에 `thorough` 또는 `certified`가 하나라도 있으면 대기 중인 정리를 `pending_strict`에 한 번만 집계합니다. `totals`의 `dispatch_pending`에는 `pending_strict`가 포함됩니다. `hard_failures`가 양수이면 종료 코드는 `105`입니다. `hard_failures = open + timeout + pending_strict`. |
 | `--ladder-format plain\|json` | `--ladder`의 출력 형식입니다. JSON은 CI / IDE 소비에 적합합니다. |
 
 `[verify]`의 매니페스트 대응 항목은 `total_budget`, `slow_threshold`, `distributed_cache`, `cache_dir`, `cache_max_size`, `cache_ttl`, `profile_slow_functions`, `profile_threshold`, `profiles.<name>.*`입니다. CLI 플래그는 항상 매니페스트 설정보다 우선합니다.

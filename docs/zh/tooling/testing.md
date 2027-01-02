@@ -4,7 +4,7 @@ title: 测试
 description: "Verum 文档：测试。"
 locale: "zh"
 canonicalId: "tooling/testing"
-canonicalSha256: "cd544ac95470a88f"
+canonicalSha256: "871bee634414414e"
 slug: "/zh/docs/tooling/testing"
 ---
 
@@ -52,7 +52,9 @@ fn main() {
 
 ## 测试发现 {#discovery}
 
-`verum test` 会递归扫描 `tests/*.vr` 并收集以下测试项：
+只有当包名为 `core` 且包所在的 `core/` 目录包含 `mod.vr` 时，才会额外搜索 `../core-tests/`。
+
+`verum test` 会递归扫描 `tests/*.vr` 和 `core-tests/*.vr` 并收集以下测试项：
 
 | 属性 | 生成的测试项 |
 |-----------|-----------------|
@@ -85,14 +87,17 @@ verum test --list --format json     # 机器可读格式
 
 |  | 解释器（`--interp`） | AOT（`--aot`，默认） |
 |--|--------------------------|------------------------|
-| 测试如何运行 | 编译检查通过的源码 → VBC → 进程内执行 | 编译文件 → 原生二进制 → 启动子进程 |
-| 启动开销 | ~0 ms | LLVM 路径 + 进程启动（首次约 200 ms） |
+| 测试如何运行 | 编译检查通过的源码 → VBC | 编译文件 → 原生二进制 → 启动子进程 |
 | Panic 报告 | Verum `Panic` 枚举，完整解释器诊断 | 退出码 + 捕获的 stdout/stderr |
 | `@property` | 支持（唯一支持 PBT 的层级——逐次迭代参数注入需要进程内 Value 构造） | 自动降级为解释器执行 |
 | 覆盖率（`--coverage`） | 不适用 | 按函数入口计数的插桩（仅驻留内存；无磁盘分析文件导出） |
 | 典型用途 | 快速本地迭代、偶发故障复现 | CI、发布验证 |
 
-`--interp` 和 `--aot` 均直接使用 `verum` 二进制文件内嵌的预编译标准库归档（`runtime.vbca` 与 `runtime.core_metadata`）运行，因此独立 SDK 二进制文件无需相邻的 `core/` 源码目录即可执行测试。当 `[test].parallel = true` 时，`--test-threads` 在 `--aot` 下默认为 `2`（用于限制并发 LLVM 内存占用），在 `--interp` 下默认为宿主机 CPU 核心数。
+`--interp` — 选择多个测试文件时，Verum 通常为每个文件启动单独的进程。
+
+`--interp` 和 `--aot` 均直接使用 `verum` 二进制文件内嵌的预编译标准库归档（`runtime.vbca` 与 `runtime.core_metadata`）运行，因此独立 SDK 二进制文件无需相邻的 `core/` 源码目录即可执行测试。
+
+使用同一状态目录的 `--interp` 和 `--aot` 运行共享两个工作槽位。使用 `--test-threads 1` 可串行运行测试套件。 每次申请槽位最多等待 120 秒。锁文件默认位于 `~/.verum/state/test-workers`。将 `VERUM_STATE_DIR` 设为绝对路径可更改状态目录。
 
 `verum test --interp` 会对所选测试文件、cog 根（`src/lib.vr` 或 `src/main.vr`，若存在）及其导入的同级 `src` 模块进行类型检查与编译。根函数可以在签名中使用同级类型、调用同级函数，或返回由 `@const` 计算的值。类型不匹配会精确指向出错行，即便该错误位于测试从未调用过的同级函数中亦然。格式错误的 cog 根也会在执行前中止测试。通过 `--ignored` 或 `--include-ignored` 选中的被忽略测试同样会经过此检查。
 

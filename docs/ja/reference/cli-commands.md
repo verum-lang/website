@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -117,6 +117,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `-r, --release` — 選択した実行ティアを維持して `release` の設定を適用します。スクリプトで `[profile].opt-level` を明示すると、その値が優先されます。
 - `--timings` — キャッシュを使った場合も含め、実際の実行経路と所要時間を `stderr` に出力します。AOT ではネイティブプログラムの起動直前に計測を終了します。
   プロジェクトのルートで `verum run --interp --timings .` を再実行します。`ProjectCachedVbc` はインタープリタがキャッシュ内のバイトコードを再利用したことを、`ProjectInterpreter` は Verum がプロジェクトを再コンパイルしたことを示します。
+  VM 実行時はバイトコードのキャッシュがヒットした場合も、`stderr` に `Baseline JIT` とそれに続く JSON が出力されます。`policy` は実行許可、`code_bytes` は生成バイト数を示し、`returned` はループの正常終了を含む VM への論理的な復帰回数を表します。
 - `--allow <SCOPE>`（複数回指定可能） — スクリプトの権限を追加付与します（`<kind>[=<targets>]` 形式、例: `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
 - `--allow-all` — すべてのスクリプト権限種別を無条件で付与します（`--deny-all` と排他的）。
 - `--deny-all` — フロントマター宣言を含むすべてのスクリプト権限を無効化します（`--allow-all` と排他的）。
@@ -143,7 +144,9 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 ### `verum test` {#verum-test}
 
-`tests/` 内の `@test`、`@property`、`@test_case` 関数を検出し、バイナリに組み込まれた事前コンパイル済み標準ライブラリアーカイブ（`runtime.vbca` および `runtime.core_metadata`）に対して実行します。隣接する `core/` ソースディレクトリは不要です。実行ティアは `--interp` / `--aot` で制御されます（デフォルトは AOT ですが、プロパティテストは設定にかかわらず常にインタープリタ経由で実行されます — 詳細は **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください）。
+`tests/` と `core-tests/` 内の `@test`、`@property`、`@test_case` 関数を検出し、バイナリに組み込まれた事前コンパイル済み標準ライブラリアーカイブ（`runtime.vbca` および `runtime.core_metadata`）に対して実行します。隣接する `core/` ソースディレクトリは不要です。実行ティアは `--interp` / `--aot` で制御されます（デフォルトは AOT ですが、プロパティテストは設定にかかわらず常にインタープリタ経由で実行されます — 詳細は **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください）。
+
+`mod.vr` を含む `core/` ディレクトリ内のパッケージ名が `core` の場合に限り、`../core-tests/` も検索します。
 
 フィルタリング:
 - `--filter <STR>` — テスト名の部分文字列一致で絞り込みます。
@@ -154,14 +157,14 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--list` — 検出されたテストを表示し、実行せずに終了します。
 
 ティア:
-- `--interp` — Tier 0 インタープリタ（インプロセス、高速な反復向け）。
+- `--interp` — Tier 0 インタープリタ。複数のテストファイルを選んだ場合、通常はファイルごとに個別のプロセスを起動します。
 - `--aot` — テストごとに Tier 1 ネイティブバイナリを生成（デフォルト）。
 - `--tier interpret|aot` — 同上（ロング形式）。
 
 ランタイム:
 - `--release`。
 - `--nocapture` — stdout/stderr を抑制しません。
-- `--test-threads <N>` — `verum.toml` で `[test] parallel = true` が設定されている場合の並列ワーカー数（デフォルトは `--aot` で `2`、`--interp` でホスト CPU 数）。専用の rayon プールで処理されます。
+- `--test-threads <N>` — 状態ディレクトリが同じ実行では、`--interp` と `--aot` で合計 2 枠を共有します。テストスイートを逐次実行するには `--test-threads 1` を指定します。
 - `--coverage` — AOT テストバイナリで関数ごとのエントリカウンタによるカバレッジ計測を有効にします（外部プロファイルエクスポートなし）。
 
 出力:
@@ -295,13 +298,14 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 - `--closure-cache-root <PATH>` — 閉包キャッシュのルートディレクトリを上書きします（`--closure-cache` を暗黙的に有効にします）。
 - `--distributed-cache <URL>` — `s3://bucket/path` や `redis://host/` などの共有キャッシュを指定します。CI の実行をまたいだ証明再利用のために接続されます。
 - `--ladder` — `@verify(strategy)` 検証義務を型付き検証ラダーディスパッチャ経由でルーティングし、定理ごとの判定（`Closed`、`Open`、`DispatchPending`、`Timeout`）を出力します。
+  宣言された戦略に `thorough` または `certified` があれば、保留中の定理は `pending_strict` に 1 件だけ加算されます。`totals` の `dispatch_pending` には `pending_strict` が含まれます。`hard_failures` が正なら終了コードは `105` です。`hard_failures = open + timeout + pending_strict`。
 - `--ladder-format <plain|json>` — `--ladder` の出力形式（デフォルトは `plain`）。
 
 **プロファイリング**:
 - `--profile` — 解析、証明の準備、検証にかかった時間をそれぞれ表示します。
 - `--profile-obligation` — `--profile` を有効にし、失敗した検査も含めて所要時間の長い順に最大 10 件を表示します。
 - `--export <PATH>` — `--profile` を有効にし、レポートを JSON で保存します。単一ファイルの例は `verum verify src/main.vr --export report.json` です。
-  プロジェクトの検証では、各ファイルのレポートが同じパスに書き込まれます。すべてのレポートを残すには、`FILE` ごとに異なる出力先を指定してください。
+  プロジェクトのレポートでは、ファイルごとの結果を `files[].status` に記録します。証明戦略は通常 `mode` に記録されますが、`mode` が `compare` の場合は `comparison_strategy` に記録されます。プロジェクトを `--mode runtime` で比較なしに検査すると、通常のテキストが出力され、`--budget` と `--export` は無視されます。
   定理の結果では最初に `status` を確認します。`timeout` は制限時間の超過、`interrupted` はソルバーの中断、`inconclusive` は検証で結論を出せなかったことを示します。`failed` で `counterexample` が空の場合は、`diagnostic` で証明が完了しなかった理由を確認できます。反例の再現にはモデルが示す値を使います。
 
 **デバッグ**:
@@ -309,7 +313,7 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 - `--check-smt-formula <SMT_FILE>` — 検証器をバイパスし、生の SMT-LIB 2 ファイルを設定済みソルバーに直接渡して `sat | unsat | unknown` を出力します。位置引数 `FILE` とは併用できません。
 - `--solver-protocol` — ソルバーとのすべての送受信を stderr にログ出力します（`[→]` / `[←]` プレフィックス付き）。ソルバー間の挙動差の診断に有用です。
 - `--show-cost` — SMT 検証義務のコストモデルを出力します。
-- `--compare-modes` — 同じゴールに対して複数のモードを実行し、差分を表示します。
+- プロジェクトで `--compare-modes` を指定すると、証明の検証と通常のチェックを比較します。
 
 **対話型 / 連携**:
 - `--interactive` — 検証義務を 1 つずつステップ実行します。

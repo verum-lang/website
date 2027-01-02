@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "7910ba8d91afa6c3"
+canonicalSha256: "c0f543a9ad0b272e"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -177,7 +177,7 @@ verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|depen
 verum verify FILE --lsp-mode
 verum verify --check-smt-formula FILE
 verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
-             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--verify-profile NAME] [--budget DURATION] [--export PATH] [--diff GIT_REF] \
              [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
              [--compare-modes] [--interactive] [--interactive-tactic] \
              [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
@@ -333,20 +333,20 @@ verum fmt [--check]
 |--------|------|
 | `--profile` | 解析、証明の準備、検証にかかった時間をそれぞれ表示します。 |
 | `--profile-obligation` | `--profile` を有効にし、失敗した検査も含めて所要時間の長い順に最大 10 件を表示します。 |
-| `--budget DURATION` | プロジェクトの時間枠を `120s`、`2m`、`1h`、または秒数で指定します。`FILE` を指定した場合は警告が表示され、時間枠は適用されません。 |
-| `--export PATH` | `--profile` を有効にし、レポートを JSON で保存します。単一ファイルの例は `verum verify src/main.vr --export report.json` です。 |
+| `--budget DURATION` | プロジェクトの時間枠を `120s`、`2m`、`1h`、または秒数で指定します。`FILE` を指定した場合は警告が表示され、時間枠は適用されません。プロジェクトを `--mode runtime` で比較なしに検査すると、通常のテキストが出力され、`--budget` と `--export` は無視されます。 |
+| `--export PATH` | `--profile` を有効にし、レポートを JSON で保存します。単一ファイルの例は `verum verify src/main.vr --export report.json` です。プロジェクトのレポートでは、ファイルごとの結果を `files[].status` に記録します。証明戦略は通常 `mode` に記録されますが、`mode` が `compare` の場合は `comparison_strategy` に記録されます。 |
 | `--distributed-cache URL` | S3 / Redis 共有証明キャッシュ（例：`s3://bucket/verify-cache`）。 |
 | `--verify-profile NAME` | プロジェクトの `verum.toml` にある `[verify.profiles]` からプロファイルを選びます。 |
 | `--diff GIT_REF` | `--diff` で変更ファイルを列挙しても、検証対象がそのファイルだけに限定される保証はありません。個別に検証する場合はファイルのパスを指定します。 |
 | `--dump-smt DIR` | すべての SMT-LIB クエリを `DIR/<function>-<idx>.smt2` にダンプします。 |
 | `--check-smt-formula FILE` | 生の `.smt2` ファイルを構成済みソルバへ送り、`sat/unsat/unknown` を出力します。位置引数の `FILE` は無視されます。 |
 | `--solver-protocol` | すべてのソルバ送受信を `[→]` / `[←]` プレフィックス付きで標準エラー出力にログ出力します。 |
-| `--lsp-mode` | `--lsp-mode` は診断を行単位で出力し、レポートの書き出しと通常の終了判定の前に処理を終えます。CI ではこのフラグを付けず、環境変数 `VERUM_LSP_MODE` を解除してください。 |
+| `--lsp-mode` | `--lsp-mode` または `VERUM_LSP_MODE` を指定すると、診断が 1 行に 1 件ずつ JSON で出力されます。`--export` と通常の終了コードも有効です。 |
 | `--interactive-tactic` | `--interactive` と同じプロジェクトの対話セッションを開きます。`FILE` を省略してください。 |
 | `--smt-proof-preference FORMAT` | 形式名（既定値 `verum-native`、ほかに `canonical` と `alethe`）を検証します。証明書は書き出しません。 |
 | `--closure-cache` | プロジェクトで `--closure-cache` を指定すると、定理の検証結果をキャッシュするよう要求します。`--closure-cache-root PATH` はディレクトリも指定します。同じ[入力](../tooling/incremental-cache.md)で比較し、実際のキャッシュヒットを確認してから高速化の要因を判断してください。 |
 | `--closure-cache-root PATH` | プロジェクトの定理キャッシュの場所を指定し、`--closure-cache` も有効にします。 |
-| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) はプロジェクトの戦略ディスパッチャーを個別に実行します。`theorems[].verdict` の `open` と `timeout` は失敗です。`dispatch_pending` は `thorough` と `certified` では失敗、その他の戦略では参考情報です。義務が解消されたことを示すのは `closed` だけです。 |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) はプロジェクトの戦略ディスパッチャーを個別に実行します。`theorems[].verdict` の `open` と `timeout` は失敗です。`dispatch_pending` は `thorough` と `certified` では失敗、その他の戦略では参考情報です。義務が解消されたことを示すのは `closed` だけです。宣言された戦略に `thorough` または `certified` があれば、保留中の定理は `pending_strict` に 1 件だけ加算されます。`totals` の `dispatch_pending` には `pending_strict` が含まれます。`hard_failures` が正なら終了コードは `105` です。`hard_failures = open + timeout + pending_strict`。 |
 | `--ladder-format plain\|json` | `--ladder` の出力形式。JSON は CI / IDE 連携に適しています。 |
 
 `[verify]` 内のマニフェスト対応キー：`total_budget`、`slow_threshold`、`distributed_cache`、`cache_dir`、`cache_max_size`、`cache_ttl`、`profile_slow_functions`、`profile_threshold`、`profiles.<name>.*`。常に CLI フラグがマニフェストを上書きします。

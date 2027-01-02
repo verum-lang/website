@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -124,6 +124,7 @@ Flags:
   Führen Sie `verum run --interp --timings .` im Stammverzeichnis des Projekts erneut aus. Bei
   `ProjectCachedVbc` hat der Interpreter Bytecode aus dem Cache verwendet. Bei `ProjectInterpreter`
   hat Verum das Projekt neu kompiliert.
+  Bei VM-Läufen erscheint auch bei Bytecode-Cachetreffern `Baseline JIT` mit anschließendem JSON auf `stderr`. `policy` zeigt die Berechtigung, `code_bytes` die erzeugten Bytes und `returned` zählt die logischen Rückgaben an die VM einschließlich regulärer Schleifenausstiege.
 - `--allow <SCOPE>` (wiederholbar) — gewährt eine Skriptberechtigung (`<kind>[=<targets>]`,
   z. B. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — gewährt alle Skriptberechtigungsarten bedingungslos; schließt sich mit `--deny-all` aus.
@@ -176,12 +177,14 @@ Cache-Treffern die exakt serialisierten Diagnosen wieder aus. Setzen Sie
 
 ### `verum test` {#verum-test}
 
-Findet `@test`-, `@property`- und `@test_case`-Funktionen in `tests/`
+Findet `@test`-, `@property`- und `@test_case`-Funktionen in `tests/` und `core-tests/`
 und führt sie direkt gegen das im Binary eingebettete vorkompilierte
 Standardbibliotheksarchiv (`runtime.vbca` und `runtime.core_metadata`) aus, ohne
 ein angrenzendes `core/`-Quellverzeichnis zu benötigen. Die Ausführungsebene wird über `--interp` / `--aot` gesteuert (Standard:
 AOT; Eigenschaftstests laufen unabhängig davon immer über den Interpreter
 — siehe **[Tooling → Property-Testing](/de/docs/tooling/property-testing)**).
+
+Nur bei einem Paket namens `core` in einem Verzeichnis `core/` mit der Datei `mod.vr` wird auch `../core-tests/` durchsucht.
 
 Filterung:
 - `--filter <STR>` — Teilstring-Abgleich auf dem Testnamen.
@@ -192,14 +195,14 @@ Filterung:
 - `--list` — gibt gefundene Tests aus und beendet ohne Ausführung.
 
 Ausführungsstufe:
-- `--interp` — Stufe-0-Interpreter (In-Process, schnelle Iteration).
+- `--interp` — Stufe-0-Interpreter. Bei mehreren ausgewählten Testdateien startet Verum üblicherweise einen eigenen Prozess pro Datei.
 - `--aot` — natives Stufe-1-Binary pro Test (Standard).
 - `--tier interpret|aot` — dasselbe in Langform.
 
 Laufzeit:
 - `--release`.
 - `--nocapture` — unterdrückt `stdout`/`stderr` nicht.
-- `--test-threads <N>` — Anzahl paralleler Worker bei `[test] parallel = true` in `verum.toml` (Standard `2` für `--aot` und Host-CPU-Anzahl für `--interp`). Wird über einen dedizierten Rayon-Pool gesteuert.
+- `--test-threads <N>` — Läufe mit demselben Zustandsverzeichnis teilen sich zwei Plätze für `--interp` und `--aot`. Mit `--test-threads 1` läuft eine Testsuite seriell.
 - `--coverage` — aktiviert funktionsbezogene Eintrittszähler-Instrumentierung auf AOT-Test-Binaries (ohne externen Profilexport).
 
 Ausgabe:
@@ -416,13 +419,14 @@ Projekt, wenn `FILE` weggelassen wird). Siehe auch
 - `--ladder` — leitet `@verify(strategy)`-Verpflichtungen über den typisierten
   Verifikationsleiter-Dispatcher und gibt Urteile pro Theorem aus (`Closed`,
   `Open`, `DispatchPending`, `Timeout`).
+  Ein ausstehender Satz zählt einmal für `pending_strict`, wenn mindestens eine deklarierte Strategie `thorough` oder `certified` ist. In `totals` enthält `dispatch_pending` auch `pending_strict`. Ein positiver Wert von `hard_failures` ergibt Exitcode `105`. `hard_failures = open + timeout + pending_strict`.
 - `--ladder-format <plain|json>` — Ausgabeformat für `--ladder` (Standard `plain`).
 
 **Profiling**:
 - `--profile` — Zeigt die Dauer von Analyse, Beweisvorbereitung und Verifikation an.
 - `--profile-obligation` — Aktiviert `--profile` und zeigt bis zu zehn der zeitaufwendigsten Prüfungen an, auch fehlgeschlagene Versuche.
 - `--export <PATH>` — Aktiviert `--profile` und speichert einen JSON-Bericht. Verwenden Sie für eine einzelne Datei `verum verify src/main.vr --export report.json`.
-  Bei der Projektprüfung wird jeder Dateibericht unter demselben Pfad gespeichert. Um alle Berichte zu behalten, wählen Sie für jede Quelldatei einen eigenen Ausgabepfad.
+  Im Projektbericht steht das Ergebnis jeder Datei in `files[].status`. Die Beweisstrategie steht in `mode`. Hat `mode` den Wert `compare`, steht die Strategie in `comparison_strategy`. Bei einer Projektprüfung mit `--mode runtime` ohne Vergleich gibt die CLI Klartext aus und ignoriert `--budget` und `--export`.
   Prüfen Sie bei einem Theorem zuerst `status`. Der Wert `timeout` steht für ein abgelaufenes Zeitlimit, `interrupted` für einen unterbrochenen Solver und `inconclusive` für ein unentschiedenes Ergebnis. Steht dort `failed` und ist `counterexample` leer, erklärt `diagnostic`, warum der Beweis offen bleibt. Zum Nachvollziehen eines Gegenbeispiels benötigen Sie die Werte aus dem Modell.
 
 **Debugging**:
@@ -435,7 +439,7 @@ Projekt, wenn `FILE` weggelassen wird). Siehe auch
 - `--solver-protocol` — protokolliert jede Send/Recv-Nachricht des Solvers auf `stderr` (Präfix
   `[→]` / `[←]`). Nützlich zur Diagnose solverübergreifender Eigenheiten.
 - `--show-cost` — gibt das Kostenmodell der SMT-Verifikationsbedingung aus.
-- `--compare-modes` — führt mehrere Modi auf denselben Zielen aus und vergleicht die Ergebnisse.
+- Bei Projekten vergleicht `--compare-modes` die Beweisprüfung mit der einfachen Prüfung.
 
 **Interaktiv / Integration**:
 - `--interactive` — durchläuft Verifikationsbedingungen einzeln Schritt für Schritt.

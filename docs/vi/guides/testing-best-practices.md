@@ -4,7 +4,7 @@ title: Thực hành tốt nhất khi kiểm thử
 description: "Tài liệu Verum: Thực hành tốt nhất khi kiểm thử."
 locale: "vi"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/vi/docs/guides/testing-best-practices"
 ---
 
@@ -355,12 +355,10 @@ parallel     = true        # mặc định: true (đặt false để chạy tu�
 timeout_secs = 60          # mặc định: 60; 0 = không giới hạn thời gian mỗi kiểm thử
 ```
 
-Ghi đè qua CLI cho số luồng khi `parallel = true` (mặc định, `--aot` dùng
-2 luồng xử lý để giới hạn bộ nhớ LLVM đồng thời trong khi `--interp` dùng số CPU
-của máy chủ):
+Các lần chạy `--interp` và `--aot` dùng cùng thư mục trạng thái chia sẻ hai vị trí xử lý. Dùng `--test-threads 1` để chạy tuần tự bộ kiểm thử.
 
 ```bash
-verum test --test-threads 4    # giới hạn tối đa 4 worker
+verum test --test-threads 2
 verum test --test-threads 1    # chạy tuần tự bất chấp [test].parallel
 ```
 

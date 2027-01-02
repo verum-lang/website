@@ -4,7 +4,7 @@ title: "CLI-Workflow"
 description: "Verum-Verträge prüfen, fehlgeschlagene Beweise untersuchen und JSON-Berichte in der CI zuverlässig auswerten."
 locale: "de"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "92ea9c0eb30b62fd"
+canonicalSha256: "6bc2a89d98c5f460"
 slug: "/de/docs/verification/cli-workflow"
 ---
 
@@ -88,6 +88,8 @@ Bei `failed` kann `counterexample` ein Modell als Text enthalten. Prüfen Sie di
 
 `verum verify FILE --export report.json` schreibt einen Verifikationsbericht. Wählen Sie bei jedem Aufruf einen neuen Pfad, der sich von der Quelldatei unterscheidet. Bei einem frühen Fehler kann ein älterer Bericht unverändert bleiben.
 
+Im Projektbericht steht das Ergebnis jeder Datei in `files[].status`. Die Beweisstrategie steht in `mode`. Hat `mode` den Wert `compare`, steht die Strategie in `comparison_strategy`. `budget_status` hat den Wert `exhausted`, wenn wegen des Zeitlimits eine Datei oder ein Vergleichsschritt (`runtime_check`) mit `skipped_budget` übersprungen wurde. Der Wert `exceeded` bedeutet, dass alle Schritte erst nach Ablauf der Frist abgeschlossen waren. Beide Fälle liefern `105`.
+
 `verum export` und sein Alias `verum export-proofs` unterstützen `typed-ir` und `owl2-fs`. Bei Beweiszertifikaten für Lean, Coq, Agda, Dedukti oder Metamath liefert die CLI vor dem Schreiben `106`. Siehe [Beweisexport](./proof-export.md).
 
 ### Vergleichs- und interaktive Modi {#comparison-and-interactive-modes}
@@ -97,6 +99,8 @@ Bei Projekten vergleicht `--compare-modes` die Beweisprüfung mit der einfachen 
 ### Leiter-Dispatch (`--ladder`) {#ladder-dispatch-ladder}
 
 `verum verify --ladder --ladder-format json` ruft den Strategiedispatcher für das Projekt separat auf. In `theorems[].verdict` kennzeichnen `open` und `timeout` einen Fehler. `dispatch_pending` ist für `thorough` und `certified` ein Fehler, sonst ein Hinweis. Nur `closed` kennzeichnet eine abgeschlossene Beweispflicht.
+
+Ein ausstehender Satz zählt einmal für `pending_strict`, wenn mindestens eine deklarierte Strategie `thorough` oder `certified` ist. In `totals` enthält `dispatch_pending` auch `pending_strict`. Ein positiver Wert von `hard_failures` ergibt Exitcode `105`. `hard_failures = open + timeout + pending_strict`.
 
 ### Inkrementelle Closure-Cache-Verifikation (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
@@ -213,11 +217,11 @@ Der Gesamtwert `failed` umfasst drei Ergebnisse. Prüfe `results[].status` für 
 
 ### 10.2 Das passende JSON-Format lesen {#10-2-json-schema-stability}
 
-`verify --export` liefert `results` und Summen. `verify --ladder --ladder-format json` liefert `theorems` und `totals`. `audit --format json` hat ein eigenes Format. `verum verify` kennt kein allgemeines `--json`.
+`verify FILE --export PATH` liefert `results` und Summen. `verify --ladder --ladder-format json` liefert `theorems` und `totals`. `audit --format json` hat ein eigenes Format. `verum verify` kennt kein allgemeines `--json`.
 
 ### 10.3 LSP und Studio {#10-3-lsp}
 
-`--lsp-mode` gibt Diagnosen zeilenweise aus und kehrt vor dem Berichtsexport und der üblichen Auswertung des Exitcodes zurück. Lassen Sie diese Option in der CI weg und entfernen Sie `VERUM_LSP_MODE` aus der Umgebung.
+`--lsp-mode` oder `VERUM_LSP_MODE` gibt pro Zeile eine JSON-Diagnose aus. `--export` und die üblichen Exitcodes gelten weiterhin. Bei einer Projektprüfung mit `--mode runtime` ohne Vergleich gibt die CLI Klartext aus und ignoriert `--budget` und `--export`.
 
 [Studio](../tooling/studio.md) verwendet `verum-source-replay` für einzelne Beweisprüfungen. Halten Sie die gewählte Deklaration und das Profil zusammen mit einem separaten CLI-Bericht fest.
 

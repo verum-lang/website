@@ -4,7 +4,7 @@ title: Bewährte Testpraktiken
 description: "Verum-Dokumentation: Bewährte Testpraktiken."
 locale: "de"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/de/docs/guides/testing-best-practices"
 ---
 
@@ -357,12 +357,10 @@ parallel     = true        # Standard: true (für serielle Ausführung auf false
 timeout_secs = 60          # Standard: 60; 0 = kein Timeout pro Test
 ```
 
-CLI-Überschreibung für die Thread-Anzahl bei `parallel = true` (standardmäßig
-nutzt `--aot` 2 Worker, um den parallelen LLVM-Speicherbedarf zu begrenzen,
-während `--interp` die Host-CPU-Anzahl verwendet):
+Läufe mit demselben Zustandsverzeichnis teilen sich zwei Plätze für `--interp` und `--aot`. Mit `--test-threads 1` läuft eine Testsuite seriell.
 
 ```bash
-verum test --test-threads 4    # auf 4 Worker begrenzen
+verum test --test-threads 2
 verum test --test-threads 1    # trotz [test].parallel serialisieren
 ```
 

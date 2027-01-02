@@ -4,7 +4,7 @@ title: Bonnes pratiques de test
 description: "Documentation Verum : Bonnes pratiques de test."
 locale: "fr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/fr/docs/guides/testing-best-practices"
 ---
 
@@ -357,12 +357,10 @@ parallel     = true        # par défaut : true (définissez false pour une exé
 timeout_secs = 60          # par défaut : 60 ; 0 = aucun délai d'expiration par test
 ```
 
-Surcharge CLI pour le nombre de threads lorsque `parallel = true` (par défaut,
-`--aot` utilise 2 travailleurs pour limiter la mémoire LLVM concurrente tandis
-que `--interp` utilise le nombre de CPU de l'hôte) :
+Les exécutions utilisant le même répertoire d’état se partagent deux places pour `--interp` et `--aot`. Utilisez `--test-threads 1` pour exécuter une suite en série.
 
 ```bash
-verum test --test-threads 4    # plafonner à 4 travailleurs
+verum test --test-threads 2
 verum test --test-threads 1    # sérialiser malgré [test].parallel
 ```
 

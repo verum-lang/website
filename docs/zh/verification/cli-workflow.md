@@ -4,7 +4,7 @@ title: "CLI 工作流"
 description: "验证 Verum 契约，分析证明失败的原因，并在 CI 中可靠地使用 JSON 报告。"
 locale: "zh"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "92ea9c0eb30b62fd"
+canonicalSha256: "6bc2a89d98c5f460"
 slug: "/zh/docs/verification/cli-workflow"
 ---
 
@@ -88,6 +88,8 @@ verum verify [FILE] [OPTIONS]
 
 `verum verify FILE --export report.json` 写出验证报告。每次运行都应选择新的输出路径，并与源文件路径区分开。如果早期发生错误，旧报告可能仍保留在原处。
 
+项目报告用 `files[].status` 记录每个文件的结果。证明策略通常记录在 `mode` 中。若 `mode` 为 `compare`，则证明策略记录在 `comparison_strategy` 中。 若因时间限制而跳过文件或比较步骤（`runtime_check`），相应状态为 `skipped_budget`，`budget_status` 为 `exhausted`。若没有跳过任何步骤但完成时已超时，则该字段为 `exceeded`。两种情况的退出码均为 `105`。
+
 `verum export` 及其别名 `verum export-proofs` 支持 `typed-ir` 和 `owl2-fs`。请求 Lean、Coq、Agda、Dedukti 或 Metamath 证明证书时，命令会在写文件前返回 `106`。详见[证明导出](./proof-export.md)。
 
 ### 对比与交互模式 {#comparison-and-interactive-modes}
@@ -97,6 +99,8 @@ verum verify [FILE] [OPTIONS]
 ### 阶梯分派 (`--ladder`) {#ladder-dispatch-ladder}
 
 `verum verify --ladder --ladder-format json` 单独运行项目的策略调度器。查看 `theorems[].verdict`。`open` 和 `timeout` 表示失败。`dispatch_pending` 在 `thorough` 和 `certified` 下表示失败，对其他策略只作提示。只有 `closed` 表示调度器完成了该证明义务。
+
+如果声明的策略包含 `thorough` 或 `certified`，每条待处理的定理只计入 `pending_strict` 一次。在 `totals` 中，`dispatch_pending` 包含 `pending_strict`。`hard_failures` 为正时退出码为 `105`。`hard_failures = open + timeout + pending_strict`。
 
 ### 闭包缓存增量验证 (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
@@ -213,11 +217,11 @@ total_budget = "30m"
 
 ### 10.2 读取对应的 JSON 格式 {#10-2-json-schema-stability}
 
-`verify --export` 输出 `results` 和汇总计数。`verify --ladder --ladder-format json` 输出 `theorems` 和 `totals`。`audit --format json` 有自己的格式。`verum verify` 没有通用的 `--json` 选项。
+`verify FILE --export PATH` 输出 `results` 和汇总计数。`verify --ladder --ladder-format json` 输出 `theorems` 和 `totals`。`audit --format json` 有自己的格式。`verum verify` 没有通用的 `--json` 选项。
 
 ### 10.3 LSP 与 Studio {#10-3-lsp}
 
-`--lsp-mode` 逐行输出诊断，并在导出报告和按常规判断退出状态之前返回。在 CI 中请省略此选项并取消设置环境变量 `VERUM_LSP_MODE`。
+`--lsp-mode` 或 `VERUM_LSP_MODE` 以每行一条 JSON 的形式输出诊断。`--export` 和常规退出码仍然有效。项目验证单独使用 `--mode runtime` 且不进行比较时，CLI 输出纯文本，忽略 `--budget` 和 `--export`。
 
 [Studio](../tooling/studio.md) 使用 `verum-source-replay` 检查单个证明。请将选中的声明和配置与单独生成的 CLI 报告一起记录。
 

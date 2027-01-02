@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -121,6 +121,7 @@ Bayraklar:
   Projenin kök dizininde `verum run --interp --timings .` komutunu yeniden çalıştırın.
   `ProjectCachedVbc`, yorumlayıcının önbellekteki bayt kodunu kullandığını gösterir.
   `ProjectInterpreter` ise Verum’un projeyi yeniden derlediğini gösterir.
+  Sanal makinede bayt kodu önbellekten alınsa bile `stderr` üzerinde `Baseline JIT` ve ardından JSON görünür. `policy` izni, `code_bytes` üretilen bayt sayısını gösterir. `returned` normal döngü çıkışları dahil olmak üzere sanal makineye mantıksal dönüşleri sayar.
 - `--allow <SCOPE>` (tekrarlanabilir) — bir betik izin yetkisi ekler (`<kind>[=<targets>]`,
   ör. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — her betik izin türünü koşulsuz olarak verir; `--deny-all` ile karşılıklı dışlayıcıdır.
@@ -153,8 +154,10 @@ Temiz proje denetimleri (`0` hata), `target/.verum-check-cache/v1.bin` (`CheckCa
 
 ### `verum test` {#verum-test}
 
-`tests/` içindeki `@test`, `@property` ve `@test_case` işlevlerini bulur ve
+`tests/` ve `core-tests/` içindeki `@test`, `@property` ve `@test_case` işlevlerini bulur ve
 bunları ikili dosyanın gömülü önceden derlenmiş standart kütüphane arşivine (`runtime.vbca` ve `runtime.core_metadata`) karşı çalıştırır; bitişik bir `core/` kaynak dizini gerektirmez. Katman `--interp` / `--aot` ile kontrol edilir (varsayılan: AOT; özellik testleri her zaman yorumlayıcı üzerinden yönlendirilir — bkz. **[Araçlar → Özellik testi](/tr/docs/tooling/property-testing)**).
+
+Yalnızca `mod.vr` içeren `core/` dizinindeki `core` adlı paket için `../core-tests/` dizini de taranır.
 
 Filtreleme:
 - `--filter <STR>` — test adı üzerinde alt dize eşleşmesi.
@@ -165,14 +168,14 @@ Filtreleme:
 - `--list` — bulunan testleri yazdırır ve çalıştırmadan çıkar.
 
 Katman:
-- `--interp` — Katman 0 yorumlayıcısı (işlem içi, hızlı yineleme).
+- `--interp` — Katman 0 yorumlayıcısı. Birden çok test dosyası seçildiğinde Verum genellikle her dosya için ayrı bir süreç başlatır.
 - `--aot` — test başına Katman 1 yerel ikili dosya (varsayılan).
 - `--tier interpret|aot` — aynı seçenek, uzun biçim.
 
 Çalışma zamanı:
 - `--release`.
 - `--nocapture` — stdout/stderr çıktısını bastırmaz.
-- `--test-threads <N>` — `verum.toml` içinde `[test] parallel = true` olduğunda paralel iş parçacığı sayısı (`--aot` için varsayılan `2`, `--interp` için ana makine CPU sayısı). Özel bir rayon havuzu tarafından uygulanır.
+- `--test-threads <N>` — Aynı durum dizinini kullanan `--interp` ve `--aot` çalıştırmaları toplam iki iş yuvasını paylaşır. Testleri sırayla çalıştırmak için `--test-threads 1` kullanın.
 - `--coverage` — AOT test ikili dosyalarında işlev başına giriş sayacı kapsama (coverage) enstrümantasyonunu etkinleştirir (harici profil dışa aktarımı olmadan).
 
 Çıktı:
@@ -319,13 +322,14 @@ Belirtilen dosya üzerinde (veya `FILE` atlandığında tüm proje üzerinde) bi
 - `--closure-cache-root <PATH>` — kapanış önbelleği kök dizinini geçersiz kılar (`--closure-cache` seçeneğini ima eder).
 - `--distributed-cache <URL>` — paylaşılan bir önbelleği duyurur, ör. `s3://bucket/path` veya `redis://host/`. Çalıştırmalar arasında CI kanıt yeniden kullanımı için bağlanmıştır.
 - `--ladder` — `@verify(strategy)` yükümlülüklerini tipli doğrulama merdiveni dağıtıcısı üzerinden yönlendirir ve teorem başına kararlar üretir (`Closed`, `Open`, `DispatchPending`, `Timeout`).
+  Bildirilen stratejilerden biri `thorough` veya `certified` ise bekleyen teorem `pending_strict` sayacına yalnızca bir kez eklenir. `totals` içinde `dispatch_pending` sayısı `pending_strict` değerini içerir. `hard_failures` pozitifse çıkış kodu `105` olur. `hard_failures = open + timeout + pending_strict`.
 - `--ladder-format <plain|json>` — `--ladder` için çıktı biçimi (varsayılan `plain`).
 
 **Profilleme**:
 - `--profile` — analizin, kanıt hazırlamanın ve doğrulamanın her birinin ne kadar süre aldığını gösterir.
 - `--profile-obligation` — `--profile` seçeneğini etkinleştirir ve başarısız denemeler dahil en yavaş on denetime kadar listeler.
 - `--export <PATH>` — `--profile` seçeneğini etkinleştirir ve bir JSON raporu kaydeder. Tek bir dosya için `verum verify src/main.vr --export report.json` kullanın.
-  Bir proje çalıştırmasında her dosya aynı yola yazar. Ayrı raporları saklamak için her `FILE` için farklı bir çıktı yolu kullanın.
+  Proje raporu her dosyanın sonucunu `files[].status` alanında gösterir. İspat stratejisi `mode` alanında yer alır. `mode` değeri `compare` ise strateji `comparison_strategy` alanındadır. Karşılaştırma olmadan `--mode runtime` ile proje denetlenirken CLI düz metin üretir ve `--budget` ile `--export` seçeneklerini yok sayar.
   Bir teorem için `counterexample` kullanmadan önce `status` alanını okuyun. `timeout` zaman bütçesinin tükendiği, `interrupted` çözücünün durdurulduğu ve `inconclusive` denetimin hedefe karar veremediği anlamına gelir. `failed` karşı-örnek içermiyorsa kanıtın neden açık kaldığını görmek için `diagnostic` alanını okuyun. Yalnızca raporlanan bir model, denetlenecek girdiler sağlar.
 
 **Hata ayıklama**:
@@ -333,7 +337,7 @@ Belirtilen dosya üzerinde (veya `FILE` atlandığında tüm proje üzerinde) bi
 - `--check-smt-formula <SMT_FILE>` — doğrulayıcıyı atlar, ham bir SMT-LIB 2 dosyasını yapılandırılmış çözücüye gönderir ve `sat | unsat | unknown` yazdırır. Konumsal `FILE` ile uyumsuzdur.
 - `--solver-protocol` — her çözücü gönderim/alımını stderr'e kaydeder (`[→]` / `[←]` ön ekiyle). Çapraz çözücü tuhaflıklarını teşhis etmek için kullanışlıdır.
 - `--show-cost` — SMT yükümlülüğü maliyet modelini yazdırır.
-- `--compare-modes` — aynı hedefler üzerinde birden fazla kipi çalıştırır ve farklarını gösterir.
+- Bir proje için `--compare-modes`, kanıt doğrulamasını tek başına denetimle karşılaştırır.
 
 **Etkileşimli / tümleştirme**:
 - `--interactive` — yükümlülükler arasında teker teker ilerler.

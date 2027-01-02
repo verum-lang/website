@@ -4,7 +4,7 @@ title: Testowanie
 description: "Dokumentacja języka Verum: Testowanie."
 locale: "pl"
 canonicalId: "tooling/testing"
-canonicalSha256: "cd544ac95470a88f"
+canonicalSha256: "871bee634414414e"
 slug: "/pl/docs/tooling/testing"
 ---
 
@@ -61,7 +61,9 @@ fn main() {
 
 ## Wykrywanie testów {#discovery}
 
-Polecenie `verum test` przeszukuje rekurencyjnie `tests/*.vr` i zbiera:
+Tylko dla pakietu o nazwie `core` w katalogu `core/` zawierającym plik `mod.vr` wyszukiwanie obejmuje też `../core-tests/`.
+
+Polecenie `verum test` przeszukuje rekurencyjnie `tests/*.vr` i `core-tests/*.vr` i zbiera:
 
 | Atrybut | Co tworzy |
 |---------|-----------|
@@ -118,20 +120,21 @@ zachowują się identycznie; różnice dotyczą raportowania błędów i wydajno
 
 |  | Interpreter (`--interp`) | AOT (`--aot`, domyślny) |
 |--|--------------------------|-------------------------|
-| Sposób uruchomienia testu | kompilacja sprawdzonego kodu źródłowego → VBC → wykonanie w tym samym procesie | kompilacja pliku → natywny plik binarny → uruchomienie podprocesu |
-| Czas startu | ~0 ms | ścieżka LLVM + uruchomienie procesu (~200 ms za pierwszym razem) |
+| Sposób uruchomienia testu | kompilacja sprawdzonego kodu źródłowego → VBC | kompilacja pliku → natywny plik binarny → uruchomienie podprocesu |
 | Raportowanie paniki | typ wyliczeniowy `Panic` języka Verum, pełna diagnostyka interpretera | kod wyjścia + przechwycone stdout/stderr |
 | `@property` | obsługiwane (jedyny poziom wspierający PBT — wstrzykiwanie argumentów dla każdej iteracji wymaga konstruowania obiektów `Value` w tym samym procesie) | automatycznie przełącza na interpreter |
 | Pokrycie kodu (`--coverage`) | nd. | instrumentacja liczników wejść dla każdej funkcji (tylko w pamięci; brak eksportu profilu na dysk) |
 | Typowe użycie | szybkie iteracje lokalne, odtwarzanie niestabilnych testów | CI, walidacja wydań |
 
+`--interp` — Po wybraniu wielu plików testowych Verum zwykle uruchamia osobny proces dla każdego pliku.
+
 Zarówno `--interp`, jak i `--aot` działają bezpośrednio w oparciu o wbudowane w
 plik binarny `verum` prekompilowane archiwum biblioteki standardowej
 (`runtime.vbca` i `runtime.core_metadata`), dzięki czemu samodzielne pliki
 binarne SDK wykonują testy bez konieczności posiadania sąsiedniego katalogu
-źródłowego `core/`. Gdy `[test].parallel = true`, `--test-threads` domyślnie
-przyjmuje wartość `2` dla `--aot` (ograniczając równoczesne zużycie pamięci
-przez LLVM) oraz liczbę rdzeni CPU hosta dla `--interp`.
+źródłowego `core/`.
+
+Uruchomienia z tym samym katalogiem stanu współdzielą dwa miejsca dla `--interp` i `--aot`. Opcja `--test-threads 1` uruchamia zestaw testów sekwencyjnie. Każde żądanie przydziału miejsca może czekać do 120 sekund. Pliki blokad domyślnie trafiają do `~/.verum/state/test-workers`. Aby zmienić katalog stanu, ustaw `VERUM_STATE_DIR` na ścieżkę bezwzględną.
 
 Polecenie `verum test --interp` sprawdza typy i kompiluje wybrany plik testowy,
 korzeń coga (`src/lib.vr` lub `src/main.vr`, jeśli istnieje) oraz importowane

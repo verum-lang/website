@@ -4,7 +4,7 @@ title: Kiểm thử
 description: "Tài liệu Verum: Kiểm thử."
 locale: "vi"
 canonicalId: "tooling/testing"
-canonicalSha256: "cd544ac95470a88f"
+canonicalSha256: "871bee634414414e"
 slug: "/vi/docs/tooling/testing"
 ---
 
@@ -59,7 +59,9 @@ fn main() {
 
 ## Khám phá kiểm thử {#discovery}
 
-`verum test` duyệt đệ quy `tests/*.vr` và thu thập:
+Chỉ khi gói có tên `core` và nằm trong thư mục `core/` chứa `mod.vr` thì Verum mới tìm thêm trong `../core-tests/`.
+
+`verum test` duyệt đệ quy `tests/*.vr` và `core-tests/*.vr` và thu thập:
 
 | Thuộc tính | Trở thành gì |
 |------------|--------------|
@@ -114,19 +116,20 @@ và hiệu năng:
 
 |  | Trình thông dịch (`--interp`) | AOT (`--aot`, mặc định) |
 |--|-------------------------------|-------------------------|
-| Cách kiểm thử chạy | biên dịch mã nguồn đã kiểm tra → VBC → thực thi trong tiến trình | biên dịch tệp → tệp nhị phân gốc → khởi chạy tiến trình |
-| Khởi động | ~0 ms | đường dẫn LLVM + khởi chạy tiến trình (~200 ms lần đầu) |
+| Cách kiểm thử chạy | biên dịch mã nguồn đã kiểm tra → VBC | biên dịch tệp → tệp nhị phân gốc → khởi chạy tiến trình |
 | Báo cáo panic | Enum `Panic` của Verum, chẩn đoán đầy đủ từ trình thông dịch | mã thoát + stdout/stderr được ghi lại |
 | `@property` | Được hỗ trợ (tầng duy nhất hỗ trợ PBT — việc chèn đối số theo từng lần lặp đòi hỏi khởi tạo `Value` trong tiến trình) | tự động hạ cấp sang trình thông dịch |
 | Độ phủ (`--coverage`) | không áp dụng | gắn bộ đếm đầu vào theo từng hàm (chỉ trong bộ nhớ; không xuất hồ sơ ra đĩa) |
 | Cách dùng điển hình | lặp nhanh tại máy cục bộ, tái hiện lỗi chập chờn | CI, xác thực bản phát hành |
 
+`--interp` — Khi chọn nhiều tệp kiểm thử, Verum thường khởi chạy một tiến trình riêng cho mỗi tệp.
+
 Cả `--interp` và `--aot` đều chạy trực tiếp trên kho lưu trữ thư viện chuẩn đã
 biên dịch trước được nhúng trong tệp nhị phân `verum` (`runtime.vbca` và
 `runtime.core_metadata`), nên các tệp nhị phân SDK độc lập thực thi kiểm thử
-mà không cần thư mục nguồn `core/` đi kèm. Khi `[test].parallel = true`,
-`--test-threads` mặc định là `2` dưới `--aot` (giới hạn bộ nhớ LLVM đồng thời)
-và bằng số CPU của máy chủ dưới `--interp`.
+mà không cần thư mục nguồn `core/` đi kèm.
+
+Các lần chạy `--interp` và `--aot` dùng cùng thư mục trạng thái chia sẻ hai vị trí xử lý. Dùng `--test-threads 1` để chạy tuần tự bộ kiểm thử. Mỗi yêu cầu cấp vị trí có thể chờ tối đa 120 giây. Tệp khóa mặc định nằm trong `~/.verum/state/test-workers`. Đặt `VERUM_STATE_DIR` thành đường dẫn tuyệt đối để thay đổi thư mục trạng thái.
 
 `verum test --interp` kiểm tra kiểu và biên dịch tệp kiểm thử được chọn, gốc
 cog (`src/lib.vr` hoặc `src/main.vr` khi có mặt), và các mô-đun anh em trong

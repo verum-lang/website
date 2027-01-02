@@ -4,7 +4,7 @@ title: "命令列介面 (CLI)"
 description: "Verum 文件：命令列介面 (CLI)。"
 locale: "zh-tw"
 canonicalId: "tooling/cli"
-canonicalSha256: "7910ba8d91afa6c3"
+canonicalSha256: "c0f543a9ad0b272e"
 slug: "/zh-tw/docs/tooling/cli"
 ---
 
@@ -177,7 +177,7 @@ verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|depen
 verum verify FILE --lsp-mode
 verum verify --check-smt-formula FILE
 verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
-             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--verify-profile NAME] [--budget DURATION] [--export PATH] [--diff GIT_REF] \
              [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
              [--compare-modes] [--interactive] [--interactive-tactic] \
              [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
@@ -333,20 +333,20 @@ verum fmt [--check]
 |------|------|
 | `--profile` | 顯示分析、證明準備與驗證各自耗費的時間。 |
 | `--profile-obligation` | 啟用 `--profile` 並列出最多十項最慢的檢查，包含失敗的嘗試。 |
-| `--budget DURATION` | 設定專案時間預算（`120s`、`2m`、`1h` 或秒數）。搭配 `FILE` 使用時，CLI 會發出警告並忽略該預算。 |
-| `--export PATH` | 啟用 `--profile` 並儲存 JSON 報告。針對單一檔案，請使用 `verum verify src/main.vr --export report.json`。 |
+| `--budget DURATION` | 設定專案時間預算（`120s`、`2m`、`1h` 或秒數）。搭配 `FILE` 使用時，CLI 會發出警告並忽略該預算。驗證專案時若只使用 `--mode runtime` 且未進行比較，CLI 會輸出純文字並忽略 `--budget` 和 `--export`。 |
+| `--export PATH` | 啟用 `--profile` 並儲存 JSON 報告。針對單一檔案，請使用 `verum verify src/main.vr --export report.json`。專案報告以 `files[].status` 記錄各檔案的結果。證明策略通常記錄於 `mode`。若 `mode` 為 `compare`，則證明策略記錄於 `comparison_strategy`。 |
 | `--distributed-cache URL` | S3 / Redis 共享證明快取（例如 `s3://bucket/verify-cache`）。 |
 | `--verify-profile NAME` | 針對專案，選取 `verum.toml` 中 `[verify.profiles]` 下的設定檔。 |
 | `--diff GIT_REF` | 來自 `--diff` 的變更檔案清單並不保證只會驗證那些檔案。若需要隔離驗證，請對命令指定具體路徑。 |
 | `--dump-smt DIR` | 將每筆 SMT-LIB 查詢傾印至 `DIR/<function>-<idx>.smt2`。 |
 | `--check-smt-formula FILE` | 將原始 `.smt2` 檔案分派給已設定的求解器；輸出 `sat/unsat/unknown`。會忽略 `FILE` 引數。 |
 | `--solver-protocol` | 在 stderr 上記錄每次求解器的傳送／接收內容，前綴為 `[→]` / `[←]`。 |
-| `--lsp-mode` | `--lsp-mode` 會輸出診斷列並在匯出報告或評估一般結束狀態前即返回。在 CI 中請省略此旗標並取消設定 `VERUM_LSP_MODE`。 |
+| `--lsp-mode` | `--lsp-mode` 或 `VERUM_LSP_MODE` 會以每行一筆 JSON 的形式輸出診斷資訊。`--export` 和一般結束代碼仍然有效。 |
 | `--interactive-tactic` | 開啟與 `--interactive` 相同的專案工作階段。請省略 `FILE`。 |
 | `--smt-proof-preference FORMAT` | 驗證所選格式（預設為 `verum-native`，亦可為 `canonical` 或 `alethe`）。此旗標不會寫出憑證。 |
 | `--closure-cache` | 在專案模式下，`--closure-cache` 會請求定理快取。`--closure-cache-root PATH` 會指定目錄並同樣請求快取。請以相同的[輸入](../tooling/incremental-cache.md)比較執行結果，並在將加速歸因於快取重用前先確認實際的快取命中情況。 |
 | `--closure-cache-root PATH` | 指定專案定理快取的目錄，並隱含啟用 `--closure-cache`。 |
-| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) 會獨立執行專案分派器。請讀取 `theorems[].verdict`。`open` 與 `timeout` 會使執行失敗。`dispatch_pending` 在 `thorough` 與 `certified` 模式下視為失敗，其餘模式則為建議訊息。僅有 `closed` 代表分派器已關閉該義務。 |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) 會獨立執行專案分派器。請讀取 `theorems[].verdict`。`open` 與 `timeout` 會使執行失敗。`dispatch_pending` 在 `thorough` 與 `certified` 模式下視為失敗，其餘模式則為建議訊息。僅有 `closed` 代表分派器已關閉該義務。若宣告的策略包含 `thorough` 或 `certified`，每個待處理的定理只計入 `pending_strict` 一次。在 `totals` 中，`dispatch_pending` 包含 `pending_strict`。`hard_failures` 為正時結束代碼為 `105`。`hard_failures = open + timeout + pending_strict`。 |
 | `--ladder-format plain\|json` | `--ladder` 的輸出格式。JSON 格式適合供 CI / IDE 取用。 |
 
 `[verify]` 中的資訊清單對應項目為：`total_budget`、`slow_threshold`、`distributed_cache`、`cache_dir`、`cache_max_size`、`cache_ttl`、`profile_slow_functions`、`profile_threshold`、`profiles.<name>.*`。CLI 旗標永遠覆寫資訊清單設定。

@@ -4,7 +4,7 @@ title: "CLI İş Akışı"
 description: "Verum sözleşmelerini denetleyin, başarısız kanıtları tanılama ile inceleyin ve JSON raporlarını CI ortamında güvenle kullanın."
 locale: "tr"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "92ea9c0eb30b62fd"
+canonicalSha256: "6bc2a89d98c5f460"
 slug: "/tr/docs/verification/cli-workflow"
 ---
 
@@ -88,6 +88,8 @@ Varsayılan `--mode proof` kipidir. İlgili stratejiyi seçmek için `thorough` 
 
 `verum verify FILE --export report.json` bir doğrulama raporu yazar. Her çalıştırma için kaynak dosyadan ayrı, yeni bir yol kullanın. Erken hatalar önceki bir raporu dokunulmadan bırakabilir.
 
+Proje raporu her dosyanın sonucunu `files[].status` alanında gösterir. İspat stratejisi `mode` alanında yer alır. `mode` değeri `compare` ise strateji `comparison_strategy` alanındadır. Süre sınırı nedeniyle bir dosya veya karşılaştırma adımı (`runtime_check`) atlanırsa ilgili durum `skipped_budget`, `budget_status` değeri ise `exhausted` olur. Tüm işlemler adım atlanmadan süre dolduktan sonra tamamlanırsa bu değer `exceeded` olur. Her iki durumda da çıkış kodu `105` olur.
+
 `verum export` ve takma adı `verum export-proofs`, `typed-ir` ve `owl2-fs` biçimlerini destekler. Lean, Coq, Agda, Dedukti veya Metamath kanıt sertifikaları için istekler çıktı yazmadan önce `106` döndürür. Bkz. [kanıt dışa aktarımı](./proof-export.md).
 
 ### Karşılaştırma ve etkileşimli kipler {#comparison-and-interactive-modes}
@@ -97,6 +99,8 @@ Bir proje için `--compare-modes`, kanıt doğrulamasını tek başına denetiml
 ### Merdiven dağıtımı (`--ladder`) {#ladder-dispatch-ladder}
 
 `verum verify --ladder --ladder-format json` proje dağıtıcısını ayrı çalıştırır. `theorems[].verdict` alanını okuyun. `open` ve `timeout` çalıştırmayı başarısız kılar. `dispatch_pending`, `thorough` ve `certified` için hata, diğer durumlarda uyarıdır. Yalnızca `closed` dağıtıcının yükümlülüğü kapattığı anlamına gelir.
+
+Bildirilen stratejilerden biri `thorough` veya `certified` ise bekleyen teorem `pending_strict` sayacına yalnızca bir kez eklenir. `totals` içinde `dispatch_pending` sayısı `pending_strict` değerini içerir. `hard_failures` pozitifse çıkış kodu `105` olur. `hard_failures = open + timeout + pending_strict`.
 
 ### Kapanış önbelleği artımlı doğrulama (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
@@ -213,11 +217,11 @@ Bir teorem `function` alanında `theorem workspace_window_fits` olarak görüneb
 
 ### 10.2 Eşleşen JSON biçimini okuma {#10-2-json-schema-stability}
 
-`verify --export`, `results` ve toplu sayıları üretir. `verify --ladder --ladder-format json`, `theorems` ve `totals` üretir. `audit --format json` kendi biçimine sahiptir. `verum verify` genel bir `--json` bayrağına sahip değildir.
+`verify FILE --export PATH`, `results` ve toplu sayıları üretir. `verify --ladder --ladder-format json`, `theorems` ve `totals` üretir. `audit --format json` kendi biçimine sahiptir. `verum verify` genel bir `--json` bayrağına sahip değildir.
 
 ### 10.3 LSP ve Studio {#10-3-lsp}
 
-`--lsp-mode` tanılama satırlarını üretir ve bir rapor dışa aktarmadan veya olağan çıkış durumunu değerlendirmeden önce döner. CI için bunu kullanmayın ve `VERUM_LSP_MODE` değişkenini kaldırın.
+`--lsp-mode` veya `VERUM_LSP_MODE` her satırda bir JSON tanısı üretir. `--export` ve normal çıkış kodları geçerliliğini korur. Karşılaştırma olmadan `--mode runtime` ile proje denetlenirken CLI düz metin üretir ve `--budget` ile `--export` seçeneklerini yok sayar.
 
 [Studio](../tooling/studio.md), tekil kanıt denetimleri için `verum-source-replay` kullanır. Seçili bildirim ve profilini ayrı herhangi bir CLI raporunun yanında kaydedin.
 

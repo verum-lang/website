@@ -352,12 +352,10 @@ parallel     = true        # default: true (set false for serial execution)
 timeout_secs = 60          # default: 60; 0 = no timeout per test
 ```
 
-CLI override for thread count when `parallel = true` (by default, `--aot` uses
-2 workers to bound concurrent LLVM memory while `--interp` uses the host CPU
-count):
+Runs using the same state directory share two worker slots across `--interp` and `--aot`. Use `--test-threads 1` to run a suite serially.
 
 ```bash
-verum test --test-threads 4    # cap at 4 workers
+verum test --test-threads 2
 verum test --test-threads 1    # serialize despite [test].parallel
 ```
 

@@ -4,7 +4,7 @@ title: 测试最佳实践
 description: "Verum 文档：测试最佳实践。"
 locale: "zh"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/zh/docs/guides/testing-best-practices"
 ---
 
@@ -317,10 +317,10 @@ parallel     = true        # 默认值：true（设为 false 可串行执行）
 timeout_secs = 60          # 默认值：60；0 = 单个测试不设超时
 ```
 
-当 `parallel = true` 时，通过 CLI 覆盖线程数（默认情况下，`--aot` 使用 2 个工作线程以限制并发 LLVM 内存占用，而 `--interp` 使用宿主机 CPU 核心数）：
+使用同一状态目录的 `--interp` 和 `--aot` 运行共享两个工作槽位。使用 `--test-threads 1` 可串行运行测试套件。
 
 ```bash
-verum test --test-threads 4    # 上限设为 4 个工作线程
+verum test --test-threads 2
 verum test --test-threads 1    # 尽管配置了 [test].parallel，仍串行执行
 ```
 

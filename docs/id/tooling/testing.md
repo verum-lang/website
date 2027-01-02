@@ -4,7 +4,7 @@ title: Pengujian
 description: "Dokumentasi Verum: Pengujian."
 locale: "id"
 canonicalId: "tooling/testing"
-canonicalSha256: "cd544ac95470a88f"
+canonicalSha256: "871bee634414414e"
 slug: "/id/docs/tooling/testing"
 ---
 
@@ -59,7 +59,9 @@ fn main() {
 
 ## Penemuan pengujian {#discovery}
 
-`verum test` menelusuri `tests/*.vr` (secara rekursif) dan mengumpulkan:
+Hanya paket bernama `core` dalam direktori `core/` yang berisi `mod.vr` yang juga mencari di `../core-tests/`.
+
+`verum test` menelusuri `tests/*.vr` dan `core-tests/*.vr` (secara rekursif) dan mengumpulkan:
 
 | Atribut | Menjadi apa |
 |---------|-------------|
@@ -111,19 +113,20 @@ yang lolos; perbedaannya terletak pada pelaporan mode kegagalan dan kinerja:
 
 |  | Interpreter (`--interp`) | AOT (`--aot`, bawaan) |
 |--|--------------------------|-----------------------|
-| Cara pengujian berjalan | kompilasi sumber terperiksa → VBC → eksekusi dalam proses | kompilasi berkas → biner native → jalankan proses baru |
-| Waktu mulai | ~0 ms | jalur LLVM + pembuatan proses (~200 ms pertama kali) |
+| Cara pengujian berjalan | kompilasi sumber terperiksa → VBC | kompilasi berkas → biner native → jalankan proses baru |
 | Pelaporan panik | enum `Panic` Verum, diagnostik interpreter lengkap | kode keluar + stdout/stderr yang ditangkap |
 | `@property` | Didukung (satu-satunya tingkat yang mendukung PBT — injeksi argumen per iterasi memerlukan konstruksi `Value` dalam proses) | otomatis diturunkan ke interpreter |
 | Cakupan (`--coverage`) | tidak tersedia | instrumentasi penghitung entri per fungsi (hanya dalam memori; tanpa ekspor profil ke disk) |
 | Penggunaan umum | iterasi lokal cepat, reproduksi pengujian tidak stabil (flaky) | CI, validasi rilis |
 
+`--interp` — Jika beberapa berkas pengujian dipilih, Verum biasanya memulai proses terpisah untuk setiap berkas.
+
 Baik `--interp` maupun `--aot` berjalan langsung menggunakan arsip pustaka standar
 prakompilasi yang tertanam di biner `verum` (`runtime.vbca` dan `runtime.core_metadata`),
 sehingga biner SDK mandiri mengeksekusi pengujian tanpa memerlukan direktori sumber
-`core/` yang berdampingan. Ketika `[test].parallel = true`, `--test-threads` secara bawaan bernilai
-`2` di bawah `--aot` (membatasi memori LLVM bersamaan) dan sama dengan jumlah CPU host
-di bawah `--interp`.
+`core/` yang berdampingan.
+
+Eksekusi `--interp` dan `--aot` dengan direktori status yang sama berbagi dua slot pekerja. Gunakan `--test-threads 1` untuk menjalankan rangkaian pengujian secara berurutan. Setiap permintaan slot dapat menunggu hingga 120 detik. Lokasi bawaan berkas pengunci adalah `~/.verum/state/test-workers`. Untuk mengubah direktori status, tetapkan jalur absolut pada `VERUM_STATE_DIR`.
 
 `verum test --interp` memeriksa tipe dan mengompilasi berkas pengujian yang dipilih,
 akar cog (`src/lib.vr` atau `src/main.vr`, bila ada), dan modul `src` saudara

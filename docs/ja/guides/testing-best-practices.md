@@ -4,7 +4,7 @@ title: テストのベストプラクティス
 description: "Verum ドキュメント: テストのベストプラクティス。"
 locale: "ja"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/ja/docs/guides/testing-best-practices"
 ---
 
@@ -317,10 +317,10 @@ parallel     = true        # デフォルト: true（直列実行にする場合
 timeout_secs = 60          # デフォルト: 60; 0 = テストごとのタイムアウトなし
 ```
 
-`parallel = true` の場合に CLI からスレッド数を上書きする方法（デフォルトでは、並列 LLVM メモリ使用量を抑えるため `--aot` は 2 ワーカー、`--interp` はホスト CPU 数を使用します）:
+状態ディレクトリが同じ実行では、`--interp` と `--aot` で合計 2 枠を共有します。テストスイートを逐次実行するには `--test-threads 1` を指定します。
 
 ```bash
-verum test --test-threads 4    # 最大 4 ワーカーに制限
+verum test --test-threads 2
 verum test --test-threads 1    # [test].parallel の設定にかかわらず直列実行
 ```
 

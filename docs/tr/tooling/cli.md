@@ -4,7 +4,7 @@ title: CLI
 description: "Verum dokümantasyonu: CLI."
 locale: "tr"
 canonicalId: "tooling/cli"
-canonicalSha256: "7910ba8d91afa6c3"
+canonicalSha256: "c0f543a9ad0b272e"
 slug: "/tr/docs/tooling/cli"
 ---
 
@@ -275,7 +275,7 @@ verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|depen
 verum verify FILE --lsp-mode
 verum verify --check-smt-formula FILE
 verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
-             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--verify-profile NAME] [--budget DURATION] [--export PATH] [--diff GIT_REF] \
              [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
              [--compare-modes] [--interactive] [--interactive-tactic] \
              [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
@@ -463,20 +463,20 @@ kanıtlamadan bir denetim çalıştırır. Dosya raporları ve çıkış kodlar�
 |------|---------|
 | `--profile` | Analizin, kanıt hazırlığının ve doğrulamanın her birinin ne kadar süre aldığını gösterir. |
 | `--profile-obligation` | `--profile` seçeneğini etkinleştirir ve başarısız denemeler dahil en yavaş on denetime kadar listeler. |
-| `--budget DURATION` | Proje zaman bütçesini ayarlar (`120s`, `2m`, `1h` veya saniye sayısı). `FILE` ile CLI uyarı verir ve bütçeyi yoksayar. |
-| `--export PATH` | `--profile` seçeneğini etkinleştirir ve bir JSON raporu kaydeder. Tek bir dosya için `verum verify src/main.vr --export report.json` kullanın. |
+| `--budget DURATION` | Proje zaman bütçesini ayarlar (`120s`, `2m`, `1h` veya saniye sayısı). `FILE` ile CLI uyarı verir ve bütçeyi yoksayar. Karşılaştırma olmadan `--mode runtime` ile proje denetlenirken CLI düz metin üretir ve `--budget` ile `--export` seçeneklerini yok sayar. |
+| `--export PATH` | `--profile` seçeneğini etkinleştirir ve bir JSON raporu kaydeder. Tek bir dosya için `verum verify src/main.vr --export report.json` kullanın. Proje raporu her dosyanın sonucunu `files[].status` alanında gösterir. İspat stratejisi `mode` alanında yer alır. `mode` değeri `compare` ise strateji `comparison_strategy` alanındadır. |
 | `--distributed-cache URL` | S3 / Redis paylaşılan kanıt önbelleği (ör. `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | Proje için `verum.toml` içindeki `[verify.profiles]` altından bir profil seçer. |
 | `--diff GIT_REF` | `--diff` kaynağından gelen değişen dosya listesi yalnızca bu dosyaların doğrulanacağını garanti etmez. Yalıtım önemli olduğunda komuta belirli bir yol verin. |
 | `--dump-smt DIR` | Her SMT-LIB sorgusunu `DIR/<function>-<idx>.smt2` dosyasına döker. |
 | `--check-smt-formula FILE` | Yapılandırılan çözücüye ham bir `.smt2` dosyası gönderir; `sat/unsat/unknown` yazdırır. `FILE` argümanını yoksayar. |
 | `--solver-protocol` | Her çözücü gönderim/alımını `[→]` / `[←]` ön ekiyle stderr'e günlüğe kaydeder. |
-| `--lsp-mode` | `--lsp-mode` tanılama satırlarını üretir ve bir rapor dışa aktarmadan veya olağan çıkış durumunu değerlendirmeden önce döner. CI için bunu atlayın ve `VERUM_LSP_MODE` değişkenini kaldırın. |
+| `--lsp-mode` | `--lsp-mode` veya `VERUM_LSP_MODE` her satırda bir JSON tanısı üretir. `--export` ve normal çıkış kodları geçerliliğini korur. |
 | `--interactive-tactic` | `--interactive` ile aynı proje oturumunu açar. `FILE` argümanını atlayın. |
 | `--smt-proof-preference FORMAT` | Seçilen biçimi doğrular (varsayılan olarak `verum-native`, `canonical` veya `alethe`). Bir sertifika yazmaz. |
 | `--closure-cache` | Proje kipinde `--closure-cache` teorem önbelleklemesi ister. `--closure-cache-root PATH` dizini seçer ve yine önbellekleme ister. Aynı [girdilerle](../tooling/incremental-cache.md) çalıştırmaları karşılaştırın ve bir hızlanmayı yeniden kullanıma atfetmeden önce gerçek önbellek isabetlerini denetleyin. |
 | `--closure-cache-root PATH` | Projenin teorem önbelleği için bir dizin ister ve `--closure-cache` seçeneğini ima eder. |
-| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) proje yönlendiricisini ayrı olarak çalıştırır. `theorems[].verdict` alanını okuyun. `open` ve `timeout` çalıştırmayı başarısız kılar. `dispatch_pending`, `thorough` ve `certified` için bir başarısızlık, diğer durumlarda ise uyarıdır. Yalnızca `closed` yönlendiricinin yükümlülüğü kapattığı anlamına gelir. |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) proje yönlendiricisini ayrı olarak çalıştırır. `theorems[].verdict` alanını okuyun. `open` ve `timeout` çalıştırmayı başarısız kılar. `dispatch_pending`, `thorough` ve `certified` için bir başarısızlık, diğer durumlarda ise uyarıdır. Yalnızca `closed` yönlendiricinin yükümlülüğü kapattığı anlamına gelir. Bildirilen stratejilerden biri `thorough` veya `certified` ise bekleyen teorem `pending_strict` sayacına yalnızca bir kez eklenir. `totals` içinde `dispatch_pending` sayısı `pending_strict` değerini içerir. `hard_failures` pozitifse çıkış kodu `105` olur. `hard_failures = open + timeout + pending_strict`. |
 | `--ladder-format plain\|json` | `--ladder` için çıktı biçimi. CI / IDE tüketimi için uygun JSON. |
 
 `[verify]` içindeki bildirim eşdeğerleri: `total_budget`, `slow_threshold`,

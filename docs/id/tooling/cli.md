@@ -4,7 +4,7 @@ title: CLI
 description: "Dokumentasi Verum: CLI."
 locale: "id"
 canonicalId: "tooling/cli"
-canonicalSha256: "7910ba8d91afa6c3"
+canonicalSha256: "c0f543a9ad0b272e"
 slug: "/id/docs/tooling/cli"
 ---
 
@@ -263,7 +263,7 @@ verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|depen
 verum verify FILE --lsp-mode
 verum verify --check-smt-formula FILE
 verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
-             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--verify-profile NAME] [--budget DURATION] [--export PATH] [--diff GIT_REF] \
              [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
              [--compare-modes] [--interactive] [--interactive-tactic] \
              [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
@@ -447,20 +447,20 @@ Bawaannya adalah `--mode proof`. Gunakan `thorough` atau `certified` untuk memil
 |------|--------|
 | `--profile` | Menampilkan berapa lama waktu yang dihabiskan analisis, persiapan bukti, dan verifikasi masing-masing. |
 | `--profile-obligation` | Mengaktifkan `--profile` dan mencantumkan hingga sepuluh pemeriksaan terlambat, termasuk percobaan yang gagal. |
-| `--budget DURATION` | Menetapkan anggaran waktu proyek (`120s`, `2m`, `1h`, atau jumlah detik). Dengan `FILE`, CLI memperingatkan dan mengabaikan anggaran. |
-| `--export PATH` | Mengaktifkan `--profile` dan menyimpan laporan JSON. Untuk berkas tunggal, gunakan `verum verify src/main.vr --export report.json`. |
+| `--budget DURATION` | Menetapkan anggaran waktu proyek (`120s`, `2m`, `1h`, atau jumlah detik). Dengan `FILE`, CLI memperingatkan dan mengabaikan anggaran. Saat memeriksa proyek dengan `--mode runtime` tanpa perbandingan, CLI menghasilkan teks biasa dan mengabaikan `--budget` dan `--export`. |
+| `--export PATH` | Mengaktifkan `--profile` dan menyimpan laporan JSON. Untuk berkas tunggal, gunakan `verum verify src/main.vr --export report.json`. Laporan proyek mencatat hasil setiap berkas dalam `files[].status`. Strategi pembuktian tercantum dalam `mode`. Jika `mode` bernilai `compare`, strategi tercantum dalam `comparison_strategy`. |
 | `--distributed-cache URL` | Tembolok bukti bersama S3 / Redis (mis. `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | Untuk proyek, memilih profil dari `[verify.profiles]` di `verum.toml`. |
 | `--diff GIT_REF` | Daftar berkas berubah dari `--diff` tidak menjamin bahwa hanya berkas-berkas tersebut yang akan diverifikasi. Berikan jalur spesifik ke perintah bila isolasi diperlukan. |
 | `--dump-smt DIR` | Mencurahkan setiap kueri SMT-LIB ke `DIR/<function>-<idx>.smt2`. |
 | `--check-smt-formula FILE` | Mengirim berkas `.smt2` mentah ke solver yang dikonfigurasi; mencetak `sat/unsat/unknown`. Mengabaikan argumen `FILE`. |
 | `--solver-protocol` | Mencatat setiap kirim/terima solver pada stderr, diawali `[→]` / `[←]`. |
-| `--lsp-mode` | `--lsp-mode` memancarkan baris diagnostik dan kembali sebelum mengekspor laporan atau mengevaluasi status keluar biasa. Untuk CI, abaikan flag ini dan hapus pengaturan `VERUM_LSP_MODE`. |
+| `--lsp-mode` | `--lsp-mode` atau `VERUM_LSP_MODE` menghasilkan satu diagnostik JSON per baris. `--export` dan kode keluar biasa tetap berlaku. |
 | `--interactive-tactic` | Membuka sesi proyek yang sama seperti `--interactive`. Abaikan `FILE`. |
 | `--smt-proof-preference FORMAT` | Memvalidasi format yang dipilih (`verum-native` secara bawaan, `canonical`, atau `alethe`). Opsi ini tidak menulis sertifikat. |
 | `--closure-cache` | Dalam mode proyek, `--closure-cache` meminta penyimpanan tembolok teorema. `--closure-cache-root PATH` memilih direktori dan juga meminta penyimpanan tembolok. Bandingkan proses dengan [masukan](../tooling/incremental-cache.md) yang sama dan periksa temuan tembolok aktual sebelum mengaitkan percepatan pada penggunaan ulang. |
 | `--closure-cache-root PATH` | Meminta direktori bagi tembolok teorema proyek dan menyiratkan `--closure-cache`. |
-| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) menjalankan pengirim proyek secara terpisah. Baca `theorems[].verdict`. `open` dan `timeout` menggagalkan proses. `dispatch_pending` adalah kegagalan untuk `thorough` dan `certified` serta bersifat anjuran untuk lainnya. Hanya `closed` yang berarti pengirim menutup kewajiban tersebut. |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) menjalankan pengirim proyek secara terpisah. Baca `theorems[].verdict`. `open` dan `timeout` menggagalkan proses. `dispatch_pending` adalah kegagalan untuk `thorough` dan `certified` serta bersifat anjuran untuk lainnya. Hanya `closed` yang berarti pengirim menutup kewajiban tersebut. Teorema yang tertunda dihitung sekali dalam `pending_strict` jika ada strategi yang dideklarasikan sebagai `thorough` atau `certified`. Dalam `totals`, `dispatch_pending` mencakup `pending_strict`. Jika `hard_failures` positif, kode keluar bernilai `105`. `hard_failures = open + timeout + pending_strict`. |
 | `--ladder-format plain\|json` | Format keluaran untuk `--ladder`. JSON cocok untuk konsumsi CI / IDE. |
 
 Padanan manifes di `[verify]`: `total_budget`, `slow_threshold`,

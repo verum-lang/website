@@ -4,7 +4,7 @@ title: Лучшие практики тестирования
 description: "Документация Verum: лучшие практики тестирования."
 locale: "ru"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/ru/docs/guides/testing-best-practices"
 ---
 
@@ -354,12 +354,10 @@ parallel     = true        # по умолчанию: true (установите
 timeout_secs = 60          # по умолчанию: 60; 0 = без таймаута на тест
 ```
 
-Переопределение числа потоков из CLI, когда `parallel = true` (по умолчанию
-`--aot` использует 2 воркера для ограничения параллельного потребления памяти
-LLVM, а `--interp` — число ядер CPU хоста):
+Запуски с общим каталогом состояния делят два слота для `--interp` и `--aot`. Для последовательного выполнения набора укажите `--test-threads 1`.
 
 ```bash
-verum test --test-threads 4    # ограничить 4 воркерами
+verum test --test-threads 2
 verum test --test-threads 1    # сериализовать вопреки [test].parallel
 ```
 

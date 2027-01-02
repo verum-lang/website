@@ -4,7 +4,7 @@ title: Test yazma en iyi uygulamaları
 description: "Verum belgeleri: Test yazma en iyi uygulamaları."
 locale: "tr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/tr/docs/guides/testing-best-practices"
 ---
 
@@ -369,12 +369,10 @@ parallel     = true        # varsayılan: true (seri yürütme için false ayarl
 timeout_secs = 60          # varsayılan: 60; 0 = test başına zaman aşımı yok
 ```
 
-`parallel = true` iken iş parçacığı sayısı için CLI geçersiz kılması
-(varsayılan olarak `--aot` eşzamanlı LLVM belleğini sınırlamak için 2
-işçi kullanırken `--interp` konak CPU sayısını kullanır):
+Aynı durum dizinini kullanan `--interp` ve `--aot` çalıştırmaları toplam iki iş yuvasını paylaşır. Testleri sırayla çalıştırmak için `--test-threads 1` kullanın.
 
 ```bash
-verum test --test-threads 4    # en fazla 4 işçi ile sınırla
+verum test --test-threads 2
 verum test --test-threads 1    # [test].parallel ayarına rağmen seri çalıştır
 ```
 

@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -123,6 +123,7 @@ Các cờ:
   Chạy lại `verum run --interp --timings .` tại thư mục gốc của dự án. `ProjectCachedVbc` cho biết
   trình thông dịch đã dùng lại mã byte trong bộ nhớ đệm. `ProjectInterpreter` cho biết Verum đã
   biên dịch lại dự án.
+  Khi chạy trên máy ảo, `stderr` còn hiển thị `Baseline JIT` kèm JSON, kể cả khi dùng lại mã byte trong bộ nhớ đệm. `policy` cho biết quyền thực thi, `code_bytes` đếm số byte đã sinh và `returned` đếm số lần trả quyền điều khiển về máy ảo theo luồng logic, kể cả khi thoát vòng lặp bình thường.
 - `--allow <SCOPE>` (có thể lặp lại) — thêm một cấp phép cho script (`<kind>[=<targets>]`,
   ví dụ `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — cấp vô điều kiện mọi loại quyền cho script; loại trừ lẫn nhau với `--deny-all`.
@@ -172,12 +173,14 @@ sẽ phát lại chính xác các chẩn đoán đã tuần tự hóa khi trúng
 
 ### `verum test` {#verum-test}
 
-Phát hiện các hàm `@test`, `@property`, và `@test_case` trong `tests/`
+Phát hiện các hàm `@test`, `@property`, và `@test_case` trong `tests/` và `core-tests/`
 và chạy chúng dựa trên kho lưu trữ thư viện chuẩn biên dịch sẵn được nhúng trong tệp nhị phân
 (`runtime.vbca` và `runtime.core_metadata`), không cần thư mục mã nguồn `core/`
 liền kề. Tầng thực thi được điều khiển bởi `--interp` / `--aot` (mặc định:
 AOT; các kiểm thử thuộc tính luôn đi qua trình thông dịch bất kể cờ nào
 — xem **[Công cụ → Kiểm thử thuộc tính](/vi/docs/tooling/property-testing)**).
+
+Chỉ khi gói có tên `core` và nằm trong thư mục `core/` chứa `mod.vr` thì Verum mới tìm thêm trong `../core-tests/`.
 
 Lọc:
 - `--filter <STR>` — khớp chuỗi con trên tên kiểm thử.
@@ -188,14 +191,14 @@ Lọc:
 - `--list` — in danh sách kiểm thử phát hiện được rồi thoát mà không chạy.
 
 Tầng:
-- `--interp` — trình thông dịch Tầng 0 (trong cùng tiến trình, lặp nhanh).
+- `--interp` — trình thông dịch Tầng 0. Khi chọn nhiều tệp kiểm thử, Verum thường khởi chạy một tiến trình riêng cho mỗi tệp.
 - `--aot` — tệp nhị phân gốc Tầng 1 cho từng kiểm thử (mặc định).
 - `--tier interpret|aot` — tương tự, dạng đầy đủ.
 
 Thời gian chạy:
 - `--release`.
 - `--nocapture` — không chặn stdout/stderr.
-- `--test-threads <N>` — số luồng chạy song song khi `[test] parallel = true` trong `verum.toml` (mặc định là `2` cho `--aot` và số CPU máy chủ cho `--interp`). Được thực thi bởi một rayon pool chuyên dụng.
+- `--test-threads <N>` — Các lần chạy `--interp` và `--aot` dùng cùng thư mục trạng thái chia sẻ hai vị trí xử lý. Dùng `--test-threads 1` để chạy tuần tự bộ kiểm thử.
 - `--coverage` — bật ghi đo độ phủ bộ đếm đầu hàm trên các tệp nhị phân kiểm thử AOT (không xuất profile ra ngoài).
 
 Đầu ra:
@@ -408,13 +411,14 @@ dự án khi bỏ qua `FILE`). Xem thêm
 - `--ladder` — định tuyến các nghĩa vụ `@verify(strategy)` qua bộ điều phối
   thang kiểm chứng có kiểu và xuất phán quyết cho từng định lý (`Closed`,
   `Open`, `DispatchPending`, `Timeout`).
+  Mỗi định lý đang chờ chỉ được tính một lần vào `pending_strict` nếu có ít nhất một chiến lược đã khai báo là `thorough` hoặc `certified`. Trong `totals`, `dispatch_pending` bao gồm `pending_strict`. Nếu `hard_failures` dương, mã thoát là `105`. `hard_failures = open + timeout + pending_strict`.
 - `--ladder-format <plain|json>` — định dạng đầu ra cho `--ladder` (mặc định `plain`).
 
 **Phân tích hiệu năng**:
 - `--profile` — hiển thị thời gian dành cho phân tích, chuẩn bị chứng minh và kiểm chứng.
 - `--profile-obligation` — bật `--profile` và liệt kê tối đa mười phép kiểm tra chậm nhất, bao gồm cả các lần thử thất bại.
 - `--export <PATH>` — bật `--profile` và lưu báo cáo JSON. Với một tệp đơn lẻ, dùng `verum verify src/main.vr --export report.json`.
-  Trong lần chạy dự án, mỗi tệp ghi vào cùng một đường dẫn. Để giữ các báo cáo riêng biệt, hãy dùng một đường dẫn đầu ra khác nhau cho mỗi `FILE`.
+  Báo cáo dự án ghi kết quả của từng tệp trong `files[].status`. Chiến lược chứng minh nằm trong `mode`. Nếu `mode` là `compare`, chiến lược nằm trong `comparison_strategy`. Khi kiểm tra dự án bằng `--mode runtime` mà không so sánh, CLI xuất văn bản thuần và bỏ qua `--budget` và `--export`.
   Với một định lý, hãy đọc `status` trước khi dùng `counterexample`. `timeout` nghĩa là đã hết ngân sách thời gian, `interrupted` nghĩa là bộ giải bị dừng, và `inconclusive` nghĩa là phép kiểm tra không thể quyết định mục tiêu. Nếu `failed` không có phản ví dụ, hãy đọc `diagnostic` để xem vì sao chứng minh vẫn mở. Chỉ một mô hình được báo cáo mới cung cấp các đầu vào để kiểm tra.
 
 **Gỡ lỗi**:
@@ -427,7 +431,7 @@ dự án khi bỏ qua `FILE`). Xem thêm
 - `--solver-protocol` — ghi nhật ký mọi gói gửi/nhận của bộ giải ra stderr (tiền tố
   `[→]` / `[←]`). Hữu ích để chẩn đoán các hành vi đặc thù giữa các bộ giải.
 - `--show-cost` — in mô hình chi phí của nghĩa vụ SMT.
-- `--compare-modes` — chạy nhiều chế độ trên cùng các mục tiêu và đối chiếu chênh lệch.
+- Đối với một dự án, `--compare-modes` so sánh việc kiểm chứng chứng minh với việc chỉ kiểm tra.
 
 **Tương tác / tích hợp**:
 - `--interactive` — đi qua từng nghĩa vụ một.

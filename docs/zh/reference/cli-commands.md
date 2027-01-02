@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -116,6 +116,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `-r, --release` — 应用 `release` 配置并保留选定的执行层级。脚本中显式指定的 `[profile].opt-level` 优先。
 - `--timings` — 将实际执行路径和耗时写入 `stderr`，包括命中缓存的情况。使用 AOT 时，计时在原生程序启动前结束。
   在项目根目录再次运行 `verum run --interp --timings .`。`ProjectCachedVbc` 表示解释器复用了缓存中的字节码。`ProjectInterpreter` 表示 Verum 重新编译了项目。
+  在虚拟机中运行时，即使命中字节码缓存，`stderr` 也会输出 `Baseline JIT` 和后续的 JSON。`policy` 表示执行权限，`code_bytes` 表示生成的字节数，`returned` 统计逻辑上返回虚拟机的次数，包括正常退出循环的情况。
 - `--allow <SCOPE>`（可重复）— 授予脚本权限（`<kind>[=<targets>]`，例如 `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
 - `--allow-all` — 无条件授予全部脚本权限类别；与 `--deny-all` 互斥。
 - `--deny-all` — 撤回全部脚本权限（含 frontmatter 声明）；与 `--allow-all` 互斥。
@@ -142,7 +143,9 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 ### `verum test` {#verum-test}
 
-在 `tests/` 中发现 `@test`、`@property` 和 `@test_case` 函数，并直接使用二进制文件内嵌的预编译标准库归档（`runtime.vbca` 与 `runtime.core_metadata`）运行它们，无需相邻的 `core/` 源码目录。执行层级由 `--interp` / `--aot` 控制（默认：AOT；属性测试无论如何始终通过解释器运行 — 参见 **[工具链 → 属性测试](/zh/docs/tooling/property-testing)**）。
+在 `tests/` 和 `core-tests/` 中发现 `@test`、`@property` 和 `@test_case` 函数，并直接使用二进制文件内嵌的预编译标准库归档（`runtime.vbca` 与 `runtime.core_metadata`）运行它们，无需相邻的 `core/` 源码目录。执行层级由 `--interp` / `--aot` 控制（默认：AOT；属性测试无论如何始终通过解释器运行 — 参见 **[工具链 → 属性测试](/zh/docs/tooling/property-testing)**）。
+
+只有当包名为 `core` 且包所在的 `core/` 目录包含 `mod.vr` 时，才会额外搜索 `../core-tests/`。
 
 过滤：
 - `--filter <STR>` — 按测试名称子串匹配。
@@ -153,14 +156,14 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--list` — 打印发现的测试并直接退出而不运行。
 
 执行层级：
-- `--interp` — Tier 0 解释器（进程内执行，适合快速迭代）。
+- `--interp` — Tier 0 解释器。选择多个测试文件时，Verum 通常为每个文件启动单独的进程。
 - `--aot` — 每个测试生成 Tier 1 原生二进制文件（默认）。
 - `--tier interpret|aot` — 同上，长参数形式。
 
 运行时：
 - `--release`。
 - `--nocapture` — 不抑制标准输出/标准错误。
-- `--test-threads <N>` — 在 `verum.toml` 中设置 `[test] parallel = true` 时的并行工作线程数（`--aot` 默认为 `2`，`--interp` 默认为宿主机 CPU 核心数）。由专用的 rayon 线程池执行。
+- `--test-threads <N>` — 使用同一状态目录的 `--interp` 和 `--aot` 运行共享两个工作槽位。使用 `--test-threads 1` 可串行运行测试套件。
 - `--coverage` — 在 AOT 测试二进制文件上启用按函数入口计数的覆盖率插桩（不包含外部工具分析文件导出）。
 
 输出：
@@ -294,13 +297,14 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 - `--closure-cache-root <PATH>` — 覆盖闭包缓存根目录（隐含 `--closure-cache`）。
 - `--distributed-cache <URL>` — 声明共享缓存地址，例如 `s3://bucket/path` 或 `redis://host/`。打通用于跨次运行复用的 CI 证明缓存。
 - `--ladder` — 通过有类型的验证阶梯分派器路由 `@verify(strategy)` 义务，并按定理输出判定结果（`Closed`、`Open`、`DispatchPending`、`Timeout`）。
+  如果声明的策略包含 `thorough` 或 `certified`，每条待处理的定理只计入 `pending_strict` 一次。在 `totals` 中，`dispatch_pending` 包含 `pending_strict`。`hard_failures` 为正时退出码为 `105`。`hard_failures = open + timeout + pending_strict`。
 - `--ladder-format <plain|json>` — `--ladder` 的输出格式（默认 `plain`）。
 
 **性能剖析**：
 - `--profile` — 分别显示分析、证明准备和验证所用的时间。
 - `--profile-obligation` — 启用 `--profile`，按耗时从长到短列出最多 10 项检查，包括失败的检查。
 - `--export <PATH>` — 启用 `--profile` 并保存 JSON 报告。检查单个文件时可运行 `verum verify src/main.vr --export report.json`。
-  验证项目时，每个文件的报告都会写入同一路径。要保留所有报告，请为每个 `FILE` 指定不同的输出路径。
+  项目报告用 `files[].status` 记录每个文件的结果。证明策略通常记录在 `mode` 中。若 `mode` 为 `compare`，则证明策略记录在 `comparison_strategy` 中。项目验证单独使用 `--mode runtime` 且不进行比较时，CLI 输出纯文本，忽略 `--budget` 和 `--export`。
   检查定理时，请先查看 `status`。`timeout` 表示已超时，`interrupted` 表示求解器被中断，`inconclusive` 表示此次检查无法判定结论。若状态为 `failed` 且 `counterexample` 为空，请查看 `diagnostic` 了解证明未完成的原因。复现反例需要使用模型给出的值。
 
 **调试**：
@@ -308,7 +312,7 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 - `--check-smt-formula <SMT_FILE>` — 绕过验证器，直接将原始 SMT-LIB 2 文件分发给已配置的求解器并打印 `sat | unsat | unknown`。与位置参数 `FILE` 不兼容。
 - `--solver-protocol` — 将每次求解器发送/接收记录输出到 stderr（前缀为 `[→]` / `[←]`）。有助于诊断跨求解器的异常行为。
 - `--show-cost` — 打印 SMT 义务代价模型。
-- `--compare-modes` — 对同一组目标运行多种模式并输出差异对比。
+- 对于项目，`--compare-modes` 比较证明验证和普通检查。
 
 **交互 / 集成**：
 - `--interactive` — 每次步进处理一个证明义务。

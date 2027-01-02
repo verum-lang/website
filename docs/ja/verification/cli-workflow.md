@@ -4,7 +4,7 @@ title: "CLI ワークフロー"
 description: "Verum の契約を検証し、証明に失敗した原因を調べ、CI で JSON レポートを正しく扱う方法を説明します。"
 locale: "ja"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "92ea9c0eb30b62fd"
+canonicalSha256: "6bc2a89d98c5f460"
 slug: "/ja/docs/verification/cli-workflow"
 ---
 
@@ -88,6 +88,8 @@ verum verify [FILE] [OPTIONS]
 
 `verum verify FILE --export report.json` は検証レポートを書き出します。ソースファイルと別の新しいパスを実行ごとに選んでください。処理の初期にエラーが起きると、以前のレポートがそのまま残る場合があります。
 
+プロジェクトのレポートでは、ファイルごとの結果を `files[].status` に記録します。証明戦略は通常 `mode` に記録されますが、`mode` が `compare` の場合は `comparison_strategy` に記録されます。 時間制限によりファイルまたは比較ステップ（`runtime_check`）が `skipped_budget` として省略された場合、`budget_status` は `exhausted` になります。省略がなく期限を過ぎて処理が完了した場合は `exceeded` になります。どちらも終了コードは `105` です。
+
 `verum export` とその別名 `verum export-proofs` は `typed-ir` と `owl2-fs` に対応します。Lean、Coq、Agda、Dedukti、Metamath 向けの証明書を要求するとファイルを書き出す前に `106` を返します。[証明のエクスポート](./proof-export.md)を参照してください。
 
 ### 比較モードと対話モード {#comparison-and-interactive-modes}
@@ -97,6 +99,8 @@ verum verify [FILE] [OPTIONS]
 ### ラダーディスパッチ (`--ladder`) {#ladder-dispatch-ladder}
 
 `verum verify --ladder --ladder-format json` はプロジェクトの戦略ディスパッチャーを個別に実行します。`theorems[].verdict` の `open` と `timeout` は失敗です。`dispatch_pending` は `thorough` と `certified` では失敗、その他の戦略では参考情報です。義務が解消されたことを示すのは `closed` だけです。
+
+宣言された戦略に `thorough` または `certified` があれば、保留中の定理は `pending_strict` に 1 件だけ加算されます。`totals` の `dispatch_pending` には `pending_strict` が含まれます。`hard_failures` が正なら終了コードは `105` です。`hard_failures = open + timeout + pending_strict`。
 
 ### クロージャキャッシュによる増分検証 (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
@@ -213,11 +217,11 @@ CI ではプロセスの終了コードを確認し、期待する宣言をそ�
 
 ### 10.2 対応する JSON 形式を読む {#10-2-json-schema-stability}
 
-`verify --export` は `results` と集計値を、`verify --ladder --ladder-format json` は `theorems` と `totals` を出力します。`audit --format json` は独自の形式です。`verum verify` に汎用の `--json` はありません。
+`verify FILE --export PATH` は `results` と集計値を、`verify --ladder --ladder-format json` は `theorems` と `totals` を出力します。`audit --format json` は独自の形式です。`verum verify` に汎用の `--json` はありません。
 
 ### 10.3 LSP と Studio {#10-3-lsp}
 
-`--lsp-mode` は診断を行単位で出力し、レポートの書き出しと通常の終了判定の前に処理を終えます。CI ではこのフラグを付けず、環境変数 `VERUM_LSP_MODE` を解除してください。
+`--lsp-mode` または `VERUM_LSP_MODE` を指定すると、診断が 1 行に 1 件ずつ JSON で出力されます。`--export` と通常の終了コードも有効です。プロジェクトを `--mode runtime` で比較なしに検査すると、通常のテキストが出力され、`--budget` と `--export` は無視されます。
 
 [Studio](../tooling/studio.md) は個々の証明の検査に `verum-source-replay` を使います。選択した宣言とプロファイルを、別途取得した CLI レポートとともに記録してください。
 

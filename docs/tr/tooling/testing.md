@@ -4,7 +4,7 @@ title: Test Etme
 description: "Verum belgeleri: Test Etme."
 locale: "tr"
 canonicalId: "tooling/testing"
-canonicalSha256: "cd544ac95470a88f"
+canonicalSha256: "871bee634414414e"
 slug: "/tr/docs/tooling/testing"
 ---
 
@@ -61,7 +61,9 @@ fn main() {
 
 ## Keşif {#discovery}
 
-`verum test` komutu `tests/*.vr` dosyalarını (özyinelemeli olarak) tarar ve
+Yalnızca `mod.vr` içeren `core/` dizinindeki `core` adlı paket için `../core-tests/` dizini de taranır.
+
+`verum test` komutu `tests/*.vr` ve `core-tests/*.vr` dosyalarını (özyinelemeli olarak) tarar ve
 şunları toplar:
 
 | Öznitelik | Neye dönüşür |
@@ -117,20 +119,20 @@ aynı davranırlar; farklar başarısızlık kipi raporlaması ve başarımdadı
 
 |  | Yorumlayıcı (`--interp`) | AOT (`--aot`, varsayılan) |
 |--|--------------------------|---------------------------|
-| Testin çalışma biçimi | denetlenmiş kaynağı derle → VBC → süreç içinde yürüt | dosyayı derle → yerel ikili dosya → süreç başlat |
-| Başlatma | ~0 ms | LLVM yolu + süreç başlatma (ilk seferde ~200 ms) |
+| Testin çalışma biçimi | denetlenmiş kaynağı derle → VBC | dosyayı derle → yerel ikili dosya → süreç başlat |
 | Panik raporlaması | Verum `Panic` numaralandırması, tam yorumlayıcı tanılaması | çıkış kodu + yakalanan stdout/stderr |
 | `@property` | Desteklenir (PBT'yi destekleyen tek katman — yineleme başına argüman enjeksiyonu süreç içi Value oluşturmayı gerektirir) | otomatik olarak yorumlayıcıya düşer |
 | Kapsam (`--coverage`) | geçerli değil | işlev başına giriş sayacı enstrümantasyonu (yalnızca bellek içi; diske profil dışa aktarımı yok) |
 | Tipik kullanım | hızlı yerel yineleme, kararsız test (flaky test) yeniden üretimi | CI, sürüm doğrulaması |
 
+`--interp` — Birden çok test dosyası seçildiğinde Verum genellikle her dosya için ayrı bir süreç başlatır.
+
 Hem `--interp` hem de `--aot` doğrudan `verum` ikili dosyasının gömülü önceden
 derlenmiş standart kütüphane arşiviyle (`runtime.vbca` ve
 `runtime.core_metadata`) çalışır; bu nedenle tek başına SDK ikili dosyaları
 bitişiğinde bir `core/` kaynak dizini gerektirmeden testleri yürütür.
-`[test].parallel = true` olduğunda `--test-threads`, `--aot` altında
-varsayılan olarak `2` değerini alır (eşzamanlı LLVM belleğini sınırlar) ve
-`--interp` altında konak CPU sayısına ayarlanır.
+
+Aynı durum dizinini kullanan `--interp` ve `--aot` çalıştırmaları toplam iki iş yuvasını paylaşır. Testleri sırayla çalıştırmak için `--test-threads 1` kullanın. Her yuva talebi en fazla 120 saniye bekleyebilir. Kilit dosyalarının varsayılan konumu `~/.verum/state/test-workers` dizinidir. Durum dizinini değiştirmek için `VERUM_STATE_DIR` değişkenine mutlak bir yol atayın.
 
 `verum test --interp` seçilen test dosyasını, cog kökünü (varsa `src/lib.vr`
 veya `src/main.vr`) ve içe aktardığı kardeş `src` modüllerini tür denetiminden

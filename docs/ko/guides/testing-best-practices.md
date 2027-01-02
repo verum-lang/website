@@ -4,7 +4,7 @@ title: 테스트 모범 사례
 description: "Verum 문서: 테스트 모범 사례."
 locale: "ko"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/ko/docs/guides/testing-best-practices"
 ---
 
@@ -319,10 +319,10 @@ parallel     = true        # 기본값: true (직렬 실행을 원하면 false�
 timeout_secs = 60          # 기본값: 60; 0 = 테스트당 제한 시간 없음
 ```
 
-`parallel = true`일 때 CLI로 스레드 수를 재정의할 수 있습니다(기본적으로 `--aot`는 동시 LLVM 메모리 사용량을 제한하기 위해 워커 2개를 사용하며, `--interp`는 호스트 CPU 코어 수를 사용합니다):
+같은 상태 디렉터리를 사용하는 `--interp` 및 `--aot` 실행은 작업 슬롯 두 개를 공유합니다. 테스트 모음을 순차적으로 실행하려면 `--test-threads 1`을 지정합니다.
 
 ```bash
-verum test --test-threads 4    # 워커를 최대 4개로 제한
+verum test --test-threads 2
 verum test --test-threads 1    # [test].parallel 설정과 무관하게 직렬 실행
 ```
 

@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -121,6 +121,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `-r, --release` — 선택한 실행 티어를 유지하면서 `release` 설정을 적용합니다. 스크립트에 명시한 `[profile].opt-level` 값이 우선합니다.
 - `--timings` — 캐시를 사용한 경우를 포함해 실제 실행 경로와 소요 시간을 `stderr`에 출력합니다. AOT에서는 네이티브 프로그램이 시작되기 직전에 측정을 마칩니다.
   프로젝트 루트에서 `verum run --interp --timings .`를 다시 실행합니다. `ProjectCachedVbc`는 인터프리터가 캐시된 바이트코드를 재사용했음을, `ProjectInterpreter`는 Verum이 프로젝트를 다시 컴파일했음을 뜻합니다.
+  VM에서 실행하면 바이트코드 캐시를 사용할 때도 `stderr`에 `Baseline JIT`와 JSON이 차례로 출력됩니다. `policy`는 실행 권한, `code_bytes`는 생성된 바이트 수를 나타내며 `returned`는 정상적인 루프 종료를 포함해 VM으로 논리적으로 복귀한 횟수를 나타냅니다.
 - `--allow <SCOPE>`(반복 가능) — 스크립트 권한 부여를 추가합니다(`<kind>[=<targets>]`,
   예: `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — 모든 스크립트 권한 종류를 무조건 허용합니다. `--deny-all`과 함께 사용할 수 없습니다.
@@ -169,11 +170,13 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 ### `verum test` {#verum-test}
 
-`tests/`에서 `@test`, `@property`, `@test_case` 함수를 탐색하고,
+`tests/`와 `core-tests/`에서 `@test`, `@property`, `@test_case` 함수를 탐색하고,
 바이너리에 내장된 사전 컴파일 표준 라이브러리 아카이브(`runtime.vbca` 및 `runtime.core_metadata`)를
 대상으로 실행하므로 인접한 `core/` 소스 디렉터리가 필요하지 않습니다. 티어는 `--interp` / `--aot`로
 제어됩니다(기본값: AOT. 단, 속성 테스트는 항상 인터프리터를 통해 실행됩니다 —
 **[도구 → 속성 기반 테스트](/ko/docs/tooling/property-testing)** 참고).
+
+패키지 이름이 `core`이고 `mod.vr` 파일이 있는 `core/` 디렉터리에 있을 때만 `../core-tests/`도 검색합니다.
 
 필터링:
 - `--filter <STR>` — 테스트 이름 부분 문자열 일치입니다.
@@ -184,14 +187,14 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--list` — 탐색된 테스트를 출력하고 실행 없이 종료합니다.
 
 티어:
-- `--interp` — Tier 0 인터프리터(프로세스 내 실행, 빠른 반복).
+- `--interp` — Tier 0 인터프리터. 테스트 파일을 여러 개 선택하면 일반적으로 Verum은 파일마다 별도의 프로세스를 시작합니다.
 - `--aot` — 테스트별 Tier 1 네이티브 바이너리(기본값).
 - `--tier interpret|aot` — 위와 동일한 긴 형식 옵션입니다.
 
 런타임:
 - `--release`.
 - `--nocapture` — stdout/stderr 출력을 억제하지 않습니다.
-- `--test-threads <N>` — `verum.toml`에서 `[test] parallel = true`일 때의 병렬 워커 수입니다(`--aot`는 기본값 `2`, `--interp`는 호스트 CPU 수). 전용 rayon 풀에서 적용됩니다.
+- `--test-threads <N>` — 같은 상태 디렉터리를 사용하는 `--interp` 및 `--aot` 실행은 작업 슬롯 두 개를 공유합니다. 테스트 모음을 순차적으로 실행하려면 `--test-threads 1`을 지정합니다.
 - `--coverage` — AOT 테스트 바이너리에서 함수별 진입 카운터 커버리지 계측을 활성화합니다(외부 프로파일 내보내기 없음).
 
 출력:
@@ -393,13 +396,14 @@ baseline / fix 경로는 기존 정렬 순서대로 단일 블록으로 버퍼�
   `redis://host/`). 실행 간 CI 증명 재사용을 위해 연결됩니다.
 - `--ladder` — `@verify(strategy)` 의무를 타입이 지정된 검증 래더 디스패처로
   라우팅하고 정리별 판정(`Closed`, `Open`, `DispatchPending`, `Timeout`)을 방출합니다.
+  선언된 전략에 `thorough` 또는 `certified`가 하나라도 있으면 대기 중인 정리를 `pending_strict`에 한 번만 집계합니다. `totals`의 `dispatch_pending`에는 `pending_strict`가 포함됩니다. `hard_failures`가 양수이면 종료 코드는 `105`입니다. `hard_failures = open + timeout + pending_strict`.
 - `--ladder-format <plain|json>` — `--ladder`의 출력 형식입니다(기본값 `plain`).
 
 **프로파일링**:
 - `--profile` — 분석, 증명 준비, 검증 각각에 소요된 시간을 표시합니다.
 - `--profile-obligation` — `--profile`을 활성화하고 실패한 시도를 포함해 가장 느린 검사 최대 10개를 나열합니다.
 - `--export <PATH>` — `--profile`을 활성화하고 JSON 리포트를 저장합니다. 단일 파일의 경우 `verum verify src/main.vr --export report.json`을 사용하십시오.
-  프로젝트 실행에서는 각 파일이 동일한 경로에 씁니다. 별도의 리포트를 유지하려면 `FILE`마다 다른 출력 경로를 사용하십시오.
+  프로젝트 보고서는 각 파일의 결과를 `files[].status`에 기록합니다. 증명 전략은 보통 `mode`에 기록하지만, `mode`가 `compare`이면 `comparison_strategy`에 기록합니다. 프로젝트 검사에서 비교 없이 `--mode runtime`만 사용하면 CLI는 일반 텍스트를 출력하고 `--budget`과 `--export`를 무시합니다.
   정리의 경우 `counterexample`을 사용하기 전에 `status`를 먼저 확인하십시오. `timeout`은 시간 예산 소진, `interrupted`는 솔버 중단, `inconclusive`는 검사가 목표를 결정하지 못했음을 의미합니다. `failed`에 반례(counterexample)가 없다면 증명이 미해결로 남은 이유를 확인하기 위해 `diagnostic`을 읽으십시오. 보고된 모델이 있는 경우에만 확인할 입력값이 제공됩니다.
 
 **디버깅**:
@@ -412,7 +416,7 @@ baseline / fix 경로는 기존 정렬 순서대로 단일 블록으로 버퍼�
 - `--solver-protocol` — 모든 솔버 송수신 내용을 stderr에 기록합니다(접두사
   `[→]` / `[←]`). 솔버 간 특이 동작을 진단할 때 유용합니다.
 - `--show-cost` — SMT 의무 비용 모델을 출력합니다.
-- `--compare-modes` — 동일한 목표에 여러 모드를 실행하고 차이를 비교합니다.
+- 프로젝트 대상 실행에서 `--compare-modes`는 증명 검증을 단순 검사와 비교합니다.
 
 **대화형 / 통합**:
 - `--interactive` — 의무를 한 번에 하나씩 단계별로 진행합니다.

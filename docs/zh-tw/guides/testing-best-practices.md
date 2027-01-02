@@ -4,7 +4,7 @@ title: "測試最佳實務"
 description: "Verum 文件：測試最佳實務。"
 locale: "zh-tw"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "adf314482f8984ee"
+canonicalSha256: "612db990eab17bd3"
 slug: "/zh-tw/docs/guides/testing-best-practices"
 ---
 
@@ -316,10 +316,10 @@ parallel     = true        # 預設：true（設為 false 可序列執行）
 timeout_secs = 60          # 預設：60；0 = 單一測試無逾時限制
 ```
 
-當 `parallel = true` 時，可透過 CLI 覆寫執行緒數（預設情況下，`--aot` 使用 2 個工作執行緒以限制並行 LLVM 記憶體用量，而 `--interp` 則使用主機 CPU 核心數）：
+使用同一狀態目錄的 `--interp` 和 `--aot` 執行作業共用兩個工作名額。使用 `--test-threads 1` 可循序執行測試套件。
 
 ```bash
-verum test --test-threads 4    # 上限設為 4 個工作執行緒
+verum test --test-threads 2
 verum test --test-threads 1    # 即使設定了 [test].parallel 仍序列執行
 ```
 

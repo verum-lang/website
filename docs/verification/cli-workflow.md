@@ -84,6 +84,8 @@ A `failed` result can include a textual model in `counterexample`. Check the val
 
 `verum verify FILE --export report.json` writes a verification report. Use a fresh path for every run, separate from the source file. Early errors can leave a previous report untouched.
 
+Project reports give each file’s result in `files[].status`. The proof strategy is in `mode` unless `mode` is `compare`, in which case it is in `comparison_strategy`. `budget_status` is `exhausted` if the time limit caused a file or a comparison step (`runtime_check`) to be skipped (`skipped_budget`). It is `exceeded` if all work finished after the deadline. Both return `105`.
+
 `verum export` and its alias `verum export-proofs` support `typed-ir` and `owl2-fs`. Requests for Lean, Coq, Agda, Dedukti or Metamath proof certificates return `106` before writing output. See [proof export](./proof-export.md).
 
 ### Comparison and interactive modes {#comparison-and-interactive-modes}
@@ -93,6 +95,8 @@ For a project, `--compare-modes` compares proof verification with checking alone
 ### Ladder dispatch (`--ladder`) {#ladder-dispatch-ladder}
 
 `verum verify --ladder --ladder-format json` runs the project dispatcher separately. Read `theorems[].verdict`. `open` and `timeout` fail the run. `dispatch_pending` is a failure for `thorough` and `certified` and advisory otherwise. Only `closed` means the dispatcher closed the obligation.
+
+A pending theorem counts once toward `pending_strict` if any declared strategy is `thorough` or `certified`. In `totals`, `dispatch_pending` includes `pending_strict`. A positive `hard_failures` count returns `105`. `hard_failures = open + timeout + pending_strict`.
 
 ### Closure-cache incremental verification (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
@@ -209,11 +213,11 @@ The `failed` total includes three outcomes. Check `results[].status` for each de
 
 ### 10.2 Read the matching JSON format {#10-2-json-schema-stability}
 
-`verify --export` produces `results` and aggregate counts. `verify --ladder --ladder-format json` produces `theorems` and `totals`. `audit --format json` has its own format. `verum verify` has no general `--json` flag.
+`verify FILE --export PATH` produces `results` and aggregate counts. `verify --ladder --ladder-format json` produces `theorems` and `totals`. `audit --format json` has its own format. `verum verify` has no general `--json` flag.
 
 ### 10.3 LSP and Studio {#10-3-lsp}
 
-`--lsp-mode` emits diagnostic lines and returns before exporting a report or evaluating the usual exit status. For CI, omit it and unset `VERUM_LSP_MODE`.
+`--lsp-mode` or `VERUM_LSP_MODE` selects line-delimited JSON diagnostics. `--export` and the usual exit codes still apply. Project runs with `--mode runtime` alone produce plain text and ignore `--budget` and `--export`.
 
 [Studio](../tooling/studio.md) uses `verum-source-replay` for individual proof checks. Record its selected declaration and profile alongside any separate CLI report.
 

@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -120,6 +120,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `-r, --release` — 套用 `release` 設定並保留選定的執行層級。指令碼中明確指定的 `[profile].opt-level` 優先。
 - `--timings` — 將實際執行路徑與耗時寫入 `stderr`，包括命中快取的情況。使用 AOT 時，計時在原生程式啟動前結束。
   在專案根目錄再次執行 `verum run --interp --timings .`。`ProjectCachedVbc` 表示直譯器重用了快取中的位元組碼。`ProjectInterpreter` 表示 Verum 重新編譯了專案。
+  在虛擬機器中執行時，即使命中位元組碼快取，`stderr` 也會輸出 `Baseline JIT` 及後續的 JSON。`policy` 表示執行權限，`code_bytes` 表示產生的位元組數，`returned` 統計邏輯上返回虛擬機器的次數，包括正常結束迴圈的情況。
 - `--allow <SCOPE>`（可重複）— 新增指令碼權限授權（`<kind>[=<targets>]`，
   例如 `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
 - `--allow-all` — 無條件授與所有指令碼權限類型；與 `--deny-all` 互斥。
@@ -165,11 +166,13 @@ cog 的每個已排序 `(module_path, physical_path, content_blake3)`。
 
 ### `verum test` {#verum-test}
 
-在 `tests/` 中探索 `@test`、`@property` 與 `@test_case` 函式，
+在 `tests/` 和 `core-tests/` 中探索 `@test`、`@property` 與 `@test_case` 函式，
 並針對二進位檔內嵌的預編譯標準程式庫封存檔（`runtime.vbca` 與 `runtime.core_metadata`）執行它們，
 無需相鄰的 `core/` 原始碼目錄。層級由 `--interp` / `--aot` 控制（預設：
 AOT；無論設定為何，屬性測試一律透過直譯器執行
 — 請參閱 **[工具鏈 → 屬性測試](/zh-tw/docs/tooling/property-testing)**）。
+
+僅當套件名稱為 `core` 且所在的 `core/` 目錄含有 `mod.vr` 時，才會額外搜尋 `../core-tests/`。
 
 篩選：
 - `--filter <STR>` — 測試名稱的子字串比對。
@@ -180,14 +183,14 @@ AOT；無論設定為何，屬性測試一律透過直譯器執行
 - `--list` — 印出探索到的測試並結束而不執行。
 
 層級：
-- `--interp` — Tier 0 直譯器（處理程序內執行，快速迭代）。
+- `--interp` — Tier 0 直譯器。選取多個測試檔案時，Verum 通常會為每個檔案啟動獨立的行程。
 - `--aot` — Tier 1 為每個測試產生原生二進位檔（預設）。
 - `--tier interpret|aot` — 相同功能，長格式旗標。
 
 執行期：
 - `--release`。
 - `--nocapture` — 不抑制 stdout/stderr 輸出。
-- `--test-threads <N>` — 當 `verum.toml` 中設定 `[test] parallel = true` 時的並行工作執行緒數量（`--aot` 預設為 `2`，`--interp` 預設為主機 CPU 核心數）。由專用的 rayon 執行緒池負責。
+- `--test-threads <N>` — 使用同一狀態目錄的 `--interp` 和 `--aot` 執行作業共用兩個工作名額。使用 `--test-threads 1` 可循序執行測試套件。
 - `--coverage` — 在 AOT 測試二進位檔上啟用每個函式的進入計數器涵蓋率插樁（不含外部設定檔匯出）。
 
 輸出：
@@ -390,13 +393,14 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
   `s3://bucket/path` 或 `redis://host/`。已貫通管線以供跨執行重用 CI 證明。
 - `--ladder` — 透過具型別的驗證階梯分派器路由 `@verify(strategy)` 義務，
   並輸出逐定理裁決（`Closed`、`Open`、`DispatchPending`、`Timeout`）。
+  若宣告的策略包含 `thorough` 或 `certified`，每個待處理的定理只計入 `pending_strict` 一次。在 `totals` 中，`dispatch_pending` 包含 `pending_strict`。`hard_failures` 為正時結束代碼為 `105`。`hard_failures = open + timeout + pending_strict`。
 - `--ladder-format <plain|json>` — `--ladder` 的輸出格式（預設 `plain`）。
 
 **效能剖析**：
 - `--profile` — 顯示分析、證明準備與驗證各自花費的時間。
 - `--profile-obligation` — 啟用 `--profile` 並列出最多十個最慢的檢查，包含失敗的嘗試。
 - `--export <PATH>` — 啟用 `--profile` 並儲存 JSON 報告。對於單一檔案，請使用 `verum verify src/main.vr --export report.json`。
-  在專案執行中，每個檔案都會寫入相同的路徑。若要保留個別報告，請為每個 `FILE` 使用不同的輸出路徑。
+  專案報告以 `files[].status` 記錄各檔案的結果。證明策略通常記錄於 `mode`。若 `mode` 為 `compare`，則證明策略記錄於 `comparison_strategy`。驗證專案時若只使用 `--mode runtime` 且未進行比較，CLI 會輸出純文字並忽略 `--budget` 和 `--export`。
   對於定理，在使用 `counterexample` 之前請先讀取 `status`。`timeout` 表示時間預算已耗盡，`interrupted` 表示求解器已停止，而 `inconclusive` 表示檢查無法判定目標。若 `failed` 沒有反例，請讀取 `diagnostic` 以了解為何證明仍未關閉。只有已報告的模型會提供可供檢查的輸入。
 
 **除錯**：
@@ -409,7 +413,7 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
 - `--solver-protocol` — 在 stderr 記錄每次與求解器的傳送／接收內容（前綴為
   `[→]` / `[←]`）。有助於診斷跨求解器的異常行為。
 - `--show-cost` — 印出 SMT 義務成本模型。
-- `--compare-modes` — 對相同的目標執行多種模式並比較差異。
+- 對專案而言，`--compare-modes` 會比較證明驗證與僅執行檢查的結果。
 
 **互動與整合**：
 - `--interactive` — 一次單步執行一個義務。

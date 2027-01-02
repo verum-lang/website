@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -123,6 +123,7 @@ Flagi:
   Uruchom ponownie `verum run --interp --timings .` w katalogu głównym projektu. `ProjectCachedVbc`
   oznacza, że interpreter użył kodu bajtowego z pamięci podręcznej. `ProjectInterpreter` oznacza,
   że Verum ponownie skompilował projekt.
+  Podczas pracy maszyny wirtualnej `stderr` zawiera też `Baseline JIT` i dane JSON, nawet przy użyciu kodu bajtowego z pamięci podręcznej. `policy` określa uprawnienie, `code_bytes` liczy wygenerowane bajty, a `returned` zlicza logiczne powroty do maszyny wirtualnej, w tym zwykłe wyjścia z pętli.
 - `--allow <SCOPE>` (powtarzalna) — dodaje uprawnienie dla skryptu (`<kind>[=<targets>]`,
   np. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — przyznaje bezwarunkowo każdy rodzaj uprawnień skryptu; wyklucza się wzajemnie z `--deny-all`.
@@ -173,12 +174,14 @@ pamięć podręczną.
 
 ### `verum test` {#verum-test}
 
-Wykrywa funkcje `@test`, `@property` i `@test_case` w `tests/`
+Wykrywa funkcje `@test`, `@property` i `@test_case` w `tests/` i `core-tests/`
 i uruchamia je względem wbudowanego w binarkę prekompilowanego archiwum biblioteki
 standardowej (`runtime.vbca` oraz `runtime.core_metadata`), nie wymagając sąsiedniego
 katalogu źródłowego `core/`. Poziom jest kontrolowany przez `--interp` / `--aot` (domyślnie:
 AOT; testy właściwości zawsze przechodzą przez interpreter niezależnie od flagi
 — zobacz **[Narzędzia → Testowanie właściwości](/pl/docs/tooling/property-testing)**).
+
+Tylko dla pakietu o nazwie `core` w katalogu `core/` zawierającym plik `mod.vr` wyszukiwanie obejmuje też `../core-tests/`.
 
 Filtrowanie:
 - `--filter <STR>` — dopasowanie podciągu w nazwie testu.
@@ -189,14 +192,14 @@ Filtrowanie:
 - `--list` — wypisuje wykryte testy i kończy działanie bez ich uruchamiania.
 
 Poziom:
-- `--interp` — interpreter Poziomu 0 (w tym samym procesie, szybka iteracja).
+- `--interp` — interpreter Poziomu 0. Po wybraniu wielu plików testowych Verum zwykle uruchamia osobny proces dla każdego pliku.
 - `--aot` — natywna binarka Poziomu 1 na każdy test (domyślnie).
 - `--tier interpret|aot` — to samo, w formie długiej.
 
 Czas wykonania:
 - `--release`.
 - `--nocapture` — nie tłumi stdout/stderr.
-- `--test-threads <N>` — liczba równoległych wątków roboczych, gdy `[test] parallel = true` w `verum.toml` (domyślnie `2` dla `--aot` i liczba CPU hosta dla `--interp`). Respektowane przez dedykowaną pulę rayon.
+- `--test-threads <N>` — Uruchomienia z tym samym katalogiem stanu współdzielą dwa miejsca dla `--interp` i `--aot`. Opcja `--test-threads 1` uruchamia zestaw testów sekwencyjnie.
 - `--coverage` — włącza instrumentację zliczania wejść do funkcji w testowych binarkach AOT (bez eksportu zewnętrznego profilu).
 
 Wyjście:
@@ -412,13 +415,14 @@ projektu, gdy `FILE` zostanie pominięte). Zobacz też
 - `--ladder` — kieruje zobowiązania `@verify(strategy)` przez typowany
   dyspozytor drabiny weryfikacyjnej i emituje werdykty na poziomie twierdzenia (`Closed`,
   `Open`, `DispatchPending`, `Timeout`).
+  Twierdzenie oczekujące jest liczone w `pending_strict` tylko raz, jeśli którakolwiek zadeklarowana strategia to `thorough` lub `certified`. W `totals` licznik `dispatch_pending` obejmuje `pending_strict`. Dodatnia wartość `hard_failures` daje kod wyjścia `105`. `hard_failures = open + timeout + pending_strict`.
 - `--ladder-format <plain|json>` — format wyjścia dla `--ladder` (domyślnie `plain`).
 
 **Profilowanie**:
 - `--profile` — pokazuje, ile czasu zajmują odpowiednio analiza, przygotowanie dowodu i weryfikacja.
 - `--profile-obligation` — włącza `--profile` i wypisuje maksymalnie dziesięć najwolniejszych sprawdzeń, w tym nieudane próby.
 - `--export <PATH>` — włącza `--profile` i zapisuje raport JSON. Dla pojedynczego pliku użyj `verum verify src/main.vr --export report.json`.
-  W uruchomieniu projektowym każdy plik zapisuje pod tę samą ścieżkę. Aby zachować osobne raporty, użyj innej ścieżki wyjściowej dla każdego `FILE`.
+  Raport projektu podaje wynik każdego pliku w `files[].status`. Strategię dowodzenia podaje pole `mode`. Gdy `mode` ma wartość `compare`, strategię podaje pole `comparison_strategy`. Podczas weryfikacji projektu z `--mode runtime` bez porównania CLI zwraca zwykły tekst i ignoruje `--budget` i `--export`.
   Dla twierdzenia przed użyciem `counterexample` sprawdź `status`. `timeout` oznacza wyczerpanie budżetu czasowego, `interrupted` oznacza zatrzymanie solvera, a `inconclusive` oznacza, że sprawdzenie nie zdołało rozstrzygnąć celu. Jeśli `failed` nie ma kontrprzykładu, przeczytaj `diagnostic`, aby zobaczyć, dlaczego dowód pozostaje otwarty. Jedynie zaraportowany model dostarcza danych wejściowych do sprawdzenia.
 
 **Debugowanie**:
@@ -431,7 +435,7 @@ projektu, gdy `FILE` zostanie pominięte). Zobacz też
 - `--solver-protocol` — loguje na stderr każdą komunikację send/recv solvera (z prefiksem
   `[→]` / `[←]`). Przydatne przy diagnozowaniu osobliwości między solverami.
 - `--show-cost` — wypisuje model kosztów zobowiązania SMT.
-- `--compare-modes` — uruchamia kilka trybów na tych samych celach i porównuje wyniki.
+- Dla projektu `--compare-modes` porównuje weryfikację dowodową z samym sprawdzaniem.
 
 **Tryb interaktywny / integracja**:
 - `--interactive` — przechodzi przez zobowiązania pojedynczo krok po kroku.

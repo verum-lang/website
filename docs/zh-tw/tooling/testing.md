@@ -4,7 +4,7 @@ title: 測試
 description: "Verum 文件：測試。"
 locale: "zh-tw"
 canonicalId: "tooling/testing"
-canonicalSha256: "cd544ac95470a88f"
+canonicalSha256: "871bee634414414e"
 slug: "/zh-tw/docs/tooling/testing"
 ---
 
@@ -52,7 +52,9 @@ fn main() {
 
 ## 測試探索 {#discovery}
 
-`verum test` 會遞迴遍歷 `tests/*.vr` 並收集以下項目：
+僅當套件名稱為 `core` 且所在的 `core/` 目錄含有 `mod.vr` 時，才會額外搜尋 `../core-tests/`。
+
+`verum test` 會遞迴遍歷 `tests/*.vr` 和 `core-tests/*.vr` 並收集以下項目：
 
 | 屬性 | 轉換結果 |
 |------|----------|
@@ -85,14 +87,17 @@ verum test --list --format json     # 機器可讀格式
 
 |  | 直譯器（`--interp`） | AOT（`--aot`，預設） |
 |--|----------------------|----------------------|
-| 測試執行方式 | 編譯已檢查的原始碼 → VBC → 在行程內執行 | 編譯檔案 → 原生二進位檔 → 衍生子行程 |
-| 啟動時間 | ~0 ms | LLVM 路徑 + 行程衍生（首次約 ~200 ms） |
+| 測試執行方式 | 編譯已檢查的原始碼 → VBC | 編譯檔案 → 原生二進位檔 → 衍生子行程 |
 | Panic 回報 | Verum `Panic` 列舉型別、完整的直譯器診斷資訊 | 結束代碼 + 擷取的 stdout／stderr |
 | `@property` | 支援（唯一支援 PBT 的層級 —— 每次疊代的引數注入需要行程內 Value 建構） | 自動降級至直譯器執行 |
 | 覆蓋率（`--coverage`） | 不適用 | 每函式進入計數器插樁（僅限記憶體內；不匯出磁碟設定檔） |
 | 典型用途 | 快速本地疊代、不穩定測試重現 | CI、發行驗證 |
 
-`--interp` 與 `--aot` 皆直接針對 `verum` 二進位檔內嵌的預編譯標準程式庫封存檔（`runtime.vbca` 與 `runtime.core_metadata`）執行，因此獨立的 SDK 二進位檔無需相鄰的 `core/` 原始碼目錄即可執行測試。當 `[test].parallel = true` 時，`--aot` 下的 `--test-threads` 預設為 `2`（限制並行 LLVM 記憶體用量），而在 `--interp` 下則預設為主機 CPU 核心數。
+`--interp` — 選取多個測試檔案時，Verum 通常會為每個檔案啟動獨立的行程。
+
+`--interp` 與 `--aot` 皆直接針對 `verum` 二進位檔內嵌的預編譯標準程式庫封存檔（`runtime.vbca` 與 `runtime.core_metadata`）執行，因此獨立的 SDK 二進位檔無需相鄰的 `core/` 原始碼目錄即可執行測試。
+
+使用同一狀態目錄的 `--interp` 和 `--aot` 執行作業共用兩個工作名額。使用 `--test-threads 1` 可循序執行測試套件。 每次申請工作名額最多等待 120 秒。鎖定檔預設位於 `~/.verum/state/test-workers`。將 `VERUM_STATE_DIR` 設為絕對路徑可變更狀態目錄。
 
 `verum test --interp` 會對選定的測試檔案、cog 根模組（當存在 `src/lib.vr` 或 `src/main.vr` 時），以及其匯入的同級 `src` 模組進行型別檢查與編譯。根函式可以在簽章中使用同級型別、呼叫同級函式，或傳回透過 `@const` 計算的值。任何型別不符都會指向發生問題的那一列，即使該錯誤位於測試從未呼叫的同級函式中亦然。格式錯誤的根模組同樣會在執行前中止測試。透過 `--ignored` 或 `--include-ignored` 選取的被忽略測試也會經過相同的檢查流程。
 

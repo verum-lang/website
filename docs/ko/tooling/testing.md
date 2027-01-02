@@ -4,7 +4,7 @@ title: 테스트
 description: "Verum 문서: 테스트."
 locale: "ko"
 canonicalId: "tooling/testing"
-canonicalSha256: "cd544ac95470a88f"
+canonicalSha256: "871bee634414414e"
 slug: "/ko/docs/tooling/testing"
 ---
 
@@ -59,7 +59,9 @@ fn main() {
 
 ## 탐색 {#discovery}
 
-`verum test`는 `tests/*.vr` 경로를 재귀적으로 탐색하여 다음 항목을 수집합니다:
+패키지 이름이 `core`이고 `mod.vr` 파일이 있는 `core/` 디렉터리에 있을 때만 `../core-tests/`도 검색합니다.
+
+`verum test`는 `tests/*.vr`와 `core-tests/*.vr` 경로를 재귀적으로 탐색하여 다음 항목을 수집합니다:
 
 | 어트리뷰트 | 수집 결과 |
 |-----------|----------|
@@ -112,19 +114,20 @@ AOT 컴파일된 네이티브 바이너리 중 하나를 구동할 수 있습니
 
 |  | 인터프리터 (`--interp`) | AOT (`--aot`, 기본값) |
 |--|------------------------|----------------------|
-| 테스트 실행 방식 | 검사된 소스 컴파일 → VBC → 프로세스 내 실행 | 파일 컴파일 → 네이티브 바이너리 → 프로세스 생성 |
-| 시작 시간 | ~0 ms | LLVM 경로 + 프로세스 생성 (최초 ~200 ms) |
+| 테스트 실행 방식 | 검사된 소스 컴파일 → VBC | 파일 컴파일 → 네이티브 바이너리 → 프로세스 생성 |
 | 패닉 보고 | Verum `Panic` 열거형, 전체 인터프리터 진단 정보 | 종료 코드 + 캡처된 stdout/stderr |
 | `@property` | 지원됨 (PBT를 지원하는 유일한 티어 — 반복별 인자 주입에 프로세스 내 Value 구성이 필요함) | 자동으로 인터프리터로 다운그레이드됨 |
 | 커버리지 (`--coverage`) | 해당 없음 | 함수별 진입 카운터 계측 (인메모리 전용; 디스크 프로파일 내보내기 없음) |
 | 일반적 용도 | 빠른 로컬 반복 작업, 간헐적 실패(flaky) 재현 | CI, 릴리스 검증 |
 
+`--interp` — 테스트 파일을 여러 개 선택하면 일반적으로 Verum은 파일마다 별도의 프로세스를 시작합니다.
+
 `--interp`와 `--aot` 모두 `verum` 바이너리에 내장된 사전 컴파일 표준 라이브러리
 아카이브(`runtime.vbca` 및 `runtime.core_metadata`)를 기반으로 직접 실행되므로,
 독립 실행형 SDK 바이너리는 인접한 `core/` 소스 디렉터리 없이도 테스트를
-수행할 수 있습니다. `[test].parallel = true`일 때 `--test-threads`의 기본값은
-`--aot`에서는 `2`(동시 LLVM 메모리 사용량 제한)이고 `--interp`에서는 호스트
-CPU 코어 수입니다.
+수행할 수 있습니다.
+
+같은 상태 디렉터리를 사용하는 `--interp` 및 `--aot` 실행은 작업 슬롯 두 개를 공유합니다. 테스트 모음을 순차적으로 실행하려면 `--test-threads 1`을 지정합니다. 슬롯을 요청할 때마다 최대 120초 동안 기다립니다. 잠금 파일의 기본 위치는 `~/.verum/state/test-workers`입니다. 상태 디렉터리를 변경하려면 `VERUM_STATE_DIR`에 절대 경로를 지정합니다.
 
 `verum test --interp`는 선택된 테스트 파일, cog 루트(존재할 경우 `src/lib.vr`
 또는 `src/main.vr`), 그리고 이들이 임포트하는 형제 `src` 모듈을 타입 검사하고

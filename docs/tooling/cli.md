@@ -259,7 +259,7 @@ verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|depen
 verum verify FILE --lsp-mode
 verum verify --check-smt-formula FILE
 verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
-             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--verify-profile NAME] [--budget DURATION] [--export PATH] [--diff GIT_REF] \
              [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
              [--compare-modes] [--interactive] [--interactive-tactic] \
              [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
@@ -443,20 +443,20 @@ The default is `--mode proof`. Use `thorough` or `certified` to select the corre
 |------|---------|
 | `--profile` | Shows how much time analysis, proof preparation and verification each take. |
 | `--profile-obligation` | Enables `--profile` and lists up to ten of the slowest checks, including failed attempts. |
-| `--budget DURATION` | Sets the project time budget (`120s`, `2m`, `1h` or a number of seconds). With `FILE`, the CLI warns and ignores the budget. |
-| `--export PATH` | Enables `--profile` and saves a JSON report. For a single file, use `verum verify src/main.vr --export report.json`. |
+| `--budget DURATION` | Sets the project time budget (`120s`, `2m`, `1h` or a number of seconds). With `FILE`, the CLI warns and ignores the budget. Project runs with `--mode runtime` alone produce plain text and ignore `--budget` and `--export`. |
+| `--export PATH` | Enables `--profile` and saves a JSON report. For a single file, use `verum verify src/main.vr --export report.json`. Project reports give each file’s result in `files[].status`. The proof strategy is in `mode` unless `mode` is `compare`, in which case it is in `comparison_strategy`. |
 | `--distributed-cache URL` | S3 / Redis shared proof cache (e.g. `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | For the project, select a profile from `[verify.profiles]` in `verum.toml`. |
 | `--diff GIT_REF` | A changed-file list from `--diff` does not guarantee that only those files will be verified. Give the command a specific path when isolation matters. |
 | `--dump-smt DIR` | Dump every SMT-LIB query to `DIR/<function>-<idx>.smt2`. |
 | `--check-smt-formula FILE` | Dispatch a raw `.smt2` file to the configured solver; prints `sat/unsat/unknown`. Ignores `FILE` argument. |
 | `--solver-protocol` | Log every solver send/recv on stderr, prefixed `[→]` / `[←]`. |
-| `--lsp-mode` | `--lsp-mode` emits diagnostic lines and returns before exporting a report or evaluating the usual exit status. For CI, omit it and unset `VERUM_LSP_MODE`. |
+| `--lsp-mode` | `--lsp-mode` or `VERUM_LSP_MODE` selects line-delimited JSON diagnostics. `--export` and the usual exit codes still apply. |
 | `--interactive-tactic` | Opens the same project session as `--interactive`. Omit `FILE`. |
 | `--smt-proof-preference FORMAT` | Validates the selected format (`verum-native` by default, `canonical` or `alethe`). It does not write a certificate. |
 | `--closure-cache` | In project mode, `--closure-cache` requests theorem caching. `--closure-cache-root PATH` selects the directory and requests caching too. Compare runs with the same [inputs](../tooling/incremental-cache.md) and check actual cache hits before attributing a speedup to reuse. |
 | `--closure-cache-root PATH` | Requests a directory for the project’s theorem cache and implies `--closure-cache`. |
-| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) runs the project dispatcher separately. Read `theorems[].verdict`. `open` and `timeout` fail the run. `dispatch_pending` is a failure for `thorough` and `certified` and advisory otherwise. Only `closed` means the dispatcher closed the obligation. |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) runs the project dispatcher separately. Read `theorems[].verdict`. `open` and `timeout` fail the run. `dispatch_pending` is a failure for `thorough` and `certified` and advisory otherwise. Only `closed` means the dispatcher closed the obligation. A pending theorem counts once toward `pending_strict` if any declared strategy is `thorough` or `certified`. In `totals`, `dispatch_pending` includes `pending_strict`. A positive `hard_failures` count returns `105`. `hard_failures = open + timeout + pending_strict`. |
 | `--ladder-format plain\|json` | Output format for `--ladder`. JSON suitable for CI / IDE consumption. |
 
 Manifest equivalents in `[verify]`: `total_budget`, `slow_threshold`,

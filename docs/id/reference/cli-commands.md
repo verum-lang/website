@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "0ce6f63fa960a6fc"
+canonicalSha256: "ec921547928efe8c"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -123,6 +123,7 @@ Flag:
   Jalankan kembali `verum run --interp --timings .` di direktori akar proyek. `ProjectCachedVbc`
   berarti interpreter menggunakan kembali bytecode dari cache. `ProjectInterpreter` berarti Verum
   mengompilasi ulang proyek.
+  Saat berjalan di mesin virtual, `stderr` juga menampilkan `Baseline JIT` diikuti JSON, termasuk saat memakai bytecode dari cache. `policy` menunjukkan izin, `code_bytes` menghitung byte yang dihasilkan dan `returned` menghitung pengembalian kendali secara logis ke mesin virtual, termasuk saat perulangan berakhir secara normal.
 - `--allow <SCOPE>` (dapat diulang) — menambahkan izin skrip (`<kind>[=<targets>]`,
   mis. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — memberikan setiap jenis izin skrip tanpa syarat; saling eksklusif dengan `--deny-all`.
@@ -173,12 +174,14 @@ singgahan.
 
 ### `verum test` {#verum-test}
 
-Menemukan fungsi `@test`, `@property`, dan `@test_case` di `tests/`
+Menemukan fungsi `@test`, `@property`, dan `@test_case` di `tests/` dan `core-tests/`
 dan menjalankannya terhadap arsip pustaka standar terkompilasi awal yang tertanam
 dalam biner (`runtime.vbca` dan `runtime.core_metadata`), tanpa memerlukan direktori sumber `core/`
 yang berdekatan. Tingkat eksekusi dikendalikan oleh `--interp` / `--aot` (bawaan:
 AOT; uji properti selalu dirutekan melalui interpreter apa pun pilihannya
 — lihat **[Perkakas → Pengujian properti](/id/docs/tooling/property-testing)**).
+
+Hanya paket bernama `core` dalam direktori `core/` yang berisi `mod.vr` yang juga mencari di `../core-tests/`.
 
 Penyaringan:
 - `--filter <STR>` — pencocokan substring pada nama pengujian.
@@ -189,14 +192,14 @@ Penyaringan:
 - `--list` — mencetak pengujian yang ditemukan lalu keluar tanpa menjalankan.
 
 Tingkat:
-- `--interp` — interpreter Tingkat 0 (dalam proses, iterasi cepat).
+- `--interp` — interpreter Tingkat 0. Jika beberapa berkas pengujian dipilih, Verum biasanya memulai proses terpisah untuk setiap berkas.
 - `--aot` — biner natif Tingkat 1 per pengujian (bawaan).
 - `--tier interpret|aot` — sama, bentuk panjang.
 
 Runtime:
 - `--release`.
 - `--nocapture` — tidak menyembunyikan stdout/stderr.
-- `--test-threads <N>` — jumlah pekerja paralel ketika `[test] parallel = true` di `verum.toml` (bawaan `2` untuk `--aot` dan jumlah CPU host untuk `--interp`). Diterapkan melalui kolam rayon khusus.
+- `--test-threads <N>` — Eksekusi `--interp` dan `--aot` dengan direktori status yang sama berbagi dua slot pekerja. Gunakan `--test-threads 1` untuk menjalankan rangkaian pengujian secara berurutan.
 - `--coverage` — mengaktifkan instrumentasi cakupan penghitung entri per fungsi pada biner uji AOT (tanpa ekspor profil eksternal).
 
 Keluaran:
@@ -412,13 +415,14 @@ proyek, jika `FILE` dihilangkan). Lihat juga
 - `--ladder` — merutekan kewajiban `@verify(strategy)` melalui pengirim tangga
   verifikasi bertipe dan memancarkan putusan per teorema (`Closed`,
   `Open`, `DispatchPending`, `Timeout`).
+  Teorema yang tertunda dihitung sekali dalam `pending_strict` jika ada strategi yang dideklarasikan sebagai `thorough` atau `certified`. Dalam `totals`, `dispatch_pending` mencakup `pending_strict`. Jika `hard_failures` positif, kode keluar bernilai `105`. `hard_failures = open + timeout + pending_strict`.
 - `--ladder-format <plain|json>` — format keluaran untuk `--ladder` (bawaan `plain`).
 
 **Pembuatan profil (profiling)**:
 - `--profile` — menampilkan berapa banyak waktu yang dihabiskan masing-masing untuk analisis, persiapan bukti, dan verifikasi.
 - `--profile-obligation` — mengaktifkan `--profile` dan mencantumkan hingga sepuluh pemeriksaan paling lambat, termasuk upaya yang gagal.
 - `--export <PATH>` — mengaktifkan `--profile` dan menyimpan laporan JSON. Untuk satu berkas, gunakan `verum verify src/main.vr --export report.json`.
-  Dalam eksekusi proyek, setiap berkas menulis ke jalur yang sama. Untuk mempertahankan laporan terpisah, gunakan jalur keluaran yang berbeda untuk setiap `FILE`.
+  Laporan proyek mencatat hasil setiap berkas dalam `files[].status`. Strategi pembuktian tercantum dalam `mode`. Jika `mode` bernilai `compare`, strategi tercantum dalam `comparison_strategy`. Saat memeriksa proyek dengan `--mode runtime` tanpa perbandingan, CLI menghasilkan teks biasa dan mengabaikan `--budget` dan `--export`.
   Untuk suatu teorema, baca `status` sebelum menggunakan `counterexample`. `timeout` berarti anggaran waktu habis, `interrupted` berarti solver dihentikan, dan `inconclusive` berarti pemeriksaan tidak dapat memutuskan tujuan. Jika `failed` tidak memiliki contoh penyangkal, baca `diagnostic` untuk melihat mengapa bukti tetap terbuka. Hanya model yang dilaporkan yang memberikan input untuk diperiksa.
 
 **Debugging**:
@@ -431,7 +435,7 @@ proyek, jika `FILE` dihilangkan). Lihat juga
 - `--solver-protocol` — mencatat setiap pengiriman/penerimaan solver ke stderr (berawalan
   `[→]` / `[←]`). Berguna untuk mendiagnosis keanehan lintas-solver.
 - `--show-cost` — mencetak model biaya kewajiban SMT.
-- `--compare-modes` — menjalankan beberapa mode pada tujuan yang sama dan membandingkan selisihnya.
+- Untuk proyek, `--compare-modes` membandingkan verifikasi bukti dengan pemeriksaan saja.
 
 **Interaktif / integrasi**:
 - `--interactive` — menelusuri kewajiban satu per satu.

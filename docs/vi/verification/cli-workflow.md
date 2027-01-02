@@ -4,7 +4,7 @@ title: "Quy trình làm việc CLI"
 description: "Kiểm tra hợp đồng Verum, chẩn đoán các chứng minh thất bại và sử dụng báo cáo JSON an toàn trong CI."
 locale: "vi"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "92ea9c0eb30b62fd"
+canonicalSha256: "6bc2a89d98c5f460"
 slug: "/vi/docs/verification/cli-workflow"
 ---
 
@@ -120,6 +120,8 @@ hiệu năng. Thêm `--show-cost` để nhận gợi ý.
 Dùng một đường dẫn mới cho mỗi lần chạy, tách biệt khỏi tệp nguồn. Các
 lỗi sớm có thể giữ nguyên báo cáo cũ không đổi.
 
+Báo cáo dự án ghi kết quả của từng tệp trong `files[].status`. Chiến lược chứng minh nằm trong `mode`. Nếu `mode` là `compare`, chiến lược nằm trong `comparison_strategy`. Nếu hết thời gian khiến một tệp hoặc bước so sánh (`runtime_check`) bị bỏ qua với trạng thái `skipped_budget` thì `budget_status` là `exhausted`. Nếu mọi công việc hoàn tất sau thời hạn mà không bỏ qua bước nào thì giá trị này là `exceeded`. Cả hai trường hợp đều trả về mã `105`.
+
 `verum export` và bí danh `verum export-proofs` hỗ trợ `typed-ir` và
 `owl2-fs`. Các yêu cầu chứng chỉ chứng minh cho Lean, Coq, Agda, Dedukti
 hoặc Metamath trả về `106` trước khi ghi đầu ra. Xem
@@ -138,6 +140,8 @@ dự án. Đọc `theorems[].verdict`. `open` và `timeout` làm lần chạy th
 bại. `dispatch_pending` là lỗi đối với `thorough` và `certified`, và chỉ
 mang tính tư vấn ở các chế độ khác. Chỉ `closed` mới có nghĩa là bộ điều
 phối đã khép kín nghĩa vụ.
+
+Mỗi định lý đang chờ chỉ được tính một lần vào `pending_strict` nếu có ít nhất một chiến lược đã khai báo là `thorough` hoặc `certified`. Trong `totals`, `dispatch_pending` bao gồm `pending_strict`. Nếu `hard_failures` dương, mã thoát là `105`. `hard_failures = open + timeout + pending_strict`.
 
 ### Kiểm chứng gia tăng với bộ đệm bao đóng (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
@@ -294,16 +298,14 @@ từng khai báo. Một hàng `failed` có thể kèm theo phản ví dụ. Ki�
 
 ### 10.2 Đọc đúng định dạng JSON {#10-2-json-schema-stability}
 
-`verify --export` tạo ra `results` và các số đếm tổng hợp.
+`verify FILE --export PATH` tạo ra `results` và các số đếm tổng hợp.
 `verify --ladder --ladder-format json` tạo ra `theorems` và `totals`.
 `audit --format json` có định dạng riêng. `verum verify` không có cờ
 `--json` tổng quát.
 
 ### 10.3 LSP và Studio {#10-3-lsp}
 
-`--lsp-mode` phát ra các dòng chẩn đoán và trả về trước khi xuất báo
-cáo hoặc đánh giá trạng thái thoát thông thường. Đối với CI, hãy bỏ qua
-cờ này và hủy thiết lập `VERUM_LSP_MODE`.
+`--lsp-mode` hoặc `VERUM_LSP_MODE` xuất mỗi chẩn đoán JSON trên một dòng. `--export` và các mã thoát thông thường vẫn có hiệu lực. Khi kiểm tra dự án bằng `--mode runtime` mà không so sánh, CLI xuất văn bản thuần và bỏ qua `--budget` và `--export`.
 
 [Studio](../tooling/studio.md) sử dụng `verum-source-replay` cho từng
 kiểm tra chứng minh riêng lẻ. Ghi lại khai báo và hồ sơ được chọn của nó

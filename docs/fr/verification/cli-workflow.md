@@ -4,7 +4,7 @@ title: "Flux de travail CLI"
 description: "Vérifier des contrats Verum, comprendre les échecs de preuve et exploiter les rapports JSON en intégration continue."
 locale: "fr"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "92ea9c0eb30b62fd"
+canonicalSha256: "6bc2a89d98c5f460"
 slug: "/fr/docs/verification/cli-workflow"
 ---
 
@@ -88,6 +88,8 @@ Un résultat `failed` peut contenir le texte d’un modèle dans `counterexample
 
 `verum verify FILE --export report.json` écrit un rapport de vérification. Utilisez un nouveau chemin à chaque exécution, distinct de celui du fichier source. Une erreur précoce peut laisser un ancien rapport intact.
 
+Le rapport du projet indique le résultat de chaque fichier dans `files[].status`. La stratégie de preuve figure dans `mode`, sauf si `mode` vaut `compare`. Elle figure alors dans `comparison_strategy`. `budget_status` vaut `exhausted` si la limite de temps oblige à omettre un fichier ou une étape de comparaison (`runtime_check`) avec la mention `skipped_budget`. Il vaut `exceeded` si le travail se termine intégralement après le délai. Les deux cas renvoient `105`.
+
 `verum export` et son alias `verum export-proofs` acceptent `typed-ir` et `owl2-fs`. Toute demande de certificat pour Lean, Coq, Agda, Dedukti ou Metamath renvoie `106` avant l’écriture du fichier. Voir l’[export de preuves](./proof-export.md).
 
 ### Comparaison et modes interactifs {#comparison-and-interactive-modes}
@@ -97,6 +99,8 @@ Pour un projet, `--compare-modes` compare la vérification des preuves au contr�
 ### Répartition en échelle (`--ladder`) {#ladder-dispatch-ladder}
 
 `verum verify --ladder --ladder-format json` exécute séparément le répartiteur de stratégies du projet. Dans `theorems[].verdict`, `open` et `timeout` signalent un échec. `dispatch_pending` est un échec pour `thorough` et `certified` et un simple avis sinon. Seul `closed` indique que le répartiteur a clos l’obligation.
+
+Un théorème en attente compte une fois dans `pending_strict` si au moins une stratégie déclarée est `thorough` ou `certified`. Dans `totals`, `dispatch_pending` inclut `pending_strict`. Une valeur positive de `hard_failures` donne le code de sortie `105`. `hard_failures = open + timeout + pending_strict`.
 
 ### Vérification incrémentale par cache de clôture (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
@@ -213,11 +217,11 @@ Le total `failed` regroupe trois résultats. Consultez `results[].status` pour c
 
 ### 10.2 Lire le format JSON approprié {#10-2-json-schema-stability}
 
-`verify --export` fournit `results` et des compteurs agrégés. `verify --ladder --ladder-format json` fournit `theorems` et `totals`. `audit --format json` a son propre format. `verum verify` n’a pas d’option générale `--json`.
+`verify FILE --export PATH` fournit `results` et des compteurs agrégés. `verify --ladder --ladder-format json` fournit `theorems` et `totals`. `audit --format json` a son propre format. `verum verify` n’a pas d’option générale `--json`.
 
 ### 10.3 LSP et Studio {#10-3-lsp}
 
-`--lsp-mode` émet les diagnostics ligne par ligne et rend la main avant l’export du rapport et l’évaluation habituelle du résultat. En CI, omettez cette option et retirez `VERUM_LSP_MODE` de l’environnement.
+`--lsp-mode` ou `VERUM_LSP_MODE` produit un diagnostic JSON par ligne. `--export` et les codes de sortie habituels restent actifs. Pour un projet, `--mode runtime` sans comparaison produit du texte brut et ignore `--budget` et `--export`.
 
 [Studio](../tooling/studio.md) utilise `verum-source-replay` pour vérifier une preuve individuelle. Consignez la déclaration et le profil choisis avec le rapport distinct de la CLI.
 
